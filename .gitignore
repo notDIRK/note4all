@@ -1,0 +1,10 @@
+app/note4all/webapp/
+app/note4all/webapp.tmp/
+*.tar.gz
+.claude/
+.planning/
+.env
+*.env
+*.pem
+*.key
+tokens.json

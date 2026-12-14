@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+	<id>note4all</id>
+	<name>Note4ALL</name>
+	<summary>Markdown notes in your Nextcloud: ships the Joplin web app, pre-configured to sync with Joplin desktop and mobile. No setup.</summary>
+	<description><![CDATA[Open your Markdown notes in the browser, right inside your Nextcloud.
+
+Note4ALL works with Joplin: it ships the open-source Joplin web app (AGPL-3.0) and serves it from your own Nextcloud, under the same address. Sync is pre-configured to the folder `Joplin/` in your Nextcloud files and uses your Nextcloud login – the same notes as in Joplin desktop, Android and iOS, with no setup.
+
+Prototype. Not affiliated with or endorsed by Joplin or Nextcloud; Joplin is a trademark of JOPLIN SAS.]]></description>
+	<version>0.0.1</version>
+	<licence>agpl</licence>
+	<author homepage="https://notdirk.de">notDIRK</author>
+	<namespace>Note4All</namespace>
+	<category>office</category>
+	<website>https://github.com/notDIRK/note4all</website>
+	<bugs>https://github.com/notDIRK/note4all/issues</bugs>
+	<repository type="git">https://github.com/notDIRK/note4all</repository>
+	<dependencies>
+		<nextcloud min-version="33" max-version="35"/>
+	</dependencies>
+	<navigations>
+		<navigation>
+			<name>Note4ALL</name>
+			<route>note4all.page.index</route>
+			<icon>app.svg</icon>
+		</navigation>
+	</navigations>
+</info>

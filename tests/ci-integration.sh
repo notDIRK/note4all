@@ -1,0 +1,32 @@
+#!/bin/bash
+# Integration test as run in CI, and locally the same way: throwaway Nextcloud <major> in Docker, a test
+# user, the app deployed, then the HTTP checks. Passwords are random, made at run time and never printed.
+# Usage: tests/ci-integration.sh <nextcloud major, e.g. 33> [host port, default 8080]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+V=${1:?Nextcloud major version missing, e.g. 33}
+P=${2:-8080}
+C=note4all-ci-$V
+T=$(mktemp -d)
+trap 'docker rm -f "$C" >/dev/null 2>&1 || true; rm -rf "$T"' EXIT
+rnd() { printf '%sAa1' "$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"; }
+AP=$(rnd); UP=$(rnd)
+if [[ -n ${GITHUB_ACTIONS:-} ]]; then echo "::add-mask::$AP"; echo "::add-mask::$UP"; fi
+
+docker run -d --name "$C" -p "127.0.0.1:$P:80" -e SQLITE_DATABASE=nc -e NEXTCLOUD_ADMIN_USER=admin \
+	-e NEXTCLOUD_ADMIN_PASSWORD="$AP" -e NEXTCLOUD_TRUSTED_DOMAINS="localhost 127.0.0.1" \
+	"nextcloud:$V-apache" >/dev/null
+for _ in $(seq 1 100); do
+	curl -sf "http://127.0.0.1:$P/status.php" | grep -q '"installed":true' && break
+	sleep 3
+done
+curl -sf "http://127.0.0.1:$P/status.php" | grep -q '"installed":true' || { docker logs --tail 50 "$C"; exit 1; }
+docker exec "$C" php -r 'echo "PHP ", PHP_VERSION, "\n";'
+docker exec -u www-data "$C" php occ status | grep -E 'version'
+
+docker exec -u www-data -e OC_PASS="$UP" "$C" php occ user:add --password-from-env ci-user >/dev/null
+printf 'NC_USER=ci-user\nNC_PASS=%s\n' "$UP" > "$T/nc.env"
+
+[[ -f app/note4all/webapp/index.html ]] || ./fetch-webapp.sh
+CONTAINER=$C ./deploy-test.sh
+NC=http://127.0.0.1:$P ENVFILE=$T/nc.env WEBAPP=app/note4all/webapp tests/check-http.sh
