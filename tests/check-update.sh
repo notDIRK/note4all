@@ -14,6 +14,9 @@
 #        CHROME=<chrome binary> OLD_APP=<old app folder with webapp/> [NEW_VERSION=0.1.3] [KEEP=1] tests/check-update.sh
 # Without NOTES the web app runs on the Nextcloud address (shared origin opt-in). The app's config is restored at the
 # end; the app stays at the new version (deploy the one you want afterwards). Passwords are generated, never printed.
+# The test containers are shared: this check changes the app's config of the whole instance (and restores it). It
+# takes the lock /tmp/note4all-config-test.lock in the container and refuses to start while another check holds it
+# (a check that was killed leaves it: docker exec <container> rmdir /tmp/note4all-config-test.lock).
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 C=${CONTAINER:?CONTAINER missing}; NC=${NC:?NC missing}; NOTES=${NOTES:-}
@@ -30,11 +33,16 @@ set_cfg() { if [[ -n $2 ]]; then occ config:app:set note4all "$1" --value="$2" >
 U=n4a-upd-$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n'); P="N4a-$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
 old_cfg=(); for k in notes_origin shared_origin main_origin test_insecure; do old_cfg+=("$k=$(get_cfg $k)"); done
 cleanup() {
+	if [[ -z ${locked:-} ]]; then rm -rf "$tmp"; return; fi # not ours: touch nothing
 	for kv in "${old_cfg[@]}"; do set_cfg "${kv%%=*}" "${kv#*=}"; done
 	[[ ${KEEP:-} == 1 ]] || occ user:delete "$U" >/dev/null 2>&1
 	[[ ${KEEP:-} == 1 ]] && echo "INFO kept: account $U, profile and snapshots in $tmp" || rm -rf "$tmp"
+	docker exec "$C" rmdir "$LOCK" 2>/dev/null
 }
 trap cleanup EXIT
+LOCK=/tmp/note4all-config-test.lock; locked=
+docker exec "$C" mkdir "$LOCK" 2>/dev/null && locked=1 \
+	|| { echo "refused: another Note4ALL check is changing the app config in $C (lock $LOCK)" >&2; exit 3; }
 install_app() { # <app dir> [version]: like an admin's update: files replaced, then occ upgrade
 	rm -rf "$tmp/app"; cp -r "$1" "$tmp/app"
 	[[ -z ${2:-} ]] || sed -i "s|<version>[^<]*</version>|<version>$2</version>|" "$tmp/app/appinfo/info.xml"

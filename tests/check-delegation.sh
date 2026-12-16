@@ -9,6 +9,9 @@
 #        ADMINENV=<file with ADMIN_PASS> tests/check-delegation.sh
 # The check creates a group and an account of its own (random password, never printed) and removes them at the end;
 # the app's config is restored.
+# The test containers are shared: this check changes the app's config of the whole instance (and restores it). It
+# takes the lock /tmp/note4all-config-test.lock in the container and refuses to start while another check holds it
+# (a check that was killed leaves it: docker exec <container> rmdir /tmp/note4all-config-test.lock).
 set -u
 NC=${NC:?NC missing}; C=${CONTAINER:?CONTAINER missing}
 . "${ENVFILE:?ENVFILE missing}"; . "${ADMINENV:?ADMINENV missing}"
@@ -26,12 +29,18 @@ SETTING='OCA\Note4All\Settings\Admin'
 old_notes=$(get_cfg notes_origin); old_shared=$(get_cfg shared_origin); old_main=$(get_cfg main_origin)
 GW=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")
 cleanup() {
+	if [[ -z ${locked:-} ]]; then rm -rf "$tmp"; return; fi # not ours: touch nothing
 	occ admin-delegation:remove "$SETTING" "$G"; occ user:delete "$DU"; occ group:delete "$G"
 	set_cfg notes_origin "$old_notes"; set_cfg shared_origin "$old_shared"; set_cfg main_origin "$old_main"
 	occ security:bruteforce:reset "$GW"; rm -rf "$tmp"
+	docker exec "$C" rmdir "$LOCK" 2>/dev/null
 }
 trap cleanup EXIT
-cleanup; tmp=$(mktemp -d)
+LOCK=/tmp/note4all-config-test.lock; locked=
+docker exec "$C" mkdir "$LOCK" 2>/dev/null && locked=1 \
+	|| { echo "refused: another Note4ALL check is changing the app config in $C (lock $LOCK)" >&2; exit 3; }
+# Leftovers of an interrupted run.
+occ admin-delegation:remove "$SETTING" "$G"; occ user:delete "$DU"; occ group:delete "$G"
 occ group:add "$G"
 docker exec -u www-data -e OC_PASS="$DP" "$C" php occ user:add --password-from-env --group="$G" "$DU" >/dev/null 2>&1 \
 	|| { no "setup: account $DU"; exit 1; }
