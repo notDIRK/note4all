@@ -2,6 +2,8 @@
 # Self-tests of the check scripts (no network, no container): each case builds a throwaway input in a temp dir.
 # Usage: tests/test-checks.sh
 set -uo pipefail
+# Git hooks run with GIT_DIR etc. set; throwaway repos below must not reach the real repository.
+unset $(git rev-parse --local-env-vars)
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 fails=0

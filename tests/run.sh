@@ -5,6 +5,8 @@
 #        [NOTES=http://notes.n4a.test:8183] tests/run.sh
 # NOTES (default notes.n4a.test on NC's port) must be in the container's trusted_domains.
 set -euo pipefail
+# Git hooks run with GIT_DIR etc. set; throwaway repos below must not reach the real repository.
+unset $(git rev-parse --local-env-vars)
 cd "$(dirname "$0")/.."
 C=${CONTAINER:?CONTAINER missing (running Nextcloud 33-35 test container, see README)}
 : "${NC:?NC missing, e.g. http://127.0.0.1:8183}" "${ENVFILE:?ENVFILE missing}" "${ADMINENV:?ADMINENV missing}"
@@ -13,6 +15,7 @@ tests/check-syntax.sh tests/*.sh fetch-webapp.sh deploy-test.sh patches/*.sh
 tests/test-checks.sh >/dev/null
 tests/check-syntax.sh release/*.sh webapp-build/*.sh
 tests/test-release.sh >/dev/null
+tests/test-git-isolation.sh >/dev/null
 for f in tests/*.js app/note4all/bridge/bridge.js; do node --check "$f"; done
 node tests/check-bridge.js >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done

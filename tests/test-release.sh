@@ -4,6 +4,8 @@
 # third-party licence list, release workflow rules. Throwaway inputs and keys live in a temp dir.
 # Usage: tests/test-release.sh
 set -uo pipefail
+# Git hooks run with GIT_DIR etc. set; throwaway repos below must not reach the real repository.
+unset $(git rev-parse --local-env-vars)
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/.." && pwd)
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

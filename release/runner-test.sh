@@ -11,6 +11,8 @@
 # Usage: release/runner-test.sh [work dir]   (the web app must be built: ./fetch-webapp.sh)
 #   NC_SERVER_DIR  Nextcloud server folder (otherwise release/get-nextcloud.sh downloads it into the work dir)
 set -euo pipefail
+# Git hooks run with GIT_DIR etc. set; throwaway repos below must not reach the real repository.
+unset $(git rev-parse --local-env-vars)
 R=$(cd "$(dirname "$0")/.." && pwd)
 W=${1:-$(mktemp -d)}; mkdir -p "$W"; W=$(cd "$W" && pwd)
 V=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' "$R/app/note4all/appinfo/info.xml")

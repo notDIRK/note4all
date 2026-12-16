@@ -5,6 +5,8 @@
 # two lines, build the web app (./fetch-webapp.sh), then tests/check-webapp-build.sh and tests/test-release.sh.
 # Usage: WEBAPP_URL=<web app asset, e.g. file:///.../joplin-web-v3.7.24-notdirk.tar.gz> tests/release-conf-matrix.sh
 set -uo pipefail
+# Git hooks run with GIT_DIR etc. set; throwaway repos below must not reach the real repository.
+unset $(git rev-parse --local-env-vars)
 R=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fails=0
