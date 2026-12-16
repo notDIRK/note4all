@@ -4,7 +4,7 @@
 
 [English](README.md) · **Deutsch**
 
-**Deine Notizen im Browser, direkt in deiner Nextcloud — dieselben Notizen wie auf Handy und Desktop.**
+**Deine Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud — dieselben Notizen wie auf Handy und Desktop.**
 
 - **Funktioniert mit Joplin:** Note4ALL liefert die quelloffene Joplin-Web-App (AGPL-3.0-or-later) aus deiner eigenen
   Nextcloud aus. Was du hier schreibst, erscheint in Joplin für Desktop, Android und iOS, und umgekehrt.

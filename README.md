@@ -4,7 +4,7 @@
 
 **English** · [Deutsch](README.de.md)
 
-**Open your notes in the browser, right inside your Nextcloud — the same notes as on your phone and desktop.**
+**Open your notes in the browser, served by your own Nextcloud — the same notes as on your phone and desktop.**
 
 - **Works with Joplin:** Note4ALL ships the open-source Joplin web app (AGPL-3.0-or-later) and serves it from your own
   Nextcloud. Notes you write here appear in Joplin desktop, Android and iOS, and the other way round.
