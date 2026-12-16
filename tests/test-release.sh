@@ -658,6 +658,13 @@ grep -q '^### coi-serviceworker' "$root/webapp-build/THIRD-PARTY-LICENSES.md" &&
 check "licences: committed list is complete (no package without licence)" bash -c "grep -q '^Packages: [0-9]' '$root/webapp-build/THIRD-PARTY-LICENSES.md' && ! grep -q 'NO LICENCE FOUND' '$root/webapp-build/THIRD-PARTY-LICENSES.md'"
 
 # --- 8. Release workflow rules -----------------------------------------------------------------------------
+# CI runs the source patch checks on the upstream source of the pinned build (no install), as a required job.
+python3 -I - "$root/.github/workflows/ci.yml" "$root/release/ci-required.txt" <<'PY' && ok "ci.yml: source patch checks are a required job" || bad "ci.yml: source patch checks missing or not required"
+import sys, yaml
+wf = yaml.safe_load(open(sys.argv[1])); req = open(sys.argv[2]).read().splitlines()
+jobs = [j for j in wf['jobs'].values() if any('tests/check-source-patches.sh' in (st.get('run') or '') for st in j.get('steps', []))]
+sys.exit(0 if len(jobs) == 1 and jobs[0].get('name') in req and 'if' not in jobs[0] else 1)
+PY
 check "release.yml: rules" python3 -I "$here/check-workflows.py" "$root/.github/workflows/release.yml" "$root/.github/workflows/ci.yml"
 # The rule check must catch each kind of break (negative controls on copies of the real workflow).
 breakwf() { # name: a copy of the real workflow with one rule broken

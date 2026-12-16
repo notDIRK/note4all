@@ -45,6 +45,29 @@ jobs:
         # Throwaway passwords are generated inside the script at run time; no secrets are used.
         run: tests/ci-integration.sh "${{ matrix.nextcloud }}" 8080
 
+  source-patches:
+    name: Web app source patches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.24.0
+      - name: Upstream source of the pinned build (only the patched files, nothing installed)
+        run: |
+          . webapp-build/webapp.conf
+          git clone -q --depth 1 --branch "$WEBAPP_UPSTREAM_REF" --filter=blob:none --sparse \
+            https://github.com/laurent22/joplin.git "$RUNNER_TEMP/joplin"
+          cd "$RUNNER_TEMP/joplin"
+          git sparse-checkout set --no-cone /packages/app-mobile/utils/buildStartupTasks.ts \
+            /packages/lib/file-api.ts /packages/lib/Synchronizer.ts /packages/lib/WelcomeUtils.ts
+          [ "$(git rev-parse HEAD)" = "$WEBAPP_UPSTREAM_COMMIT" ] || { echo "tag $WEBAPP_UPSTREAM_REF is not $WEBAPP_UPSTREAM_COMMIT"; exit 1; }
+      - name: Source patches 0002 ff. (anchors, idempotence, logic)
+        run: tests/check-source-patches.sh "$RUNNER_TEMP/joplin"
+
   secret-scan:
     name: Secret and private data scan
     runs-on: ubuntu-24.04
