@@ -33,7 +33,8 @@
         "Details: README of the app, section \"Notes address\".": "Details: README der App, Abschnitt „Notes address“.",
         "The notes app runs at %s with its own login, which opens only your sync folder <code>Joplin/</code>. It ends by itself after 7 days without use (30 days at most) and when you change your password.": "Die Notiz-App läuft unter %s mit eigener Anmeldung, die nur deinen Sync-Ordner <code>Joplin/</code> öffnet. Sie endet von selbst nach 7 Tagen ohne Nutzung (höchstens nach 30 Tagen) und wenn du dein Passwort änderst.",
         "Signed out of Note4ALL everywhere.": "Überall von Note4ALL abgemeldet.",
-        "Sign out of Note4ALL in all browsers": "Note4ALL in allen Browsern abmelden"
+        "Sign out of Note4ALL in all browsers": "Note4ALL in allen Browsern abmelden",
+        "Only an admin can change this.": "Nur ein Admin kann das ändern."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

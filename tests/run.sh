@@ -33,5 +33,5 @@ fi
 CONTAINER=$C ./deploy-test.sh >/dev/null
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE WEBAPP=app/note4all/webapp tests/check-http.sh
 CONTAINER=$C NC=$NC NOTES=$NOTES ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-origin.sh
-CONTAINER=$C NC=$NC ENVFILE=$ENVFILE tests/check-delegation.sh
+CONTAINER=$C NC=$NC ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-delegation.sh
 tests/check-static.sh

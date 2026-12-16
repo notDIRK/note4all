@@ -7,8 +7,10 @@ namespace OCA\Note4All\Settings;
 use OCA\Note4All\Service\Origins;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IConfig;
+use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IURLGenerator;
+use OCP\IUserSession;
 use OCP\Security\ITrustedDomainHelper;
 use OCP\Settings\IDelegatedSettings;
 
@@ -16,7 +18,8 @@ use OCP\Settings\IDelegatedSettings;
  * Admin page: the notes address (D-b83) and the shared-origin opt-in (D-b89), with what the app can check itself
  * (trusted_domains, same site or not, overwritehost, cookie_domain) and the addresses Nextcloud already answers to.
  * Delegable (D-bb0): an admin can grant this setting to a group (Administration privileges); that group then opens
- * and saves exactly this page (SettingsController::save) and sees the admin hint of the setup notice, nothing more.
+ * and saves exactly this page (SettingsController::save) and sees the admin hint of the setup notice, nothing more;
+ * the shared-origin opt-in stays with the admins.
  */
 class Admin implements IDelegatedSettings {
 	public function __construct(
@@ -25,6 +28,8 @@ class Admin implements IDelegatedSettings {
 		private IRequest $request,
 		private IURLGenerator $urls,
 		private ITrustedDomainHelper $trusted,
+		private IUserSession $userSession,
+		private IGroupManager $groupManager,
 	) {
 	}
 
@@ -45,6 +50,8 @@ class Admin implements IDelegatedSettings {
 			'notes' => $notes ?? $this->origins->notesConfigured(),
 			'testInsecure' => $this->origins->testInsecure(),
 			'shared' => $this->origins->sharedOptIn(),
+			// The opt-in (weaker isolation) stays with the admins, not with a delegated group (SettingsController).
+			'sharedAllowed' => self::isAdmin($this->userSession, $this->groupManager),
 			'mode' => $this->origins->mode(),
 			'here' => $here,
 			'onNotes' => $this->origins->onNotes(),
@@ -63,6 +70,12 @@ class Admin implements IDelegatedSettings {
 
 	public function getPriority(): int {
 		return 10;
+	}
+
+	/** Whether the current account is a Nextcloud admin (not only delegated this setting). */
+	public static function isAdmin(IUserSession $session, IGroupManager $groups): bool {
+		$user = $session->getUser();
+		return $user !== null && $groups->isAdmin($user->getUID());
 	}
 
 	/** The section's name is enough (one setting in it). */

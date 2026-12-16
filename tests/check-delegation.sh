@@ -2,13 +2,16 @@
 # Delegated administration (D-bb0): an account of a group the admin delegated the Note4ALL admin setting to
 # (Administration settings > Administration privileges, or `occ admin-delegation:add`) is treated as an admin of
 # Note4ALL exactly there: the setup notice links it to the settings, it can open and save them. An account without
-# that right sees neither. Only display and rights; no notes data is touched.
-# Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 ENVFILE=<file with NC_USER/NC_PASS (not an admin)> tests/check-delegation.sh
+# that right sees neither. The opt-in to the Nextcloud address itself (shared origin, weaker isolation) stays with
+# the admins: a delegated account sets the notes address, not the opt-in. Only display and rights; no notes data is
+# touched.
+# Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 ENVFILE=<file with NC_USER/NC_PASS (not an admin)> \
+#        ADMINENV=<file with ADMIN_PASS> tests/check-delegation.sh
 # The check creates a group and an account of its own (random password, never printed) and removes them at the end;
 # the app's config is restored.
 set -u
 NC=${NC:?NC missing}; C=${CONTAINER:?CONTAINER missing}
-. "${ENVFILE:?ENVFILE missing}"
+. "${ENVFILE:?ENVFILE missing}"; . "${ADMINENV:?ADMINENV missing}"
 fail=0
 ok() { echo "PASS $1"; }
 no() { echo "FAIL $1"; fail=1; }
@@ -33,7 +36,9 @@ occ group:add "$G"
 docker exec -u www-data -e OC_PASS="$DP" "$C" php occ user:add --password-from-env --group="$G" "$DU" >/dev/null 2>&1 \
 	|| { no "setup: account $DU"; exit 1; }
 occ admin-delegation:add "$SETTING" "$G" && ok "setup: the Note4ALL admin setting can be delegated" || no "setup: the Note4ALL admin setting cannot be delegated"
-DEL=(-u "$DU:$DP"); AUTH=(-u "$NC_USER:$NC_PASS")
+DEL=(-u "$DU:$DP"); AUTH=(-u "$NC_USER:$NC_PASS"); ADM=(-u "admin:$ADMIN_PASS")
+# A second name of this Nextcloud in trusted_domains (tests/check-origin.sh), as an https notes address.
+NOTESS="https://notes.n4a.test:${NC##*:}"
 # Mode "off" (no notes address, no opt-in): the entry shows the setup notice.
 set_cfg notes_origin ''; set_cfg shared_origin ''; set_cfg main_origin ''; sleep 4
 post() { local who=$1 jar="$tmp/csrf-$1"; shift; local -n cred=$who; rm -f "$jar"
@@ -56,14 +61,29 @@ grep -q 'name="notes_origin"' <<<"$b" && grep -q 'name="shared_origin"' <<<"$b" 
 b=$(c "${AUTH[@]}" "$NC/index.php/settings/admin/note4all")
 grep -q 'name="notes_origin"' <<<"$b" && no "plain account: settings page shown" || ok "plain account: no settings page"
 
-# 3 Saving: the delegated account may, the plain account may not (config unchanged).
-loc=$(post DEL -o /dev/null -D - --data-urlencode "notes_origin=" --data-urlencode "shared_origin=yes" "$NC/$A/settings" | tr -d '\r' | grep -i '^location:')
+# 3 Saving: the delegated account may set the notes address, the plain account nothing (config unchanged).
+loc=$(post DEL -o /dev/null -D - --data-urlencode "notes_origin=$NOTESS" "$NC/$A/settings" | tr -d '\r' | grep -i '^location:')
 sleep 4
-[[ $loc == *n4a=saved* && $(get_cfg shared_origin) == yes ]] && ok "delegated: can save the Note4ALL settings" || no "delegated: save refused (${loc:-no redirect}, shared_origin=$(get_cfg shared_origin))"
-set_cfg shared_origin ''; sleep 4
+[[ $loc == *n4a=saved* && $(get_cfg notes_origin) == "$NOTESS" ]] && ok "delegated: can save the notes address" || no "delegated: save refused (${loc:-no redirect}, notes_origin=$(get_cfg notes_origin))"
+set_cfg notes_origin ''; set_cfg main_origin ''; set_cfg shared_origin ''; sleep 4
 s=$(post AUTH -o /dev/null -w '%{http_code}' --data-urlencode "notes_origin=" --data-urlencode "shared_origin=yes" "$NC/$A/settings")
 sleep 4
-[[ $s != 303 && -z $(get_cfg shared_origin) ]] && ok "plain account: cannot save ($s)" || no "plain account: saved ($s)"
+[[ $s != 303 && $(get_cfg shared_origin) != yes ]] && ok "plain account: cannot save ($s)" || no "plain account: saved ($s)"
+set_cfg shared_origin ''; sleep 4
+
+# 3b The opt-in (shared origin) is the admins' decision: a delegated account can neither switch it on nor, by saving
+#    the page, off; the page shows it disabled to them. The admin can.
+b=$(c "${DEL[@]}" "$NC/index.php/settings/admin/note4all")
+grep -q 'id="n4a-shared"[^>]*disabled' <<<"$b" && ok "delegated: opt-in shown disabled" || no "delegated: opt-in checkbox enabled"
+grep -q 'id="n4a-shared"[^>]*disabled' <<<"$(c "${ADM[@]}" "$NC/index.php/settings/admin/note4all")" && no "admin: opt-in disabled" || ok "admin: opt-in enabled"
+post DEL -o /dev/null --data-urlencode "notes_origin=" --data-urlencode "shared_origin=yes" "$NC/$A/settings"; sleep 4
+[[ -z $(get_cfg shared_origin) || $(get_cfg shared_origin) == no ]] && ok "delegated: cannot switch the opt-in on" || no "delegated: switched the opt-in on"
+set_cfg shared_origin yes; sleep 4
+post DEL -o /dev/null --data-urlencode "notes_origin=" "$NC/$A/settings"; sleep 4
+[[ $(get_cfg shared_origin) == yes ]] && ok "delegated: saving the page leaves the admin's opt-in on" || no "delegated: opt-in switched off ($(get_cfg shared_origin))"
+set_cfg shared_origin ''; sleep 4
+post ADM -o /dev/null --data-urlencode "notes_origin=" --data-urlencode "shared_origin=yes" "$NC/$A/settings"; sleep 4
+[[ $(get_cfg shared_origin) == yes ]] && ok "admin: can switch the opt-in on" || no "admin: opt-in not saved"
 set_cfg shared_origin ''; sleep 4
 
 # 4 The right is exactly this setting: delegation of another admin setting does not count.
@@ -74,7 +94,7 @@ grep -q 'n4a-notice-setup' <<<"$b" && ! grep -q 'settings/admin/note4all' <<<"$b
 	&& ok "other delegation: setup notice without the Note4ALL admin hint" || no "other delegation: Note4ALL admin hint (or no notice)"
 s=$(post DEL -o /dev/null -w '%{http_code}' --data-urlencode "notes_origin=" --data-urlencode "shared_origin=yes" "$NC/$A/settings")
 sleep 4
-[[ $s != 303 && -z $(get_cfg shared_origin) ]] && ok "other delegation: cannot save ($s)" || no "other delegation: saved ($s)"
+[[ $s != 303 && $(get_cfg shared_origin) != yes ]] && ok "other delegation: cannot save ($s)" || no "other delegation: saved ($s)"
 occ admin-delegation:remove 'OCA\Settings\Settings\Admin\Server' "$G"
 
 echo "$( [[ $fail == 0 ]] && echo done || echo FAILED )"

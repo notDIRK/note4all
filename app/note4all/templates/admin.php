@@ -40,8 +40,9 @@ $modes = [
 		<?php if ($_['notes'] !== '' && $_['mode'] === 'off') { ?><p class="n4a-error"><?php p($l->t('The notes address is not used: it must be https (or the Nextcloud address it was saved from is not usable). The notes app does not start.')); ?></p><?php } ?>
 		<?php if ($_['overwritehost'] !== '') { ?><p class="n4a-error"><?php print_unescaped($l->t('overwritehost is set (%s): Nextcloud then treats every name as that one; a notes address needs overwritehost to be empty.', [$code($_['overwritehost'])])); ?></p><?php } ?>
 		<?php if ($_['cookieDomain'] !== '') { ?><p class="n4a-warn"><?php print_unescaped($l->t('cookie_domain is set (%s): if it covers the notes address, the Nextcloud login reaches it and the notes app refuses to start there.', [$code($_['cookieDomain'])])); ?></p><?php } ?>
-		<p><input id="n4a-shared" type="checkbox" class="checkbox" name="shared_origin" value="yes" <?php if ($_['shared']) { p('checked'); } ?>>
+		<p><input id="n4a-shared" type="checkbox" class="checkbox" name="shared_origin" value="yes" <?php if ($_['shared']) { p('checked'); } ?><?php if (!$_['sharedAllowed']) { p(' disabled'); } ?>>
 		<label for="n4a-shared"><?php p($l->t('Without a notes address: run the notes app on the Nextcloud address itself (opt-in)')); ?></label><br>
+		<?php if (!$_['sharedAllowed']) { ?><span id="n4a-shared-admin"><?php p($l->t('Only an admin can change this.')); ?></span><br><?php } ?>
 		<em><?php p($l->t('Weaker isolation: a flaw in the notes app (for example a malicious note or plugin) could then act with the user\'s whole Nextcloud login. Users see a warning in the app. See SECURITY.md of the app.')); ?></em></p>
 		<p><button type="submit" class="primary"><?php p($l->t('Save')); ?></button></p>
 	</form>
