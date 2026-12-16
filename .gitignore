@@ -8,3 +8,4 @@ app/note4all/webapp.tmp/
 *.pem
 *.key
 tokens.json
+__pycache__/

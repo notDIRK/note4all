@@ -1,8 +1,13 @@
 Note4ALL
 Copyright (C) 2026 notDIRK
 
+Note4ALL is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version (SPDX: AGPL-3.0-or-later).
+
 The web app shipped by this app (built from github.com/laurent22/joplin) is
-Copyright (C) Laurent Cozic and contributors, also under AGPL-3.0.
+Copyright (C) Laurent Cozic and contributors, under AGPL-3.0-or-later.
 
                     GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007

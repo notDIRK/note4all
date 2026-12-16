@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*'] # not the web app asset tags (webapp-*): they are no app version
   pull_request:
 
 permissions:
@@ -20,14 +22,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Python libraries for the release checks (Ubuntu packages)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-cryptography python3-yaml
       - name: Static checks
         run: |
           tests/check-syntax.sh tests/*.sh fetch-webapp.sh deploy-test.sh patches/*.sh
           tests/test-checks.sh
-          node --check tests/check-browser.js
-          node --check app/note4all/bridge/bridge.js
-      - name: Fetch and patch the web app
-        run: ./fetch-webapp.sh
+          tests/check-syntax.sh release/*.sh webapp-build/*.sh
+          tests/test-release.sh
+          for f in tests/*.js app/note4all/bridge/bridge.js; do node --check "$f"; done
+          node tests/check-bridge.js
+      - name: Fetch the web app build (SHA-256 checked) and patch it
+        env:
+          # Empty = default location in webapp-build/webapp.conf; the hash is checked either way.
+          WEBAPP_URL: ${{ vars.WEBAPP_URL }}
+        run: |
+          ./fetch-webapp.sh
+          tests/check-webapp-build.sh
       - name: Throwaway Nextcloud, deploy, HTTP checks
         # Throwaway passwords are generated inside the script at run time; no secrets are used.
         run: tests/ci-integration.sh "${{ matrix.nextcloud }}" 8080

@@ -26,7 +26,12 @@ docker exec -u www-data "$C" php occ status | grep -E 'version'
 
 docker exec -u www-data -e OC_PASS="$UP" "$C" php occ user:add --password-from-env ci-user >/dev/null
 printf 'NC_USER=ci-user\nNC_PASS=%s\n' "$UP" > "$T/nc.env"
+printf 'ADMIN_PASS=%s\n' "$AP" > "$T/admin.env"
+# A second name of the same Nextcloud for the notes address (curl resolves it to 127.0.0.1 itself).
+docker exec -u www-data "$C" php occ config:system:set trusted_domains 3 --value=notes.n4a.test >/dev/null
 
-[[ -f app/note4all/webapp/index.html ]] || ./fetch-webapp.sh
+[[ -f app/note4all/webapp/index~html.n4a ]] || ./fetch-webapp.sh
 CONTAINER=$C ./deploy-test.sh
-NC=http://127.0.0.1:$P ENVFILE=$T/nc.env WEBAPP=app/note4all/webapp tests/check-http.sh
+CONTAINER=$C NC=http://127.0.0.1:$P ENVFILE=$T/nc.env WEBAPP=app/note4all/webapp tests/check-http.sh
+CONTAINER=$C NC=http://127.0.0.1:$P NOTES=http://notes.n4a.test:$P ENVFILE=$T/nc.env ADMINENV=$T/admin.env tests/check-origin.sh
+tests/check-static.sh

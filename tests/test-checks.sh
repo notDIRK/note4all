@@ -34,4 +34,13 @@ d=$tmp/repo-rm; git init -q "$d"
 echo "$ip" > "$d/f"; git -C "$d" add f; git -C "$d" -c user.name=t -c user.email=t@example.com commit -qm add
 if "$here/check-private.sh" "$d" >/dev/null; then bad "private: added line is caught"; else ok "private: added line is caught"; fi
 
+# check-browser.js without SHOTS must not write into the current directory (it wrote to ./undefined/ before):
+# screenshots go to a fresh temp dir. SHOTS_ONLY=1 prints the screenshot dir and exits before the browser starts.
+out=$(cd "$tmp" && SHOTS_ONLY=1 node "$here/check-browser.js" 2>&1)
+dir=${out#SHOTS }
+if [[ $out == SHOTS\ * && -d $dir && $dir != "$tmp"* && ! -e $tmp/undefined ]]; then ok "check-browser: screenshots to a temp dir by default"; else bad "check-browser: screenshots dir ($out)"; fi
+[[ -d $dir && $dir == /tmp/* ]] && rmdir "$dir" 2>/dev/null
+out=$(cd "$tmp" && SHOTS="$tmp/s" SHOTS_ONLY=1 node "$here/check-browser.js" 2>&1)
+if [[ $out == "SHOTS $tmp/s" && -d $tmp/s ]]; then ok "check-browser: SHOTS is used"; else bad "check-browser: SHOTS ignored ($out)"; fi
+
 exit $fails

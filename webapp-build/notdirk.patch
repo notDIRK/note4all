@@ -1,0 +1,23 @@
+diff --git a/packages/app-mobile/utils/buildStartupTasks.ts b/packages/app-mobile/utils/buildStartupTasks.ts
+index 22d45b616..967b7cfcb 100644
+--- a/packages/app-mobile/utils/buildStartupTasks.ts
++++ b/packages/app-mobile/utils/buildStartupTasks.ts
+@@ -357,6 +357,18 @@ const buildStartupTasks = (
+ 	addTask('buildStartupTasks/set up voice typing', async () => {
+ 		VoiceTyping.initialize([whisper]);
+ 	});
++	// notDIRK Nextcloud app (Note4ALL): preset the sync target when served by the Nextcloud app
++	// (window.ndConfig is set by the app's bridge script). Only if no sync target is chosen yet.
++	addTask('buildStartupTasks/preset Nextcloud sync target', async () => {
++		const nd = typeof window !== 'undefined' ? (window as any).ndConfig : null;
++		if (nd && Setting.value('sync.target') === 0) {
++			Setting.setValue('sync.5.path', nd.davUrl);
++			Setting.setValue('sync.5.username', nd.user);
++			Setting.setValue('sync.5.password', 'nextcloud-session');
++			Setting.setValue('sync.target', 5); // 5 = Nextcloud
++			Setting.setValue('sync.wizard.autoShowOnStartup', false);
++		}
++	});
+ 	addTask('buildStartupTasks/load folders', async () => {
+ 		await refreshFolders(dispatch, '');
+ 

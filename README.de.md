@@ -6,66 +6,251 @@
 
 **Deine Notizen im Browser, direkt in deiner Nextcloud — dieselben Notizen wie auf Handy und Desktop.**
 
-- **Funktioniert mit Joplin:** Note4ALL liefert die quelloffene Joplin-Web-App (AGPL-3.0) aus deiner eigenen
+- **Funktioniert mit Joplin:** Note4ALL liefert die quelloffene Joplin-Web-App (AGPL-3.0-or-later) aus deiner eigenen
   Nextcloud aus. Was du hier schreibst, erscheint in Joplin für Desktop, Android und iOS, und umgekehrt.
-- **Ohne Einrichtung:** Die Synchronisation ist vorkonfiguriert. Die App synchronisiert per WebDAV mit dem
-  Ordner `Joplin/` in deinen Nextcloud-Dateien und nutzt deine Nextcloud-Anmeldung. Keine Serveradresse,
+- **Für Nutzer ohne Einrichtung:** Die Synchronisation ist vorkonfiguriert. Die App synchronisiert mit dem
+  Ordner `Joplin/` in deinen Nextcloud-Dateien; geöffnet wird sie aus dem Nextcloud-Menü. Keine Serveradresse,
   kein zweites Passwort, kein Sync-Assistent.
-- **Dieselbe Adresse wie Nextcloud:** Alles läuft unter der Adresse deiner Nextcloud — kein zusätzlicher
-  Server, keine Cross-Origin-Einstellungen; Notizen und Sync-Daten bleiben auf deinem Server (Bilder, die
-  in Notizen von fremden Seiten verlinkt sind, werden weiterhin von dort geladen).
+- **Getrennt von deiner Nextcloud-Anmeldung:** Der Admin gibt der Notiz-App einen zweiten Namen derselben
+  Nextcloud (eine *Notizadresse*, z. B. `notes.example.com`). Dort läuft sie mit einer eigenen Anmeldung, die nur
+  den Sync-Ordner öffnet, nie mit der Nextcloud-Sitzung (siehe [Sicherheit](#sicherheit) und
+  [SECURITY.md](SECURITY.md)). Kein zusätzlicher Server; Notizen und Sync-Daten bleiben auf deinem Server (Bilder,
+  die in Notizen von fremden Seiten verlinkt sind, werden weiterhin von dort geladen).
 - **Deine Nextcloud, deine Regeln:** Nur angemeldete Nextcloud-Nutzer können sie öffnen; jeder sieht nur
   seine eigenen Notizen.
 
-> **Stand: Prototyp (0.0.x), noch nicht im Nextcloud App Store.** Die Web-App ist derzeit der offizielle
-> gehostete Upstream-Build, den `fetch-webapp.sh` herunterlädt und patcht; der Bau aus dem Quelltext ist vor
-> dem ersten App-Store-Release geplant.
+> **Stand: Prototyp (0.0.x), noch nicht im Nextcloud App Store.** Die Web-App ist aus dem Joplin-Quelltext
+> gebaut (`webapp-build/`); `fetch-webapp.sh` lädt diesen Build, prüft seine SHA-256 und patcht ihn.
 
 ## Installation
 
 Noch nicht im Nextcloud App Store. Vorerst von Hand bauen und installieren, auf Nextcloud 33, 34 oder 35:
 
 ```bash
-./fetch-webapp.sh                       # lädt die Web-App nach app/note4all/webapp und patcht sie
+./fetch-webapp.sh                       # lädt den Web-App-Build (SHA-256 geprüft) nach app/note4all/webapp und patcht ihn
 cp -r app/note4all <nextcloud>/custom_apps/
 sudo -u www-data php <nextcloud>/occ app:enable note4all
 ```
 
 Nextcloud 32 und älter lehnen die App ab („not compatible with this version of the server“).
 
+Danach eine Notizadresse einrichten (nächster Abschnitt). Bis dahin startet die Notiz-App nicht; Nutzer sehen
+einen Hinweis, Admins den Weg zu den Einstellungen.
+
+## Notizadresse (Admin)
+
+Die Web-App läuft unter einem zweiten Namen derselben Nextcloud, der für nichts anderes genutzt wird. Nutzer öffnen
+Note4ALL weiter aus dem Nextcloud-Menü und werden an die Notizadresse übergeben (Einmalcode, per POST; kein
+Passwort, kein Token in einer URL).
+
+1. **DNS:** ein zweiter Name für deinen Nextcloud-Server, z. B. `notes.example.com` (CNAME auf den Namen deiner
+   Nextcloud oder A/AAAA-Einträge).
+2. **Webserver + Zertifikat:** Der Name muss dieselbe Nextcloud (gleicher Webroot) per HTTPS erreichen
+   (Let's Encrypt oder dein Zertifikat für diesen Namen).
+3. **trusted_domains:** `sudo -u www-data php occ config:system:set trusted_domains 5 --value=notes.example.com`
+   (freien Index nehmen; `occ config:system:get trusted_domains` zeigt die belegten).
+4. **Einstellungen:** unter deiner üblichen Nextcloud-Adresse *Verwaltungseinstellungen → Note4ALL*:
+   `https://notes.example.com` eintragen, speichern. Die Seite prüft den Namen gegen trusted_domains und warnt
+   (gleiche Site, `overwritehost`, `cookie_domain`). Unter der Nextcloud-Adresse speichern, die deine Nutzer
+   verwenden: nur diese Adresse übergibt an die Notizadresse. Die Notizadresse muss https sein. Per Kommandozeile:
+   `occ config:app:set note4all notes_origin --value=https://notes.example.com` und
+   `occ config:app:set note4all main_origin --value=https://cloud.example.com` (wirkt nach bis zu 3 s).
+
+**Hetzner Storage Share:** Deine Instanz hat ab Werk einen eigenen Namen `nxNNNN.your-storageshare.de` mit
+Zertifikat. Arbeiten deine Nutzer mit deiner eigenen Domain (z. B. `cloud.example.com` als CNAME auf den nx-Namen),
+trag `https://nxNNNN.your-storageshare.de` als Notizadresse ein: eine andere Site als deine Domain, der beste Fall,
+ohne DNS-Änderung. Prüfen, dass er in trusted_domains steht (richtet Hetzner ein) und kein Sync-Client diesen Namen
+nutzt. Sonst eine Subdomain in der konsoleH anlegen (Storage Share → Instanz → Domains; CNAME auf den nx-Namen;
+Zertifikat stellt Hetzner aus; ab NX11 je nach Tarif 3/7/10 Zusatz-Domains).
+
+**Regeln für die Notizadresse:** nur für die Notiz-App: keine Desktop-/Mobil-Sync-Clients. Nextcloud-Anmeldungen
+dort bricht die App ab (Anmeldeseite, WebDAV, API, Single Sign-on); erreicht eine Nextcloud-Sitzung sie trotzdem,
+startet die Notiz-App dort nicht und sagt warum.
+
+**Empfohlen: den Webserver der Notizadresse nur die Notiz-App durchlassen** (`/index.php/apps/note4all/`). Sonst
+liefert er unter diesem Namen auch das ganze Nextcloud aus (Anmeldeseite, Freigabeseiten, andere Apps), im selben
+Origin wie die Notiz-App (SECURITY.md, „Limits“). Apache, im Nextcloud-vhost oder in einem vhost des Notiznamens mit
+demselben Web-Root (der Name mit beliebigem Port; die beiden `ErrorDocument`-Zeilen sind nötig: sonst macht Nextclouds
+`.htaccess` aus der Ablehnung einen Aufruf von `index.php`, der die Seite trotzdem ausliefert; `tests/check-vhost.sh`
+prüft diesen Block):
+
+    <If "%{HTTP_HOST} =~ m#^notes\.example\.com(:[0-9]+)?$#i && %{REQUEST_URI} !~ m#^/index\.php/apps/note4all/#">
+        Require all denied
+        ErrorDocument 403 "Forbidden"
+        ErrorDocument 404 "Not found"
+    </If>
+
+Apache muss den Notiznamen im `Host`-Kopf sehen: hinter einem Reverse-Proxy den ursprünglichen Host durchreichen
+(`ProxyPreserveHost On`, nginx `proxy_set_header Host $host`); bei getrennten vhosts für http und https gehört der
+Block in den, der Nextcloud ausliefert. Sonst bleibt der Block still. **Selbstprüfung:**
+`curl -s -o /dev/null -w '%{http_code}\n' https://notes.example.com/index.php/login` muss `403` liefern; die App
+(`https://notes.example.com/index.php/apps/note4all/web/`) muss weiter die App erreichen (nicht 403).
+
+Andere Webserver oder Proxys (nginx, …): dieselbe Regel, nur dieser Pfad für diesen Namen; ein geprüftes Beispiel
+gibt es noch nicht.
+
+`overwritehost` muss leer sein; ein `cookie_domain`, das die Notizadresse umfasst, darf nicht gesetzt
+sein. Ein Name unter einer anderen Domain trennt besser als eine Subdomain derselben Domain (SECURITY.md, „Same site
+or different site“). Vor dem Umstellen einer bestehenden Installation: Nutzer einmal synchronisieren lassen
+(noch nicht synchronisierte lokale Änderungen bleiben in den Browserdaten der alten Adresse).
+
+**Ohne Notizadresse (Opt-in, schwächer):** *Verwaltungseinstellungen → Note4ALL → Notiz-App unter der
+Nextcloud-Adresse selbst betreiben*, oder `occ config:app:set note4all shared_origin --value=yes`. Die Web-App
+teilt dann den Origin mit ganz Nextcloud und läuft mit der Nextcloud-Sitzung des Nutzers; ein Skript darin ist
+**nicht eingedämmt**. Nutzer sehen einen Warnhinweis in der App (CSS der App, z. B. eines Plugins, kann ihn nicht
+ausblenden; er lässt sich nicht schließen). Siehe SECURITY.md.
+
 ## Nutzung
 
-1. **Note4ALL** im Nextcloud-App-Menü öffnen.
+1. **Note4ALL** im Nextcloud-App-Menü öffnen (der Browser wechselt zur Notizadresse).
 2. Die Web-App startet und synchronisiert mit dem Ordner `Joplin/` in deinen Nextcloud-Dateien.
-3. Für dieselben Notizen in Joplin Desktop oder Mobil dort *Nextcloud* als Synchronisationsziel wählen, mit
+3. Die Anmeldung der Notiz-App endet mit deiner Nextcloud-Anmeldung (abmelden bei Nextcloud beendet sie mit) und
+   beim Schließen des Browsers: dann Note4ALL wieder aus Nextcloud öffnen. Offline öffnet die App weiter aus dem
+   Browser-Cache mit deinen Notizen; synchronisiert wird wieder nach dem Öffnen aus Nextcloud. *Persönliche
+   Einstellungen → Sicherheit → Note4ALL*: von der Notiz-App in allen Browsern abmelden (die Anmeldung endet auch
+   nach 7 Tagen ohne Nutzung, spätestens nach 30 Tagen und bei einer Passwortänderung).
+4. Für dieselben Notizen in Joplin Desktop oder Mobil dort *Nextcloud* als Synchronisationsziel wählen, mit
    der WebDAV-URL `https://<deine-nextcloud>/remote.php/dav/files/<nutzer>/Joplin`.
 
 Die Web-App kann nur in einem Browser-Tab zugleich offen sein (Grenze der Upstream-App).
 
 ## Aufbau
 
-- `app/note4all/appinfo/` — `info.xml` (Navigationseintrag), `routes.php` (`/` → `/web/`, `/web/{path}`)
-- `lib/Controller/PageController.php` — liefert alle Dateien der Web-App per PHP aus (MIME-Typen, Pfad-Sperre,
-  Cache-Header) und setzt auf der Einstiegsseite `<meta name="nd-config">` (Nutzer, WebDAV-URL, CSRF-Token)
-  und `nd/bridge.js` vor das App-Bundle
-- `lib/Http/WebAppFileResponse.php` — eigene Content Security Policy (wasm, Worker, Plugin-iframes) statt der
-  von Nextcloud
-- `bridge/bridge.js` — hängt an WebDAV-Anfragen gleicher Herkunft das Nextcloud-CSRF-Token und entfernt
-  Basic-Auth (sonst „CSRF check not passed“, sobald man in Nextcloud angemeldet ist)
-- `fetch-webapp.sh` — lädt die Web-App (Liste `webapp-files.txt`), setzt `__DEV__=false`, belegt das
-  Sync-Ziel vor und ruft `patches/replace-logos.sh` auf
+- `app/note4all/appinfo/` — `info.xml` (Navigationseintrag, Einstellungen), `routes.php` (`/` Einstieg,
+  `/web/{path}`, `/dav/{path}`, `/handover`, `/revoke`, `/settings`)
+- `lib/Service/Origins.php` — unter welcher Adresse die Anfrage kam und der Modus (Notizadresse, gemeinsamer Origin
+  per Opt-in, nicht eingerichtet); `lib/Service/Tokens.php` — Einmalcodes der Übergabe und Tokens der Notizadresse
+  (nur SHA-256, Tabelle `note4all_tokens`, `lib/Migration/`)
+- `lib/Controller/HandoverController.php` — Übergabe an die Notizadresse (Code → HttpOnly-Cookie dort) und
+  „überall abmelden“; `lib/Controller/SettingsController.php`, `lib/Settings/`, `templates/` — Admin- und
+  persönliche Einstellungen; `lib/Listener/RevokeListener.php` — Passwortänderung, Nutzer gelöscht/deaktiviert
+  beenden die Tokens
+- `lib/Http/PageResponse.php` — Hinweisseiten und Übergabeseite (eigene strenge Policy, kein Referrer, nicht gespeichert)
+- `lib/Controller/PageController.php` — Einstieg (Übergabeseite, Web-App oder Einrichtungshinweis, je Modus),
+  liefert die Dateien der Web-App per PHP aus (nur Dateien der Liste des Builds, mit Typ und Cache-Headern) und
+  füllt auf der Einstiegsseite `<meta name="nd-config">` (Nutzer, WebDAV-URL des Sync-Ordners, Durchgangs-URL,
+  Kennzeichen gemeinsamer Origin) aus; unter der Nextcloud-Adresse entfernt sich bei gesetzter Notizadresse ein
+  alter Service Worker der App selbst
+- `lib/Http/WebAppFileResponse.php` — jede Antwort der App mit eigener Content Security Policy (wasm, Worker,
+  Plugin-iframes) statt der von Nextcloud, beschränkt auf die Web-App und den Sync-Durchgang (siehe Sicherheit)
+- `lib/Controller/DavController.php` — Sync-Durchgang `/apps/note4all/dav/`: ein minimales WebDAV nur für den
+  Ordner `Joplin/` des Nutzers (GET, HEAD, PUT, DELETE, MKCOL, PROPFIND Tiefe 0/1); Uploads über eine temporäre Datei
+- `bridge/bridge.js` — schickt die WebDAV-Anfragen der Web-App an den Sync-Ordner an den Durchgang (das Sync-Ziel
+  bleibt die übliche WebDAV-URL von Nextcloud), entfernt Basic-Auth (Anmeldung ist das Cookie der Notizadresse bzw.
+  beim gemeinsamen Origin die Nextcloud-Sitzung) und lehnt jede andere WebDAV-Anfrage ab; lädt die Seite neu, wenn
+  der Durchgang ablehnt (Anmeldung beendet, Nextcloud-Anmeldung auf der Notizadresse); entfernt auf der Notizadresse
+  Service Worker, die nicht die der App sind; zeigt beim gemeinsamen Origin den Warnhinweis
+- `webapp-build/` — wie die Web-App aus dem Joplin-Quelltext gebaut wird (`build.sh`, Quell-Patch, der das
+  Sync-Ziel vorbelegt, `notdirk.patch`), der festgelegte Build (`webapp.conf`: SHA-256, Upstream-Commit) und die
+  Liste der Drittlizenzen; siehe `webapp-build/README.md`
+- `fetch-webapp.sh` — lädt den festgelegten Web-App-Build und lehnt ihn ab, wenn SHA-256 oder Größe nicht stimmen
+  (Ort: `WEBAPP_URL`), übernimmt die Dateien aus `webapp-files.txt`, setzt `__DEV__=false` und ruft
+  `patches/replace-logos.sh`, `patches/rename-app.sh`, `patches/patch-sandbox-frame.sh`,
+  `patches/patch-serviceworker.sh`, `patches/add-source-notice.sh` und `patches/pack-webapp.sh` auf
+- `patches/add-source-notice.sh` — legt `source.html` (wo der Quelltext dieser Version liegt, Änderungen,
+  Lizenzen) und `third-party-licenses.txt` in die Web-App und verlinkt sie unter Konfiguration > „More info“
+- `release/` — App-Store-Release: `package.sh`, `sign-app.sh` (`occ integrity:sign-app`), `build-release.sh`,
+  `verify-package.py`, `check-package-hardening.py` (das Archiv enthält die gehärtete App und die
+  gepatchte Web-App: Rahmendokument, Service Worker, Logos, Richtlinie), `upload-appstore.sh`, `check-tag.sh`, `get-nextcloud.sh` + `occ-preflight.sh`,
+  `publish-github.sh` (ein erneuter Lauf geht nur mit identischen Dateien weiter), `release.conf` (Lizenzangabe,
+  Upstream-Quellarchiv am Release), das App-Zertifikat `note4all.crt`, `dry-run.sh` (Wegwerf-Schlüssel),
+  `runner-test.sh` (Ubuntu-24.04-Runner + echtes `occ integrity:check-app`, Wegwerf-CA) und `install-test.sh`;
+  ausgeführt von `.github/workflows/release.yml`
+- `patches/patch-sandbox-frame.sh` — die Sandbox-Frames der Web-App (Notizansicht, Editoren, Anhang-Ansicht) laden
+  ein eigenes Dokument `sandbox-frame.html` mit eigener Policy statt `srcdoc` (das die Policy der Seite erbt);
+  das Hauptdokument braucht so weder Inline-Skript noch eval
+- `patches/patch-serviceworker.sh` — der Service Worker der Web-App setzt die Policy der App auf jede Antwort, die
+  er gibt; sein Cache enthält nur die Build-Dateien der Web-App und wird nur offline gelesen, und nur Einträge mit
+  dem SHA-256 der Build-Datei
+- `patches/pack-webapp.sh` — legt die Web-App komprimiert unter Namen ohne Dateityp ab (`index~html.n4a`), damit
+  kein Webserver ihre Seiten direkt ausliefert (an der App und ihrer Policy vorbei); schreibt die Dateiliste mit SHA-256
 - `patches/replace-logos.sh` — ersetzt die Joplin-Logodateien der Web-App (Favicon, Manifest-Icons,
-  apple-touch-icon) durch das Note4ALL-Logo aus `images/`
+  apple-touch-icon) durch das Note4ALL-Logo aus `images/` und entfernt das Joplin-Cloud-Logo, das das Bundle im
+  Sync-Assistenten zeichnet (D-b95)
+- `patches/rename-app.sh` — Note4ALL als App-Name im Browser und als installierte App (Manifest, Seitentitel,
+  Name auf dem Startbildschirm); Namensnennung, Lizenzen und übersetzte Texte bleiben
 - `deploy-test.sh` — `CONTAINER=<name>` (Pflicht): kopiert die App in einen Wegwerf-Testcontainer, aktiviert
-  sie und leert den PHP-Opcache
+  sie (mit ihren Datenbank-Migrationen) und leert den PHP-Opcache
 
 ## Sicherheit
 
-Die Web-App läuft unter der Adresse (Origin) deiner Nextcloud mit einer Content Security Policy, die
-`'unsafe-eval'`- und `'unsafe-inline'`-Skripte erlaubt (die Upstream-App braucht sie), und sie erhält das
-CSRF-Token der Nextcloud. Eine eingeschleuste Skriptzeile in der Web-App (etwa über eine Notiz oder ein Plugin)
-könnte deshalb in deinem Nextcloud-Konto handeln. Eine Härtung ist vor dem ersten App-Store-Release geplant;
-bis dahin nur mit Notizen und Plugins nutzen, denen du vertraust.
+Zusammenfassung und Bedrohungsmodell: [SECURITY.md](SECURITY.md) (englisch). Ein in die Web-App eingeschleustes
+Skript (Fehler in der App oder ihrem Markdown-Renderer, eine Notiz, ein Plugin) darf nicht an den Rest deiner
+Nextcloud kommen.
+
+**Notizadresse (eigener Origin, D-b83):** Die Web-App läuft unter einem zweiten Namen deiner Nextcloud. Die
+Sitzungs-Cookies von Nextcloud gelten nur für ihren Host und erreichen sie nie; die Web-App meldet sich dort mit
+eigenem Token an (Sitzungscookie `__Host-n4a_session`: HttpOnly, Secure, `SameSite=Strict`, ohne Domain), das nur
+den Sync-Durchgang (deinen Ordner `Joplin/`) öffnet — kein WebDAV, OCS, Dateien oder andere App von Nextcloud nimmt
+es an. Das Token entsteht aus einem Einmalcode (256 Bit, 60 s, per POST, beim ersten Versuch verbraucht, nur unter
+der eingerichteten Nextcloud-Adresse an eine Browser-Anmeldung ausgestellt, gebunden an die Notizadresse und per
+`Origin` des Browsers an diese Nextcloud-Adresse); es endet mit der Nextcloud-Anmeldung, aus der es stammt, mit der
+Browser-Sitzung, nach 7 Tagen ohne Nutzung, nach 30 Tagen, mit „überall abmelden“, einer Passwortänderung oder
+wenn der Nutzer deaktiviert/gelöscht oder die Notizadresse geändert wird. Anfragen mit doppeltem Anmelde-Cookie
+(von einer anderen Seite untergeschoben) oder mit der Anmeldung eines anderen Kontos als dem der App lehnt der
+Server ab, und jeder Start mit Netz geht wieder über die Übergabe. Nextcloud-Anmeldungen auf der Notizadresse bricht
+die App ab (auch Single Sign-on); mit einer Nextcloud-Sitzung dort startet die Web-App trotzdem nicht und der Durchgang lehnt ab. Service Worker, die nicht die der Web-App sind, entfernt sie beim Start von der Notizadresse.
+
+**Gemeinsamer Origin (Admin-Opt-in, D-b89):** Ohne Notizadresse läuft die Web-App unter der Adresse deiner
+Nextcloud, mit deiner Nextcloud-Sitzung, und Nutzer sehen einen Warnhinweis (über der App, in eigenem Frame: CSS
+der App, z. B. eines Plugins, kann ihn nicht ausblenden). Ein Skript darin ist dort nicht eingedämmt (siehe
+Bekannte Grenzen).
+
+In beiden Fällen verhindert Note4ALL, dass ein eingeschleustes Skript läuft, und begrenzt, was es erreichen
+könnte, falls doch:
+
+- **Skripte:** Wie die Seiten von Nextcloud selbst erlaubt das Dokument der Web-App Skripte nur aus den Dateien der
+  Web-App: kein Inline-Skript, keine Event-Handler-Attribute, kein `eval`/`new Function`, keine `blob:`/`data:`-Skripte
+  (`'wasm-unsafe-eval'` nur für WebAssembly). Die Upstream-App stellt Notizen dar und betreibt ihre Editoren in
+  Sandbox-Frames, die Inline-Skript und eval brauchen; Note4ALL lädt sie als eigenes Dokument (`sandbox-frame.html`)
+  mit eigener Policy: dort Inline-Skript und eval erlaubt, aber immer in der Sandbox ohne `allow-same-origin`
+  (opaker Origin, keine Nextcloud-Sitzung, auch direkt geöffnet) und nur von der App einbettbar. Es nimmt seinen
+  Inhalt nur vom Fenster, das den Frame erzeugt hat, und nur mit dessen Einmal-Kennung. Es wird unter einer
+  versionierten URL geladen (`sandbox-frame.html?v=<Hash>`, dauerhaft zwischengespeichert), weil der Service Worker
+  Sandbox-Frames nicht beantwortet: so öffnen Notizen und Editor auch offline. Styles erlauben
+  weiter `'unsafe-inline'` (die Upstream-App setzt Styles durchgehend zur Laufzeit).
+
+- **Netz:** Die Content Security Policy erlaubt Anfragen nur an die eigenen Dateien der Web-App und an den
+  Sync-Durchgang der App. Kein WebDAV von Nextcloud, keine OCS-API, keine anderen Dateien, keine Kalender,
+  Kontakte oder Admin-Endpunkte.
+- **Sync-Durchgang** (`/apps/note4all/dav/`): liefert nur deinen Ordner `Joplin/` und nur das, was der
+  Joplin-Sync braucht (GET, HEAD, PUT, DELETE, MKCOL, PROPFIND mit Tiefe 0 oder 1); kein COPY/MOVE, kein
+  PROPPATCH/REPORT/LOCK, Namen unterhalb des Ordners nur aus Buchstaben, Ziffern, `.`, `_`, `-` (keine
+  versteckten Namen außer Joplins Ordnern) und geprüft mit den Dateinamen-Regeln von Nextcloud. Uploads landen
+  erst in einer temporären Datei und ersetzen das Ziel nur vollständig und innerhalb der Quote; ein abgebrochener
+  Sync kürzt also keine Notiz. Statt des
+  CSRF-Tokens von Nextcloud (das die Seite tragen müsste) verlangt er den Header `X-Note4ALL: 1`, der sich nicht
+  seitenübergreifend senden lässt. Die Seite enthält kein CSRF-Token.
+- **Keine schwächeren Dokumente:** Jede Antwort der App trägt diese Policy (auch Fehlerseiten, andere Methoden und
+  das Service-Worker-Skript); Antworten, die keine HTML-Seiten sind, laufen zusätzlich in einer Sandbox. Die
+  Dateien der Web-App sind so abgelegt, dass der Webserver sie nicht selbst ausliefern kann (Apache wie nginx);
+  Skripte, Styles, Schriften, Bilder und Medien nur aus dem Pfad der Web-App (Bilder auch `data:`, `blob:` und
+  externe `https:`), ein Skript kann also andere Dateien oder Bilder deiner Nextcloud nicht per Canvas lesen. Frames nur
+  für `blob:`, `data:`, `about:` und das Frame-Dokument (keine andere URL gleicher Herkunft), Worker nur aus den Worker-Skripten der
+  Web-App. Der Service Worker der Web-App ist so gepatcht, dass er jede Antwort mit der Policy ausliefert; was
+  eine Seite in seinen Cache schreibt, liefert er nie aus (Cache nur offline, nur Build-Dateien mit SHA-256 des Builds).
+- **Keine Umwege:** keine Formular-Übermittlung, kein `<object>`/`<embed>`, die App lässt sich nicht einbetten;
+  aus der App geöffnete Seiten bekommen eine eigene Browsing-Context-Gruppe (`Cross-Origin-Opener-Policy: same-origin`).
+- Notizinhalte stellt die Upstream-App in einem Sandbox-Frame ohne `allow-same-origin` dar (eigener, opaker
+  Origin); ein Skript in einer Notiz läuft also gar nicht erst im Nextcloud-Origin.
+
+Bekannte Grenzen:
+
+- Ein Skript in der Web-App kann weiterhin deine Notizen und den Sync-Ordner lesen und ändern (das ist die
+  Aufgabe der App) und Notizinhalte über Bilder an fremde Seiten schicken (`img-src https:`, nötig für Bilder
+  in Notizen).
+- **Gemeinsamer Origin (Opt-in): nicht eingedämmt.** Dort kann ein Skript in der Web-App über andere Teile
+  desselben Origins aus der Policy der App heraus und mit deiner vollen Nextcloud-Sitzung handeln;
+  Browser-Speicher, nicht-HttpOnly-Cookies und `BroadcastChannel` teilt es mit Nextcloud. Die Maßnahmen oben
+  erschweren dort einen Angriff, sie dämmen ihn nicht ein; Notizadresse verwenden.
+- **Notizadresse als Subdomain** derselben Domain (gleiche Site): Ein Skript, das an der Policy vorbeikäme, könnte
+  weiter Cookies für die ganze Domain setzen oder Same-Site-Anfragen an Nextcloud schicken (Nextclouds CSRF-Schutz
+  greift). Ein Name unter einer anderen Domain vermeidet das.
+- Ein Skript kann sich in den eigenen Daten der Web-App (ihrer Datenbank im Browser) festsetzen, wie in jeder
+  Web-App; „überall abmelden“ beendet die Anmeldung, nicht diese Daten.
+- Sync aus der Web-App geht nur mit dem Sync-Ordner `Joplin/` der eigenen Nextcloud; andere Sync-Ziele blockiert
+  die Policy.
+- Nur in Chromium geprüft.
 
 ## Prüfen (Entwickler)
 
@@ -77,27 +262,64 @@ Unterstützt: Nextcloud 33–35 (`info.xml`). Je Version ein Wegwerf-Container (
       -e NEXTCLOUD_ADMIN_PASSWORD=.. -e NEXTCLOUD_TRUSTED_DOMAINS="localhost 127.0.0.1" nextcloud:33-apache
     # ebenso nc-v34 → 8184 (nextcloud:34-apache), nc-v35 → 8185 (nextcloud:35-apache)
 
+Für die Notizadresse antwortet jeder Container zusätzlich auf die Testnamen `notes.n4a.test` und `cloud.n4a.test`
+(`occ config:system:set trusted_domains 3 --value=notes.n4a.test`, ebenso 4 → `cloud.n4a.test`). curl löst sie selbst
+auf (`--resolve`), die Browser-Prüfungen übergeben `--host-resolver-rules` und behandeln diese http-Adressen als sicher
+(`tests/browser-env.js`); `/etc/hosts` bleibt unberührt. http-Notizadressen und eine Nextcloud-Adresse auf 127.0.0.1
+brauchen den Testschalter der App (`occ config:app:set note4all test_insecure --value=yes`; die Prüfungen setzen ihn
+selbst). Die Browser-Prüfungen laufen mit
+`NOTES=http://notes.n4a.test:81$((v+50))` auf der Notizadresse (andere Site als `127.0.0.1`; gleiche Site:
+`NC=http://cloud.n4a.test:…`), ohne `NOTES` auf dem gemeinsamen Origin (Opt-in) — vorher den passenden Modus setzen
+(`occ config:app:set note4all notes_origin --value=…` und `main_origin`, bzw. `shared_origin --value=yes`).
+
 Je Version (`v` = 33/34/35):
 
     CONTAINER=nc-v$v ./deploy-test.sh
     NC=http://127.0.0.1:81$((v+50)) ENVFILE=<Datei mit NC_USER/NC_PASS> WEBAPP=app/note4all/webapp \
-      tests/check-http.sh                                                              # 37 HTTP-Prüfungen
-    NC=http://127.0.0.1:81$((v+50)) PRECONFIGURED=1 PW=<playwright-core> CHROME=<chrome> PROFILE=<leer> \
-      SHOTS=<dir> NC_USER=.. NC_PASS=.. EXPECT_NOTE="Project Alpha" node tests/check-browser.js  # 13, Ende-zu-Ende
+      CONTAINER=nc-v$v tests/check-http.sh                                             # 178 HTTP-Prüfungen (gemeinsamer Origin)
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) NOTES=http://notes.n4a.test:81$((v+50)) ENVFILE=.. \
+      ADMINENV=<Datei mit ADMIN_PASS> tests/check-origin.sh   # 118: Modi, Übergabe, Token-Reichweite, Widerruf, Abmelden, Cookie-Tossing, Missbrauch, Einstellungen
+    CONTAINER=.. NC=.. NOTES=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. ADMINENV=.. EXPECT_NOTE=.. \
+      node tests/check-notes-origin.js # 31: Notizadresse im Browser (Cookies, Tossing, Anmeldung abgebrochen, Abmelden, Warnung, Hinweis)
+    CONTAINER=nc-v$v ENVFILE=.. ADMINENV=.. PW=.. CHROME=.. PROFILE=<leer> EXPECT_NOTE=.. \
+      tests/run-https.sh               # beide oben über https (tests/tls-proxy.js, selbstsigniert; __Host--Cookie, ohne Testschalter)
+    NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<leer> \
+      [SHOTS=<dir>] NC_USER=.. NC_PASS=.. EXPECT_NOTE="Project Alpha" node tests/check-browser.js  # 13, Ende-zu-Ende
+    NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<Arbeitsordner> NC_USER=.. NC_PASS=.. \
+      node tests/check-isolation.js    # 286: was ein eingeschleustes Skript mit der Sitzung kann (mit und ohne Service Worker)
+    NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<leer> NC_USER=.. NC_PASS=.. \
+      node tests/check-sync-write.js   # 4: eine neue Notiz landet als Datei im Sync-Ordner
+    NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<leer> NC_USER=.. NC_PASS=.. \
+      node tests/check-swcache.js      # 5: was eine Seite in den Service-Worker-Cache schreibt, kommt nie zurück
+    NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-csp.js  # 29: kein Inline/eval, Grenzen des Frame-Dokuments, App läuft
+    NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-offline.js  # 6: Notiz und Editor öffnen offline
+    tests/check-static.sh              # 2: nginx liefert keine Datei der App als Seite aus (braucht docker)
+    NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-attachment.js  # 4: Notiz-Bild sichtbar
+    node tests/check-bridge.js         # 71: Regeln der Brücke (nur Sync-Ordner, Methoden, Durchgang), ohne Netz
+    tests/test-release.sh              # Release-Werkzeuge, ohne Netz: Hash-Prüfung, Paket, Signaturen, Quellangebot, Workflows
+    tests/check-webapp-build.sh        # nach ./fetch-webapp.sh: festgelegter Quell-Build mit Quellangebot
+    PHP=<php 8.2+> release/dry-run.sh  # Release-Build wie im Workflow, mit Wegwerf-Schlüssel (siehe Skript);
+                                       # ruft tests/test-hardening-sabotage.py (12 Regressionen müssen auffallen)
+    release/runner-test.sh             # dasselbe auf Ubuntu 24.04 in Docker + echtes occ integrity:check-app (Wegwerf-CA)
+    WEBAPP_URL=<asset> tests/release-conf-matrix.sh  # alle Einstellungen von release/release.conf lassen die Prüfungen grün
 
-Alle Prüfungen außer dem Browser-Test in einem Befehl (statische Prüfungen, `info.xml`-Schema, Scan auf
-private Daten, Deploy, HTTP-Prüfungen); der lokale pre-push-Hook führt ihn gegen `nc-v33` aus:
+Alle Prüfungen außer den Browser-Tests in einem Befehl (statische Prüfungen, Brücken-Prüfung,
+`info.xml`-Schema, Scan auf private Daten, Deploy, HTTP-Prüfungen, nginx-Prüfung); der lokale pre-push-Hook führt ihn gegen `nc-v33` aus:
 
-    CONTAINER=nc-v33 NC=http://127.0.0.1:8183 ENVFILE=<Datei mit NC_USER/NC_PASS> tests/run.sh
+    CONTAINER=nc-v33 NC=http://127.0.0.1:8183 ENVFILE=<Datei mit NC_USER/NC_PASS> ADMINENV=<Datei mit ADMIN_PASS> tests/run.sh
 
 Ab Nextcloud 34 steht der Navigationseintrag im App-Menü (Raster-Knopf); der Browser-Test öffnet es und
 schließt vorher den Willkommens-Dialog. Gegenproben (je Version geprüft): ohne CSP-Ersatz → 2 CSP-Prüfungen
-rot; ohne Brücke → Konfig/Sync rot; mit den Upstream-Logodateien → Logo-Prüfungen rot.
+rot; ohne Brücke → Konfig/Sync rot; mit den Upstream-Logodateien → Logo-Prüfungen rot; mit den früheren
+Policies (unbeschränkt, oder je Nutzer ohne Durchgang) → Isolationsprüfung rot (26 Prüfungen bei letzterer) und
+36 HTTP-Prüfungen rot; mit kaputtem Durchgang → Browser- und Schreibprüfung rot (Sync-Fehler).
 
 **CI** (`.github/workflows/ci.yml`) führt bei jedem Push und Pull Request die HTTP-Prüfungen gegen Nextcloud
 33, 34 und 35 aus, dazu einen Secret-Scan und eine Schema-Prüfung von `info.xml`. Der Browser-Test läuft nicht
 in CI: Er braucht ein festgelegtes Chromium mit playwright-core und einen vorbereiteten Joplin-Sync-Ordner mit
 Notizen und dauert Minuten je Version; er läuft vor jedem Release lokal.
+
+Wie ein Release entsteht (Release-Commit, Prüfungen auf genau diesem Commit, Tag): `RELEASING.md` (englisch).
 
 ## Support
 
@@ -120,7 +342,9 @@ eigene Gefahr.
 
 ## Lizenz
 
-[AGPL-3.0](LICENSE). Die mitgelieferte Web-App ist derzeit der offizielle gehostete Build von
-[laurent22/joplin](https://github.com/laurent22/joplin) (AGPL-3.0), heruntergeladen und gepatcht von
-`fetch-webapp.sh`; ihr Quelltext ist dort verfügbar. Der Bau aus dem Quelltext ist vor dem ersten
-App-Store-Release geplant.
+[AGPL-3.0-or-later](LICENSE). Die mitgelieferte Web-App ist aus dem Quelltext von
+[laurent22/joplin](https://github.com/laurent22/joplin) (AGPL-3.0-or-later) gebaut, Commit
+`20301fdae662c52eae22ba6b2f008e83a00fd5bf`, mit den Änderungen aus [NOTICE.md](NOTICE.md); Nachbau:
+[webapp-build/README.md](webapp-build/README.md). Lizenzen der enthaltenen Pakete:
+[webapp-build/THIRD-PARTY-LICENSES.md](webapp-build/THIRD-PARTY-LICENSES.md). In der App führt Konfiguration > „More info“ >
+„Note4ALL: source code and licences“ zum Quelltext der laufenden Version.

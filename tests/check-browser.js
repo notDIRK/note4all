@@ -1,21 +1,29 @@
 // Browser check: Nextcloud login -> app entry -> web app runs isolated -> sync with the same Nextcloud.
 // Usage: PW=<path to playwright-core> CHROME=<chrome binary> NC=http://127.0.0.1:8181 NC_USER=.. NC_PASS=.. \
-//        PROFILE=<fresh dir> SHOTS=<dir> EXPECT_NOTE="Project Alpha" node tests/check-browser.js
-// The password comes from the environment and is never printed.
+//        PROFILE=<fresh dir> [SHOTS=<dir>] EXPECT_NOTE="Project Alpha" node tests/check-browser.js
+// The password comes from the environment and is never printed. Screenshots go to SHOTS, by default to a new
+// temp dir (printed). The sync target is preset by the app (no manual setup step).
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const SHOTS = process.env.SHOTS || fs.mkdtempSync(path.join(os.tmpdir(), 'note4all-shots-'));
+fs.mkdirSync(SHOTS, { recursive: true });
+if (process.env.SHOTS_ONLY) { console.log('SHOTS ' + SHOTS); process.exit(0); }
+console.log('INFO screenshots: ' + SHOTS);
 const { chromium } = require(process.env.PW);
-const NC = process.env.NC || 'http://127.0.0.1:8181';
+const { NC, WEB, args } = require('./browser-env'); // NOTES set: the web app runs at the notes address
 const results = [];
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' — ' + info : ''}`); };
 
 (async () => {
 	const ctx = await chromium.launchPersistentContext(process.env.PROFILE, {
-		executablePath: process.env.CHROME, headless: true, locale: 'de-DE', viewport: { width: 1280, height: 800 },
+		executablePath: process.env.CHROME, headless: true, args, locale: 'de-DE', viewport: { width: 1280, height: 800 },
 	});
 	const page = ctx.pages()[0] || await ctx.newPage();
 	const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)));
 	const cspBlocks = []; page.on('console', m => { if (/Content Security Policy|Refused to/i.test(m.text())) cspBlocks.push(m.text().slice(0, 200)); });
 	const txt = async () => (await page.evaluate(() => document.body.innerText)).replace(/\n+/g, ' | ');
-	const shot = n => page.screenshot({ path: `${process.env.SHOTS}/${n}.png` });
+	const shot = n => page.screenshot({ path: path.join(SHOTS, `${n}.png`) });
 
 	// 1 Nextcloud login, then the navigation entry of the app.
 	await page.goto(`${NC}/index.php/login`);
@@ -24,6 +32,10 @@ const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? '
 		await page.fill('#password', process.env.NC_PASS);
 		await Promise.all([page.waitForURL(u => !u.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
 	}
+	// The Files app first, as users do: whatever other apps register there must not keep the web app from
+	// starting.
+	await page.goto(`${NC}/index.php/apps/files/`);
+	await page.waitForTimeout(8000);
 	await page.goto(`${NC}/index.php/apps/dashboard/`);
 	await page.waitForTimeout(3000);
 	const nav = page.locator('a[href*="/apps/note4all"]').first();
@@ -55,38 +67,25 @@ const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? '
 	const t1 = await txt();
 	check('web app UI visible', /Andere|Notizbücher|Alle Notizen|Synchronisieren|Joplin Cloud/.test(t1), t1.slice(0, 120));
 
-	// 3 Sync target: Nextcloud under the same origin. PRECONFIGURED=1: nothing to type, no sync wizard.
-	if (process.env.PRECONFIGURED) {
-		check('no sync wizard', !(await page.getByText('Andere', { exact: true }).isVisible().catch(() => false)));
-		check(`note "${process.env.EXPECT_NOTE}" there without any input`, (await txt()).includes(process.env.EXPECT_NOTE));
-	} else {
-	if (await page.getByText('Andere', { exact: true }).isVisible().catch(() => false)) {
-		await page.getByText('Andere', { exact: true }).click(); await page.waitForTimeout(3000);
-	} else {
-		await page.mouse.click(31, 26); await page.waitForTimeout(1500);
-		await page.getByText('Konfiguration', { exact: true }).click(); await page.waitForTimeout(2000);
-		await page.getByText('Synchronisation', { exact: true }).first().click(); await page.waitForTimeout(2000);
-	}
-	await page.getByText('(Kein)').first().click(); await page.waitForTimeout(1500);
-	await page.getByText('Nextcloud', { exact: true }).last().click(); await page.waitForTimeout(2000);
-	const ins = page.locator('input');
-	await ins.nth(0).fill(`${NC}/remote.php/dav/files/${process.env.NC_USER}/Joplin`);
-	await ins.nth(1).fill(process.env.NC_USER);
-	await ins.nth(2).fill('not-the-password'); // the Nextcloud session is the login (bridge)
-	await page.getByText('SYNCHRONISATIONSKONFIGURATION PRÜFEN').click(); await page.waitForTimeout(8000);
-	const t2 = await txt();
-	check('sync check succeeds', /Erfolgreich/.test(t2), (t2.split('PRÜFEN')[1] || '').slice(0, 160));
-	await shot('b2-sync-check');
-	await page.mouse.click(31, 26); await page.waitForTimeout(3000); // back (saves)
-	}
+	// 3 Sync target: Nextcloud under the same origin, preset by the app: nothing to type, no sync wizard.
+	check('no sync wizard', !(await page.getByText('Andere', { exact: true }).isVisible().catch(() => false)));
+	check(`note "${process.env.EXPECT_NOTE}" there without any input`, (await txt()).includes(process.env.EXPECT_NOTE));
 
 	// 4 Synchronise and see the notes from the desktop app.
-	await page.goto(`${NC}/index.php/apps/note4all/web/`); await page.waitForTimeout(30000);
-	await page.mouse.click(31, 26); await page.waitForTimeout(1500);
-	await page.getByText('Synchronisieren', { exact: true }).click(); await page.waitForTimeout(40000);
-	const t3 = await txt();
+	await page.goto(`${WEB}`); await page.waitForTimeout(30000);
+	// Side menu (top left); a closed menu counts as visible for Playwright but its content is inert: retry.
+	const syncButton = page.getByText('Synchronisieren', { exact: true });
+	for (let i = 0; i < 4; i++) {
+		await page.mouse.click(31, 26); await page.waitForTimeout(3000);
+		if (await syncButton.click({ timeout: 5000 }).then(() => true, () => false)) break;
+	}
+	// Wait for the end of the sync (it takes longer the more the test folder holds), at most 3 minutes.
+	let t3 = '';
+	for (let i = 0; i < 36; i++) { await page.waitForTimeout(5000); t3 = await txt(); if (/Abgeschlossen/.test(t3) && i >= 3) break; }
 	await shot('b3-synced');
-	check('sync finished', /Abgeschlossen/.test(t3), (t3.match(/Abgeschlossen[^|]*/) || [''])[0]);
+	// "Abgeschlossen" is shown after failed syncs too; an error shows up as "Letzte Fehlermeldung" (last error).
+	const syncErr = (t3.match(/(Letzte Fehlermeldung|Last error)[^|]*/i) || [''])[0];
+	check('sync finished without error', /Abgeschlossen/.test(t3) && !syncErr, syncErr || (t3.match(/Abgeschlossen[^|]*/) || [''])[0]);
 	check(`note "${process.env.EXPECT_NOTE}" from desktop visible`, t3.includes(process.env.EXPECT_NOTE));
 
 	check('no page errors', errs.length === 0, errs.join(' || ').slice(0, 300));

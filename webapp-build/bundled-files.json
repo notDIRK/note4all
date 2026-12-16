@@ -1,0 +1,49 @@
+{
+ "_comment": "Files of the web app build that come from a third-party package or are vendored code, and where their licence comes from. Read by third-party-licenses.py (adds each package with its dependencies to the licence list) and tests/check-licence-coverage.py (every shipped plugin asset, font and wasm file must be listed here). 'from' = the Joplin workspace whose (dev)dependencies name the package; 'font' = family name inside the font file (checked by tests/check-webapp-build.sh); 'source' = npm package the file was made from, when that differs from 'package'; 'license' + 'copyright' = licence of the file itself when it differs from the package's licence.",
+ "files": [
+  {"match": "pluginAssets/mermaid/mermaid.min.js", "package": "mermaid", "from": "@joplin/renderer", "note": "bundle of mermaid and its dependencies (all listed)"},
+  {"match": "pluginAssets/mermaid/mermaid_render.js", "package": "@joplin/renderer", "from": "@joplin/renderer"},
+  {"match": "pluginAssets/abc/abcjs-basic-min.js", "package": "abcjs", "from": "@joplin/renderer"},
+  {"match": "pluginAssets/abc/abc_render.js", "package": "@joplin/renderer", "from": "@joplin/renderer"},
+  {"match": "pluginAssets/katex/*", "package": "katex", "from": "@joplin/renderer"},
+  {"match": "pluginAssets/highlight.js/*", "package": "highlight.js", "from": "@joplin/renderer"},
+  {"match": "*.wasm", "package": "@sqlite.org/sqlite-wasm", "from": "@joplin/app-mobile"},
+  {"match": "be9ee23c0c6390141475.ttf", "package": "@react-native-vector-icons/fontawesome5", "from": "@joplin/app-mobile", "font": "Font Awesome 5 Free Solid", "source": "@fortawesome/fontawesome-free@5.15.4", "license": "OFL-1.1", "copyright": "Copyright (c) Font Awesome"},
+  {"match": "491974d108fe4002b2aa.ttf", "package": "@react-native-vector-icons/fontawesome5", "from": "@joplin/app-mobile", "font": "Font Awesome 5 Free Regular", "source": "@fortawesome/fontawesome-free@5.15.4", "license": "OFL-1.1", "copyright": "Copyright (c) Font Awesome"},
+  {"match": "527940b104eb2ea366c8.ttf", "package": "@react-native-vector-icons/fontawesome5", "from": "@joplin/app-mobile", "font": "Font Awesome 5 Brands Regular", "source": "@fortawesome/fontawesome-free@5.15.4", "license": "OFL-1.1", "copyright": "Copyright (c) Font Awesome"},
+  {"match": "40518f95b2e2a69c5c07.ttf", "package": "@react-native-vector-icons/ionicons", "from": "@joplin/app-mobile", "font": "Ionicons", "source": "ionicons@8.0.13", "license": "MIT"},
+  {"match": "1fcc36272ea3e53d0031.ttf", "package": "@react-native-vector-icons/material-design-icons", "from": "@joplin/app-mobile", "font": "Material Design Icons", "source": "@mdi/font@7.4.47", "license": "Apache-2.0"},
+  {"match": "f20305dee9d396fea5c7.ttf", "package": "@react-native-vector-icons/material-icons", "from": "@joplin/app-mobile", "font": "Material Icons", "license": "Apache-2.0", "copyright": "Copyright 2018 Google, Inc. All Rights Reserved."}
+ ],
+ "vendored": [
+  {"name": "SJCL (Stanford JavaScript Crypto Library), commit 4fc74ff, in packages/lib/vendor/sjcl.js", "license": "BSD-2-Clause OR GPL-2.0-only", "url": "https://raw.githubusercontent.com/bitwiseshiftleft/sjcl/4fc74ff92fd6b836cc596cc0ee940ef6cc8db7c6/LICENSE.txt"},
+  {"name": "coi-serviceworker v0.1.7 (Guido Zuidhof and contributors), in packages/app-mobile/web/serviceWorker.ts (serviceWorker.bundle.js)", "license": "MIT", "url": "https://raw.githubusercontent.com/gzuidhof/coi-serviceworker/7b1d2a092d0d2dd2b7270b6f12f13605de26f214/LICENSE"},
+  {"name": "Fountain.js, in packages/renderer/vendor/fountain.min.js and packages/lib/vendor/fountain.min.js", "license": "MIT", "url": "https://raw.githubusercontent.com/mattdaly/Fountain.js/fcfa86abca2a3d57337f901c7727a2fd9b1946b1/LICENSE.md"}
+ ],
+ "banners": {
+  "_comment": "Licence comments webpack keeps in *.bundle.js.LICENSE.txt: a text that identifies the comment -> package in the list, or 'vendored:<start of the vendored name>'. tests/check-licence-coverage.py --banners fails on a comment none of these matches.",
+  "object-assign": "object-assign",
+  "Determine if an object is a Buffer": "is-buffer",
+  "The buffer module from node.js": "buffer",
+  "react-dom-client.production.js": "react-dom",
+  "react-dom.production.js": "react-dom",
+  "react-is.production.min.js": "react-is",
+  "react-jsx-runtime.production.js": "react",
+  "react.production.js": "react",
+  "react-refresh-runtime.production.min.js": "react-refresh",
+  "scheduler.production.js": "scheduler",
+  "use-sync-external-store-shim": "use-sync-external-store",
+  "Based on coi-serviceworker": "vendored:coi-serviceworker"
+ },
+ "copyright_holders": {
+  "_comment": "Copyright holder for packages that ship no licence file and name no author (package name pattern -> holder, as in the LICENSE file of their source repository).",
+  "@react-native/*": "Meta Platforms, Inc. and affiliates",
+  "metro*": "Meta Platforms, Inc. and affiliates",
+  "ob1": "Meta Platforms, Inc. and affiliates",
+  "react-devtools-core": "Meta Platforms, Inc. and affiliates",
+  "babel-plugin-react-compiler": "Meta Platforms, Inc. and affiliates",
+  "@expo/*": "650 Industries, Inc. (aka Expo)",
+  "expo-*": "650 Industries, Inc. (aka Expo)"
+ },
+ "spdx_version": "v3.27.0"
+}

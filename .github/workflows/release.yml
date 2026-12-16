@@ -1,0 +1,110 @@
+name: Release
+
+# Runs on a version tag only. The job waits in the environment "appstore" until the required reviewer approves it;
+# only then are its two secrets available (APPSTORE_SIGNING_KEY: PEM private key of the app certificate,
+# APPSTORE_TOKEN: Nextcloud App Store API token).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    name: Build, sign, publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75 # up to 40 min waiting for the CI of the tag push (release/check-ci.sh), then the build
+    environment: appstore
+    permissions:
+      contents: write # GitHub release with the archive
+      checks: read # CI gate: check runs of the tagged commit
+    env:
+      # Location of the web app build; the SHA-256 in webapp-build/webapp.conf is checked either way.
+      WEBAPP_URL: ${{ vars.WEBAPP_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # check-tag.sh needs origin/main
+
+      - name: Tag = vX.Y.Z = info.xml, CHANGELOG section, tagged commit on main
+        run: |
+          MAIN_REF=origin/main release/check-tag.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: CI gate - every CI job (Nextcloud 33-35, scans, info.xml) passed for exactly this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release/check-ci.sh "$GITHUB_SHA"
+
+      - name: Tools (Ubuntu packages), PHP with a database driver for occ
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-cryptography python3-yaml \
+            php8.3-cli php8.3-sqlite3 php8.3-xml php8.3-mbstring php8.3-zip php8.3-gd php8.3-curl php8.3-intl
+
+      - name: Offline checks of the release tooling
+        run: tests/test-release.sh
+
+      - name: Web app (source build, SHA-256 checked)
+        run: ./fetch-webapp.sh
+
+      - name: Nextcloud server for occ (SHA-256 checked), occ pre-flight
+        run: |
+          nc=$(release/get-nextcloud.sh "$RUNNER_TEMP/nc")
+          NC_SERVER_DIR=$nc release/occ-preflight.sh
+          echo "NC_SERVER_DIR=$nc" >> "$GITHUB_ENV"
+
+      - name: Upstream source archive (release/release.conf, ATTACH_UPSTREAM_SOURCE)
+        run: release/fetch-upstream-source.sh "$RUNNER_TEMP/dist"
+
+      - name: Signing key into the runner's temp folder
+        env:
+          SIGNING_KEY: ${{ secrets.APPSTORE_SIGNING_KEY }}
+        run: |
+          [[ -n $SIGNING_KEY ]] || { echo "secret APPSTORE_SIGNING_KEY is empty"; exit 1; }
+          ( umask 077; printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/note4all.key" )
+          # must be an unencrypted PEM key: fail now instead of a passphrase prompt that hangs until the timeout
+          openssl pkey -in "$RUNNER_TEMP/note4all.key" -passin pass: -noout </dev/null \
+            || { echo "APPSTORE_SIGNING_KEY is encrypted or not a PEM private key"; rm -f "$RUNNER_TEMP/note4all.key"; exit 1; }
+
+      - name: Package, code-sign, sign archive, verify
+        timeout-minutes: 10
+        run: release/build-release.sh "$VERSION" "$RUNNER_TEMP/note4all.key" release/note4all.crt "$RUNNER_TEMP/dist"
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/note4all.key"
+
+      - name: GitHub release with the archive (a re-run continues only if the published assets are identical)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v h="## [$VERSION]" 'index($0, h) == 1 {p=1; next} /^## \[/ {p=0} p' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          release/publish-github.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/dist"/*
+
+      - name: The release download is the signed archive
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/note4all-$VERSION.tar.gz"
+          curl -sSfL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/download.tar.gz" "$url"
+          cmp "$RUNNER_TEMP/download.tar.gz" "$RUNNER_TEMP/dist/note4all-$VERSION.tar.gz"
+          echo "DOWNLOAD_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Upload to the Nextcloud App Store
+        env:
+          APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
+        run: release/upload-appstore.sh "$DOWNLOAD_URL" "$RUNNER_TEMP/dist/note4all-$VERSION.tar.gz.sig"
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/dist" "$RUNNER_TEMP/nc" "$RUNNER_TEMP/download.tar.gz" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/note4all.key"

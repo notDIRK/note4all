@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\Note4All\Controller;
+
+use OCA\Note4All\Service\Origins;
+use OCA\Note4All\Service\Tokens;
+use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\RedirectResponse;
+use OCP\IAppConfig;
+use OCP\IRequest;
+use OCP\IURLGenerator;
+use OCP\Security\ITrustedDomainHelper;
+
+/** Admin settings (Administration settings → Note4ALL, lib/Settings/Admin.php): notes address and shared-origin opt-in. */
+class SettingsController extends Controller {
+	public function __construct(
+		string $appName,
+		IRequest $request,
+		private IAppConfig $config,
+		private Origins $origins,
+		private Tokens $tokens,
+		private IURLGenerator $urlGenerator,
+		private ITrustedDomainHelper $trusted,
+	) {
+		parent::__construct($appName, $request);
+	}
+
+	/** Admins only (no attribute: Nextcloud's default), with Nextcloud's CSRF token (form of the admin page). */
+	public function save(string $notes_origin = '', string $shared_origin = ''): RedirectResponse {
+		$result = 'saved';
+		$raw = trim($notes_origin);
+		$notes = $raw === '' ? '' : Origins::normalize($raw);
+		$here = $this->origins->request();
+		if ($notes === null) {
+			$result = 'invalid';
+		} elseif ($notes !== '' && $notes === $here) {
+			$result = 'same';
+		} elseif ($notes !== '' && !str_starts_with($notes, 'https://')) {
+			$result = 'insecure'; // the login cookie needs https (http only for test setups, by occ)
+		} elseif ($notes !== '' && !$this->trusted->isTrustedUrl($notes . '/')) {
+			$result = 'untrusted';
+		} elseif ($this->origins->onNotes()) {
+			$result = 'notes'; // settings are changed on the Nextcloud address only
+		}
+		if ($result === 'saved') {
+			if ($notes !== (string)$this->origins->notes()) {
+				$this->tokens->revokeAll(); // tokens are bound to the old address
+			}
+			if ($notes === '') {
+				$this->config->deleteKey(Origins::APP, Origins::NOTES);
+			} else {
+				$this->config->setValueString(Origins::APP, Origins::NOTES, $notes);
+			}
+			$this->config->setValueString(Origins::APP, Origins::MAIN, $here);
+			$this->config->setValueString(Origins::APP, Origins::SHARED, $shared_origin === 'yes' ? 'yes' : 'no');
+		}
+		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a=' . $result);
+	}
+}

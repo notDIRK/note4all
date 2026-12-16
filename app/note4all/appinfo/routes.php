@@ -2,10 +2,28 @@
 
 declare(strict_types=1);
 
-return [
+$path = ['requirements' => ['path' => '.*'], 'defaults' => ['path' => '']];
+
+$routes = [
 	'routes' => [
 		['name' => 'page#index', 'url' => '/', 'verb' => 'GET'],
-		['name' => 'page#asset', 'url' => '/web/{path}', 'verb' => 'GET',
-			'requirements' => ['path' => '.*'], 'defaults' => ['path' => '']],
+		['name' => 'page#asset', 'url' => '/web/{path}', 'verb' => 'GET'] + $path,
+		// Sync passthrough (sync folder only, Joplin's WebDAV methods only; GET also answers HEAD).
+		['name' => 'dav#get', 'url' => '/dav/{path}', 'verb' => 'GET'] + $path,
+		['name' => 'dav#put', 'url' => '/dav/{path}', 'verb' => 'PUT'] + $path,
+		['name' => 'dav#delete', 'url' => '/dav/{path}', 'verb' => 'DELETE'] + $path,
+		['name' => 'dav#mkcol', 'url' => '/dav/{path}', 'verb' => 'MKCOL'] + $path,
+		['name' => 'dav#propfind', 'url' => '/dav/{path}', 'verb' => 'PROPFIND'] + $path,
+		// Hand-over to the notes address (one-time code, posted), sign out everywhere, admin settings.
+		['name' => 'handover#redeem', 'url' => '/handover', 'verb' => 'POST'],
+		['name' => 'handover#revoke', 'url' => '/revoke', 'verb' => 'POST'],
+		['name' => 'settings#save', 'url' => '/settings', 'verb' => 'POST'],
+		// Any other path of the app: not found, with the app's policy.
+		['name' => 'page#notFound', 'url' => '/{path}', 'verb' => 'GET', 'requirements' => ['path' => '.+']],
 	],
 ];
+// Any other method on any path of the app: not allowed, with the app's policy (not Nextcloud's error page).
+foreach (['POST', 'PATCH', 'OPTIONS', 'PUT', 'DELETE', 'MKCOL', 'PROPFIND', 'PROPPATCH', 'COPY', 'MOVE', 'LOCK', 'UNLOCK', 'REPORT', 'SEARCH'] as $verb) {
+	$routes['routes'][] = ['name' => 'page#notAllowed', 'postfix' => strtolower($verb), 'url' => '/{path}', 'verb' => $verb] + $path;
+}
+return $routes;
