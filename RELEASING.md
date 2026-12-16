@@ -8,7 +8,10 @@ Nextcloud App Store). Each release needs notDIRK's approval before the tag is pu
 release job stops after the tag was pushed (CI red, check-tag refused, build failed), fix the cause on `main` and
 release the next patch version (e.g. 0.1.0 failed -> 0.1.1). A re-run of the same job continues only if the
 published GitHub assets are byte-identical (`release/publish-github.sh`). So everything below is checked locally
-on exactly the release commit before the tag is pushed.
+on exactly the release commit before the tag is pushed. A stop before anything is published (the CI gate
+waited too long or saw a flaky red CI run; nothing on GitHub or in the App Store yet) does not cost a version: re-run
+the CI run until it is green, then re-run the release job with the same tag. A new patch version is needed only when
+the code has to be corrected.
 
 ## 1. The release commit
 

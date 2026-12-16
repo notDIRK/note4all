@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Added
 - Notes address (D-b83): the web app runs at a second name of the Nextcloud (admin setting, also `occ`), with its
   own login there (one-time code handed over from the Nextcloud address, HttpOnly cookie of the notes address,
@@ -28,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   log); notes logins only from browser sessions (not app passwords) and only while that login of the same account
   exists; every online start of the app goes through the hand-over (it sets the login cookie again), and the
   passthrough refuses a login of another account than the app's (cookie-jar overflow by a script); recommended web
-  server setup for the notes address (README); app version 0.0.2 (runs the token migration on existing installs).
+  server setup for the notes address (README); the version change runs the token migration on existing installs.
 - Notes address, round 4 (critic R8): the recommended Apache block now really refuses every Nextcloud page on the
   notes address (own `ErrorDocument` lines, host with any port) and is checked by `tests/check-vhost.sh`; a server
   answering 502/503/504 counts as offline in the bridge; SECURITY.md names what a script in the app can still do

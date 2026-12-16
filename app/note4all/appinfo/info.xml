@@ -12,8 +12,8 @@ Note4ALL works with Joplin: it ships the open-source Joplin web app (AGPL-3.0-or
 
 **Security note:** without a notes address an admin can allow the notes app on the Nextcloud address itself (opt-in). It then shares the origin with all of Nextcloud: a flaw in the notes app (for example a malicious note or plugin) could act with the user's whole Nextcloud login. Users see a warning. Details: SECURITY.md in the repository.
 
-Prototype. Not affiliated with or endorsed by Joplin or Nextcloud; Joplin is a trademark of JOPLIN SAS.]]></description>
-	<version>0.0.2</version>
+Not affiliated with or endorsed by Joplin or Nextcloud; Joplin is a trademark of JOPLIN SAS.]]></description>
+	<version>0.1.0</version>
 	<licence>agpl</licence>
 	<author homepage="https://notdirk.de">notDIRK</author>
 	<namespace>Note4All</namespace>
