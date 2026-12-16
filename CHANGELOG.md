@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Planned as 0.1.3. The web app changes need a new web app build (`webapp-v3.7.24-nd2`, source patches 0002 and 0003);
+until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on purpose.
+
+### Fixed
+- Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
+  privileges) were told "Please ask your admin" and could not open the setting. The setting can now be delegated;
+  such accounts get the link, can open and save the page. Only this setting counts, not other delegated ones.
+
+### Changed
+- Web app: no "Welcome!" notebook and welcome notes on the first start in a browser (they were synced into the
+  user's existing notes, again from every new browser). Welcome items that exist already are left as they are.
+- Web app: the sync progress "Fetched items: x/y" shows the number of items to fetch in all from the start, instead
+  of a total that grew by 50 with every page. Display only; what is synced is unchanged.
+- README (English and German), Usage: the first sync of a large collection (notebooks appear once all notes are
+  loaded, progress with a fixed total), no welcome notes, attachments downloaded when a note is opened (upstream's
+  first-start setting of the web app, unchanged).
+
+### Tests
+- `tests/check-delegation.sh` (in `tests/run.sh` and CI): delegated admins on Nextcloud 33, 34, 35.
+- `tests/check-source-patches.sh` / `.mjs`: the source patches 0002 and 0003 on the upstream source (anchors,
+  idempotence, only additions; the basic delta returns the same items and context as upstream; fixed progress total;
+  no welcome items under Note4ALL); upstream's first-start attachment setting.
+- `tests/check-webapp-build.sh`: every source patch is in the pinned build; the attachment setting is in the bundle.
+- `webapp-build/build.sh --list-markers`: each source patch has a text it leaves in the bundle, checked after the
+  build (`tests/test-release.sh`).
+
 ## [0.1.2] - 2026-12-16
 
 ### Added

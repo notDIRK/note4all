@@ -130,6 +130,13 @@ Users see a warning in the app. See SECURITY.md.
 4. To use the same notes in Joplin desktop or mobile, choose *Nextcloud* as sync target there with the
    WebDAV URL `https://<your-nextcloud>/remote.php/dav/files/<user>/Joplin`.
 
+The first sync of a large collection takes a while; the progress shows *Fetched items: x/y* with the number of items
+to fetch in all. Notes can show up under *All notes* before their notebooks: the web app fetches the files of the
+sync folder oldest first, and Joplin usually uploads the notebooks after their notes, so the notebooks appear once
+all notes are loaded. The web app adds no welcome notebook or welcome notes to your notes. Attachments are downloaded only
+when you open the note that has them (Joplin's setting *Attachment download behaviour*: Auto, set on the first start
+of the web app in a browser; it can be changed under Configuration > Synchronisation, advanced settings).
+
 The web app can be open in one browser tab at a time (an upstream limit).
 
 ## How it works

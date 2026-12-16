@@ -80,6 +80,17 @@ for where, text in [('info.xml ' + e.get('lang', 'en'), e.text or '') for e in i
 nutzer = [l for l in (REPO / 'README.de.md').read_text().splitlines() if re.search(r'(?<![A-Za-zäöüÄÖÜ])Nutzer', l)]
 check('README.de.md says "Benutzer", not "Nutzer"', not nutzer, ' | '.join(nutzer)[:200])
 
+# Usage: the first sync of a large collection (notebooks come last, progress with a fixed total) in both READMEs
+def section(f, head):
+    t = (REPO / f).read_text()
+    i = t.index('\n## ' + head + '\n')
+    return t[i:t.index('\n## ', i + 1)]
+for f, head, words in (('README.md', 'Usage', ('first sync', 'notebooks', 'Fetched items: x/y', 'welcome', 'attachments', 'Attachment download behaviour')),
+                       ('README.de.md', 'Nutzung', ('erste Synchronisation', 'Notizbücher', 'Fetched items: x/y', 'Willkommens', 'Anhänge', 'Attachment download behaviour'))):
+    u = section(f, head)
+    missing = [w for w in words if w.lower() not in u.lower()]
+    check(f'{f} ({head}): first sync of a large collection explained', not missing, 'missing: ' + ', '.join(missing))
+
 # (c) README pictures
 IMG = re.compile(r'!\[[^\]]*\]\(([^)\s]+)[^)]*\)|<img\s[^>]*src="([^"]+)"')
 for readme, lang in (('README.md', 'en'), ('README.de.md', 'de')):

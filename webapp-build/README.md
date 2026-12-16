@@ -1,13 +1,15 @@
 # Web app build (Joplin web app from source)
 
 Note4ALL ships the Joplin web app (`packages/app-mobile` of [laurent22/joplin](https://github.com/laurent22/joplin),
-`yarn web`, AGPL-3.0-or-later), built from source with one source patch. This folder holds everything needed to
+`yarn web`, AGPL-3.0-or-later), built from source with the source patches in `patches/`. This folder holds everything needed to
 rebuild it and to check that the shipped build is that build.
 
 | File | What |
 |---|---|
-| `build.sh` | Build script: clones Joplin at a ref, applies `patches/*.py`, runs `yarn install --immutable` and `yarn web` in `packages/app-mobile`, checks that the patch is in the bundle, packs `web/dist` reproducibly (sorted, owner 0, mtime of the commit) |
+| `build.sh` | Build script: clones Joplin at a ref, applies `patches/*.py`, runs `yarn install --immutable` and `yarn web` in `packages/app-mobile`, checks that every patch is in the bundle (`--list-markers`), packs `web/dist` reproducibly (sorted, owner 0, mtime of the commit) |
 | `patches/0001-preset-nextcloud-sync-target.py` | The source patch: a startup task that presets the sync target (Nextcloud, folder `Joplin/`) from `window.ndConfig` (set by the app's bridge script), only if no sync target is set; fails if its anchor in upstream changed |
+| `patches/0002-no-welcome-notes.py` | Under Note4ALL (`window.ndConfig`) a startup task switches off upstream's `welcome.enabled` before the welcome items are built: no "Welcome!" notebook and notes; existing items untouched |
+| `patches/0003-fetch-progress-total.py` | `basicDelta` (`packages/lib/file-api.ts`) counts once, on a fresh listing, the items all its pages return and reports it beside (not in) the context; `Synchronizer.ts` shows it as the total of "Fetched items: x/y". Display only |
 | `notdirk.patch` | The resulting diff against upstream (`git diff` written by `build.sh`) |
 | `BUILDINFO.txt` | Ref, upstream commit, Node and Yarn versions, file count and size of the build |
 | `webapp.conf` | The pinned build: asset name, SHA-256, size, upstream commit, download location |
@@ -27,6 +29,10 @@ refuses it if hash or size differ, and then applies the Note4ALL build steps (`.
 `../NOTICE.md`). The build in a release archive is therefore: this asset + those steps, nothing else.
 
 ## The web app release
+
+The release `webapp-v3.7.24-nd1` (below: 8 files) has source patch 0001 only. The next build (`nd2`, patches
+0001-0003) carries every `patches/NNNN-*.py` (10 files); `asset-manifest.txt`, `webapp.conf`, `BUILDINFO.txt`,
+`notdirk.patch` and the file list in `tests/test-release.sh` change with it.
 
 The build asset is published as release `webapp-v<version>-nd<n>` of this repository, together with everything
 needed to rebuild it and the licences, so that release is complete on its own whatever commit its tag points to
