@@ -704,4 +704,10 @@ check "sign-app: relative key and certificate paths work although occ changes it
 cats=$(grep -o '<category>[a-z-]*</category>' "$root/app/note4all/appinfo/info.xml" | sed 's/<[^>]*>//g' | sort | tr '\n' ' ')
 [[ $cats == "office organization " ]] && ok "info.xml: App Store categories office + organization" || bad "info.xml: App Store categories office + organization (got: $cats)"
 
+
+# CI pulls the official Nextcloud image through Google's public Docker Hub mirror (D-baf: Docker Hub refused the
+# GitHub runners on 16.12.); a plain "nextcloud:" reference would go to Docker Hub again.
+grep -q '"mirror.gcr.io/library/nextcloud:$V-apache"' "$root/tests/ci-integration.sh" && ! grep -qE '"nextcloud:\$V' "$root/tests/ci-integration.sh" \
+	&& ok "ci-integration: Nextcloud image from mirror.gcr.io" || bad "ci-integration: Nextcloud image from mirror.gcr.io"
+
 exit $fails

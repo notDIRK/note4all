@@ -15,7 +15,7 @@ if [[ -n ${GITHUB_ACTIONS:-} ]]; then echo "::add-mask::$AP"; echo "::add-mask::
 
 docker run -d --name "$C" -p "127.0.0.1:$P:80" -e SQLITE_DATABASE=nc -e NEXTCLOUD_ADMIN_USER=admin \
 	-e NEXTCLOUD_ADMIN_PASSWORD="$AP" -e NEXTCLOUD_TRUSTED_DOMAINS="localhost 127.0.0.1" \
-	"nextcloud:$V-apache" >/dev/null
+	"mirror.gcr.io/library/nextcloud:$V-apache" >/dev/null
 for _ in $(seq 1 100); do
 	curl -sf "http://127.0.0.1:$P/status.php" | grep -q '"installed":true' && break
 	sleep 3
