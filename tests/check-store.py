@@ -86,7 +86,7 @@ def section(f, head):
     i = t.index('\n## ' + head + '\n')
     return t[i:t.index('\n## ', i + 1)]
 for f, head, words in (('README.md', 'Usage', ('first sync', 'notebooks', 'Fetched items: x/y', 'welcome', 'attachments', 'Attachment download behaviour')),
-                       ('README.de.md', 'Nutzung', ('erste Synchronisation', 'Notizbücher', 'Fetched items: x/y', 'Willkommens', 'Anhänge', 'Attachment download behaviour'))):
+                       ('README.de.md', 'Nutzung', ('erste Synchronisation', 'Notizbücher', 'Geladene Elemente: x/y', 'Willkommens', 'Anhänge', 'Verhalten beim Herunterladen von Anhängen'))):
     u = section(f, head)
     missing = [w for w in words if w.lower() not in u.lower()]
     check(f'{f} ({head}): first sync of a large collection explained', not missing, 'missing: ' + ', '.join(missing))

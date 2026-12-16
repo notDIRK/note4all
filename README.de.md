@@ -133,12 +133,12 @@ ausblenden; er lässt sich nicht schließen). Siehe SECURITY.md.
 4. Für dieselben Notizen in Joplin Desktop oder Mobil dort *Nextcloud* als Synchronisationsziel wählen, mit
    der WebDAV-URL `https://<deine-nextcloud>/remote.php/dav/files/<nutzer>/Joplin`.
 
-Die erste Synchronisation einer großen Sammlung dauert eine Weile; der Fortschritt zeigt *Fetched items: x/y* mit
+Die erste Synchronisation einer großen Sammlung dauert eine Weile; der Fortschritt zeigt *Geladene Elemente: x/y* mit
 der Gesamtzahl der zu holenden Einträge. Notizen können unter *Alle Notizen* erscheinen, bevor ihre Notizbücher da
 sind: Die Web-App holt die Dateien des Sync-Ordners die ältesten zuerst, und Joplin lädt die Notizbücher meist nach
 ihren Notizen hoch; die Notizbücher erscheinen also, sobald alle Notizen geladen sind. Die Web-App legt kein
 Willkommens-Notizbuch und keine Willkommensnotizen in deinen Notizen an. Anhänge werden erst geladen, wenn du die
-Notiz mit dem Anhang öffnest (Joplin-Einstellung *Attachment download behaviour*: Auto, gesetzt beim ersten Start der
+Notiz mit dem Anhang öffnest (Joplin-Einstellung *Verhalten beim Herunterladen von Anhängen*: Auto, gesetzt beim ersten Start der
 Web-App in einem Browser; änderbar unter Konfiguration > Synchronisation, erweiterte Einstellungen).
 
 Die Web-App kann nur in einem Browser-Tab zugleich offen sein (Grenze der Upstream-App).
