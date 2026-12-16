@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
+First published release. The tag 0.1.0 was never released: its release build stopped at code signing.
+
+### Fixed
+- Release build: code signing works with a relative certificate path (occ changes into the Nextcloud server
+  folder, so the path pointed there).
+
+### Changed
+- App Store: listed under "Organization" as well as "Office & text".
+
 ## [0.1.0] - 2026-12-16
 
 ### Added

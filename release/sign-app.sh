@@ -10,6 +10,8 @@ APP=$(cd "${1:?app dir missing}" && pwd); KEY=${2:?key file missing}; CRT=${3:?c
 PHP=${PHP:-php}
 R=$(cd "$(dirname "$0")/.." && pwd)
 [[ -r $KEY && -r $CRT ]] || { echo "sign-app: key or certificate not readable" >&2; exit 1; }
+# occ changes into the server folder: relative paths would point there (release run 0.1.0 failed so).
+KEY=$(realpath -- "$KEY"); CRT=$(realpath -- "$CRT")
 # The key must be an unencrypted PEM private key: with an empty passphrase given, openssl fails at once on an
 # encrypted key instead of asking for a passphrase (which would hang the release job until its timeout).
 openssl pkey -in "$KEY" -passin pass: -noout 2>/dev/null </dev/null \

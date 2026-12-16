@@ -683,4 +683,23 @@ cmp -s "$tmp/ci-more.yml" "$root/.github/workflows/ci.yml" && bad "ci.yml breake
 grep -v 'info.xml schema' "$root/release/ci-required.txt" > "$tmp/ci-req-less.txt"
 refuse_with "release.yml rules catch: required job missing in release/ci-required.txt" "info.xml schema" python3 -I "$here/check-workflows.py" "$root/.github/workflows/release.yml" "$root/.github/workflows/ci.yml" "$tmp/ci-req-less.txt"
 
+
+# sign-app with relative key/certificate paths (release run 0.1.0 failed so: occ changes into the server folder).
+mkdir -p "$tmp/occsrv" "$tmp/relapp/appinfo"; echo x > "$tmp/relapp/a.txt"
+cat > "$tmp/fakephp" <<'FAKE'
+#!/bin/bash
+cd "$(dirname "$1")" || exit 1
+for a in "${@:2}"; do case $a in --privateKey=*) k=${a#*=};; --certificate=*) c=${a#*=};; --path=*) p=${a#*=};; esac; done
+[[ -r $k ]] || { echo "Private key \"$k\" does not exists."; exit 1; }
+[[ -r $c ]] || { echo "Certificate \"$c\" does not exists."; exit 1; }
+echo '{"hashes":{"a.txt":"x"}}' > "$p/appinfo/signature.json"
+FAKE
+chmod +x "$tmp/fakephp"; touch "$tmp/occsrv/occ"
+check "sign-app: relative key and certificate paths work although occ changes its folder" \
+	env -C "$tmp" NC_SERVER_DIR="$tmp/occsrv" PHP="$tmp/fakephp" "$root/release/sign-app.sh" relapp k.key c.crt
+
+# App Store categories (D-baa): listed under "Office & text" and "Organization", where note apps are searched for.
+cats=$(grep -o '<category>[a-z-]*</category>' "$root/app/note4all/appinfo/info.xml" | sed 's/<[^>]*>//g' | sort | tr '\n' ' ')
+[[ $cats == "office organization " ]] && ok "info.xml: App Store categories office + organization" || bad "info.xml: App Store categories office + organization (got: $cats)"
+
 exit $fails
