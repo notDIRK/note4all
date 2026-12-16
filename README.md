@@ -139,6 +139,17 @@ of the web app in a browser; it can be changed under Configuration > Synchronisa
 
 The web app can be open in one browser tab at a time (an upstream limit).
 
+## Local data
+
+The web app keeps a copy of your notes in the browser of each device you open it on (its database and cache under
+the notes address), unencrypted. Joplin's end-to-end encryption does not change that: it protects the notes on the
+server and in transfer, the web app stores them decrypted. When you log out of Nextcloud, the notes app's login
+ends, but the copy in the browser stays.
+
+- On a shared or someone else's device, use a private window, or afterwards delete the site data of the notes
+  address in the browser's settings (cookies and site data).
+- On your own devices, the copy is protected by disk encryption and the device lock, like other files there.
+
 ## How it works
 
 - `app/note4all/appinfo/` — `info.xml` (navigation entry, settings), `routes.php` (`/` entry, `/web/{path}`,
@@ -295,6 +306,9 @@ Per version (`v` = 33/34/35):
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) NOTES=http://notes.n4a.test:81$((v+50)) ENVFILE=.. \
       ADMINENV=<file with ADMIN_PASS> tests/check-origin.sh   # 118: modes, hand-over, token scope, revocation, logout, cookie tossing, abuse, settings
     CONTAINER=nc-v$v NC=.. ENVFILE=.. tests/check-delegation.sh   # delegated admins (Administration privileges)
+    tests/check-source-patches.sh <joplin clone at v3.7.24>          # web app source patches, no install
+    CONTAINER=.. NC=.. [NOTES=..] PW=.. CHROME=.. OLD_APP=<previous release's app with webapp/> NEW_VERSION=X.Y.Z \
+      tests/check-update.sh   # update keeps every note: same items on the server, no deletions, conflicts or new items
     CONTAINER=.. NC=.. NOTES=.. PW=.. CHROME=.. PROFILE=<empty dir> NC_USER=.. NC_PASS=.. ADMINENV=.. EXPECT_NOTE=.. \
       node tests/check-notes-origin.js # 31: notes address in the browser (cookies, tossing, login canceled, logout, warning, notice)
     CONTAINER=nc-v$v ENVFILE=.. ADMINENV=.. PW=.. CHROME=.. PROFILE=<empty dir> EXPECT_NOTE=.. \

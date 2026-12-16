@@ -143,6 +143,17 @@ Web-App in einem Browser; änderbar unter Konfiguration > Synchronisation, erwei
 
 Die Web-App kann nur in einem Browser-Tab zugleich offen sein (Grenze der Upstream-App).
 
+## Lokale Daten
+
+Die Web-App behält eine Kopie deiner Notizen im Browser jedes Geräts, auf dem du sie öffnest (ihre Datenbank und
+ihr Cache unter der Notizadresse), unverschlüsselt. Joplins Ende-zu-Ende-Verschlüsselung ändert daran nichts: Sie
+schützt die Notizen auf dem Server und bei der Übertragung, die Web-App speichert sie entschlüsselt. Abmelden bei
+Nextcloud beendet die Anmeldung der Notiz-App, die Kopie im Browser bleibt aber.
+
+- Auf geteilten oder fremden Geräten ein privates Fenster nutzen oder danach die Website-Daten der Notizadresse in
+  den Browser-Einstellungen löschen (Cookies und Website-Daten).
+- Auf eigenen Geräten schützen Festplattenverschlüsselung und Gerätesperre die Kopie, wie andere Dateien dort.
+
 ## Aufbau
 
 - `app/note4all/appinfo/` — `info.xml` (Navigationseintrag, Einstellungen), `routes.php` (`/` Einstieg,
@@ -308,6 +319,10 @@ Je Version (`v` = 33/34/35):
       CONTAINER=nc-v$v tests/check-http.sh                                             # 178 HTTP-Prüfungen (gemeinsamer Origin)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) NOTES=http://notes.n4a.test:81$((v+50)) ENVFILE=.. \
       ADMINENV=<Datei mit ADMIN_PASS> tests/check-origin.sh   # 118: Modi, Übergabe, Token-Reichweite, Widerruf, Abmelden, Cookie-Tossing, Missbrauch, Einstellungen
+    CONTAINER=nc-v$v NC=.. ENVFILE=.. tests/check-delegation.sh   # delegierte Admins (Administrationsrechte)
+    tests/check-source-patches.sh <Joplin-Klon bei v3.7.24>           # Quell-Patches der Web-App, ohne Installation
+    CONTAINER=.. NC=.. [NOTES=..] PW=.. CHROME=.. OLD_APP=<App der Vorversion mit webapp/> NEW_VERSION=X.Y.Z \
+      tests/check-update.sh   # Update behält jede Notiz: gleiche Einträge auf dem Server, nichts gelöscht, keine Konflikte, nichts neu
     CONTAINER=.. NC=.. NOTES=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. ADMINENV=.. EXPECT_NOTE=.. \
       node tests/check-notes-origin.js # 31: Notizadresse im Browser (Cookies, Tossing, Anmeldung abgebrochen, Abmelden, Warnung, Hinweis)
     CONTAINER=nc-v$v ENVFILE=.. ADMINENV=.. PW=.. CHROME=.. PROFILE=<leer> EXPECT_NOTE=.. \

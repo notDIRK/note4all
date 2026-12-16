@@ -23,6 +23,9 @@ until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on
 - README (English and German), Usage: the first sync of a large collection (notebooks appear once all notes are
   loaded, progress with a fixed total), no welcome notes, attachments downloaded when a note is opened (upstream's
   first-start setting of the web app, unchanged).
+- README (English and German): new section "Local data": the web app keeps an unencrypted copy of the notes in the
+  browser (also with Joplin's end-to-end encryption), logging out of Nextcloud does not remove it, what to do on
+  shared and on own devices.
 
 ### Tests
 - `tests/check-delegation.sh` (in `tests/run.sh` and CI): delegated admins on Nextcloud 33, 34, 35.
@@ -30,6 +33,10 @@ until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on
   idempotence, only additions; the basic delta returns the same items and context as upstream; fixed progress total;
   no welcome items under Note4ALL); upstream's first-start attachment setting.
 - `tests/check-webapp-build.sh`: every source patch is in the pinned build; the attachment setting is in the bundle.
+- `tests/check-update.sh` (+ `check-update-browser.js`): update from the previous release with a synced test
+  collection and a kept browser profile; the sync folder is unchanged afterwards (no deletions, changes, new items
+  or conflicts) and the app shows the same notebooks and notes.
+- `tests/check-store.py`: the README sections on the first sync and on local data.
 - `webapp-build/build.sh --list-markers`: each source patch has a text it leaves in the bundle, checked after the
   build (`tests/test-release.sh`).
 

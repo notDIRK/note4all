@@ -91,6 +91,16 @@ for f, head, words in (('README.md', 'Usage', ('first sync', 'notebooks', 'Fetch
     missing = [w for w in words if w.lower() not in u.lower()]
     check(f'{f} ({head}): first sync of a large collection explained', not missing, 'missing: ' + ', '.join(missing))
 
+# Local data in the browser (unencrypted, also with E2EE; not removed by logging out; shared devices; own devices)
+for f, head, words in (('README.md', 'Local data', ('unencrypted', 'end-to-end encryption', 'log out', 'private window', 'site data', 'disk encryption')),
+                       ('README.de.md', 'Lokale Daten', ('unverschlüsselt', 'Ende-zu-Ende-Verschlüsselung', 'abmelden', 'privates Fenster', 'Website-Daten', 'Festplattenverschlüsselung'))):
+    try:
+        u = section(f, head)
+    except ValueError:
+        u = ''
+    missing = [w for w in words if w.lower() not in u.lower()]
+    check(f'{f} ({head}): what stays in the browser and how to remove it', bool(u) and not missing, 'missing: ' + (', '.join(missing) if u else 'section'))
+
 # (c) README pictures
 IMG = re.compile(r'!\[[^\]]*\]\(([^)\s]+)[^)]*\)|<img\s[^>]*src="([^"]+)"')
 for readme, lang in (('README.md', 'en'), ('README.de.md', 'de')):
