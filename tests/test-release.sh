@@ -393,6 +393,16 @@ grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' "$root/webapp-build/asset-LICENSE" 2
 check "build.sh: source patch found in patches/" bash -c "'$root/webapp-build/build.sh' --list-patches | grep -qx '0001-preset-nextcloud-sync-target.py'"
 fl=$tmp/flat; mkdir -p "$fl"; cp "$root/webapp-build/build.sh" "$root/webapp-build/patches/0001-preset-nextcloud-sync-target.py" "$fl/"
 check "build.sh: source patch found next to it (flat release files)" bash -c "'$fl/build.sh' --list-patches | grep -qx '0001-preset-nextcloud-sync-target.py'"
+# build.sh checks the bundle for a marker of every source patch it applies (a patch without one is refused).
+mk=$("$root/webapp-build/build.sh" --list-markers 2>/dev/null)
+mkok=1; for pf in "$root"/webapp-build/patches/[0-9][0-9][0-9][0-9]-*.py; do
+	m=$(awk -F'\t' -v n="$(basename "$pf")" '$1==n{print $2}' <<<"$mk")
+	[[ -n $m ]] && grep -qF -- "$m" "$pf" || mkok=0
+done
+[[ $mkok == 1 && $(wc -l <<<"$mk") == $(ls "$root"/webapp-build/patches/[0-9][0-9][0-9][0-9]-*.py | wc -l) ]] \
+	&& ok "build.sh: a bundle marker for every source patch, found in the patch" || bad "build.sh: bundle markers: ${mk:-none}"
+mkdir -p "$tmp/unknownpatch"; cp "$root/webapp-build/build.sh" "$tmp/unknownpatch/"; echo 'print(1)' > "$tmp/unknownpatch/0099-new.py"
+refuse_with "build.sh: a source patch without a bundle marker is refused" "no bundle marker" "$tmp/unknownpatch/build.sh" --list-markers
 mkdir -p "$tmp/nopatch"; cp "$root/webapp-build/build.sh" "$tmp/nopatch/"
 refuse_with "build.sh: no source patch is refused" "no source patch" "$tmp/nopatch/build.sh" --list-patches
 # The check against the manifest (download URLs) and against GitHub's API, on fixtures.

@@ -23,6 +23,8 @@ python3 tests/check-store.py >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done
 tests/check-infoxml.sh
 tests/check-private.sh
+# Source patches of the web app build on the upstream source (optional: JOPLIN_SRC = clone of the build's tag).
+if [[ -n ${JOPLIN_SRC:-} ]]; then tests/check-source-patches.sh "$JOPLIN_SRC" >/dev/null; fi
 if [[ $(docker inspect -f '{{.State.Running}}' "$C" 2>/dev/null) != true ]]; then
 	echo "run.sh: test container $C is not running (README: Testing)." >&2; exit 1
 fi

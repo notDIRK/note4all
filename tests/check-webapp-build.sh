@@ -6,6 +6,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 W=${1:-app/note4all/webapp}
 N4A_BANNER_DIR=$(mktemp -d); export N4A_BANNER_DIR; trap 'rm -rf "$N4A_BANNER_DIR"' EXIT
+N4A_MARKERS=$(webapp-build/build.sh --list-markers) || exit 1; export N4A_MARKERS
 python3 -I - "$W" "$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' app/note4all/appinfo/info.xml)" <<'PY'
 import gzip, json, os, sys
 w, v = sys.argv[1:3]
@@ -23,6 +24,17 @@ env = conf('webapp-build/webapp.conf')
 rel = conf(os.environ.get('RELEASE_CONF', 'release/release.conf'))
 bundle = read('app.bundle.js').decode()
 check('sync preset from the source patch in the bundle', 'preset Nextcloud sync target' in bundle)
+# Attachments on demand (D-bb5): upstream sets sync.resourceDownloadMode to auto on the web app's first start only
+# (never on an existing profile); Note4ALL relies on it (README, Usage), so an upstream change must show here.
+import re
+check('attachments on demand: upstream sets sync.resourceDownloadMode=auto on first start (web) only',
+      re.search(r'\.value\("firstStart"\)\)\{.{0,400}?"web"===[\w.$]+\.mobilePlatform\(\)&&\([\w.$]+\.setValue\("sync\.resourceDownloadMode","auto"\)', bundle, re.S) is not None)
+# Every source patch of webapp-build/patches is in the pinned build (its marker from build.sh --list-markers), so a
+# new patch cannot ship without the build that contains it (webapp.conf).
+chunks = bundle + ''.join(read(f).decode('utf-8', 'replace') for f in files if f.endswith('.bundle.js') and f != 'app.bundle.js')
+for line in os.environ['N4A_MARKERS'].splitlines():
+    name, marker = line.split('\t', 1)
+    check(f'source patch {name} in the build', marker in chunks)
 check('link to source.html in More info', bundle.count('("note4all_source","Note4ALL: source code and licences (' + rel['NOTE4ALL_LICENSE'] + ')","./source.html")') == 1)
 check('source.html names the Note4ALL licence of release.conf', '>' + rel['NOTE4ALL_LICENSE'] + '</a>, Copyright (c) notDIRK' in src if 'source.html' in files else False)
 check('source.html names the upstream archive exactly when it is attached',
