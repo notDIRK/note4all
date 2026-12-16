@@ -17,6 +17,7 @@ use OCP\AppFramework\Http\Response;
 use OCP\Authentication\Token\IProvider;
 use OCP\Authentication\Token\IToken;
 use OCP\IGroupManager;
+use OCP\IL10N;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\IURLGenerator;
@@ -39,6 +40,7 @@ class PageController extends Controller {
 		private Tokens $tokens,
 		private ISession $session,
 		private IProvider $tokenProvider,
+		private IL10N $l,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -350,6 +352,8 @@ class PageController extends Controller {
 		];
 		if (!$this->origins->onNotes()) {
 			$config['shared'] = true; // the bridge shows the warning (D-b89)
+			// In the user's language (l10n/); the bridge falls back to English without it.
+			$config['warning'] = $this->l->t('Note4ALL runs on the Nextcloud address itself (set by your admin). Weaker isolation: a flaw in the notes app could reach your whole Nextcloud account. Ask your admin for a notes address.');
 		} else {
 			// Every online start goes through the hand-over from here (the bridge), which sets the login cookie again.
 			$main = $this->origins->main();
@@ -357,7 +361,7 @@ class PageController extends Controller {
 				$config['entry'] = $this->origins->app('', $main);
 			}
 		}
-		$meta = '<meta name="nd-config" content="' . htmlspecialchars(json_encode($config, JSON_UNESCAPED_SLASHES), ENT_QUOTES) . '"/>';
+		$meta = '<meta name="nd-config" content="' . htmlspecialchars(json_encode($config, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ENT_QUOTES) . '"/>';
 		$pos = strpos($html, '<meta name="nd-config" content=""/>');
 		return $pos === false ? $html : substr_replace($html, $meta, $pos, strlen('<meta name="nd-config" content=""/>'));
 	}

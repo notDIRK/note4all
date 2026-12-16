@@ -42,6 +42,19 @@ grep -q '<meta name="nd-config"' <<<"$body" && ok "index has nd-config" || no "i
 grep -q "&quot;user&quot;:&quot;$NC_USER&quot;" <<<"$body" && ok "nd-config has user" || no "nd-config lacks user"
 grep -q '&quot;passUrl&quot;:&quot;[^&]*/apps/note4all/dav/&quot;' <<<"$body" && ok "nd-config has the sync passthrough" || no "nd-config lacks passUrl"
 grep -qi 'token' <<<"$(grep -o '<meta name="nd-config"[^>]*>' <<<"$body")" && no "nd-config carries a token" || ok "nd-config carries no token"
+cfgmeta=$(grep -o '<meta name="nd-config"[^>]*>' <<<"$body")
+grep -q '&quot;warning&quot;:&quot;Note4ALL ' <<<"$cfgmeta" && ok "nd-config has the shared-origin warning" || no "nd-config lacks the warning text"
+# The warning in the user's language (the settings pages: tests/check-l10n.py): English and German accounts.
+if [[ -n ${CONTAINER:-} ]]; then
+	ulang=$(docker exec -u www-data "$CONTAINER" php occ user:setting "$NC_USER" core lang 2>/dev/null)
+	for lw in 'en|Note4ALL runs on the Nextcloud address' 'de|Note4ALL läuft auf der Nextcloud-Adresse'; do
+		docker exec -u www-data "$CONTAINER" php occ user:setting "$NC_USER" core lang "${lw%%|*}" >/dev/null
+		m=$(curl -s "${AUTH[@]}" "$BASE/web/" | grep -o '<meta name="nd-config"[^>]*>')
+		grep -q "&quot;warning&quot;:&quot;${lw#*|}" <<<"$m" && ok "warning in the account's language (${lw%%|*})" || no "warning not in ${lw%%|*}: ${m:0:300}"
+	done
+	if [[ -n $ulang ]]; then docker exec -u www-data "$CONTAINER" php occ user:setting "$NC_USER" core lang "$ulang" >/dev/null
+	else docker exec -u www-data "$CONTAINER" php occ user:setting --delete "$NC_USER" core lang >/dev/null; fi
+fi
 b=$(grep -n 'nd/bridge.js' <<<"$body" | cut -d: -f1); a=$(grep -n 'app.bundle.js' <<<"$body" | cut -d: -f1)
 [[ -n $b && -n $a && $b -lt $a ]] && ok "bridge loads before app" || no "bridge order ($b/$a)"
 h=$(hdr "${AUTH[@]}" "$BASE/web/nd/bridge.js")

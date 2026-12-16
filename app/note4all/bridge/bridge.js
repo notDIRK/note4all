@@ -76,7 +76,9 @@
 	// !important (beats any stylesheet). Plugins' scripts run in their own frames and workers, not in this page. It
 	// lets clicks through to the app below it, so it needs no close button (and has none: it stays).
 	if (cfg.shared === true) {
-		const TEXT = 'Note4ALL runs on the Nextcloud address itself (set by your admin). Weaker isolation: ' +
+		// The server passes the text in the user's language; English if it does not.
+		const TEXT = typeof cfg.warning === 'string' && cfg.warning ? cfg.warning
+			: 'Note4ALL runs on the Nextcloud address itself (set by your admin). Weaker isolation: ' +
 			'a flaw in the notes app could reach your whole Nextcloud account. Ask your admin for a notes address.';
 		const lock = height => 'all: initial !important; display: block !important; position: fixed !important; ' +
 			'inset: auto 0 0 0 !important; width: 100% !important; height: ' + height + 'px !important; margin: 0 !important; ' +

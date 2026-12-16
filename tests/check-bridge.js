@@ -174,6 +174,14 @@ const refused = [
 			&& /pointer-events:\s*none\s*!important/.test(css) && /display:\s*block\s*!important/.test(css), css.slice(0, 80));
 		const two = load(false, {}); two.ready();
 		check('own address: no warning', two.appended.length === 0, String(two.appended.length));
+		// The server translates the warning into the user's language and passes it in the config; the bridge shows
+		// that text (English stays the fallback for a config without it).
+		const de = 'Note4ALL läuft auf der Nextcloud-Adresse selbst.';
+		const loc = load(false, { shared: true, warning: de }); loc.ready();
+		const ltext = String((loc.appended[0] || { attrs: {} }).attrs.title || '');
+		check('shared origin: warning in the language the server passes', ltext === de, ltext.slice(0, 80));
+		const bad = load(false, { shared: true, warning: 42 }); bad.ready();
+		check('shared origin: no text from the server -> English warning', /weaker/i.test(String((bad.appended[0] || { attrs: {} }).attrs.title || '')));
 	}
 	// The passthrough refuses (token ended, Nextcloud login on the notes address): the bridge reloads the page once,
 	// so the server's notice replaces the app.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- German translation (informal `de` and formal `de_DE`) of the admin and personal settings pages and of the
+  warning shown in the app when it runs on the Nextcloud address itself; that warning was English for every user.
+
 ## [0.1.1] - 2026-12-16
 
 First published release. The tag 0.1.0 was never released: its release build stopped at code signing.
