@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Translations of the app's own texts (settings pages and the shared-origin warning).
 - The templates show no text outside $l->t(...) (only the app name), so every visible sentence can be translated.
-- Every string the PHP code passes to t() has a German translation in l10n/de.json (informal) and l10n/de_DE.json
-  (formal), with the same %s placeholders; both files are valid Nextcloud l10n JSON.
+- Every string the PHP code passes to t() ('..' or "..") has a German translation in l10n/de.json (informal) and
+  l10n/de_DE.json (formal), with the same %s placeholders and the same HTML tags as the English text (the templates
+  print some texts unescaped); both files are valid Nextcloud l10n JSON; the formal one never says du/dein/dir/dich.
+- Templates: every print_unescaped() that inserts values (a parameter array) escapes each value (sanitizeHTML or
+  the $code() helper built on it); other print_unescaped() calls print only a $l->t() text.
 Usage: python3 tests/check-l10n.py
 """
 import json
@@ -20,11 +23,12 @@ def check(name, ok, info=''):
 
 
 # String literals passed to t(): $l->t('..'), $this->l->t('..') (single-quoted, \' escapes).
-T_CALL = re.compile(r"->t\(\s*'((?:[^'\\]|\\.)*)'")
+T_CALL = re.compile(r"->t\(\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\")")
 strings = {}
 for f in sorted(list(APP.glob('templates/*.php')) + list(APP.glob('lib/**/*.php'))):
     for m in T_CALL.finditer(f.read_text()):
-        strings.setdefault(m.group(1).replace("\\'", "'"), f.name)
+        k = m.group(1).replace("\\'", "'") if m.group(1) is not None else m.group(2).replace('\\"', '"')
+        strings.setdefault(k, f.name)
 check('the app passes texts to t()', len(strings) > 10, str(len(strings)))
 
 for tpl in sorted(APP.glob('templates/*.php')):
@@ -36,6 +40,8 @@ for tpl in sorted(APP.glob('templates/*.php')):
     check(f'{tpl.name}: no text outside t()', not left, ' '.join(left)[:120])
 
 placeholders = lambda s: sorted(re.findall(r'%(?:\d+\$)?s', s))
+tags = lambda s: sorted(re.findall(r'<[^>]*>', s))
+INFORMAL = re.compile(r'\b(du|dein\w*|dir|dich)\b', re.I)
 for lang in ('de', 'de_DE'):
     f = APP / 'l10n' / f'{lang}.json'
     try:
@@ -50,8 +56,66 @@ for lang in ('de', 'de_DE'):
     check(f'{lang}.json translates every text', not missing, '; '.join(missing)[:200])
     bad = [s for s in strings if tr.get(s) and placeholders(tr[s]) != placeholders(s)]
     check(f'{lang}.json keeps the placeholders', not bad, '; '.join(bad)[:200])
+    bad = [s for s in strings if tr.get(s) and tags(tr[s]) != tags(s)]
+    check(f'{lang}.json keeps the HTML tags of the English text', not bad, '; '.join(bad)[:200])
+    if lang == 'de_DE':
+        bad = [tr[s] for s in strings if tr.get(s) and INFORMAL.search(tr[s])]
+        check('de_DE.json is formal (no du/dein/dir/dich)', not bad, '; '.join(bad)[:200])
     unused = [s for s in tr if s not in strings]
     check(f'{lang}.json has no stale entries', not unused, '; '.join(unused)[:200])
+
+# print_unescaped(): values only escaped. Finds the call's full argument (balanced parentheses, strings skipped).
+def calls(src, name):
+    for m in re.finditer(re.escape(name) + r'\(', src):
+        i, depth, q = m.end(), 1, None
+        while i < len(src) and depth:
+            c = src[i]
+            if q:
+                if c == '\\': i += 1
+                elif c == q: q = None
+            elif c in '\'"': q = c
+            elif c == '(': depth += 1
+            elif c == ')': depth -= 1
+            i += 1
+        yield src[m.end():i - 1]
+
+
+def top_split(s):
+    """Splits s at top-level commas (outside brackets and strings)."""
+    out, cur, depth, q, i = [], '', 0, None, 0
+    while i < len(s):
+        c = s[i]
+        if q:
+            cur += c
+            if c == '\\': cur += s[i + 1]; i += 1
+            elif c == q: q = None
+        elif c in '\'"': q = c; cur += c
+        elif c in '([': depth += 1; cur += c
+        elif c in ')]': depth -= 1; cur += c
+        elif c == ',' and depth == 0: out.append(cur.strip()); cur = ''
+        else: cur += c
+        i += 1
+    return out + ([cur.strip()] if cur.strip() else [])
+
+
+for tpl in sorted(APP.glob('templates/*.php')):
+    src = tpl.read_text()
+    helper_ok = not re.search(r'\$code\s*=', src) or re.search(r'\$code\s*=\s*fn[^;]*sanitizeHTML\(', src)
+    unsafe = []
+    for arg in calls(src, 'print_unescaped'):
+        t = re.match(r'\s*\$l->t\((.*)\)\s*$', arg, re.S)
+        if not t:
+            unsafe.append(arg.strip()[:60]); continue
+        parts = top_split(t.group(1))
+        if len(parts) < 2:
+            continue
+        vals = top_split(parts[1].strip()[1:-1]) if parts[1].strip().startswith('[') else [parts[1]]
+        for v in vals:
+            if not (re.match(r'^[\'"]<?/?[a-z]*>?[\'"]\s*\.\s*\\?OCP\\Util::sanitizeHTML\(.*\)\s*\.\s*[\'"]</?[a-z]*>[\'"]$', v, re.S)
+                    or re.match(r'^\\?OCP\\Util::sanitizeHTML\(.*\)$', v, re.S)
+                    or (helper_ok and re.match(r'^\$code\(.*\)$', v, re.S))):
+                unsafe.append(v[:60])
+    check(f'{tpl.name}: print_unescaped() escapes every value', not unsafe and bool(helper_ok), '; '.join(unsafe)[:200])
 
 print(f'{sum(results)}/{len(results)} passed')
 sys.exit(0 if all(results) else 1)

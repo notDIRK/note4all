@@ -23,9 +23,18 @@ function load(framed = false, extra = {}, respHeaders = {}) {
 	const listeners = {}; const appended = []; let reloads = 0;
 	// Service worker registrations of the origin: the web app's own and those of other apps.
 	const regs = (extra.regs || []).map(scope => ({ scope, gone: false, unregister() { this.gone = true; return Promise.resolve(true); } }));
-	const el = tag => ({ tagName: tag.toUpperCase(), style: {}, children: [], textContent: '', attrs: {},
-		setAttribute(n, v) { this.attrs[n] = v; }, appendChild(c) { this.children.push(c); return c; },
-		addEventListener() {}, remove() { this.removed = true; }, showPopover() { this.shown = true; } });
+	// Markup set through innerHTML/outerHTML/insertAdjacentHTML is recorded (html): the browser would parse it into elements.
+	const el = tag => {
+		const e = { tagName: tag.toUpperCase(), style: {}, children: [], textContent: '', attrs: {}, html: [],
+			setAttribute(n, v) { this.attrs[n] = v; }, appendChild(c) { this.children.push(c); return c; },
+			addEventListener() {}, remove() { this.removed = true; }, showPopover() { this.shown = true; },
+			insertAdjacentHTML(p, v) { this.html.push(v); },
+			set innerHTML(v) { this.html.push(v); }, get innerHTML() { return ''; },
+			set outerHTML(v) { this.html.push(v); }, get outerHTML() { return ''; } };
+		// An iframe has its own (empty) document, as in the browser.
+		if (e.tagName === 'IFRAME') e.contentDocument = { createElement: el, body: el('body'), documentElement: { scrollHeight: 30 } };
+		return e;
+	};
 	class FakeXHR {
 		open(method, url) { this.method = method; this.url = url; this.headers = {}; }
 		setRequestHeader(n, v) { const k = n.toLowerCase(); this.headers[k] = k in this.headers ? this.headers[k] + ', ' + v : v; } // appends, as XHR does
@@ -42,7 +51,7 @@ function load(framed = false, extra = {}, respHeaders = {}) {
 	const win = {
 		location: { href, origin: ORIGIN, reload() { reloads++; }, replace(u) { replaced.push(u); } },
 		sessionStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
-		setTimeout, clearTimeout, AbortController,
+		setTimeout, clearTimeout, AbortController, addEventListener() {},
 		document: {
 			querySelector: s => (s === 'meta[name="nd-config"]' && !metaRemoved ? meta : null),
 			createElement: el, body: null, readyState: 'loading',
@@ -180,6 +189,14 @@ const refused = [
 		const loc = load(false, { shared: true, warning: de }); loc.ready();
 		const ltext = String((loc.appended[0] || { attrs: {} }).attrs.title || '');
 		check('shared origin: warning in the language the server passes', ltext === de, ltext.slice(0, 80));
+		// The text from the server is shown as text: markup in it creates no element.
+		const evil = 'Note4ALL <img src=x onerror="alert(1)"> warning';
+		const ev = load(false, { shared: true, warning: evil }); ev.ready();
+		const fb = ((ev.appended[0] || {}).contentDocument || {}).body || { children: [], html: [] };
+		const all = [fb, ...fb.children];
+		check('shared origin: warning text with markup stays text (no element from it)',
+			fb.children.length === 1 && fb.children[0].textContent === evil && all.every(e => e.html.length === 0) && fb.children[0].children.length === 0,
+			JSON.stringify(all.map(e => [e.tagName, e.textContent, e.html])).slice(0, 160));
 		const bad = load(false, { shared: true, warning: 42 }); bad.ready();
 		check('shared origin: no text from the server -> English warning', /weaker/i.test(String((bad.appended[0] || { attrs: {} }).attrs.title || '')));
 	}
