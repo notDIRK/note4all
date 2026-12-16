@@ -9,7 +9,10 @@ url=${1:?url missing}; sha=${2:?sha256 missing}; size=${3:?size missing}; out=${
 part="$out.part.$$"
 trap 'rm -f "$part"' EXIT
 rm -f "$out"
-curl -sSfL --proto '=https,file' --retry 3 --max-filesize "$size" -o "$part" "$url"
+rc=0; curl -sSfL --proto '=https,file' --retry 3 --max-filesize "$size" -o "$part" "$url" || rc=$?
+# curl 8.x stops a file larger than --max-filesize itself (exit 63); older curl downloads it and the check below fires.
+(( rc != 63 )) || { echo "fetch-asset: size mismatch: larger than expected $size bytes ($url)" >&2; exit 1; }
+(( rc == 0 )) || { echo "fetch-asset: download failed (curl exit $rc, $url)" >&2; exit 1; }
 got_size=$(stat -c %s "$part")
 [[ $got_size == "$size" ]] || { echo "fetch-asset: size mismatch: expected $size, got $got_size ($url)" >&2; exit 1; }
 got=$(sha256sum "$part" | cut -d' ' -f1)

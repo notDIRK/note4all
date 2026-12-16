@@ -37,6 +37,10 @@ refuse "fetch-asset: wrong hash is refused" "$root/webapp-build/fetch-asset.sh" 
 has 'sha256 mismatch' && ok "fetch-asset: says sha256 mismatch" || bad "fetch-asset: says sha256 mismatch ($(head -c 200 "$tmp/out"))"
 [[ ! -e $tmp/got2 ]] && ok "fetch-asset: nothing left after mismatch" || bad "fetch-asset: file left after mismatch"
 refuse_with "fetch-asset: wrong size is refused" "size mismatch" "$root/webapp-build/fetch-asset.sh" "file://$tmp/asset.tar.gz" "$sha" 1 "$tmp/got3"
+# Newer curl (8.x, e.g. on GitHub runners) stops a too large file itself with exit 63 instead of downloading it.
+mkdir -p "$tmp/curl63"; printf '#!/bin/sh\necho "curl: (63) Exceeded the maximum allowed file size" >&2; exit 63\n' > "$tmp/curl63/curl"; chmod +x "$tmp/curl63/curl"
+refuse_with "fetch-asset: size limit hit inside curl is reported as size mismatch" "size mismatch" env PATH="$tmp/curl63:$PATH" "$root/webapp-build/fetch-asset.sh" "file://$tmp/asset.tar.gz" "$sha" 1 "$tmp/got5"
+[[ ! -e $tmp/got5 ]] && ok "fetch-asset: nothing left after curl's size stop" || bad "fetch-asset: file left after curl's size stop"
 refuse_with "fetch-asset: malformed hash is refused" "malformed sha256" "$root/webapp-build/fetch-asset.sh" "file://$tmp/asset.tar.gz" "abc" "$size" "$tmp/got4"
 
 # --- 2. The pinned web app build is the source build, not the hosted bundle ----------------------------
