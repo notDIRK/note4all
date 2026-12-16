@@ -29,7 +29,7 @@ Not affiliated with or endorsed by Joplin or Nextcloud; Joplin is a trademark of
 **Sicherheitshinweis:** Ohne Notizadresse kann ein Admin die Notiz-App unter der Nextcloud-Adresse selbst erlauben (Opt-in). Sie teilt sich dann den Origin mit der ganzen Nextcloud: Ein Fehler in der Notiz-App (zum Beispiel eine bösartige Notiz oder ein Plugin) könnte mit der ganzen Nextcloud-Anmeldung des Benutzers handeln. Benutzer sehen eine Warnung. Details: SECURITY.md im Repository.
 
 Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine Marke der JOPLIN SAS.]]></description>
-	<version>0.1.1</version>
+	<version>0.1.2</version>
 	<licence>agpl</licence>
 	<author homepage="https://notdirk.de">notDIRK</author>
 	<namespace>Note4All</namespace>
@@ -38,16 +38,16 @@ Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine
 	<website>https://github.com/notDIRK/note4all</website>
 	<bugs>https://github.com/notDIRK/note4all/issues</bugs>
 	<repository type="git">https://github.com/notDIRK/note4all</repository>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/00-store-hero-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/01-notes-in-nextcloud-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/20-usp-joplin-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/21-usp-no-setup-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/22-usp-isolated-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/23-usp-your-server-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/03-notebooks-synced-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/06-edit-markdown-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/07-note-with-image-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.1/screenshots/14-mobile-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/00-store-hero-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/01-notes-in-nextcloud-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/20-usp-joplin-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/21-usp-no-setup-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/22-usp-isolated-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/23-usp-your-server-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/03-notebooks-synced-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/06-edit-markdown-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/07-note-with-image-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.1.2/screenshots/14-mobile-en.png</screenshot>
 	<dependencies>
 		<nextcloud min-version="33" max-version="35"/>
 	</dependencies>
