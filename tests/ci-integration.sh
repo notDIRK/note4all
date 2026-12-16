@@ -34,4 +34,5 @@ docker exec -u www-data "$C" php occ config:system:set trusted_domains 3 --value
 CONTAINER=$C ./deploy-test.sh
 CONTAINER=$C NC=http://127.0.0.1:$P ENVFILE=$T/nc.env WEBAPP=app/note4all/webapp tests/check-http.sh
 CONTAINER=$C NC=http://127.0.0.1:$P NOTES=http://notes.n4a.test:$P ENVFILE=$T/nc.env ADMINENV=$T/admin.env tests/check-origin.sh
+CONTAINER=$C NC=http://127.0.0.1:$P ENVFILE=$T/nc.env tests/check-delegation.sh
 tests/check-static.sh

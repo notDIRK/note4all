@@ -16,7 +16,6 @@ use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\Authentication\Token\IProvider;
 use OCP\Authentication\Token\IToken;
-use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\ISession;
@@ -24,6 +23,7 @@ use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Settings\IManager;
 
 class PageController extends Controller {
 	/** List of the web app's files (path => [SHA-256 base64, type, size]), written by patches/pack-webapp.sh. */
@@ -35,7 +35,7 @@ class PageController extends Controller {
 		private IURLGenerator $urlGenerator,
 		private IUserSession $userSession,
 		private IUserManager $userManager,
-		private IGroupManager $groupManager,
+		private IManager $settingsManager,
 		private Origins $origins,
 		private Tokens $tokens,
 		private ISession $session,
@@ -130,9 +130,12 @@ class PageController extends Controller {
 		return new PageResponse('n4a-notice-busy', $title, $body, Http::STATUS_TOO_MANY_REQUESTS);
 	}
 
-	/** No notes address and no opt-in: the web app does not start. Admins get the way to the settings. */
+	/**
+	 * No notes address and no opt-in: the web app does not start. Whoever may open the Note4ALL admin settings (admins,
+	 * and groups the admin delegated that setting to, D-bb0) gets the way there.
+	 */
 	private function setupNotice(?IUser $user, int $status): Response {
-		$admin = $user !== null && $this->groupManager->isAdmin($user->getUID());
+		$admin = $user !== null && $this->settingsManager->getAllowedAdminSettings('note4all', $user) !== [];
 		$body = '<p>Note4ALL is installed, but your Nextcloud admin has not set it up yet: the notes app needs its own '
 			. 'address (for example notes.example.com next to cloud.example.com), so that it runs apart from your '
 			. 'Nextcloud login.</p>';

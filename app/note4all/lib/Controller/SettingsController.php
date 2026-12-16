@@ -6,7 +6,9 @@ namespace OCA\Note4All\Controller;
 
 use OCA\Note4All\Service\Origins;
 use OCA\Note4All\Service\Tokens;
+use OCA\Note4All\Settings\Admin;
 use OCP\AppFramework\Controller;
+use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\IAppConfig;
 use OCP\IRequest;
@@ -27,7 +29,11 @@ class SettingsController extends Controller {
 		parent::__construct($appName, $request);
 	}
 
-	/** Admins only (no attribute: Nextcloud's default), with Nextcloud's CSRF token (form of the admin page). */
+	/**
+	 * Admins, and accounts of a group the admin delegated exactly this setting to (D-bb0), with Nextcloud's CSRF
+	 * token (form of the admin page).
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
 	public function save(string $notes_origin = '', string $shared_origin = ''): RedirectResponse {
 		$result = 'saved';
 		$raw = trim($notes_origin);

@@ -287,6 +287,7 @@ Per version (`v` = 33/34/35):
       CONTAINER=nc-v$v tests/check-http.sh                                             # 178 HTTP checks (shared origin)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) NOTES=http://notes.n4a.test:81$((v+50)) ENVFILE=.. \
       ADMINENV=<file with ADMIN_PASS> tests/check-origin.sh   # 118: modes, hand-over, token scope, revocation, logout, cookie tossing, abuse, settings
+    CONTAINER=nc-v$v NC=.. ENVFILE=.. tests/check-delegation.sh   # delegated admins (Administration privileges)
     CONTAINER=.. NC=.. NOTES=.. PW=.. CHROME=.. PROFILE=<empty dir> NC_USER=.. NC_PASS=.. ADMINENV=.. EXPECT_NOTE=.. \
       node tests/check-notes-origin.js # 31: notes address in the browser (cookies, tossing, login canceled, logout, warning, notice)
     CONTAINER=nc-v$v ENVFILE=.. ADMINENV=.. PW=.. CHROME=.. PROFILE=<empty dir> EXPECT_NOTE=.. \
