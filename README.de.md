@@ -4,27 +4,49 @@
 
 [English](README.md) · **Deutsch**
 
-**Deine Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud — dieselben Notizen wie auf Handy und Desktop.**
+**Deine Joplin-Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud — dieselben Notizen wie auf Handy und Desktop.**
 
-- **Funktioniert mit Joplin:** Note4ALL liefert die quelloffene Joplin-Web-App (AGPL-3.0-or-later) aus deiner eigenen
-  Nextcloud aus. Was du hier schreibst, erscheint in Joplin für Desktop, Android und iOS, und umgekehrt.
-- **Für Nutzer ohne Einrichtung:** Die Synchronisation ist vorkonfiguriert. Die App synchronisiert mit dem
-  Ordner `Joplin/` in deinen Nextcloud-Dateien; geöffnet wird sie aus dem Nextcloud-Menü. Keine Serveradresse,
-  kein zweites Passwort, kein Sync-Assistent.
-- **Getrennt von deiner Nextcloud-Anmeldung:** Der Admin gibt der Notiz-App einen zweiten Namen derselben
-  Nextcloud (eine *Notizadresse*, z. B. `notes.example.com`). Dort läuft sie mit einer eigenen Anmeldung, die nur
-  den Sync-Ordner öffnet, nie mit der Nextcloud-Sitzung (siehe [Sicherheit](#sicherheit) und
-  [SECURITY.md](SECURITY.md)). Kein zusätzlicher Server; Notizen und Sync-Daten bleiben auf deinem Server (Bilder,
-  die in Notizen von fremden Seiten verlinkt sind, werden weiterhin von dort geladen).
-- **Deine Nextcloud, deine Regeln:** Nur angemeldete Nextcloud-Nutzer können sie öffnen; jeder sieht nur
-  seine eigenen Notizen.
+<p align="center"><img src="screenshots/00-store-hero-de.png" alt="Note4ALL: Deine Joplin-Notizen – von deiner eigenen Nextcloud" width="860"></p>
 
-> **Stand: Prototyp (0.0.x), noch nicht im Nextcloud App Store.** Die Web-App ist aus dem Joplin-Quelltext
-> gebaut (`webapp-build/`); `fetch-webapp.sh` lädt diesen Build, prüft seine SHA-256 und patcht ihn.
+> **Version 0.1.x im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. Die Web-App ist aus dem
+> Joplin-Quelltext gebaut (`webapp-build/`); `fetch-webapp.sh` lädt diesen Build, prüft seine SHA-256 und patcht ihn.
+
+| | |
+|---|---|
+| **Funktioniert mit Joplin:** Note4ALL liefert die quelloffene Joplin-Web-App (AGPL-3.0-or-later) aus deiner eigenen Nextcloud aus. Was du hier schreibst, erscheint in Joplin für Desktop, Android und iOS, und umgekehrt. | <img src="screenshots/20-usp-joplin-de.png" alt="Dieselben Notizen in Joplin Desktop und in Note4ALL" width="400"> |
+| **Für Benutzer ohne Einrichtung:** Die Synchronisation ist vorkonfiguriert. Die App synchronisiert mit dem Ordner `Joplin/` in deinen Nextcloud-Dateien; geöffnet wird sie aus dem Nextcloud-Menü. Keine Serveradresse, kein zweites Passwort, kein Sync-Assistent. | <img src="screenshots/21-usp-no-setup-de.png" alt="Synchronisation vorkonfiguriert" width="400"> |
+| **Getrennt von deiner Nextcloud-Anmeldung:** Der Admin gibt der Notiz-App einen zweiten Namen derselben Nextcloud (eine *Notizadresse*, z. B. `notes.example.com`). Dort läuft sie mit einer eigenen Anmeldung, die nur den Sync-Ordner öffnet, nie mit der Nextcloud-Sitzung (siehe [Sicherheit](#sicherheit) und [SECURITY.md](SECURITY.md)). Kein zusätzlicher Server; Notizen und Sync-Daten bleiben auf deinem Server (Bilder, die in Notizen von fremden Seiten verlinkt sind, werden weiterhin von dort geladen). | <img src="screenshots/22-usp-isolated-de.png" alt="Die Notizadresse in den Administrationseinstellungen" width="400"> |
+| **Deine Nextcloud, deine Regeln:** Nur angemeldete Nextcloud-Benutzer können sie öffnen; jeder sieht nur seine eigenen Notizen. | <img src="screenshots/23-usp-your-server-de.png" alt="Der Sync-Ordner Joplin/ in Nextcloud Dateien" width="400"> |
+
+<details>
+<summary><strong>Weitere Bilder</strong></summary>
+
+| | |
+|---|---|
+| <img src="screenshots/01-notes-in-nextcloud-de.png" alt="Eine Notiz in Note4ALL, geöffnet aus dem Nextcloud-Menü" width="420"><br>Geöffnet aus dem Nextcloud-Menü | <img src="screenshots/02-nextcloud-menu-de.png" alt="Der Note4ALL-Eintrag im Nextcloud-Menü" width="420"><br>Der Eintrag im Nextcloud-Menü |
+| <img src="screenshots/03-notebooks-synced-de.png" alt="Notizbücher und synchronisierte Notizen" width="420"><br>Notizbücher, synchronisiert | <img src="screenshots/04-notebook-todos-de.png" alt="Ein Notizbuch mit Aufgaben" width="420"><br>Ein Notizbuch mit Aufgaben |
+| <img src="screenshots/06-edit-markdown-de.png" alt="Markdown-Editor mit Checkliste und Tabelle" width="420"><br>Markdown-Editor | <img src="screenshots/07-note-with-image-de.png" alt="Eine Notiz mit Bild" width="420"><br>Eine Notiz mit Bild |
+| <img src="screenshots/05-tags-de.png" alt="Schlagwörter" width="420"><br>Schlagwörter | <img src="screenshots/08-search-de.png" alt="Suche" width="420"><br>Suche |
+| <img src="screenshots/09-sync-preconfigured-de.png" alt="Synchronisation vorkonfiguriert über https" width="420"><br>Synchronisation vorkonfiguriert | <img src="screenshots/10-same-notes-in-joplin-desktop-de.png" alt="Dieselben Notizen in Joplin Desktop" width="420"><br>Joplin Desktop und Note4ALL |
+| <img src="screenshots/11-nextcloud-files-joplin-folder-de.png" alt="Der Sync-Ordner Joplin/ in Nextcloud Dateien" width="420"><br>Der Sync-Ordner in Nextcloud Dateien | <img src="screenshots/12-admin-settings-de.png" alt="Administrationseinstellungen: die Notizadresse" width="420"><br>Administrationseinstellungen |
+| <img src="screenshots/13-personal-settings-de.png" alt="Persönliche Einstellungen: Note4ALL in allen Browsern abmelden" width="420"><br>Persönliche Einstellungen | <img src="screenshots/14-mobile-de.png" alt="Note4ALL auf dem Handy" width="420"><br>Auf dem Handy |
+
+</details>
 
 ## Installation
 
-Noch nicht im Nextcloud App Store. Vorerst von Hand bauen und installieren, auf Nextcloud 33, 34 oder 35:
+### Aus dem Nextcloud App Store
+
+Voraussetzungen: Nextcloud 33, 34 oder 35 und eine Notizadresse (nächster Abschnitt) oder das Opt-in des Admins für
+die Nextcloud-Adresse (siehe [Sicherheit](#sicherheit)).
+
+1. Als Admin: **Apps → Büro & Text** (bzw. **Organisation**) **→ Note4ALL → Herunterladen und aktivieren**.
+2. Die Notizadresse unter **Administrationseinstellungen → Note4ALL** einrichten (nächster Abschnitt).
+
+Bis eine Notizadresse gesetzt ist, startet die Notiz-App nicht, außer der Admin erlaubt per Opt-in die Nextcloud-Adresse
+(siehe [Sicherheit](#sicherheit)); Benutzer sehen einen Hinweis, Admins den Weg zu den Einstellungen.
+
+### Von Hand bauen
 
 ```bash
 ./fetch-webapp.sh                       # lädt den Web-App-Build (SHA-256 geprüft) nach app/note4all/webapp und patcht ihn
@@ -34,12 +56,11 @@ sudo -u www-data php <nextcloud>/occ app:enable note4all
 
 Nextcloud 32 und älter lehnen die App ab („not compatible with this version of the server“).
 
-Danach eine Notizadresse einrichten (nächster Abschnitt). Bis dahin startet die Notiz-App nicht; Nutzer sehen
-einen Hinweis, Admins den Weg zu den Einstellungen.
+Danach eine Notizadresse einrichten (nächster Abschnitt).
 
 ## Notizadresse (Admin)
 
-Die Web-App läuft unter einem zweiten Namen derselben Nextcloud, der für nichts anderes genutzt wird. Nutzer öffnen
+Die Web-App läuft unter einem zweiten Namen derselben Nextcloud, der für nichts anderes genutzt wird. Benutzer öffnen
 Note4ALL weiter aus dem Nextcloud-Menü und werden an die Notizadresse übergeben (Einmalcode, per POST; kein
 Passwort, kein Token in einer URL).
 
@@ -51,13 +72,13 @@ Passwort, kein Token in einer URL).
    (freien Index nehmen; `occ config:system:get trusted_domains` zeigt die belegten).
 4. **Einstellungen:** unter deiner üblichen Nextcloud-Adresse *Verwaltungseinstellungen → Note4ALL*:
    `https://notes.example.com` eintragen, speichern. Die Seite prüft den Namen gegen trusted_domains und warnt
-   (gleiche Site, `overwritehost`, `cookie_domain`). Unter der Nextcloud-Adresse speichern, die deine Nutzer
+   (gleiche Site, `overwritehost`, `cookie_domain`). Unter der Nextcloud-Adresse speichern, die deine Benutzer
    verwenden: nur diese Adresse übergibt an die Notizadresse. Die Notizadresse muss https sein. Per Kommandozeile:
    `occ config:app:set note4all notes_origin --value=https://notes.example.com` und
    `occ config:app:set note4all main_origin --value=https://cloud.example.com` (wirkt nach bis zu 3 s).
 
 **Hetzner Storage Share:** Deine Instanz hat ab Werk einen eigenen Namen `nxNNNN.your-storageshare.de` mit
-Zertifikat. Arbeiten deine Nutzer mit deiner eigenen Domain (z. B. `cloud.example.com` als CNAME auf den nx-Namen),
+Zertifikat. Arbeiten deine Benutzer mit deiner eigenen Domain (z. B. `cloud.example.com` als CNAME auf den nx-Namen),
 trag `https://nxNNNN.your-storageshare.de` als Notizadresse ein: eine andere Site als deine Domain, der beste Fall,
 ohne DNS-Änderung. Prüfen, dass er in trusted_domains steht (richtet Hetzner ein) und kein Sync-Client diesen Namen
 nutzt. Sonst eine Subdomain in der konsoleH anlegen (Storage Share → Instanz → Domains; CNAME auf den nx-Namen;
@@ -91,13 +112,13 @@ gibt es noch nicht.
 
 `overwritehost` muss leer sein; ein `cookie_domain`, das die Notizadresse umfasst, darf nicht gesetzt
 sein. Ein Name unter einer anderen Domain trennt besser als eine Subdomain derselben Domain (SECURITY.md, „Same site
-or different site“). Vor dem Umstellen einer bestehenden Installation: Nutzer einmal synchronisieren lassen
+or different site“). Vor dem Umstellen einer bestehenden Installation: Benutzer einmal synchronisieren lassen
 (noch nicht synchronisierte lokale Änderungen bleiben in den Browserdaten der alten Adresse).
 
 **Ohne Notizadresse (Opt-in, schwächer):** *Verwaltungseinstellungen → Note4ALL → Notiz-App unter der
 Nextcloud-Adresse selbst betreiben*, oder `occ config:app:set note4all shared_origin --value=yes`. Die Web-App
-teilt dann den Origin mit ganz Nextcloud und läuft mit der Nextcloud-Sitzung des Nutzers; ein Skript darin ist
-**nicht eingedämmt**. Nutzer sehen einen Warnhinweis in der App (CSS der App, z. B. eines Plugins, kann ihn nicht
+teilt dann den Origin mit ganz Nextcloud und läuft mit der Nextcloud-Sitzung des Benutzers; ein Skript darin ist
+**nicht eingedämmt**. Benutzer sehen einen Warnhinweis in der App (CSS der App, z. B. eines Plugins, kann ihn nicht
 ausblenden; er lässt sich nicht schließen). Siehe SECURITY.md.
 
 ## Nutzung
@@ -123,18 +144,18 @@ Die Web-App kann nur in einem Browser-Tab zugleich offen sein (Grenze der Upstre
   (nur SHA-256, Tabelle `note4all_tokens`, `lib/Migration/`)
 - `lib/Controller/HandoverController.php` — Übergabe an die Notizadresse (Code → HttpOnly-Cookie dort) und
   „überall abmelden“; `lib/Controller/SettingsController.php`, `lib/Settings/`, `templates/` — Admin- und
-  persönliche Einstellungen; `lib/Listener/RevokeListener.php` — Passwortänderung, Nutzer gelöscht/deaktiviert
+  persönliche Einstellungen; `lib/Listener/RevokeListener.php` — Passwortänderung, Benutzer gelöscht/deaktiviert
   beenden die Tokens
 - `lib/Http/PageResponse.php` — Hinweisseiten und Übergabeseite (eigene strenge Policy, kein Referrer, nicht gespeichert)
 - `lib/Controller/PageController.php` — Einstieg (Übergabeseite, Web-App oder Einrichtungshinweis, je Modus),
   liefert die Dateien der Web-App per PHP aus (nur Dateien der Liste des Builds, mit Typ und Cache-Headern) und
-  füllt auf der Einstiegsseite `<meta name="nd-config">` (Nutzer, WebDAV-URL des Sync-Ordners, Durchgangs-URL,
+  füllt auf der Einstiegsseite `<meta name="nd-config">` (Benutzer, WebDAV-URL des Sync-Ordners, Durchgangs-URL,
   Kennzeichen gemeinsamer Origin) aus; unter der Nextcloud-Adresse entfernt sich bei gesetzter Notizadresse ein
   alter Service Worker der App selbst
 - `lib/Http/WebAppFileResponse.php` — jede Antwort der App mit eigener Content Security Policy (wasm, Worker,
   Plugin-iframes) statt der von Nextcloud, beschränkt auf die Web-App und den Sync-Durchgang (siehe Sicherheit)
 - `lib/Controller/DavController.php` — Sync-Durchgang `/apps/note4all/dav/`: ein minimales WebDAV nur für den
-  Ordner `Joplin/` des Nutzers (GET, HEAD, PUT, DELETE, MKCOL, PROPFIND Tiefe 0/1); Uploads über eine temporäre Datei
+  Ordner `Joplin/` des Benutzers (GET, HEAD, PUT, DELETE, MKCOL, PROPFIND Tiefe 0/1); Uploads über eine temporäre Datei
 - `bridge/bridge.js` — schickt die WebDAV-Anfragen der Web-App an den Sync-Ordner an den Durchgang (das Sync-Ziel
   bleibt die übliche WebDAV-URL von Nextcloud), entfernt Basic-Auth (Anmeldung ist das Cookie der Notizadresse bzw.
   beim gemeinsamen Origin die Nextcloud-Sitzung) und lehnt jede andere WebDAV-Anfrage ab; lädt die Seite neu, wenn
@@ -186,13 +207,13 @@ es an. Das Token entsteht aus einem Einmalcode (256 Bit, 60 s, per POST, beim er
 der eingerichteten Nextcloud-Adresse an eine Browser-Anmeldung ausgestellt, gebunden an die Notizadresse und per
 `Origin` des Browsers an diese Nextcloud-Adresse); es endet mit der Nextcloud-Anmeldung, aus der es stammt, mit der
 Browser-Sitzung, nach 7 Tagen ohne Nutzung, nach 30 Tagen, mit „überall abmelden“, einer Passwortänderung oder
-wenn der Nutzer deaktiviert/gelöscht oder die Notizadresse geändert wird. Anfragen mit doppeltem Anmelde-Cookie
+wenn der Benutzer deaktiviert/gelöscht oder die Notizadresse geändert wird. Anfragen mit doppeltem Anmelde-Cookie
 (von einer anderen Seite untergeschoben) oder mit der Anmeldung eines anderen Kontos als dem der App lehnt der
 Server ab, und jeder Start mit Netz geht wieder über die Übergabe. Nextcloud-Anmeldungen auf der Notizadresse bricht
 die App ab (auch Single Sign-on); mit einer Nextcloud-Sitzung dort startet die Web-App trotzdem nicht und der Durchgang lehnt ab. Service Worker, die nicht die der Web-App sind, entfernt sie beim Start von der Notizadresse.
 
 **Gemeinsamer Origin (Admin-Opt-in, D-b89):** Ohne Notizadresse läuft die Web-App unter der Adresse deiner
-Nextcloud, mit deiner Nextcloud-Sitzung, und Nutzer sehen einen Warnhinweis (über der App, in eigenem Frame: CSS
+Nextcloud, mit deiner Nextcloud-Sitzung, und Benutzer sehen einen Warnhinweis (über der App, in eigenem Frame: CSS
 der App, z. B. eines Plugins, kann ihn nicht ausblenden). Ein Skript darin ist dort nicht eingedämmt (siehe
 Bekannte Grenzen).
 
@@ -311,7 +332,7 @@ Alle Prüfungen außer den Browser-Tests in einem Befehl (statische Prüfungen, 
 Ab Nextcloud 34 steht der Navigationseintrag im App-Menü (Raster-Knopf); der Browser-Test öffnet es und
 schließt vorher den Willkommens-Dialog. Gegenproben (je Version geprüft): ohne CSP-Ersatz → 2 CSP-Prüfungen
 rot; ohne Brücke → Konfig/Sync rot; mit den Upstream-Logodateien → Logo-Prüfungen rot; mit den früheren
-Policies (unbeschränkt, oder je Nutzer ohne Durchgang) → Isolationsprüfung rot (26 Prüfungen bei letzterer) und
+Policies (unbeschränkt, oder je Benutzer ohne Durchgang) → Isolationsprüfung rot (26 Prüfungen bei letzterer) und
 36 HTTP-Prüfungen rot; mit kaputtem Durchgang → Browser- und Schreibprüfung rot (Sync-Fehler).
 
 **CI** (`.github/workflows/ci.yml`) führt bei jedem Push und Pull Request die HTTP-Prüfungen gegen Nextcloud

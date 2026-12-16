@@ -19,6 +19,8 @@ One commit on `main` that changes the version and nothing else. For X.Y.Z (examp
 0.1.0):
 
 - `app/note4all/appinfo/info.xml`: `<version>X.Y.Z</version>`.
+- `app/note4all/appinfo/info.xml`, `<screenshot>`: the URLs point to the tag `vX.Y.Z` (raw.githubusercontent.com,
+  pinned to the release; `tests/check-store.py` checks tag = version), so the store shows the pictures of this release.
 - `app/note4all/appinfo/info.xml`, `<description>`: still right for this version? For 0.1.0 the closing line
   "Prototype. Not affiliated with ..." loses "Prototype."; the disclaimer stays.
 - `CHANGELOG.md`: `## [Unreleased]` becomes `## [X.Y.Z] - YYYY-MM-DD` (at the start of the line, exactly this

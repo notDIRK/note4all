@@ -33,6 +33,7 @@ jobs:
           for f in tests/*.js app/note4all/bridge/bridge.js; do node --check "$f"; done
           node tests/check-bridge.js
           python3 tests/check-l10n.py
+          python3 tests/check-store.py
       - name: Fetch the web app build (SHA-256 checked) and patch it
         env:
           # Empty = default location in webapp-build/webapp.conf; the hash is checked either way.

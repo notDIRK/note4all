@@ -19,6 +19,7 @@ tests/test-git-isolation.sh >/dev/null
 for f in tests/*.js app/note4all/bridge/bridge.js; do node --check "$f"; done
 node tests/check-bridge.js >/dev/null
 python3 tests/check-l10n.py >/dev/null
+python3 tests/check-store.py >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done
 tests/check-infoxml.sh
 tests/check-private.sh

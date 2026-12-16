@@ -4,24 +4,49 @@
 
 **English** · [Deutsch](README.de.md)
 
-**Open your notes in the browser, served by your own Nextcloud — the same notes as on your phone and desktop.**
+**Your Joplin notes in the browser, served by your own Nextcloud — the same notes as on your phone and desktop.**
 
-- **Works with Joplin:** Note4ALL ships the open-source Joplin web app (AGPL-3.0-or-later) and serves it from your own
-  Nextcloud. Notes you write here appear in Joplin desktop, Android and iOS, and the other way round.
-- **No setup for users:** sync is pre-configured. The app syncs with the folder `Joplin/` in your Nextcloud files;
-  users open it from the Nextcloud menu. No server address, no second password, no sync wizard.
-- **Isolated from your Nextcloud login:** the admin gives the notes app a second name of the same Nextcloud (a
-  *notes address*, e.g. `notes.example.com`). There it runs with its own login that opens only the sync folder,
-  never with the Nextcloud session (see [Security](#security) and [SECURITY.md](SECURITY.md)). No extra server;
-  notes and sync data stay on your server (images linked in notes from other sites are still loaded from there).
-- **Your Nextcloud, your rules:** only logged-in Nextcloud users can open it; each user sees their own notes.
+<p align="center"><img src="screenshots/00-store-hero-en.png" alt="Note4ALL: your Joplin notes, served by your own Nextcloud" width="860"></p>
 
-> **Status: prototype (0.0.x), not yet in the Nextcloud App Store.** The web app is built from the Joplin
-> source (`webapp-build/`); `fetch-webapp.sh` downloads that build, checks its SHA-256 and patches it.
+> **Version 0.1.x in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. The web app is built
+> from the Joplin source (`webapp-build/`); `fetch-webapp.sh` downloads that build, checks its SHA-256 and patches it.
+
+| | |
+|---|---|
+| **Works with Joplin:** Note4ALL ships the open-source Joplin web app (AGPL-3.0-or-later) and serves it from your own Nextcloud. Notes you write here appear in Joplin desktop, Android and iOS, and the other way round. | <img src="screenshots/20-usp-joplin-en.png" alt="The same notes in Joplin Desktop and in Note4ALL" width="400"> |
+| **No setup for users:** sync is pre-configured. The app syncs with the folder `Joplin/` in your Nextcloud files; users open it from the Nextcloud menu. No server address, no second password, no sync wizard. | <img src="screenshots/21-usp-no-setup-en.png" alt="Sync pre-configured" width="400"> |
+| **Isolated from your Nextcloud login:** the admin gives the notes app a second name of the same Nextcloud (a *notes address*, e.g. `notes.example.com`). There it runs with its own login that opens only the sync folder, never with the Nextcloud session (see [Security](#security) and [SECURITY.md](SECURITY.md)). No extra server; notes and sync data stay on your server (images linked in notes from other sites are still loaded from there). | <img src="screenshots/22-usp-isolated-en.png" alt="The notes address in the admin settings" width="400"> |
+| **Your Nextcloud, your rules:** only logged-in Nextcloud users can open it; each user sees their own notes. | <img src="screenshots/23-usp-your-server-en.png" alt="The sync folder Joplin/ in Nextcloud Files" width="400"> |
+
+<details>
+<summary><strong>More screenshots</strong></summary>
+
+| | |
+|---|---|
+| <img src="screenshots/01-notes-in-nextcloud-en.png" alt="A note in Note4ALL, opened from the Nextcloud menu" width="420"><br>Opened from the Nextcloud menu | <img src="screenshots/02-nextcloud-menu-en.png" alt="The Note4ALL entry in the Nextcloud menu" width="420"><br>The entry in the Nextcloud menu |
+| <img src="screenshots/03-notebooks-synced-en.png" alt="Notebooks and synced notes" width="420"><br>Notebooks, synced | <img src="screenshots/04-notebook-todos-en.png" alt="A notebook with to-dos" width="420"><br>A notebook with to-dos |
+| <img src="screenshots/06-edit-markdown-en.png" alt="Markdown editor with a checklist and a table" width="420"><br>Markdown editor | <img src="screenshots/07-note-with-image-en.png" alt="A note with a picture" width="420"><br>A note with a picture |
+| <img src="screenshots/05-tags-en.png" alt="Tags" width="420"><br>Tags | <img src="screenshots/08-search-en.png" alt="Search" width="420"><br>Search |
+| <img src="screenshots/09-sync-preconfigured-en.png" alt="Sync pre-configured over https" width="420"><br>Sync pre-configured | <img src="screenshots/10-same-notes-in-joplin-desktop-en.png" alt="The same notes in Joplin Desktop" width="420"><br>Joplin Desktop and Note4ALL |
+| <img src="screenshots/11-nextcloud-files-joplin-folder-en.png" alt="The sync folder Joplin/ in Nextcloud Files" width="420"><br>The sync folder in Nextcloud Files | <img src="screenshots/12-admin-settings-en.png" alt="Admin settings: the notes address" width="420"><br>Admin settings |
+| <img src="screenshots/13-personal-settings-en.png" alt="Personal settings: sign out of Note4ALL in all browsers" width="420"><br>Personal settings | <img src="screenshots/14-mobile-en.png" alt="Note4ALL on the phone" width="420"><br>On the phone |
+
+</details>
 
 ## Installation
 
-Not yet in the Nextcloud App Store. For now, build and install it by hand on Nextcloud 33, 34 or 35:
+### From the Nextcloud App Store
+
+Requirements: Nextcloud 33, 34 or 35, and a notes address (next section) or the admin's opt-in to the Nextcloud
+address (see [Security](#security)).
+
+1. As admin: **Apps → Office & text** (or **Organization**) **→ Note4ALL → Download and enable**.
+2. Set up the notes address under **Administration settings → Note4ALL** (next section).
+
+Until a notes address is set, the notes app does not start, unless the admin opts in to the Nextcloud address (see
+[Security](#security)); users see a notice, admins the way to the settings.
+
+### Build it by hand
 
 ```bash
 ./fetch-webapp.sh                       # downloads the web app build (SHA-256 checked) into app/note4all/webapp and patches it
@@ -31,8 +56,7 @@ sudo -u www-data php <nextcloud>/occ app:enable note4all
 
 Nextcloud 32 and older refuse the app ("not compatible with this version of the server").
 
-Then set up a notes address (next section). Until then the notes app does not start; users see a notice, admins
-the way to the settings.
+Then set up a notes address (next section).
 
 ## Notes address (admin)
 

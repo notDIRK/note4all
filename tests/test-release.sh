@@ -83,6 +83,8 @@ if [[ -f $arc ]]; then
 	grep -Eq '(^|/)(\.git|webapp\.tmp)(/|$)' <<<"$list" && bad "package: .git or webapp.tmp inside" || ok "package: no .git, no webapp.tmp"
 	grep -Eq 'untracked\.php|\.orig$' <<<"$list" && bad "package: untracked files of the working folder inside" || ok "package: only tracked files + built web app"
 	grep -qx 'note4all/lib/A.php' <<<"$list" && grep -qx 'note4all/webapp/n4a-files~json.n4a' <<<"$list" && ok "package: tracked file and web app inside" || bad "package: tracked file or web app missing"
+	# the README / App Store screenshots lie in screenshots/ at the repository root; they stay out of the archive
+	grep -Eq '(^|/)screenshots(/|$)|\.png$' <<<"$list" && bad "package: screenshots inside" || ok "package: no screenshots inside"
 else bad "package: no archive"; fi
 refuse_with "package: version must match info.xml" "not 1.2.4" env APP_DIR="$tmp/app" "$root/release/package.sh" 1.2.4 "$tmp/dist2"
 refuse_with "package: over the size limit is refused" "over the limit 10" env APP_DIR="$tmp/app" MAX_BYTES=10 "$root/release/package.sh" 1.2.3 "$tmp/dist3"

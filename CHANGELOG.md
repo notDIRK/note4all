@@ -10,6 +10,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - German translation (informal `de` and formal `de_DE`) of the admin and personal settings pages and of the
   warning shown in the app when it runs on the Nextcloud address itself; that warning was English for every user.
+- Screenshots (English and German) in `screenshots/`, shown in the READMEs and, in English, in the App Store
+  (`info.xml`, pinned to the release tag). They are not part of the app archive.
+- App Store texts in German (`summary` and `description` with `lang="de"`); the English texts now lead with the
+  four main points (works with Joplin, no setup for users, isolated from the Nextcloud login, your own server).
+
+### Changed
+- README (English and German): lead line, the main points with a picture each, a gallery of the other views;
+  installation from the App Store first, building by hand second.
+
+### Tests
+- `tests/check-l10n.py`: every text translated, translations keep placeholders and HTML tags, the formal German
+  file stays formal, the templates escape every value they print unescaped.
+- `tests/check-bridge.js`: the warning text from the server stays text.
+- `tests/check-store.py`: screenshot URLs pinned to the release tag and present in the repository, store texts in
+  English and German, README pictures present and in the README's language, screenshots outside the app archive;
+  "does not start without a notes address" names the opt-in exception; the German README says "Benutzer".
 
 ## [0.1.1] - 2026-12-16
 
