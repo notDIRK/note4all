@@ -10,6 +10,8 @@ use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
+use OCP\Files\StorageInvalidException;
+use OCP\Files\StorageNotAvailableException;
 use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 
@@ -61,16 +63,20 @@ class Index {
 	) {
 	}
 
-	/** The user's sync folder, or null if there is none (never created here). */
-	public function syncFolder(string $uid): ?Folder {
+	/**
+	 * The user's sync folder, or null if there is none (never created here). $missing is true only if it certainly
+	 * does not exist; not if it cannot be read right now (no permission, external storage offline).
+	 */
+	public function syncFolder(string $uid, bool &$missing = false): ?Folder {
+		$missing = false;
 		try {
 			$home = $this->rootFolder->getUserFolder($uid);
 			$name = $this->settings->folder($uid);
-			if (!$home->nodeExists($name)) {
-				return null;
-			}
 			$f = $home->get($name);
-		} catch (NotFoundException|NotPermittedException $e) {
+		} catch (NotFoundException $e) {
+			$missing = isset($home); // the folder, not the user's home
+			return null;
+		} catch (NotPermittedException|StorageNotAvailableException|StorageInvalidException $e) {
 			return null;
 		}
 		return $f instanceof Folder && $f->isReadable() ? $f : null;
@@ -89,14 +95,29 @@ class Index {
 		}
 		$t0 = hrtime(true);
 		$this->stats = ['listed' => 0, 'parsed' => 0, 'removed' => 0, 'full' => 0, 'locked' => 0];
-		$folder = $this->syncFolder($uid);
+		$missing = false;
+		$folder = $this->syncFolder($uid, $missing);
 		if ($folder === null) {
-			// No sync folder (moved, deleted, not readable): its index and note texts do not stay in the app data.
-			$this->store->delete($uid);
+			// The sync folder does not exist (moved, deleted): its index and note texts do not stay in the app data.
+			// Not when it only cannot be read right now (the index is kept for when it is back).
+			if ($missing && $this->store->claim($uid)) {
+				try {
+					$this->store->delete($uid);
+				} finally {
+					$this->store->release($uid);
+				}
+			}
 			return null;
 		}
-		$etag = $folder->getEtag();
-		$fid = $folder->getId();
+		try {
+			$etag = $folder->getEtag();
+			$fid = $folder->getId();
+		} catch (StorageNotAvailableException|StorageInvalidException $e) {
+			return null;
+		}
+		if (!is_string($etag) || $etag === '') {
+			return null; // storage not available (an offline local external storage answers without an etag)
+		}
 		$stored = $this->store->read($uid, self::VERSION);
 		if ($stored !== null && $stored['folder'] === $fid && $stored['pending'] === [] && $stored['etag'] === $etag) {
 			$this->stats['total_ms'] = self::ms($t0);

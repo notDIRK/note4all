@@ -41,4 +41,5 @@ CONTAINER=$C NC=$NC NOTES=$NOTES ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-delegation.sh
 CONTAINER=$C NC=$NC tests/online/check-online.sh
 CONTAINER=$C tests/online/check-lock.sh
+CONTAINER=$C tests/online/check-folder-gone.sh
 tests/check-static.sh
