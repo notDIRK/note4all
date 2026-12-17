@@ -41,6 +41,12 @@ Clean working tree (`git status` empty), the release commit checked out:
                                                           # the browser checks (README, "Testing")
 
 Before `main` is pushed, `release/check-tag.sh` can be run with `MAIN_REF=HEAD` to check version and CHANGELOG.
+
+Update test, required when the web app build or the sync changes (for 0.1.3: after the `webapp-v3.7.24-nd2` build is
+pinned), on Nextcloud 33, 34 and 35: `tests/check-update.sh` with `OLD_APP` = the previous release's app (with its
+web app) and `NEW_VERSION` = X.Y.Z. It must end with "done": the sync folder unchanged except the note changed
+locally before the update, nothing deleted, no conflicts, no new items. Once per run, `PROBE=delete-note` must make
+it fail (calibration).
 `release/dry-run.sh` must end with "dry run passed" and the archive name `note4all-X.Y.Z.tar.gz`.
 
 ## 3. CI green, then the tag

@@ -2,14 +2,17 @@
 # Update test: an app update must not change, lose or add notes. In a Nextcloud test container:
 #  1 the old app (OLD_APP, e.g. app/note4all of the previous release with its web app) is installed;
 #  2 an account of its own (created here, removed at the end) syncs once in the browser (creates the sync target),
-#    then a test collection is put into its sync folder (nested notebooks, notes, a note with an attachment) and the
-#    browser syncs it in (tests/check-update-browser.js; the browser profile is kept from here on);
+#    then a test collection is put into its sync folder (over 120 items, i.e. several delta pages of 50: nested
+#    notebooks, notes, three notes with an attachment each, a tag on three notes) and the browser syncs it in
+#    (tests/check-update-browser.js; the browser profile is kept from here on); then, with every sync request
+#    blocked, one note is changed in the browser: a local change that is not synced before the update;
 #  3 snapshot of the sync folder (every item and attachment: name and SHA-256, i.e. content and updated_time);
 #  4 update to this repository's app (app/note4all, version NEW_VERSION set in a copy only) with `occ upgrade`;
 #  5 the same browser profile opens the web app again, reloads, syncs;
-#  6 checks: the same items with the same content on the server (nothing deleted, nothing changed, nothing new, so
-#    no new welcome items), no conflict items, the sync ends without error and deletes nothing, the app shows the
-#    same notebooks and notes as before the update.
+#  6 checks: the same items with the same content on the server (nothing deleted, nothing new, so no new welcome
+#    items; nothing changed but the note changed locally, which now holds that change), no conflict items, the sync
+#    ends without error and deletes nothing, the app shows the same notebooks and notes and the changed note's text.
+# PROBE=delete-note (calibration): deletes a note on the server after the update; the check must then fail.
 # Usage: CONTAINER=nc-v35 NC=http://127.0.0.1:8185 [NOTES=http://notes.n4a.test:8185] PW=<playwright-core> \
 #        CHROME=<chrome binary> OLD_APP=<old app folder with webapp/> [NEW_VERSION=0.1.3] [KEEP=1] tests/check-update.sh
 # Without NOTES the web app runs on the Nextcloud address (shared origin opt-in). The app's config is restored at the
@@ -95,46 +98,64 @@ dav -o /dev/null -X MKCOL "$B/"
 browser run1-empty || no "setup: first sync ($(tail -c 300 "$tmp/run1-empty.log"))"
 [[ $(dav -o /dev/null -w '%{http_code}' "$B/info.json") == 200 ]] && ok "setup: sync target created by the old app" || { no "setup: no info.json"; exit 1; }
 python3 -I - "$tmp/seed" <<'PY'
-import os, sys, uuid, base64
+import os, sys, uuid, base64, json
 out = sys.argv[1]; os.makedirs(out + '/.resource')
-T = lambda i: f'2026-01-01T10:{i // 60:02d}:{i % 60:02d}.000Z'
-def item(title, body, props, i):
-    iid = uuid.uuid4().hex; ts = T(i)
-    common = {'id': iid, 'created_time': ts, 'updated_time': ts, 'user_created_time': ts, 'user_updated_time': ts,
-              'encryption_cipher_text': '', 'encryption_applied': '0', 'is_shared': '0', 'share_id': '',
-              'master_key_id': '', 'user_data': ''}
-    common.update(props)
-    text = title + ('\n\n' + body if body else '') + '\n\n' + '\n'.join(f'{k}: {v}' for k, v in common.items() if k != 'type_') + f"\ntype_: {props['type_']}"
-    open(f'{out}/{iid}.md', 'w').write(text); return iid
-i = 0
+T = lambda i: f'2026-01-01T{10 + i // 3600:02d}:{i // 60 % 60:02d}:{i % 60:02d}.000Z'
+n = 0
+def write(iid, text): open(f'{out}/{iid}.md', 'w').write(text)
+def props(d): return '\n'.join(f'{k}: {v}' for k, v in d.items())
+def common(iid, ts):
+    return {'id': iid, 'created_time': ts, 'updated_time': ts, 'user_created_time': ts, 'user_updated_time': ts,
+            'encryption_cipher_text': '', 'encryption_applied': '0', 'is_shared': '0'}
 def folder(t, parent=''):
-    global i; i += 1; return item(t, '', {'parent_id': parent, 'icon': '', 'deleted_time': '0', 'type_': '2'}, i)
+    global n; n += 1; iid = uuid.uuid4().hex
+    write(iid, t + '\n\n' + props({**common(iid, T(n)), 'parent_id': parent, 'share_id': '', 'master_key_id': '',
+        'icon': '', 'user_data': '', 'deleted_time': '0', 'type_': '2'})); return iid
 def note(t, parent, body):
-    global i; i += 1
-    return item(t, body, {'parent_id': parent, 'is_conflict': '0', 'latitude': '0.00000000', 'longitude': '0.00000000',
-        'altitude': '0.0000', 'author': '', 'source_url': '', 'is_todo': '0', 'todo_due': '0', 'todo_completed': '0',
-        'source': 'joplin-desktop', 'source_application': 'net.cozic.joplin-desktop', 'application_data': '',
-        'order': '0', 'markup_language': '1', 'conflict_original_id': '', 'deleted_time': '0', 'type_': '1'}, i)
+    global n; n += 1; iid = uuid.uuid4().hex
+    write(iid, t + '\n\n' + body + '\n\n' + props({**common(iid, T(n)), 'parent_id': parent, 'is_conflict': '0',
+        'latitude': '0.00000000', 'longitude': '0.00000000', 'altitude': '0.0000', 'author': '', 'source_url': '',
+        'is_todo': '0', 'todo_due': '0', 'todo_completed': '0', 'source': 'joplin-desktop',
+        'source_application': 'net.cozic.joplin-desktop', 'application_data': '', 'order': '0', 'markup_language': '1',
+        'share_id': '', 'conflict_original_id': '', 'master_key_id': '', 'user_data': '', 'deleted_time': '0', 'type_': '1'}))
+    return iid
+def resource(name, data):
+    global n; n += 1; iid = uuid.uuid4().hex
+    open(f'{out}/.resource/{iid}', 'wb').write(data)
+    write(iid, name + '\n\n' + props({**common(iid, T(n)), 'mime': 'image/png', 'filename': '', 'file_extension': 'png',
+        'encryption_blob_encrypted': '0', 'size': str(len(data)), 'share_id': '', 'master_key_id': '', 'user_data': '',
+        'blob_updated_time': T(n), 'ocr_text': '', 'ocr_details': '', 'ocr_status': '0', 'ocr_error': '', 'type_': '4'}))
+    return iid
 top = folder('UpdTest Arbeit'); sub = folder('UpdTest Projekte', top); subsub = folder('UpdTest Garten', sub)
-other = folder('UpdTest Privat')
-for n, f in enumerate([top, sub, subsub, other] * 5):
-    note(f'UpdTest Notiz {n:02d}', f, f'Text {n}, äöü ß.')
+folders = [top, sub, subsub, folder('UpdTest Privat'), folder('UpdTest Rezepte'), folder('UpdTest Reisen', top)]
+notes = {}
+for k in range(110):
+    t = f'UpdTest Notiz {k:03d}'; notes[t] = note(t, folders[k % len(folders)], f'Text {k}, äöü ß.')
 png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
-i += 1; rid = uuid.uuid4().hex; ts = T(i)
-open(f'{out}/.resource/{rid}', 'wb').write(png)
-open(f'{out}/{rid}.md', 'w').write(f'pixel.png\n\nid: {rid}\nmime: image/png\nfilename: \ncreated_time: {ts}\nupdated_time: {ts}\n'
-    f'user_created_time: {ts}\nuser_updated_time: {ts}\nfile_extension: png\nencryption_cipher_text: \nencryption_applied: 0\n'
-    f'encryption_blob_encrypted: 0\nsize: {len(png)}\nis_shared: 0\nshare_id: \nmaster_key_id: \nuser_data: \n'
-    f'blob_updated_time: {T(i)}\nocr_text: \nocr_details: \nocr_status: 0\nocr_error: \ntype_: 4')
-note('UpdTest Notiz mit Anhang', sub, f'![pixel.png](:/{rid})')
+for k in range(3):
+    rid = resource(f'pixel{k}.png', png + bytes([k]))
+    t = f'UpdTest Anhang {k}'; notes[t] = note(t, folders[k], f'![pixel{k}.png](:/{rid})')
+n += 1; tag = uuid.uuid4().hex
+write(tag, 'updtest-tag\n\n' + props({**common(tag, T(n)), 'parent_id': '', 'user_data': '', 'type_': '5'}))
+for t in ('UpdTest Notiz 002', 'UpdTest Notiz 003', 'UpdTest Anhang 0'):
+    n += 1; nt = uuid.uuid4().hex
+    write(nt, props({**common(nt, T(n)), 'note_id': notes[t], 'tag_id': tag, 'type_': '6'}))
+json.dump({'edit_title': 'UpdTest Notiz 000', 'edit_file': notes['UpdTest Notiz 000'] + '.md',
+           'probe_file': notes['UpdTest Notiz 001'] + '.md'}, open(out + '.json', 'w'))
 PY
 bad=0
 for f in "$tmp"/seed/.resource/*; do [[ $(dav -o /dev/null -w '%{http_code}' -T "$f" "$B/.resource/$(basename "$f")") == 201 ]] || bad=1; done
 for f in "$tmp"/seed/*.md; do [[ $(dav -o /dev/null -w '%{http_code}' -T "$f" "$B/$(basename "$f")") == 201 ]] || bad=1; done
-[[ $bad == 0 ]] && ok "setup: test collection uploaded ($(ls "$tmp"/seed/*.md | wc -l) items, 1 attachment)" || no "setup: upload"
-browser run2-old || no "old app: sync of the test collection ($(tail -c 300 "$tmp/run2-old.log"))"
+[[ $bad == 0 ]] && ok "setup: test collection uploaded ($(ls "$tmp"/seed/*.md | wc -l) items, 3 attachments)" || no "setup: upload"
+EDIT_TEXT="Changed locally before the update $(date +%s)"
+EDIT_TITLE=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["edit_title"])' "$tmp/seed.json")
+EDIT_FILE=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["edit_file"])' "$tmp/seed.json")
+EDIT_NOTE=$EDIT_TITLE EDIT_TEXT=$EDIT_TEXT browser run2-old || no "old app: sync of the test collection ($(tail -c 300 "$tmp/run2-old.log"))"
+python3 -I -c 'import json,sys; e=json.load(open(sys.argv[1]))["edited"] or {}; sys.exit(0 if e.get("typed") and e.get("text") and e.get("blockedRequests", 0) >= 0 else 1)' "$tmp/run2-old.json" \
+	&& ok "setup: note changed in the browser with sync blocked" || no "setup: local change not made ($(head -c 300 "$tmp/run2-old.json"))"
 snapshot "$tmp/s1.txt"
-grep -q '^\.resource/' "$tmp/s1.txt" && [[ $(grep -c '\.md ' "$tmp/s1.txt") -ge 25 ]] && ok "setup: snapshot before the update ($(wc -l <"$tmp/s1.txt") files)" || no "setup: snapshot $(wc -l <"$tmp/s1.txt")"
+[[ $(grep -c '^\.resource/' "$tmp/s1.txt") -ge 3 && $(grep -c '\.md ' "$tmp/s1.txt") -ge 120 ]] && ok "setup: snapshot before the update ($(wc -l <"$tmp/s1.txt") files)" || no "setup: snapshot $(wc -l <"$tmp/s1.txt")"
+dav "$B/$EDIT_FILE" | grep -qF "$EDIT_TEXT" && no "setup: the local change reached the server before the update" || ok "setup: the local change is not on the server before the update"
 
 # 4 Update.
 install_app "$REPO/app/note4all" "${NEW_VERSION:-}"
@@ -142,39 +163,52 @@ new_v=$(installed)
 [[ $new_v != "$old_v" || -z ${NEW_VERSION:-} ]] && ok "update: $old_v -> $new_v (occ upgrade)" || no "update: version still $new_v"
 
 # 5 Same browser profile after the update.
-browser run3-new || no "new app: sync after the update ($(tail -c 300 "$tmp/run3-new.log"))"
+if [[ ${PROBE:-} == delete-note ]]; then
+	pf=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["probe_file"])' "$tmp/seed.json")
+	dav -o /dev/null -X DELETE "$B/$pf"; echo "INFO probe: deleted $pf on the server (the checks below must fail)"
+fi
+READ_NOTE=$EDIT_TITLE browser run3-new || no "new app: sync after the update ($(tail -c 300 "$tmp/run3-new.log"))"
 snapshot "$tmp/s2.txt"
 
 # 6 Checks.
 d=$(diff <(cut -d' ' -f1 "$tmp/s1.txt") <(cut -d' ' -f1 "$tmp/s2.txt"))
 [[ -z $(grep '^<' <<<"$d") ]] && ok "server: no item or attachment deleted" || no "server: deleted: $(grep '^<' <<<"$d" | head -5 | tr '\n' ' ')"
-[[ -z $(grep '^>' <<<"$d") ]] && ok "server: no new item (no welcome notes, no conflict copies)" || no "server: new: $(grep '^>' <<<"$d" | head -5 | tr '\n' ' ')"
+# New items allowed: only Joplin's note history (revisions, type 13) of the note changed locally.
+new=$(grep '^>' <<<"$d" | sed 's/^> //'); other=; revs=0
+for f in $new; do
+	r=$(dav "$B/$f")
+	if grep -qx 'type_: 13' <<<"$r" && grep -qx "item_id: ${EDIT_FILE%.md}" <<<"$r"; then revs=$((revs + 1)); else other="$other $f"; fi
+done
+[[ -z $other ]] && ok "server: no new item but $revs revision(s) of the changed note (no welcome notes, no conflict copies)" || no "server: new:$other"
 ch=$(join <(sort "$tmp/s1.txt") <(sort "$tmp/s2.txt") | awk '$2 != $4 {print $1}')
-[[ -z $ch ]] && ok "server: every item and attachment unchanged (SHA-256, so content and updated_time)" || no "server: changed: $(head -5 <<<"$ch" | tr '\n' ' ')"
+[[ -z $(grep -vx "$EDIT_FILE" <<<"$ch" | grep .) ]] && ok "server: every other item and attachment unchanged (SHA-256, so content and updated_time)" || no "server: changed: $(grep -vx "$EDIT_FILE" <<<"$ch" | head -5 | tr '\n' ' ')"
+dav "$B/$EDIT_FILE" | grep -qF "$EDIT_TEXT" && ok "server: the note changed locally before the update now holds the change" || no "server: the local change is lost"
 conf=$(for f in $(cut -d' ' -f1 "$tmp/s2.txt" | grep '\.md$'); do dav "$B/$f" | grep -l '^is_conflict: 1$' >/dev/null && echo "$f"; done)
 [[ -z $conf ]] && ok "server: no conflict items" || no "server: conflict items: $conf"
-python3 -I - "$tmp/run2-old.json" "$tmp/run3-new.json" "$tmp/seed" <<'PY'
+EDIT_TEXT=$EDIT_TEXT python3 -I - "$tmp/run2-old.json" "$tmp/run3-new.json" "$tmp/seed" <<'PY'
 import json, sys, os, re
 try:
     a, b = (json.load(open(f)) for f in sys.argv[1:3])
 except Exception as e:
     print(f'FAIL app: browser report missing ({e})'); sys.exit(1)
 titles = [open(os.path.join(sys.argv[3], f)).read().split('\n', 1)[0] for f in os.listdir(sys.argv[3]) if f.endswith('.md')]
-folders = [t for t in titles if t.startswith('UpdTest ') and 'Notiz' not in t]
+folders = [t for t in titles if t.startswith('UpdTest ') and 'Notiz' not in t and 'Anhang' not in t]
 fails = 0
 def check(name, cond, info=''):
     global fails
     print(('PASS ' if cond else 'FAIL ') + name + (f' — {info}' if info and not cond else '')); fails |= not cond
 check('app: sync after the update finished without error', b['finished'] and not b['syncError'], b['syncError'])
-check('app: the sync after the update deleted nothing', not any(re.match(r'(Gelöscht|Deleted)', r) for r in b['syncReport']), '; '.join(b['syncReport']))
+check('app: the sync after the update deleted nothing', not any(re.search(r'gelöscht|deleted', r, re.I) for r in b['syncReport']), '; '.join(b['syncReport']))
 check('app: no conflicts notebook', not b['conflicts'])
 check('app: welcome notebook shown after the update only if it was there before', b['welcome'] <= a['welcome'])
 seen = lambda r, t: t in r['sideMenu'] or t in r['allNotes']
 check('app: the same test notebooks shown before and after', [f for f in folders if seen(a, f)] == [f for f in folders if seen(b, f)],
       f'before {[f for f in folders if seen(a, f)]} after {[f for f in folders if seen(b, f)]}')
-notes = [t for t in titles if 'Notiz' in t]
+notes = [t for t in titles if t.startswith('UpdTest ') and ('Notiz' in t or 'Anhang' in t)]
 na, nb = [t for t in notes if t in a['allNotes']], [t for t in notes if t in b['allNotes']]
-check(f'app: the same test notes listed before and after ({len(nb)} visible)', na == nb and len(nb) > 0, f'before {len(na)} after {len(nb)}')
+check(f'app: every test note listed before and after the update ({len(na)}/{len(nb)} of {len(notes)})',
+      len(na) == len(nb) == len(notes), f'missing after: {sorted(set(notes) - set(nb))[:5]}')
+check('app: the note changed before the update shows the change', bool(b.get('noteText')) and os.environ['EDIT_TEXT'] in b['noteText'])
 check('app: no page errors after the update', not b['pageErrors'], ' || '.join(b['pageErrors'])[:300])
 sys.exit(fails)
 PY

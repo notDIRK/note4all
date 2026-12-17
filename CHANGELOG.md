@@ -14,6 +14,8 @@ until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on
 - Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
   privileges) were told "Please ask your admin" and could not open the setting. The setting can now be delegated;
   such accounts get the link, can open and save the page. Only this setting counts, not other delegated ones.
+  The opt-in to the Nextcloud address itself (weaker isolation) stays with the admins: delegated accounts see it
+  disabled and their save leaves it as it is.
 
 ### Changed
 - Web app: no "Welcome!" notebook and welcome notes on the first start in a browser (they were synced into the
@@ -34,8 +36,11 @@ until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on
   no welcome items under Note4ALL); upstream's first-start attachment setting.
 - `tests/check-webapp-build.sh`: every source patch is in the pinned build; the attachment setting is in the bundle.
 - `tests/check-update.sh` (+ `check-update-browser.js`): update from the previous release with a synced test
-  collection and a kept browser profile; the sync folder is unchanged afterwards (no deletions, changes, new items
-  or conflicts) and the app shows the same notebooks and notes.
+  collection (over 120 items, attachments, a tag) and a kept browser profile, with a note changed locally and not
+  synced before the update; afterwards the sync folder is unchanged except that note (now with the change, plus its
+  revisions), nothing deleted, no conflicts, and the app shows the same notebooks, notes and the changed text.
+  `PROBE=delete-note` calibrates it. Required in `RELEASING.md` when the web app build changes.
+- CI job "Web app source patches" (required): `tests/check-source-patches.sh` on a sparse clone of the upstream tag.
 - `tests/check-store.py`: the README sections on the first sync and on local data.
 - `webapp-build/build.sh --list-markers`: each source patch has a text it leaves in the bundle, checked after the
   build (`tests/test-release.sh`).
