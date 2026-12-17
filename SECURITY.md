@@ -155,7 +155,18 @@ files (static check `tests/online/check-readonly-code.py`); the HTTP check compa
 Nextcloud's file cache before and after the whole run. The index (titles, notebook structure, times, tags) and the
 note texts for the full-text search (lower case, up to 20 000 characters per note; not of end-to-end encrypted notes)
 are stored in the app's data folder, **not** in the user's files: server-side encryption of user files does not cover
-them. Both are removed when the user is deleted or changes the sync folder.
+them. Both are removed when the user is deleted or changes the sync folder, when the sync folder is gone (moved,
+deleted, not readable), and for all users when the app is disabled or removed (uninstall step). The index is renewed
+when the sync folder's etag changes: on a storage that does not pass changes up to the folder's etag (e.g. an external
+storage changed outside Nextcloud without update detection), the online view keeps showing the old state.
+
+Resource limits against hostile notes (memory and time per request, `tests/online/unit.php` measures each case in a
+process with `memory_limit=512M`): a note is read up to 8 MB (larger ones: the beginning, properties from the file's
+end); Markdown over 256 KB, HTML over 2 MB and HTML nested deeper than 300 open elements are shown as escaped plain
+text instead of being formatted; runs of more than 20 block markers at the start of a line (`>>>>`,
+`- - -`) are cut to 20. Worst measured case after the limits: about 2 s and 95 MB (PHP 8.5). Notebook parent loops in
+broken data are shown at the top level. The index lock of a process killed while building (no shutdown handler) is
+taken over after 5 minutes (`online_lock_stale`), not only after the locking TTL of 1 hour.
 
 ## Limits
 

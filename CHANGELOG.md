@@ -30,6 +30,14 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
   Folders shared with the user, group folders and external storages work as far as the user can read them.
 - The online view's index and note texts of a user (in the app data) are removed when the user is deleted.
 - Vendored Parsedown 1.7.4 (MIT) for Markdown on the server (NOTICE.md).
+- Online view limits against hostile or huge notes: Markdown over 256 KB, HTML over 2 MB or nested deeper than 300
+  elements is shown as plain text with a notice; runs of more than 20 block markers (`>>>>`, `- - -`) are cut to 20.
+  Notes over 8 MB open with their beginning (before: "Not found"). Large notes thus lose their formatting in the
+  online view (Parsedown is quadratic in tables, lists and quotes: a 1 MB table took 79 s). Notebook parent loops in broken data appear at the
+  top level (before: hidden, counts multiplied, the page could hang).
+- Online view data (indexes, note texts) of all users is removed when the app is disabled or removed, and a user's
+  when the sync folder is gone. A stale index lock of a killed process is taken over after 5 minutes; the background
+  job stays within PHP's `max_execution_time`. A partial layout update keeps the other stored values.
 
 ### Fixed
 - Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
