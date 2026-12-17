@@ -21,8 +21,9 @@ rebuild it and to check that the shipped build is that build.
 
 - Upstream: tag `v3.7.24`, commit `20301fdae662c52eae22ba6b2f008e83a00fd5bf`
 - Node 22.24.0 (from nodejs.org, checked against its SHASUMS256), Yarn 4.16.0 (corepack)
-- Asset `joplin-web-v3.7.24-notdirk.tar.gz`, 11 388 249 bytes,
-  SHA-256 `24db191a0a3998cfe2a1c7828444a858f346b6237e002db3ad5a93e1bc546f31` (64 files)
+- Source patches 0001, 0002 and 0003 (`notdirk.patch`)
+- Asset `joplin-web-v3.7.24-notdirk.tar.gz`, 11 388 696 bytes,
+  SHA-256 `b502668159c235e53e88649833b0b6ccdaef47041ed6a426c9ba7009131fd49b` (64 files)
 
 `../fetch-webapp.sh` downloads exactly this file (`WEBAPP_URL`, default `WEBAPP_URL_DEFAULT` in `webapp.conf`),
 refuses it if hash or size differ, and then applies the Note4ALL build steps (`../patches/`, listed with dates in
@@ -30,28 +31,27 @@ refuses it if hash or size differ, and then applies the Note4ALL build steps (`.
 
 ## The web app release
 
-The release `webapp-v3.7.24-nd1` (below: 8 files) has source patch 0001 only. The next build (`nd2`, patches
-0001-0003) carries every `patches/NNNN-*.py` (10 files); `asset-manifest.txt`, `webapp.conf`, `BUILDINFO.txt`,
-`notdirk.patch` and the file list in `tests/test-release.sh` change with it.
+The current build is release `webapp-v3.7.24-nd2` (source patches 0001-0003, 10 files). The earlier release
+`webapp-v3.7.24-nd1` (source patch 0001 only, 8 files; Note4ALL 0.1.1 and 0.1.2) stays as it is.
 
 The build asset is published as release `webapp-v<version>-nd<n>` of this repository, together with everything
 needed to rebuild it and the licences, so that release is complete on its own whatever commit its tag points to
-(8 files): `joplin-web-...-notdirk.tar.gz`, `build.sh`, `0001-preset-nextcloud-sync-target.py`, `notdirk.patch`,
-`BUILDINFO.txt`, this `README.md`, `LICENSE` (Joplin's licence notice and the AGPL-3.0 text; from `asset-LICENSE`)
-and `THIRD-PARTY-LICENSES.md`. `build.sh` finds the source patch next to itself, so the release files can be built
-as they are: put them in one folder and run `WORK=$PWD/joplin ./build.sh v3.7.24 "$PWD/out"` (isolated
-environment only, see below).
+(10 files): `joplin-web-...-notdirk.tar.gz`, `build.sh`, the source patches `0001-preset-nextcloud-sync-target.py`,
+`0002-no-welcome-notes.py` and `0003-fetch-progress-total.py`, `notdirk.patch`, `BUILDINFO.txt`, this `README.md`,
+`LICENSE` (Joplin's licence notice and the AGPL-3.0 text; from `asset-LICENSE`) and `THIRD-PARTY-LICENSES.md`.
+`build.sh` finds the source patches next to itself, so the release files can be built as they are: put them in one
+folder and run `WORK=$PWD/joplin ./build.sh v3.7.24 "$PWD/out"` (isolated environment only, see below).
 
-- `asset-manifest.txt` pins name, size and SHA-256 of the 8 files of the current release.
-- `make-asset-release.sh <build archive> <dir>` puts the 8 files into a folder for the upload and checks them
+- `asset-manifest.txt` pins name, size and SHA-256 of the 10 files of the current release.
+- `make-asset-release.sh <build archive> <dir>` puts the 10 files into a folder for the upload and checks them
   against the manifest.
 - `check-asset-release.sh` checks the published release against the manifest: downloads every file (size and
   SHA-256); `check-asset-release.sh --api` asks GitHub that the release has exactly these assets (name, size,
   digest), is published as pre-release and that its tag is on `main`. Each prints `... OK` or what is wrong (exit 1).
 - CI does not run on these tags (`ci.yml`: tags `v*` only).
 
-`build.sh` differs from the script the current build ran with in two places: a comment (it named an internal host)
-and the patch lookup (`patches/` or next to the script, `--list-patches`); the build steps are unchanged.
+The current build (nd2) ran with this `build.sh` and these source patches; its `notdirk.patch` is the diff they
+give on upstream `v3.7.24`.
 
 ## Rebuild and compare
 

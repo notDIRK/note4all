@@ -180,8 +180,9 @@ Nextcloud beendet die Anmeldung der Notiz-App, die Kopie im Browser bleibt aber.
   beim gemeinsamen Origin die Nextcloud-Sitzung) und lehnt jede andere WebDAV-Anfrage ab; lädt die Seite neu, wenn
   der Durchgang ablehnt (Anmeldung beendet, Nextcloud-Anmeldung auf der Notizadresse); entfernt auf der Notizadresse
   Service Worker, die nicht die der App sind; zeigt beim gemeinsamen Origin den Warnhinweis
-- `webapp-build/` — wie die Web-App aus dem Joplin-Quelltext gebaut wird (`build.sh`, Quell-Patch, der das
-  Sync-Ziel vorbelegt, `notdirk.patch`), der festgelegte Build (`webapp.conf`: SHA-256, Upstream-Commit) und die
+- `webapp-build/` — wie die Web-App aus dem Joplin-Quelltext gebaut wird (`build.sh`, Quell-Patches, die das
+  Sync-Ziel vorbelegen, die Willkommensnotizen abschalten und dem Sync-Fortschritt eine feste Gesamtzahl geben,
+  `notdirk.patch`), der festgelegte Build (`webapp.conf`: SHA-256, Upstream-Commit) und die
   Liste der Drittlizenzen; siehe `webapp-build/README.md`
 - `fetch-webapp.sh` — lädt den festgelegten Web-App-Build und lehnt ihn ab, wenn SHA-256 oder Größe nicht stimmen
   (Ort: `WEBAPP_URL`), übernimmt die Dateien aus `webapp-files.txt`, setzt `__DEV__=false` und ruft

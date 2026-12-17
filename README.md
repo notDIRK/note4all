@@ -174,8 +174,8 @@ ends, but the copy in the browser stays.
   Nextcloud session on the shared origin) and refuses any other WebDAV request; reloads the page when the
   passthrough refuses (login ended, Nextcloud login at the notes address); on the notes address removes service
   workers that are not the app's own; on the shared origin shows the warning
-- `webapp-build/` — how the web app is built from the Joplin source (`build.sh`, source patch that presets the
-  sync target, `notdirk.patch`), the pinned build (`webapp.conf`: SHA-256, upstream commit) and the third-party
+- `webapp-build/` — how the web app is built from the Joplin source (`build.sh`, source patches that preset the
+  sync target, switch off the welcome notes and give the sync progress a fixed total, `notdirk.patch`), the pinned build (`webapp.conf`: SHA-256, upstream commit) and the third-party
   licence list; see `webapp-build/README.md`
 - `fetch-webapp.sh` — downloads the pinned web app build and refuses it unless SHA-256 and size match (location:
   `WEBAPP_URL`), takes the files of `webapp-files.txt`, sets `__DEV__=false`, and runs `patches/replace-logos.sh`,

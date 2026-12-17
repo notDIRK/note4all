@@ -50,8 +50,8 @@ pinned() { grep -qx "$1" "$env"; }
 for f in webapp-build/webapp.conf webapp-build/THIRD-PARTY-LICENSES.md webapp-build/build.sh release/note4all.crt NOTICE.md; do
 	check "tracked by git: $f" git -C "$root" ls-files --error-unmatch "$f"
 done
-check "webapp.conf: sha256 of the source build" pinned 'WEBAPP_SHA256=24db191a0a3998cfe2a1c7828444a858f346b6237e002db3ad5a93e1bc546f31'
-check "webapp.conf: size of the source build" pinned 'WEBAPP_SIZE=11388249'
+check "webapp.conf: sha256 of the source build" pinned 'WEBAPP_SHA256=b502668159c235e53e88649833b0b6ccdaef47041ed6a426c9ba7009131fd49b'
+check "webapp.conf: size of the source build" pinned 'WEBAPP_SIZE=11388696'
 check "webapp.conf: upstream commit" pinned 'WEBAPP_UPSTREAM_COMMIT=20301fdae662c52eae22ba6b2f008e83a00fd5bf'
 check "BUILDINFO: same upstream commit" grep -qx 'commit=20301fdae662c52eae22ba6b2f008e83a00fd5bf' "$root/webapp-build/BUILDINFO.txt"
 check "notdirk.patch: source patch of the sync preset" grep -q '^+++ b/packages/app-mobile/utils/buildStartupTasks.ts' "$root/webapp-build/notdirk.patch"
@@ -383,9 +383,9 @@ grep -q '^ATTACH_UPSTREAM_SOURCE=[01]$' "$root/release/release.conf" && grep -q 
 # --- 4e3. The web app asset release: complete on its own (build, sources, licences), pinned in a manifest -----
 . "$root/webapp-build/webapp.conf"
 M="$root/webapp-build/asset-manifest.txt"
-want_names="0001-preset-nextcloud-sync-target.py BUILDINFO.txt LICENSE README.md THIRD-PARTY-LICENSES.md build.sh $WEBAPP_ASSET notdirk.patch"
+want_names="0001-preset-nextcloud-sync-target.py 0002-no-welcome-notes.py 0003-fetch-progress-total.py BUILDINFO.txt LICENSE README.md THIRD-PARTY-LICENSES.md build.sh $WEBAPP_ASSET notdirk.patch"
 [[ $(cut -d' ' -f1 "$M" 2>/dev/null | sort | tr '\n' ' ') == "$(tr ' ' '\n' <<<"$want_names" | sort | tr '\n' ' ')" ]] \
-	&& ok "asset release: manifest names exactly the 8 files" || bad "asset release: manifest files"
+	&& ok "asset release: manifest names exactly the 10 files" || bad "asset release: manifest files"
 grep -qx "$WEBAPP_ASSET $WEBAPP_SIZE sha256:$WEBAPP_SHA256" "$M" 2>/dev/null && ok "asset release: manifest pins the build as webapp.conf" || bad "asset release: manifest build line"
 grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' "$root/webapp-build/asset-LICENSE" 2>/dev/null && grep -q 'AGPL-3.0-or-later' "$root/webapp-build/asset-LICENSE" \
 	&& ok "asset release: LICENSE has Joplin's notice and the AGPL text" || bad "asset release: LICENSE"
@@ -419,7 +419,7 @@ refuse_with "asset release: missing file is refused" "LICENSE" env ASSET_MANIFES
 printf 'content LICENSE' > "$fx/rel/LICENSE"
 api() { # name, assets json, draft, prerelease, compare status
 	mkdir -p "$fx/api-$1"
-	printf '{"tag_name":"webapp-v3.7.24-nd1","draft":%s,"prerelease":%s,"immutable":false,"assets":%s}' "$3" "$4" "$2" > "$fx/api-$1/release.json"
+	printf '{"tag_name":"webapp-v3.7.24-nd2","draft":%s,"prerelease":%s,"immutable":false,"assets":%s}' "$3" "$4" "$2" > "$fx/api-$1/release.json"
 	printf '{"object":{"sha":"abc","type":"commit"}}' > "$fx/api-$1/ref.json"
 	printf '{"status":"%s"}' "$5" > "$fx/api-$1/compare.json"
 }
@@ -439,13 +439,13 @@ check "asset release API: exactly the manifest, pre-release, tag on main" env PA
 refuse_with "asset release API: extra asset is refused" "unexpected asset other.txt" env PATH="$tmp/bin:$PATH" GHFIX="$fx/api-extra" ASSET_MANIFEST="$fx/manifest.txt" "$CA" --api
 refuse_with "asset release API: not a pre-release is refused" "not marked as pre-release" env PATH="$tmp/bin:$PATH" GHFIX="$fx/api-notpre" ASSET_MANIFEST="$fx/manifest.txt" "$CA" --api
 refuse_with "asset release API: tag not on main is refused" "not on main" env PATH="$tmp/bin:$PATH" GHFIX="$fx/api-offmain" ASSET_MANIFEST="$fx/manifest.txt" "$CA" --api
-# The real folder for the upload: make-asset-release.sh collects the 8 files and checks them against the manifest.
+# The real folder for the upload: make-asset-release.sh collects the 10 files and checks them against the manifest.
 MK="$root/webapp-build/make-asset-release.sh"
 head -c 100 /dev/zero > "$tmp/fake-asset.tar.gz"
 refuse_with "asset release: folder with a wrong build is refused" "size mismatch" "$MK" "$tmp/fake-asset.tar.gz" "$tmp/up-bad"
 if [[ -f ${N4A_WEBAPP_ASSET:-} ]]; then
 	check "asset release: folder with the real build = manifest" "$MK" "$N4A_WEBAPP_ASSET" "$tmp/up-ok"
-	[[ $(ls "$tmp/up-ok" | wc -l) == 8 ]] && ok "asset release: 8 files in the folder" || bad "asset release: not 8 files"
+	[[ $(ls "$tmp/up-ok" | wc -l) == 10 ]] && ok "asset release: 10 files in the folder" || bad "asset release: not 10 files"
 else echo "SKIP asset release: real folder needs N4A_WEBAPP_ASSET (local only)"; fi
 check "asset release: README describes the check" grep -q 'check-asset-release.sh --api' "$root/webapp-build/README.md"
 

@@ -7,9 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Planned as 0.1.3. The web app changes need a new web app build (`webapp-v3.7.24-nd2`, source patches 0002 and 0003);
-until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on purpose.
-
 ### Fixed
 - Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
   privileges) were told "Please ask your admin" and could not open the setting. The setting can now be delegated;
@@ -22,6 +19,9 @@ until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on
   user's existing notes, again from every new browser). Welcome items that exist already are left as they are.
 - Web app: the sync progress "Fetched items: x/y" shows the number of items to fetch in all from the start, instead
   of a total that grew by 50 with every page. Display only; what is synced is unchanged.
+- Web app build `webapp-v3.7.24-nd2` (Joplin v3.7.24, upstream commit 20301fd, source patches 0001-0003; asset
+  SHA-256 `b502668159c235e53e88649833b0b6ccdaef47041ed6a426c9ba7009131fd49b`, 11 388 696 bytes) instead of
+  `webapp-v3.7.24-nd1` (source patch 0001 only). Its release carries the three source patches (10 files).
 - README (English and German), Usage: the first sync of a large collection (notebooks appear once all notes are
   loaded, progress with a fixed total), no welcome notes, attachments downloaded when a note is opened (upstream's
   first-start setting of the web app, unchanged).
