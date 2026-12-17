@@ -1,0 +1,6 @@
+Sync items written by Joplin itself, for the parser tests (tests/online/unit.php). Synthetic content only.
+Made 2026-12-17 with the Joplin terminal app 3.7.4 (@joplin/lib 3.7.4):
+plain/: mkbook "Echt Oben", mkbook --parent "Echt Oben" "Echt Unter", mknote + set body (Markdown with task list,
+table, an <img onerror>), attach red.png, mktodo, tag add, an HTML note (set markup_language 2), rmnote (trash),
+then sync to a filesystem target (sync.target 2). Only the .md files are kept (no .resource blob, no info.json).
+e2ee/: a second profile with `e2ee enable` (test password), a notebook, a note and an attachment, synced the same way.
