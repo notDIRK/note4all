@@ -150,6 +150,37 @@ ends, but the copy in the browser stays.
   address in the browser's settings (cookies and site data).
 - On your own devices, the copy is protected by disk encryption and the device lock, like other files there.
 
+## Online view (read only)
+
+**Note4ALL Online** (its own entry in the Nextcloud menu) shows your Joplin notes like a web mail client: notebooks,
+note list, title search and the note itself, **read only**, rendered on the server straight from your sync folder.
+Nothing is copied into the browser (no database, no cache, no service worker), so it suits shared devices and very
+large collections. It works with any Joplin client that syncs to your Nextcloud (desktop, mobile, the web app).
+
+- **Sync folder:** `Joplin/` in your files, the same folder the web app's sync preset uses. A different folder (for
+  example `Documents/Joplin`, or a folder someone shared with you) is set under *Personal settings → Note4ALL*.
+  Folders shared with you, group folders and external storages work as far as you can read them.
+- **First visit:** the server reads the sync folder once and keeps a small index (titles, notebooks, times; no
+  note text) in the app's data on the server. For a large collection this runs in steps and as a background job;
+  the page shows the progress. Afterwards only changed files are read again.
+- **Open in Joplin:** each note has a button *Open in Joplin* (`joplin://x-callback-url/openNote?id=…`). It opens
+  the note in the Joplin app installed on that device, once the note has been synced there. The browser asks the
+  first time whether to open Joplin. Tested with Joplin desktop on Linux; Android and iOS not tested.
+- **Shown as text, not rendered:** math (KaTeX), Mermaid diagrams, plugin syntax. Notes with Joplin's end-to-end
+  encryption show a notice (the key stays in your Joplin apps). Attachments: pictures inline; SVG, PDF and other
+  files as downloads. Images linked from other sites are not loaded; they become links.
+- **Read only:** the online view never changes a file in your sync folder (tested: files and Nextcloud's file
+  cache are identical before and after). To edit, use the web app or a Joplin app.
+- It runs on the Nextcloud address with your Nextcloud login (also with two-factor authentication), never on the
+  notes address. Security: see [Security](#security) and [SECURITY.md](SECURITY.md).
+
+For admins: the index lives in the app data folder of Nextcloud (`appdata_<instance>/note4all/online/`, one file
+per user, named by a hash of the user id) and is removed when the user is deleted. Reading goes through Nextcloud's
+file API (file locks, storage wrappers, the read event of the audit log). With file locking in the database (no
+Redis) the first index of a large collection takes some minutes (see Testing, measurements); `memcache.locking`
+with Redis, as Nextcloud recommends, makes it much faster. `occ config:app:set note4all online_index_step
+--value=<n>` limits how many files one request reads (default 1000; the time budget per request is 1.5 s).
+
 ## How it works
 
 - `app/note4all/appinfo/` — `info.xml` (navigation entry, settings), `routes.php` (`/` entry, `/web/{path}`,

@@ -154,6 +154,42 @@ Nextcloud beendet die Anmeldung der Notiz-App, die Kopie im Browser bleibt aber.
   den Browser-Einstellungen löschen (Cookies und Website-Daten).
 - Auf eigenen Geräten schützen Festplattenverschlüsselung und Gerätesperre die Kopie, wie andere Dateien dort.
 
+## Online-Ansicht (nur lesen)
+
+**Note4ALL Online** (eigener Eintrag im Nextcloud-Menü) zeigt deine Joplin-Notizen wie ein Webmail-Programm:
+Notizbücher, Notizliste, Titelsuche und die Notiz selbst, **nur zum Lesen**, auf dem Server direkt aus deinem
+Sync-Ordner aufbereitet. Im Browser bleibt nichts liegen (keine Datenbank, kein Cache, kein Service Worker); das passt
+für fremde Geräte und sehr große Sammlungen. Es funktioniert mit jedem Joplin, das mit deiner Nextcloud
+synchronisiert (Desktop, Mobil, die Web-App).
+
+- **Sync-Ordner:** `Joplin/` in deinen Dateien, derselbe Ordner wie bei der Sync-Voreinstellung der Web-App. Einen
+  anderen Ordner (zum Beispiel `Dokumente/Joplin` oder einen mit dir geteilten Ordner) stellst du unter
+  *Persönliche Einstellungen → Note4ALL* ein. Mit dir geteilte Ordner, Gruppenordner und externe Speicher
+  funktionieren, soweit du sie lesen darfst.
+- **Erster Aufruf:** Der Server liest den Sync-Ordner einmal und legt einen kleinen Index an (Titel, Notizbücher,
+  Zeiten; kein Notiztext), in den App-Daten auf dem Server. Bei einer großen Sammlung geschieht das in Schritten und
+  als Hintergrundjob; die Seite zeigt den Fortschritt. Danach werden nur geänderte Dateien neu gelesen.
+- **In Joplin öffnen:** Jede Notiz hat einen Knopf *In Joplin öffnen* (`joplin://x-callback-url/openNote?id=…`). Er
+  öffnet die Notiz in der auf diesem Gerät installierten Joplin-App, sobald die Notiz dort synchronisiert ist. Der
+  Browser fragt beim ersten Mal, ob er Joplin öffnen darf. Geprüft mit Joplin Desktop unter Linux; Android und iOS
+  nicht geprüft.
+- **Als Text gezeigt, nicht dargestellt:** Mathematik (KaTeX), Mermaid-Diagramme, Plugin-Syntax. Notizen mit
+  Joplins Ende-zu-Ende-Verschlüsselung zeigen einen Hinweis (der Schlüssel bleibt in deinen Joplin-Apps). Anhänge:
+  Bilder in der Notiz; SVG, PDF und andere Dateien als Download. Von anderen Seiten verlinkte Bilder werden nicht
+  geladen; sie werden zu Links.
+- **Nur lesen:** Die Online-Ansicht ändert nie eine Datei in deinem Sync-Ordner (geprüft: Dateien und Nextclouds
+  Datei-Cache sind vorher und nachher gleich). Zum Bearbeiten die Web-App oder eine Joplin-App nehmen.
+- Sie läuft unter der Nextcloud-Adresse mit deiner Nextcloud-Anmeldung (auch mit Zwei-Faktor-Anmeldung), nie unter
+  der Notizadresse. Sicherheit: siehe [Sicherheit](#sicherheit) und [SECURITY.md](SECURITY.md).
+
+Für Admins: Der Index liegt im App-Datenordner der Nextcloud (`appdata_<instanz>/note4all/online/`, eine Datei je
+Benutzer, benannt nach einem Hash der Benutzer-ID) und wird beim Löschen des Benutzers entfernt. Gelesen wird über
+Nextclouds Datei-API (Dateisperren, Speicher-Wrapper, das Lese-Ereignis des Audit-Logs). Mit Dateisperren in der
+Datenbank (ohne Redis) dauert der erste Index einer großen Sammlung einige Minuten (siehe Prüfen, Messwerte);
+`memcache.locking` mit Redis, wie von Nextcloud empfohlen, macht ihn deutlich schneller.
+`occ config:app:set note4all online_index_step --value=<n>` begrenzt, wie viele Dateien eine Anfrage liest
+(Standard 1000; das Zeitbudget je Anfrage ist 1,5 s).
+
 ## Aufbau
 
 - `app/note4all/appinfo/` — `info.xml` (Navigationseintrag, Einstellungen), `routes.php` (`/` Einstieg,

@@ -26,3 +26,9 @@ build: notDIRK modified it as listed below. Upstream source: commit `20301fdae66
 
 Third-party packages in the web app and their licences: `webapp-build/THIRD-PARTY-LICENSES.md`
 (in the App Store package `THIRD-PARTY-LICENSES.md`, in the web app `third-party-licenses.txt`).
+
+## Third-party code in the app itself (server side)
+
+| Component | Version | Licence | Copyright | Where | Changes |
+|---|---|---|---|---|---|
+| Parsedown (https://github.com/erusev/parsedown) | 1.7.4 | MIT, text in `lib/Vendor/LICENSE-Parsedown.txt` | (c) 2013-2018 Emanuil Rusev | `lib/Vendor/Parsedown.php` (Markdown of the online view) | namespace `OCA\Note4All\Vendor`; two parameters made explicitly nullable (PHP 8.4) |

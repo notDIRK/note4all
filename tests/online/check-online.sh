@@ -43,4 +43,15 @@ for i in 1 2 3; do
 	docker exec "$C" chown -R www-data:www-data "$DATA/$u"
 	occ files:scan "$u" >/dev/null 2>&1; occ files:scan "$u" >/dev/null 2>&1   # the first run may only create the home
 done
-NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/u1/manifest.json python3 tests/online/check-online.py
+NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/u1/manifest.json python3 tests/online/check-online.py; rc=$?
+# Browser checks (optional: PW = playwright-core folder, CHROME = Chromium binary), with user 1 and a fresh index
+# built in small steps, so that the page shows the progress first.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then
+	docker exec "$C" sh -c "rm -f $DATA/appdata_*/note4all/online/$(printf %s "$USER_1" | sha256sum | cut -c1-64).idx"
+	occ files:scan-app-data note4all >/dev/null 2>&1
+	occ config:app:set note4all online_index_step --value=300 >/dev/null; sleep 5
+	mkdir -p "$tmp/shots"
+	NC=$NC NC_USER=$USER_1 NC_PASS=$PASS_1 MANIFEST=$tmp/u1/manifest.json OUT=${SHOTS:-$tmp/shots} PROGRESS=1 \
+		node tests/online/check-online-browser.js || rc=1
+fi
+exit $rc

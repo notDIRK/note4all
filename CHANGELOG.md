@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Planned as 0.1.3. The web app changes need a new web app build (`webapp-v3.7.24-nd2`, source patches 0002 and 0003);
-until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on purpose.
+Planned as 0.2.0 (with the online view); it contains the changes planned for 0.1.3 below. If 0.1.3 is released
+first, those entries move to its section. The web app changes need a new web app build (`webapp-v3.7.24-nd2`, source
+patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on purpose.
+
+### Added
+- Online view (read only): "Note4ALL Online" in the Nextcloud menu shows the Joplin notes like a web mail client
+  (notebooks, note list, title search, the note), rendered on the server from the user's sync folder, without a
+  copy in the browser. Runs on the Nextcloud address with the Nextcloud login (two-factor authentication applies),
+  never on the notes address. Notes with Joplin's end-to-end encryption show a notice.
+- Online view: button "Open in Joplin" per note (`joplin://x-callback-url/openNote?id=...`).
+- Online view: the first index of a large collection is built in steps and by a background job; the page shows the
+  progress. Afterwards only changed files are read again.
+- Personal settings > Note4ALL: the folder of the user's Joplin sync target for the online view (default `Joplin`).
+  Folders shared with the user, group folders and external storages work as far as the user can read them.
+- The online view's index of a user (in the app data) is removed when the user is deleted.
+- Vendored Parsedown 1.7.4 (MIT) for Markdown on the server (NOTICE.md).
 
 ### Fixed
 - Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
@@ -30,6 +44,13 @@ until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on
   shared and on own devices.
 
 ### Tests
+- Online view: `tests/online/unit.php` (parser with real Joplin CLI files, sanitizer with an XSS corpus of 136
+  inputs, renderer, folder setting; PHP 8.1 and 8.5), `tests/online/check-readonly-code.py` (static: reads only
+  through the file API, no write call), `tests/online/check-online.sh` (HTTP on Nextcloud 33, 34, 35 with own test
+  users: read-only proof over files and file cache, steps and background job, shared folder, folder setting,
+  traversal, other users, notes address, user deletion; optional browser checks),
+  `tests/online/check-online-extra.sh` (throwaway container only: audit log, two-factor login, group folder,
+  external storage).
 - `tests/check-delegation.sh` (in `tests/run.sh` and CI): delegated admins on Nextcloud 33, 34, 35.
 - `tests/check-source-patches.sh` / `.mjs`: the source patches 0002 and 0003 on the upstream source (anchors,
   idempotence, only additions; the basic delta returns the same items and context as upstream; fixed progress total;

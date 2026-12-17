@@ -1,6 +1,7 @@
 #!/bin/bash
 # All checks except the browser test, in one command:
-# static checks, self-tests of the checks, bridge unit check, info.xml schema, private-data scan, deploy to a running test container, HTTP checks.
+# static checks, self-tests of the checks, bridge unit check, info.xml schema, private-data scan, online view units, deploy to a
+# running test container, HTTP checks (also of the online view; with PW and CHROME set also its browser checks).
 # Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 ENVFILE=<file with NC_USER/NC_PASS> ADMINENV=<file with ADMIN_PASS> \
 #        [NOTES=http://notes.n4a.test:8183] tests/run.sh
 # NOTES (default notes.n4a.test on NC's port) must be in the container's trusted_domains.
@@ -11,18 +12,22 @@ cd "$(dirname "$0")/.."
 C=${CONTAINER:?CONTAINER missing (running Nextcloud 33-35 test container, see README)}
 : "${NC:?NC missing, e.g. http://127.0.0.1:8183}" "${ENVFILE:?ENVFILE missing}" "${ADMINENV:?ADMINENV missing}"
 NOTES=${NOTES:-http://notes.n4a.test:${NC##*:}}
-tests/check-syntax.sh tests/*.sh fetch-webapp.sh deploy-test.sh patches/*.sh
+tests/check-syntax.sh tests/*.sh tests/online/*.sh fetch-webapp.sh deploy-test.sh patches/*.sh
 tests/test-checks.sh >/dev/null
 tests/check-syntax.sh release/*.sh webapp-build/*.sh
 tests/test-release.sh >/dev/null
 tests/test-git-isolation.sh >/dev/null
-for f in tests/*.js app/note4all/bridge/bridge.js; do node --check "$f"; done
+for f in tests/*.js tests/online/*.js app/note4all/bridge/bridge.js app/note4all/online/online.js; do node --check "$f"; done
 node tests/check-bridge.js >/dev/null
 python3 tests/check-l10n.py >/dev/null
 python3 tests/check-store.py >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done
 tests/check-infoxml.sh
 tests/check-private.sh
+# Online view: parser/sanitizer/renderer units (XSS corpus), read-only code, vendored licences.
+php tests/online/unit.php >/dev/null
+python3 tests/online/check-readonly-code.py >/dev/null
+python3 tests/online/check-vendor.py >/dev/null
 # Source patches of the web app build on the upstream source (optional: JOPLIN_SRC = clone of the build's tag).
 if [[ -n ${JOPLIN_SRC:-} ]]; then tests/check-source-patches.sh "$JOPLIN_SRC" >/dev/null; fi
 if [[ $(docker inspect -f '{{.State.Running}}' "$C" 2>/dev/null) != true ]]; then
@@ -34,4 +39,5 @@ CONTAINER=$C ./deploy-test.sh >/dev/null
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE WEBAPP=app/note4all/webapp tests/check-http.sh
 CONTAINER=$C NC=$NC NOTES=$NOTES ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-origin.sh
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-delegation.sh
+CONTAINER=$C NC=$NC tests/online/check-online.sh
 tests/check-static.sh

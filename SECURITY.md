@@ -107,6 +107,45 @@ app's CSS, e.g. a plugin's, cannot hide; it cannot be closed), and:
   they do not contain a script in the web app.
 - Use it only where all users and all notes and plugins are trusted, or as a short transition.
 
+### Online view (read only, Nextcloud address)
+
+The online view (`/index.php/apps/note4all/online/`, "Note4ALL Online" in the menu) renders notes **on the server**
+and shows them on the **Nextcloud address with the Nextcloud session**. No Joplin code runs there; the page is the
+app's own small script. Note content is untrusted (any HTML), so three independent layers keep it from acting with
+the session, each tested on its own (`tests/online/`):
+
+1. **Sanitizer** (`lib/Online/Sanitizer.php`): the note is parsed (PHP 8.4+: HTML5 parser, older: libxml) and written
+   out again by the app, never by the parser: only allowlisted elements and attributes, every value escaped. No
+   script, style, SVG/MathML, frames, forms, media, `meta`/`link`/`base`; no event handler, `style`, `class`, `id`;
+   links only http(s)/mailto (new tab, `rel="noopener noreferrer nofollow"`), `#anchors`, the online view's own
+   note links and the attachment endpoint; images only from the attachment endpoint or inline raster `data:` URLs
+   (no SVG). Images from other sites are not loaded (they become links). Tested with an XSS corpus of 136 inputs as
+   HTML and as Markdown (`tests/online/xss-corpus.txt`): output invariants, and the browser's parse of the output
+   equals the output (no mutation on re-parsing).
+2. **CSP of the note document:** `default-src 'none'; script-src 'none'`, images only from the attachment endpoint
+   and `data:`, style only by hash, `form-action 'none'`, `base-uri 'none'`, plus `sandbox` without `allow-scripts`.
+3. **iframe sandbox** without `allow-scripts` on the page. The browser test injects a script, an event handler, an
+   external image and CSS into the shown note document: nothing runs, nothing loads.
+
+Attachments are served inline only for raster images; everything else (SVG, HTML, PDF, ...) as
+`application/octet-stream` with `Content-Disposition: attachment`, `nosniff`, a `sandbox` CSP and
+`Cross-Origin-Resource-Policy: same-origin`. Every answer is `Cache-Control: no-store`.
+
+Requests: GET only (other methods 404/405). The JSON endpoints want the header `X-Note4ALL: 1` (a cross-site page
+cannot send it without a CORS preflight) and refuse `Sec-Fetch-Site: cross-site`/`same-site`; documents and
+attachments refuse cross-site requests. Login: the routes check the Nextcloud login themselves (so the notes
+address never shows a Nextcloud login: there every online path answers 404). Nextcloud's two-factor middleware
+applies: a login that has not passed its second factor gets nothing (tested with `twofactor_totp`). Each user reads
+only their own sync folder (or a folder shared with them); ids are checked (32 hex characters), paths come only
+from the index, never from the request; the folder setting refuses `..`, empty segments and absolute paths.
+
+Reading goes through Nextcloud's file API only (user folder, nodes, `fopen('r')`): file locks, storage wrappers
+(server-side encryption, access control) and the audit log's read event apply. The code has no write call on users'
+files (static check `tests/online/check-readonly-code.py`); the HTTP check compares the sync folders and
+Nextcloud's file cache before and after the whole run. The index (titles, notebook structure, times; no note text)
+is stored in the app's data folder, **not** in the user's files: server-side encryption of user files does not cover
+it. It is removed when the user is deleted.
+
 ## Limits
 
 - Checked in Chromium (desktop) only; Firefox and Safari behaviour of the policies is not verified.
