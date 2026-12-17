@@ -382,12 +382,26 @@
 		}
 		box.querySelector('.more')?.remove();
 		const showFolder = !!(query || filtering || view.kind === 'view');
-		// Subpages (Multitool): children right below their parent, indented.
+		// Subpages (Multitool): children right below their parent, indented (at most 20 steps). Parent loops in broken
+		// data (own parent, A <-> B; the server breaks them too): their members at the top level. Every note once.
+		const parent = new Map(r.notes.map(n => [n.id, n.parent || '']));
+		for (const [id, p] of parent) if (!parent.has(p)) parent.set(id, '');
+		const state = new Map(); // 1 = on the current path, 2 = done
+		for (const start of parent.keys()) {
+			const path = [];
+			let c = start;
+			while (c && !state.has(c)) { state.set(c, 1); path.push(c); c = parent.get(c); }
+			if (c && state.get(c) === 1) for (let i = path.indexOf(c); i < path.length; i++) parent.set(path[i], ''); // a loop
+			for (const q of path) state.set(q, 2);
+		}
 		const byParent = new Map();
-		const ids = new Set(r.notes.map(n => n.id));
-		for (const n of r.notes) { const p = n.parent && ids.has(n.parent) ? n.parent : ''; if (!byParent.has(p)) byParent.set(p, []); byParent.get(p).push(n); }
-		const walk = (p, depth) => { for (const n of byParent.get(p) || []) { box.append(noteRow(n, depth, showFolder)); if (depth < 20) walk(n.id, depth + 1); } };
-		walk('', 0);
+		for (const n of r.notes) { const p = parent.get(n.id); if (!byParent.has(p)) byParent.set(p, []); byParent.get(p).push(n); }
+		const stack = [...(byParent.get('') || [])].reverse().map(n => [n, 0]);
+		while (stack.length) {
+			const [n, depth] = stack.pop();
+			box.append(noteRow(n, Math.min(depth, 20), showFolder));
+			for (const k of [...(byParent.get(n.id) || [])].reverse()) stack.push([k, depth + 1]);
+		}
 		if (r.offset + r.notes.length < r.total) {
 			box.append(el('button', { type: 'button', cls: 'more', text: fmt(L.more, r.total - r.offset - r.notes.length), on: () => list(r.offset + r.notes.length).catch(fail) }));
 		}

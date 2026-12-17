@@ -294,6 +294,34 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 		process.exit(1);
 	}
 	await ctx.unroute('**/apps/note4all/online/api/tree**');
+	// Subpage loops and long chains in a notes answer (the server breaks them; the page must not lose notes either):
+	// note 0 its own parent, notes 1 <-> 2, notes 3..29 a chain of 27 (deeper than the indent cap).
+	let ringIds = [];
+	const allNotes = u => u.pathname.endsWith('/online/api/notes') && u.searchParams.get('view') === 'all';
+	await ctx.route(allNotes, async route => {
+		const res = await route.fetch();
+		const j = await res.json();
+		const ns = j.notes || [];
+		if (ns.length >= 30) {
+			ns[0].parent = ns[0].id;
+			ns[1].parent = ns[2].id; ns[2].parent = ns[1].id;
+			for (let i = 4; i < 30; i++) ns[i].parent = ns[i - 1].id;
+			ns[3].parent = '';
+			ringIds = ns.map(x => x.id);
+		}
+		await route.fulfill({ response: res, json: j });
+	});
+	await page.reload();
+	await page.locator('#tree button.go[data-view="all"]').click();
+	await page.locator('#list button[data-id]').first().waitFor({ timeout: 30000 });
+	await page.waitForTimeout(500);
+	const shown = await page.evaluate(() => [...document.querySelectorAll('#list [data-note]')].map(r => r.dataset.note));
+	const want = ringIds.length ? ringIds : ['(fewer than 30 notes)'];
+	check('subpage loops and a chain of 27: every note of the answer listed once',
+		want.every(id => shown.filter(x => x === id).length === 1), `${want.filter(id => !shown.includes(id)).length} missing of ${want.length}`);
+	check('subpage loop members at the top level', ringIds.length >= 3 && await page.evaluate(ids => ids.every(id =>
+		document.querySelector(`#list [data-note="${id}"]`)?.style.getPropertyValue('--ind') === '12px'), ringIds.slice(0, 3)));
+	await ctx.unroute(allNotes);
 	check('no dialog at all (attack notes, tag names, menus)', dialogs.length === 0, dialogs.join(' | '));
 	await browser.close();
 	console.log(`${n} checks, ${fails} failed`);
