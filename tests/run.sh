@@ -39,7 +39,9 @@ CONTAINER=$C ./deploy-test.sh >/dev/null
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE WEBAPP=app/note4all/webapp tests/check-http.sh
 CONTAINER=$C NC=$NC NOTES=$NOTES ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-origin.sh
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-delegation.sh
+CONTAINER=$C tests/online/unit-in-container.sh >/dev/null
 CONTAINER=$C NC=$NC tests/online/check-online.sh
 CONTAINER=$C tests/online/check-lock.sh
 CONTAINER=$C tests/online/check-folder-gone.sh
+CONTAINER=$C tests/online/check-bad-files.sh
 tests/check-static.sh
