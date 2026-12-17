@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace OCA\Note4All\Online;
 
-use OCA\Note4All\Vendor\Parsedown;
-
 /**
  * Note body to safe HTML, on the server: Markdown (markup_language 1) with Parsedown (raw HTML allowed, as in Joplin),
  * HTML notes (markup_language 2) as they are; in both cases the result goes through the Sanitizer.
@@ -26,7 +24,13 @@ class Renderer {
 	public const MAX_HTML = 2097152;
 	public const MAX_PLAIN = 8388608; // = what the note view reads at most
 	private const MAX_MARKERS = 20;
+	/** Budget of Parsedown (SafeParsedown): over it, plain text. */
+	private const BRAKE_SECONDS = 2.0;
+	private const BRAKE_BYTES = 100 * 1024 * 1024;
+	/** Formatting elements: an end tag of another element above them does not end them (the HTML parser reopens them). */
+	private const FORMATTING = ['a', 'b', 'big', 'code', 'em', 'font', 'i', 'nobr', 's', 'small', 'strike', 'strong', 'tt', 'u'];
 	private const MAX_DEPTH = 300;
+	private const MAX_ELEMENTS = 120000;
 	/** Elements whose end tag may be left out or that have none: not counted for the nesting depth. */
 	private const UNCOUNTED = ['p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'option', 'optgroup', 'thead', 'tbody', 'tfoot',
 		'colgroup', 'rt', 'rp', 'rb', 'rtc', 'html', 'head', 'body', 'area', 'base', 'br', 'col', 'embed', 'hr', 'img',
@@ -42,7 +46,7 @@ class Renderer {
 
 	public function body(string $source, int $markup): string {
 		$this->plain = false;
-		if (strlen($source) > ($markup === 2 ? self::MAX_HTML : self::MAX_MARKDOWN) || self::tooDeep($source)) {
+		if (strlen($source) > ($markup === 2 ? self::MAX_HTML : self::MAX_MARKDOWN) || self::tooComplex($source)) {
 			return $this->plainText($source);
 		}
 		if ($markup === 2) {
@@ -52,11 +56,20 @@ class Renderer {
 		if ($capped === null) {
 			return $this->plainText($source);
 		}
-		$pd = new Parsedown();
+		$pd = new SafeParsedown(self::BRAKE_SECONDS, self::BRAKE_BYTES);
 		$pd->setBreaksEnabled(true);
 		$pd->setMarkupEscaped(false);
 		$pd->setUrlsLinked(true);
-		$html = (string)$pd->text($capped);
+		try {
+			$html = (string)$pd->text($capped);
+		} catch (\OverflowException $e) {
+			unset($pd);
+			return $this->plainText($source);
+		}
+		unset($pd);
+		if (self::tooComplex($html)) { // nesting Parsedown built (emphasis in emphasis, …)
+			return $this->plainText($source);
+		}
 		$html = preg_replace_callback('#<li>(\s*<p>)?\[([ xX])\]\s#', fn ($m) => '<li>' . ($m[1] ?? '')
 			. '<input type="checkbox"' . ($m[2] === ' ' ? '' : ' checked') . '> ', $html) ?? $html;
 		return $this->sanitizer->clean($html);
@@ -84,26 +97,54 @@ class Renderer {
 	}
 
 	/**
-	 * Whether HTML in the text opens more than MAX_DEPTH elements without closing them (rough count of tags, without
-	 * elements that need no end tag). Cheap: one pass, no parser.
+	 * Whether HTML in the text has more than MAX_ELEMENTS elements or may nest more than MAX_DEPTH (one pass, no
+	 * parser): a stack of the open
+	 * elements' names; an end tag closes only a matching open element (and what was opened after it, except formatting
+	 * elements, which the HTML parser reopens); end tags without an open element are ignored. Elements that need no
+	 * end tag are not counted. Errs on the side of "too deep" (the note is then plain text).
 	 */
-	private static function tooDeep(string $source): bool {
+	private static function tooComplex(string $source): bool {
 		if (substr_count($source, '<') <= self::MAX_DEPTH) {
 			return false;
 		}
-		static $uncounted = null;
+		static $uncounted = null, $formatting = null;
 		$uncounted ??= array_flip(self::UNCOUNTED);
-		$depth = 0;
+		$formatting ??= array_flip(self::FORMATTING);
+		$stack = [];
+		$open = []; // name => how often on the stack
 		$offset = 0;
+		$elements = 0;
 		while (preg_match('#<(/?)([a-zA-Z][a-zA-Z0-9-]*)#', $source, $m, PREG_OFFSET_CAPTURE, $offset)) {
 			$offset = $m[0][1] + strlen($m[0][0]);
-			if (isset($uncounted[strtolower($m[2][0])])) {
+			$name = strtolower($m[2][0]);
+			if ($m[1][0] === '' && ++$elements > self::MAX_ELEMENTS) {
+				return true; // the parsed tree would need too much memory (2 MB of `<p>x`: 355 MB)
+			}
+			if (isset($uncounted[$name])) {
 				continue;
 			}
-			if ($m[1][0] === '/') {
-				$depth = max(0, $depth - 1);
-			} elseif (++$depth > self::MAX_DEPTH) {
-				return true;
+			if ($m[1][0] === '') {
+				$stack[] = $name;
+				$open[$name] = ($open[$name] ?? 0) + 1;
+				if (count($stack) > self::MAX_DEPTH) {
+					return true;
+				}
+				continue;
+			}
+			if (($open[$name] ?? 0) === 0) {
+				continue; // stray end tag
+			}
+			$kept = [];
+			while (($top = array_pop($stack)) !== $name) {
+				if (isset($formatting[$top])) {
+					$kept[] = $top; // reopened by the HTML parser
+				} else {
+					$open[$top]--;
+				}
+			}
+			$open[$name]--;
+			foreach (array_reverse($kept) as $k) {
+				$stack[] = $k;
 			}
 		}
 		return false;

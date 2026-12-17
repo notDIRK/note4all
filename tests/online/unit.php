@@ -8,6 +8,7 @@ $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Vendor/Parsedown.php';
 require $lib . '/Online/SyncItem.php';
 require $lib . '/Online/Sanitizer.php';
+require $lib . '/Online/SafeParsedown.php';
 require $lib . '/Online/Renderer.php';
 require $lib . '/Service/OnlineSettings.php';
 require $lib . '/Online/Marks.php';
@@ -508,8 +509,10 @@ check('folder parents: long ring all at the top, quick', array_unique(array_valu
 // (memory), 6.7 MB task list 83 s / 312 MB, 1 MB table 79 s / 380 MB, 200 KB of nested <div> 7 s.
 // Goal: each case well under 512M and within a few seconds; formatting kept where it is sane. Parsedown copies the
 // open block for every line (quadratic): a 256 KB table takes 2 s with PHP 8.5 (test container), 4 s with PHP 8.1.
-$MAX_MS = 5000;
-$MAX_MB = 160;
+// Second review: stray end tags (`<b></q>`) and Parsedown's inline parsing (`___…x___…`) needed up to 75 s / 420 MB;
+// now every case within 3 s and 150 MB on PHP 8.4+ (the supported runtime; PHP 8.1 locally is about twice as slow).
+$MAX_MS = PHP_VERSION_ID >= 80400 ? 3000 : 6000;
+$MAX_MB = 150;
 $cases = [
 	'quote-run-50k' => fn ($j) => !$j['plain'] && $j['blockquote'] <= 20,
 	'quote-run-30' => fn ($j) => $j['blockquote'] === 20 && $j['has']['Tiefes Zitat'],
@@ -524,14 +527,72 @@ $cases = [
 	'quotes-1m' => fn ($j) => $j['plain'],
 	'big-plain-script' => fn ($j) => $j['plain'] && $j['script'] === 0 && $j['has']['&lt;script'],
 	'brackets-250k' => fn ($j) => !$j['plain'],
-	'table-250k' => fn ($j) => !$j['plain'],
+	'table-250k' => fn ($j) => true, // 42 000 rows: over MAX_ELEMENTS, plain text since the second review
 	'lt-250k' => fn ($j) => !$j['plain'],
 	'html-nest-200k' => fn ($j) => $j['plain'],
 	'md-html-nest-200k' => fn ($j) => $j['plain'],
 	'html-b-200k' => fn ($j) => $j['plain'],
 	'html-flat-2m' => fn ($j) => !$j['plain'] && $j['has']['<b>'],
 	'html-p-unclosed' => fn ($j) => !$j['plain'],
-	'html-3m' => fn ($j) => $j['plain'] && $j['script'] === 0,
+	'html-3m' => fn ($j) => $j['plain'] && $j['script'] === 0,	'html-stray-close' => fn ($j) => true, // limits only
+	'html-stray-close-md' => fn ($j) => true, // limits only
+	'html-span-stray' => fn ($j) => true, // limits only
+	'html-b-stray' => fn ($j) => true, // limits only
+	'html-b-stray-md' => fn ($j) => true, // limits only
+	'html-b-stray-700k' => fn ($j) => $j['plain'],
+	'html-only-stray' => fn ($j) => true, // limits only
+	'html-div-b-reopen' => fn ($j) => true, // limits only
+	'html-p-b-reopen' => fn ($j) => true, // limits only
+	'html-div-matchclose' => fn ($j) => true, // limits only
+	'html-table' => fn ($j) => true, // limits only
+	'html-li-ul' => fn ($j) => true, // limits only
+	'html-299' => fn ($j) => true, // limits only
+	'html-a-nest' => fn ($j) => true, // limits only
+	'html-font' => fn ($j) => true, // limits only
+	'html-flat-p' => fn ($j) => true, // limits only
+	'md-indent-quote-list' => fn ($j) => true, // limits only
+	'md-indent-olist' => fn ($j) => true, // limits only
+	'md-20-runs' => fn ($j) => true, // limits only
+	'md-20-list-runs' => fn ($j) => true, // limits only
+	'md-list-indent-chain' => fn ($j) => true, // limits only
+	'md-emph' => fn ($j) => true, // limits only
+	'md-emph2' => fn ($j) => true, // limits only
+	'md-under' => fn ($j) => true, // limits only
+	'md-under-60k' => fn ($j) => true, // limits only
+	'md-under-lines' => fn ($j) => true, // limits only
+	'md-star-under' => fn ($j) => true, // limits only
+	'md-strike' => fn ($j) => true, // limits only
+	'md-links' => fn ($j) => true, // limits only
+	'md-links2' => fn ($j) => true, // limits only
+	'md-link-nest' => fn ($j) => true, // limits only
+	'md-img' => fn ($j) => true, // limits only
+	'md-code' => fn ($j) => true, // limits only
+	'md-backtick-mix' => fn ($j) => true, // limits only
+	'md-backtick-runs' => fn ($j) => true, // limits only
+	'md-table-wide' => fn ($j) => true, // limits only
+	'md-table-cells-emph' => fn ($j) => true, // limits only
+	'md-setext' => fn ($j) => true, // limits only
+	'md-fence' => fn ($j) => true, // limits only
+	'md-fence-long' => fn ($j) => true, // limits only
+	'md-indented-code' => fn ($j) => true, // limits only
+	'md-autolink' => fn ($j) => true, // limits only
+	'md-autolink-tag' => fn ($j) => true, // limits only
+	'md-lt' => fn ($j) => true, // limits only
+	'md-html-comment' => fn ($j) => true, // limits only
+	'md-html-block' => fn ($j) => true, // limits only
+	'md-refs' => fn ($j) => true, // limits only
+	'md-ref-use' => fn ($j) => true, // limits only
+	'md-entities' => fn ($j) => true, // limits only
+	'md-escapes' => fn ($j) => true, // limits only
+	'md-mixed-alt' => fn ($j) => true, // limits only
+	'md-nbsp-markers' => fn ($j) => true, // limits only
+	'md-quote-indent3' => fn ($j) => true, // limits only
+	'md-list-tab' => fn ($j) => true, // limits only
+	'md-quote-list-nospace' => fn ($j) => true, // limits only
+	'md-quote-code' => fn ($j) => true, // limits only
+	'xss-plain' => fn ($j) => $j['script'] === 0 && $j['img'] === 0,
+	'xss-plain-html' => fn ($j) => $j['script'] === 0 && $j['img'] === 0,
+	'xss-brake' => fn ($j) => $j['script'] === 0 && $j['img'] === 0,
 ];
 $worst = ['ms' => 0, 'peak_mb' => 0];
 foreach ($cases as $case => $want) {

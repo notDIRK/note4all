@@ -1,6 +1,6 @@
 <?php
 
-// One robustness case of the note renderer in a process of its own (tests/online/unit.php runs it with PHP's
+// One robustness case of the note renderer (cases of both reviews; the second reviewer's probes plus own ones) in a process of its own (tests/online/unit.php runs it with PHP's
 // memory_limit of the server, 512M): a fatal error (memory, time) only ends this process, the caller sees it.
 // Prints JSON: ms, peak_mb, plain (shown as plain text instead of formatted), out (length), and a few counts.
 // Run: php -d memory_limit=512M tests/online/render-case.php <case>
@@ -9,6 +9,7 @@ declare(strict_types=1);
 $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Vendor/Parsedown.php';
 require $lib . '/Online/Sanitizer.php';
+require $lib . '/Online/SafeParsedown.php';
 require $lib . '/Online/Renderer.php';
 
 use OCA\Note4All\Online\Renderer;
@@ -21,6 +22,19 @@ $deepList = function (int $n): string {
 		$s .= str_repeat('  ', $i) . "- x\n";
 	}
 	return $s;
+};
+$K = 262144 - 64; // just under the Markdown limit
+$H = 2097152 - 64; // just under the HTML limit
+$rep = fn (string $s, int $n): string => str_repeat($s, intdiv($n, strlen($s)));
+$deepAt = function (int $n, string $ind, string $m): string {
+	$s = '';
+	for ($i = 0; ; $i++) {
+		$l = str_repeat($ind, $i) . $m . "x\n";
+		if (strlen($s) + strlen($l) > $n) {
+			return $s;
+		}
+		$s .= $l;
+	}
 };
 [$src, $markup] = match ($case) {
 	// Nesting: a run of block markers at the start of a line nests one level per marker in Parsedown.
@@ -48,6 +62,66 @@ $deepList = function (int $n): string {
 	'html-flat-2m' => [str_repeat('<div class="x"><p>Text <b>fett</b> <a href="https://a.example/">l</a></p></div>', 26000), 2],
 	'html-p-unclosed' => [str_repeat('<p>Absatz <li>Punkt ', 3000), 2],
 	'html-3m' => [str_repeat('<p>Text</p>', 300000), 2],
+	// Second review (stray end tags, quadratic inline parsing in Parsedown 1.7.4): just under the limits.
+	'html-stray-close' => [$rep('<div></x>', $H), 2],
+	'html-stray-close-md' => [$rep('<div></x>', $K), 1],
+	'html-span-stray' => [$rep('<span></i>', $H), 2],
+	'html-b-stray' => [$rep('<b></q>', $H), 2],
+	'html-b-stray-md' => [$rep('<b></q>', $K), 1],
+	'html-b-stray-700k' => [$rep('<b></q>', 700000), 2], // 100 000 elements: under MAX_ELEMENTS, only the depth stack stops it
+	'html-only-stray' => [$rep('</x>', $H), 2],
+	'html-div-b-reopen' => [$rep('<div><b></div>', $H), 2],
+	'html-p-b-reopen' => [$rep('<p><b></p>', $H), 2],
+	'html-div-matchclose' => [$rep('<div><span></span>', $H), 2],
+	'html-table' => [$rep('<table><tr><td>', $H), 2],
+	'html-li-ul' => [$rep('<ul><li>', $H), 2],
+	'html-299' => [str_repeat(str_repeat('<div>', 299) . str_repeat('</div>', 299), intdiv($H, 299 * 11)), 2],
+	'html-a-nest' => [$rep('<a href="#">', $H), 2],
+	'html-font' => [$rep('<font>', $H), 2],
+	'html-flat-p' => [$rep('<p>x', $H), 2],
+	'md-indent-quote-list' => [$deepAt($K, '  ', '- > '), 1],
+	'md-indent-olist' => [$deepAt($K, '   ', '1. '), 1],
+	'md-20-runs' => [$rep(str_repeat('> ', 20) . "x\n", $K), 1],
+	'md-20-list-runs' => [$rep(str_repeat('- ', 20) . "x\n", $K), 1],
+	'md-list-indent-chain' => [(function (int $K): string { $s = ''; for ($ind = 0; ; $ind += 40) { $l = str_repeat(' ', $ind) . str_repeat('- ', 20) . "x\n"; if (strlen($s) + strlen($l) > $K) { return $s; } $s .= $l; } })($K), 1],
+	'md-emph' => [$rep('*a **b ', $K), 1],
+	'md-emph2' => [str_repeat('**', intdiv($K, 4)) . 'x' . str_repeat('**', intdiv($K, 4)), 1],
+	'md-under' => [str_repeat('_', intdiv($K, 2)) . 'x' . str_repeat('_', intdiv($K, 2)), 1],
+	'md-under-60k' => [str_repeat('_', 30000) . 'x' . str_repeat('_', 30000), 1],
+	'md-under-lines' => [$rep(str_repeat('_', 3000) . 'x' . str_repeat('_', 3000) . "\n\n", $K), 1],
+	'md-star-under' => [str_repeat('*_', 32000) . 'x' . str_repeat('_*', 32000), 1],
+	'md-strike' => [str_repeat('~~', 32000) . 'x' . str_repeat('~~', 32000), 1],
+	'md-links' => [str_repeat('[', intdiv($K, 2) - 2) . 'x' . str_repeat('](u)', intdiv($K, 8)), 1],
+	'md-links2' => [$rep('[a](', $K), 1],
+	'md-link-nest' => [str_repeat('[[', intdiv($K, 4)) . 'x' . str_repeat(']]', intdiv($K, 4)), 1],
+	'md-img' => [$rep('![', $K), 1],
+	'md-code' => [$rep('`', $K), 1],
+	'md-backtick-mix' => [$rep('`a``', $K), 1],
+	'md-backtick-runs' => [$rep('``` a ', $K), 1],
+	'md-table-wide' => ['|' . str_repeat('a|', 20000) . "\n|" . str_repeat('-|', 20000) . "\n" . $rep('|' . str_repeat('1|', 20000) . "\n", $K - 80000), 1],
+	'md-table-cells-emph' => ["|a|b|\n|-|-|\n" . $rep('|' . str_repeat('*', 200) . 'x|' . str_repeat('_', 200) . "|\n", $K), 1],
+	'md-setext' => [$rep("a\n=\n", $K), 1],
+	'md-fence' => [$rep("```\n", $K), 1],
+	'md-fence-long' => ["```\n" . $rep("code line\n", $K - 10), 1],
+	'md-indented-code' => [$rep("    code line\n", $K), 1],
+	'md-autolink' => [$rep('http://a.b/', $K), 1],
+	'md-autolink-tag' => [$rep('<http://a.b/', $K), 1],
+	'md-lt' => [$rep('<a ', $K), 1],
+	'md-html-comment' => [$rep('<!-- ', $K), 1],
+	'md-html-block' => ["<div>\n" . $rep("text <b>x</b>\n", $K - 10), 1],
+	'md-refs' => [$rep("[a]: http://x\n", $K), 1],
+	'md-ref-use' => [$rep('[a][b] ', $K), 1],
+	'md-entities' => [$rep('&amp', $K), 1],
+	'md-escapes' => [$rep('\\*', $K), 1],
+	'md-mixed-alt' => [$rep(str_repeat('> 1. ', 10) . "x\n", $K), 1],
+	'md-nbsp-markers' => [str_repeat(">\u{a0}", 20000) . 'x', 1],
+	'md-quote-indent3' => [str_repeat('>   ', 30000) . 'x', 1],
+	'md-list-tab' => [str_repeat("-\t", 30000) . 'x', 1],
+	'md-quote-list-nospace' => [str_repeat('>-', 30000) . 'x', 1],
+	'md-quote-code' => [str_repeat('>    > ', 15000) . 'x', 1],
+	'xss-plain' => [str_repeat('x', $K + 10) . '</pre><script>alert(1)</script><img src=x onerror=alert(1)>' . "\xff\xfe" . '"\'&', 1],
+	'xss-plain-html' => [str_repeat('<div>', 400) . '</pre><script>alert(1)</script><img src=x onerror=alert(1)>', 2],
+	'xss-brake' => [str_repeat('_', 60000) . 'x' . str_repeat('_', 60000) . "\n\n<script>alert(1)</script><img src=x onerror=alert(1)>", 1],
 	default => [null, 0],
 };
 if ($src === null) {
@@ -70,6 +144,7 @@ echo json_encode([
 	'ol' => substr_count($out, '<ol>'),
 	'hr' => substr_count($out, '<hr'),
 	'script' => substr_count($out, '<script'),
+	'img' => substr_count($out, '<img'),
 	'has' => [
 		'Tiefes Zitat' => str_contains($out, 'Tiefes Zitat'),
 		'Zwanzig' => str_contains($out, 'Zwanzig'),
