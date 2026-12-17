@@ -30,13 +30,18 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
   Folders shared with the user, group folders and external storages work as far as the user can read them.
 - The online view's index and note texts of a user (in the app data) are removed when the user is deleted.
 - Vendored Parsedown 1.7.4 (MIT) for Markdown on the server (NOTICE.md).
-- Online view limits against hostile or huge notes: Markdown over 256 KB, HTML over 2 MB or nested deeper than 300
-  elements is shown as plain text with a notice; runs of more than 20 block markers (`>>>>`, `- - -`) are cut to 20.
+- Online view limits against hostile or huge notes: Markdown over 256 KB, HTML over 2 MB, with more than 120 000
+  elements or nested deeper than 300 elements is shown as plain text with a notice; runs of more than 20 block markers
+  (`>>>>`, `- - -`) are cut to 20; Markdown formatting has a budget of 2 s and 100 MB (Parsedown is quadratic also in
+  emphasis runs: 120 KB of `___…x___…` took 7 s and 420 MB), over it plain text. Worst of 80 hostile cases: about 2 s
+  and 134 MB (PHP 8.5).
   Notes over 8 MB open with their beginning (before: "Not found"). Large notes thus lose their formatting in the
   online view (Parsedown is quadratic in tables, lists and quotes: a 1 MB table took 79 s). Notebook parent loops in broken data appear at the
-  top level (before: hidden, counts multiplied, the page could hang).
+  top level (before: hidden, counts multiplied, the page could hang); hiding a notebook hides what the tree shows
+  below it. Subpage loops of notes (own parent, A <-> B) and chains deeper than 20 lose no note in the list.
 - Online view data (indexes, note texts) of all users is removed when the app is disabled or removed, and a user's
-  when the sync folder is gone. A stale index lock of a killed process is taken over after 5 minutes; the background
+  when the sync folder no longer exists (not while it cannot be read, e.g. external storage offline). A stale index
+  lock of a killed process is taken over after 5 minutes, by one process only; the background
   job stays within PHP's `max_execution_time`. A partial layout update keeps the other stored values.
 
 ### Fixed

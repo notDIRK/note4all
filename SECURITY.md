@@ -162,11 +162,16 @@ storage changed outside Nextcloud without update detection), the online view kee
 
 Resource limits against hostile notes (memory and time per request, `tests/online/unit.php` measures each case in a
 process with `memory_limit=512M`): a note is read up to 8 MB (larger ones: the beginning, properties from the file's
-end); Markdown over 256 KB, HTML over 2 MB and HTML nested deeper than 300 open elements are shown as escaped plain
-text instead of being formatted; runs of more than 20 block markers at the start of a line (`>>>>`,
-`- - -`) are cut to 20. Worst measured case after the limits: about 2 s and 95 MB (PHP 8.5). Notebook parent loops in
-broken data are shown at the top level. The index lock of a process killed while building (no shutdown handler) is
-taken over after 5 minutes (`online_lock_stale`), not only after the locking TTL of 1 hour.
+end); Markdown over 256 KB, HTML over 2 MB, HTML with more than 120 000 elements or nested deeper than 300 open
+elements (an end tag counts only if it matches an open element) are shown as escaped plain text instead of being
+formatted; runs of more than 20 block markers at the start of a line (`>>>>`, `- - -`) are cut to 20. Parsedown is
+quadratic in more constructs than limits on the input can catch (emphasis runs like `___…x___…`: 120 KB took 7 s and
+420 MB), so it runs with a budget of 2 s and 100 MB, checked before every line, inline construct and element; over it
+the note is shown as plain text. Worst measured case of 80 hostile cases after the limits: about 2 s and 134 MB
+(PHP 8.5). Notebook parent loops in broken data are shown at the top level. The index lock of a process killed while
+building (no shutdown handler) is taken over after 5 minutes (`online_lock_stale`), not only after the locking TTL of 1
+hour; one process only (second lock, heartbeat with a random token checked again). An index is removed only when the
+sync folder does not exist, not while it cannot be read (external storage offline).
 
 ## Limits
 

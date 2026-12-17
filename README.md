@@ -382,16 +382,18 @@ Per version (`v` = 33/34/35):
 
 Online view (read only), per version and once on a throwaway container with PostgreSQL:
 
-    php tests/online/unit.php                    # 563: parser (real Joplin CLI files), sanitizer + XSS corpus, renderer, folder setting,
+    php tests/online/unit.php                    # 684: parser (real Joplin CLI files), sanitizer + XSS corpus, renderer, folder setting,
                                                  # renderer limits (each hostile case in its own process, memory_limit=512M)
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 212 HTTP (+ 56 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # 212 HTTP (+ 58 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
-    CONTAINER=nc-v$v tests/online/check-lock.sh  # 6: index lock after a fatal error and after SIGKILL (stale take-over)
+    CONTAINER=nc-v$v tests/online/check-lock.sh  # 15: index lock after a fatal error and after SIGKILL (stale take-over),
+                                                 # races of 8 claims (normal and after SIGKILL): one winner
+    CONTAINER=nc-v$v tests/online/check-folder-gone.sh  # 4: external storage offline keeps the index, missing folder removes it
     THROWAWAY=yes CONTAINER=<own container> NC=.. python3 tests/online/check-online-extra.py
                                      # 21, changes the instance: audit log, two-factor (twofactor_totp), external storage, group folder
     xvfb-run -a env PW=.. JOPLIN=<squashfs-root/joplin> WORK=<empty dir> node tests/online/check-joplin-open.js
