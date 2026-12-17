@@ -124,9 +124,9 @@ def timed(fn):
     t = time.perf_counter(); r = fn(); return r, round((time.perf_counter() - t) * 1000, 1)
 
 
-def index_file(uid):
+def index_file(uid, ext='idx'):
     h = hashlib.sha256(uid.encode()).hexdigest()
-    return dexec('sh', '-c', f'ls {DATA}/appdata_*/note4all/online/{h}.idx 2>/dev/null || true').strip()
+    return dexec('sh', '-c', f'ls {DATA}/appdata_*/note4all/online/{h}.{ext} 2>/dev/null || true').strip()
 
 
 def drop_index(uid):
@@ -164,8 +164,8 @@ st, h, body = u1.get(APP)
 page = body.decode()
 check('page 200 with its own script and translated texts', st == 200 and '/online/app.js"' in page and 'data-l10n="' in page, str(st))
 csp = h.get('Content-Security-Policy', '')
-check('page CSP: only its script, no inline script, no images, no forms, not framed', "script-src " + APP + "app.js;" in csp and "'unsafe" not in csp
-      and "img-src 'none'" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
+check('page CSP: only its script, no inline script, images only data: (notebook icons), no forms, not framed', "script-src " + APP + "app.js;" in csp and "'unsafe" not in csp
+      and "img-src data:;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
 
 # --- First index in steps (D-bbb): each request reads a few files, the background job does the rest ---
 occ('config:app:set', 'note4all', 'online_index_step', '--value=50')
@@ -237,6 +237,15 @@ check('all list offset', len(json.loads(body)['notes']) == 3)
 measure['search'] = {'wall_ms': wall, **timing(h)}
 hits = json.loads(body)['notes']
 check('title search (case-insensitive)', [n['id'] for n in hits] == [M['big_note']], str(hits))
+(st, h, body), wall = timed(lambda: u1.api('notes', q='QuokkaSonnenhut'))
+measure['search_text'] = {'wall_ms': wall, **timing(h)}
+check('full-text search finds a word only in the text', [n['id'] for n in json.loads(body)['notes']] == [M['fulltext']], body[:300])
+(st, h, body), wall = timed(lambda: u1.api('notes', q='absatz punkt'))
+measure['search_text_common'] = {'wall_ms': wall, **timing(h), 'total': json.loads(body)['total']}
+st, _, body = u1.api('notes', folder=b00['id'])
+byid = {n['id']: n for n in json.loads(body)['notes']}
+check('note with an image link: attachments', byid.get(M['notes'][0], {}).get('attachments') is True, str(byid.get(M['notes'][0]))[:200])
+check('note without links: no attachments', all(not n['attachments'] for n in byid.values() if n['id'] == M['fulltext']))
 st, _, body = u1.api('notes', view='conflicts')
 check('conflicts list', json.loads(body)['total'] == 10)
 st, _, body = u1.api('notes', view='orphans')
@@ -386,6 +395,91 @@ check('folder setting with slashes saved as Joplin', loc.endswith('n4a-online=sa
 st, _, t = u1.built_tree()
 check('back on the own folder after the setting', t.get('all') == M['notes_visible'], str(t.get('all')))
 
+# --- Marks: notebook icons, Notebook Multitool data, todos, tags, conflicts (Joplin CLI files, fixtures marks/) ---
+st, loc = u2.set_folder('Marken-Joplin')
+st, _, tm = u2.built_tree()
+fb = {f['title']: f for f in tm.get('folders', [])}
+check('marks: notebooks read', {'Marken Oben', 'Marken Unter', 'Marken Drei', 'Marken FA', 'Marken Bild', 'Marken Böse'} <= set(fb), str(list(fb)))
+o = fb.get('Marken Oben', {})
+check('marks: Joplin emoji icon, plugin colour, emoji, favourite', o.get('icon') == {'type': 'emoji', 'emoji': '📚'} and o.get('color') == 'blue' and o.get('mark') == '🚀' and o.get('favorite') is True, str(o))
+check('marks: FontAwesome icon as name only', fb.get('Marken FA', {}).get('icon') == {'type': 'fa', 'name': 'fas fa-book'})
+check('marks: PNG icon as data URL', str(fb.get('Marken Bild', {}).get('icon', {}).get('src', '')).startswith('data:image/png;base64,'))
+check('marks: SVG icon, unknown colour, bad emoji dropped', 'icon' not in fb.get('Marken Böse', {}) and 'mark' not in fb.get('Marken Böse', {}) and fb.get('Marken Böse', {}).get('color') == 'red'
+      and not ({'icon', 'color', 'mark', 'order', 'favorite'} & set(fb.get('Marken Drei', {}))), str(fb.get('Marken Böse')) + str(fb.get('Marken Drei')))
+top = [f['title'] for f in tm.get('folders', []) if f['parent'] == '']
+check('marks: plugin order first, then by title', top == ['Marken FA', 'Marken Oben', 'Marken Bild', 'Marken Böse', 'Marken Drei'], str(top))
+check('marks: counts (notes, with sub-notebooks; conflict not counted)', o.get('count') == 5 and o.get('total') == 5 and tm.get('conflicts') == 1, str(o))
+tg = {t['title']: t for t in tm.get('tags', [])}
+check('marks: tags with counts (a tag name with markup stays text)', tg.get('wichtig', {}).get('count') == 2 and tg.get('<img src=x onerror=alert(1)>', {}).get('count') == 1, str(tm.get('tags')))
+st, _, body = u2.api('notes', folder=o.get('id', ''))
+nb = {n['title']: n for n in json.loads(body).get('notes', [])}
+check('marks: todo with due time, done todo', nb.get('Aufgabe offen', {}).get('todo') is True and nb['Aufgabe offen'].get('due') == 1798761600000 and nb.get('Aufgabe erledigt', {}).get('done') is True, str(nb.get('Aufgabe offen')))
+check('marks: attachment mark', nb.get('Mit Anhang', {}).get('attachments') is True and nb.get('Seite Eltern', {}).get('attachments') is False)
+check('marks: tags per note', nb.get('Seite Eltern', {}).get('tags') == [tg.get('wichtig', {}).get('id')], str(nb.get('Seite Eltern')))
+check('marks: subpage (Multitool), unknown child ignored', nb.get('Seite Kind', {}).get('parent') == nb.get('Seite Eltern', {}).get('id') and 'parent' not in nb.get('Seite Eltern', {}), str(nb.get('Seite Kind')))
+st, _, body = u2.api('notes', view='conflicts')
+check('marks: conflict note listed as conflict', [(n['title'], n['conflict']) for n in json.loads(body)['notes']] == [('Konfliktfassung', True)], body[:200])
+wid = tg.get('wichtig', {}).get('id', '')
+xid = tg.get('<img src=x onerror=alert(1)>', {}).get('id', '')
+def titles(**q):
+    st, _, b = u2.api('notes', **q)
+    return sorted(n['title'] for n in json.loads(b).get('notes', [])) if st == 200 else st
+check('search: tag name as word', titles(q='wichtig') == ['Aufgabe offen', 'Seite Eltern'], str(titles(q='wichtig')))
+check('search: #prefix of a tag', titles(q='#WICH') == ['Aufgabe offen', 'Seite Eltern'])
+check('search: #prefix and a word', titles(q='#wich aufgabe') == ['Aufgabe offen'])
+check('search: markup in the query is just text', titles(q='<img') == ['Seite Kind'], str(titles(q='<img')))
+st, h, body = u2.api('notes', q='<img src=x onerror=alert(1)>')
+check('search: answer is JSON, matching tag listed', h.get('Content-Type', '').startswith('application/json') and json.loads(body).get('tags') == [xid], body[:200])
+check('tag filter: one tag', titles(inc=wid) == ['Aufgabe offen', 'Seite Eltern'])
+check('tag filter: all of two tags', titles(inc=wid + ',' + xid) == [])
+check('tag filter: any of two tags', titles(inc=wid + ',' + xid, mode='any') == ['Aufgabe offen', 'Seite Eltern', 'Seite Kind'])
+check('tag filter: exclude', titles(inc=wid, exc=wid) == [] and 'Seite Eltern' not in titles(exc=wid))
+check('tag filter + search', titles(inc=wid, q='seite') == ['Seite Eltern'])
+for bad in ({'inc': 'x'}, {'exc': wid + ',../x'}, {'mode': 'some'}):
+    st, _, _ = u2.api('notes', **bad)
+    check(f'bad filter parameter refused {bad}', st == 400, str(st))
+
+# --- Settings of the page (Nextcloud user settings via api/prefs, CSRF): layout, hidden notebooks/notes/tags ---
+def prefs(data, token=True, header=True):
+    hd = {'Content-Type': 'application/json', 'Origin': NC, 'Sec-Fetch-Site': 'same-origin'}
+    if header: hd['X-Note4ALL'] = '1'
+    if token: hd['requesttoken'] = u2.token()
+    return u2.req(APP + 'api/prefs', data=json.dumps(data).encode(), headers=hd, method='POST')
+st, _, _ = prefs({'w1': 300}, token=False)
+check('prefs without CSRF token refused', st in (403, 412), str(st))
+st, _, _ = prefs({'w1': 300}, header=False)
+check('prefs without X-Note4ALL refused', st == 412, str(st))
+st, _, _ = S().req(APP + 'api/prefs', data=b'{"w1":300}', headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method='POST')
+check('prefs without login refused', st in (401, 403, 412), str(st))
+for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, {}, {'other': 1}):
+    st, _, _ = prefs(bad)
+    check(f'prefs refuse {bad}', st == 400, str(st))
+st, _, body = prefs({'w1': 333, 'w2': 99999, 'c2': True})
+check('prefs: layout saved (clamped)', st == 200 and json.loads(body)['layout'] == {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, body[:200])
+page = u2.get(APP)[2].decode()
+check('page carries the saved layout', '&quot;w1&quot;:333' in page and '&quot;c2&quot;:true' in page, re.search(r'data-prefs="[^"]*"', page).group(0)[:200] if 'data-prefs' in page else 'none')
+uid_ = fb.get('Marken Unter', {}).get('id', '')
+st, _, body = prefs({'hidden': [o.get('id', ''), 'f' * 32]})
+st, _, th = u2.tree()
+hid = {f['title']: f for f in th.get('hidden', [])}
+check('hidden notebook: gone from the tree with its sub-notebook', 'Marken Oben' not in {f['title'] for f in th['folders']} and 'Marken Unter' not in {f['title'] for f in th['folders']}
+      and hid.get('Marken Oben', {}).get('root') is True and hid.get('Marken Unter', {}).get('root') is False, str(th.get('hidden'))[:300])
+check('hidden notebook: unknown id in the setting ignored', len(th['folders']) == 4 and len(th['hidden']) == 2)
+check('hidden notebook: its notes out of counts and tag counts', th.get('all') == 0 and not th.get('tags'), f"{th.get('all')} {th.get('tags')}")
+check('hidden notebook: its notes out of search and tag filter', titles(q='wichtig') == [] and titles(inc=wid) == [] and titles(view='all') == [])
+check('hidden notebook: still opens when chosen', titles(folder=o.get('id', '')) != [])
+st, _, body = prefs({'hidden': [], 'hiddenNotes': [nb['Aufgabe offen']['id']], 'hiddenTags': [xid]})
+st, _, th = u2.tree()
+st, _, b = u2.api('notes', folder=o.get('id', ''))
+lst = json.loads(b)
+check('hidden note: out of the list, listed apart', 'Aufgabe offen' not in [n['title'] for n in lst['notes']] and lst['hiddenTotal'] == 1 and lst['hidden'][0]['title'] == 'Aufgabe offen', str(lst.get('hidden'))[:200])
+check('hidden note: out of search, tag counts', titles(q='aufgabe') == ['Aufgabe erledigt'] and {t['title']: t['count'] for t in th['tags']}.get('wichtig') == 1, str(th.get('tags')))
+check('hidden tag: out of the tag list, listed apart, notes stay', [t['title'] for t in th['tags']] == ['wichtig'] and [t['id'] for t in th.get('hiddenTags', [])] == [xid] and 'Seite Kind' in [n['title'] for n in lst['notes']])
+check('hidden tag: no chip at notes, no search hit on its name', all(xid not in n['tags'] for n in lst['notes']) and titles(q='onerror') == [])
+st, _, body = prefs({'hidden': [], 'hiddenNotes': [], 'hiddenTags': []})
+check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
+st, loc = u2.set_folder('Joplin')
+
 # --- Incremental: unchanged etag = no parse; folder untouched by the view ---
 st, h, t = u1.tree()
 check('index unchanged after all requests (nothing parsed again)', t.get('index', {}).get('parsed', 0) == 0, str(t.get('index')))
@@ -412,8 +506,12 @@ put(src)
 
 # --- User deleted: the index (note titles in app data) goes with the user ---
 had = index_file(U[2])
+u2.built_tree()  # user 2 back on its own folder (real Joplin notes with text)
+had_txt = index_file(U[1], 'txt')
 occ('user:delete', U[2])
 check('index of a deleted user removed', had != '' and index_file(U[2]) == '', f'before {had!r}, after {index_file(U[2])!r}')
+occ('user:delete', U[1])
+check('note texts (full-text search) of a deleted user removed', had_txt != '' and index_file(U[1], 'txt') == '' and index_file(U[1]) == '', f'before {had_txt!r}')
 
 # --- Never on the notes address (no Nextcloud login may happen there): 127.0.0.1 becomes the notes address ---
 occ('config:app:set', 'note4all', 'test_insecure', '--value=yes')
@@ -428,6 +526,8 @@ try:
     for p in ('', 'app.js', 'api/tree', 'note/' + M['notes'][0], 'res/' + M['images'][0]):
         st, h, _ = S().get(APP + p, headers={'X-Note4ALL': '1'})
         check(f'online view not served on the notes address: /{p}', st == 404 and '/login' not in h.get('Location', ''), str(st))
+    st, _, _ = S().req(APP + 'api/prefs', data=b'{"w1":300}', headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method='POST')
+    check('settings endpoint refused on the notes address (no session there: CSRF 412 or 404)', st in (404, 412), str(st))
     other = NC.replace('127.0.0.1', 'localhost')
     st, h, _ = S().get(other + '/index.php/apps/note4all/online/')
     check('online view still served on the Nextcloud address (login redirect)', st == 303 and '/login' in h.get('Location', ''), f'{st} {h.get("Location")}')

@@ -10,8 +10,12 @@ require $lib . '/Online/SyncItem.php';
 require $lib . '/Online/Sanitizer.php';
 require $lib . '/Online/Renderer.php';
 require $lib . '/Service/OnlineSettings.php';
+require $lib . '/Online/Marks.php';
+require $lib . '/Online/Search.php';
 
+use OCA\Note4All\Online\Marks;
 use OCA\Note4All\Online\Renderer;
+use OCA\Note4All\Online\Search;
 use OCA\Note4All\Online\Sanitizer;
 use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Service\OnlineSettings;
@@ -117,6 +121,73 @@ foreach (glob($fx . '/e2ee/*.md') as $file) {
 	$enc++;
 }
 eq('real e2ee files present', 3, $enc);
+
+// ---- Marks: Joplin's notebook icon and the Notebook Multitool plugin's notebook data (real files: fixtures marks/) ----
+$byTitle = [];
+foreach (glob($fx . '/marks/*.md') as $f) {
+	$it = SyncItem::parse((string)file_get_contents($f));
+	if ($it !== null && $it['title'] !== '') {
+		$byTitle[$it['title']] = $it;
+	}
+}
+check('marks fixtures: all notebooks and notes read', count(array_intersect(['Marken Oben', 'Marken Unter', 'Marken Drei', 'Marken FA', 'Marken Bild', 'Marken Böse', 'Seite Eltern', 'Seite Kind', 'Aufgabe offen', 'Aufgabe erledigt', 'Mit Anhang', 'Konfliktfassung'], array_keys($byTitle))) === 12, implode(',', array_keys($byTitle)));
+$m = fn (string $t) => Marks::folder($byTitle[$t]['props']);
+eq('Joplin icon: emoji', ['type' => 'emoji', 'emoji' => '📚'], $m('Marken Oben')['icon'] ?? null);
+eq('Joplin icon: FontAwesome name', ['type' => 'fa', 'name' => 'fas fa-book'], $m('Marken FA')['icon'] ?? null);
+eq('Joplin icon: PNG data URL kept as image', 'image', $m('Marken Bild')['icon']['type'] ?? null);
+check('Joplin icon: PNG data URL is a PNG', str_starts_with($m('Marken Bild')['icon']['src'] ?? '', 'data:image/png;base64,iVBOR'));
+eq('Joplin icon: SVG data URL dropped', null, $m('Marken Böse')['icon'] ?? null);
+eq('Joplin icon: "ab" is no emoji, dropped', null, $m('Marken Drei')['icon'] ?? null);
+eq('no icon field: none', null, $m('Marken Unter')['icon'] ?? null);
+eq('plugin: colour, emoji, order, favourite', ['color' => 'blue', 'mark' => '🚀', 'order' => 1000, 'favorite' => true], array_intersect_key($m('Marken Oben'), ['color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1]));
+eq('plugin: colour + order, no emoji', ['color' => 'green', 'order' => 2000], array_intersect_key($m('Marken Unter'), ['color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1]));
+eq('plugin: unknown colour, invalid emoji and order ignored', [], array_intersect_key($m('Marken Drei'), ['color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1]));
+eq('plugin: newer format still read like the plugin (colour), bad emoji / favourite ignored', ['color' => 'red'], array_intersect_key($m('Marken Böse'), ['color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1]));
+eq('plugin: subpages (unknown child kept here, dropped against the notes later)', [$byTitle['Seite Kind']['id'] => $byTitle['Seite Eltern']['id']], array_intersect_key($m('Marken Oben')['subpages'] ?? [], [$byTitle['Seite Kind']['id'] => 1]));
+eq('note: todo due time', 1798761600000, Marks::note($byTitle['Aufgabe offen'])['due'] ?? null);
+eq('note: done todo', true, $byTitle['Aufgabe erledigt']['done']);
+eq('note: conflict', true, $byTitle['Konfliktfassung']['conflict']);
+$rs = array_values(array_filter(array_map(fn ($f) => SyncItem::parse((string)file_get_contents($f)), glob($fx . '/marks/*.md')), fn ($i) => $i && $i['type'] === SyncItem::RESOURCE));
+eq('note: attachment link found', [$rs[0]['id'] ?? '?'], Marks::note($byTitle['Mit Anhang'])['links'] ?? null);
+eq('note: no links', [], Marks::note($byTitle['Seite Eltern'])['links'] ?? null);
+// isIcon exactly like the plugin's meta.ts
+foreach (['📁', '❤️', '🗓️', '👍🏽', '👨‍👩‍👧', '🇩🇪', '✅'] as $ok) {
+	check("isIcon accepts $ok", Marks::isIcon($ok));
+}
+foreach (['', "📁\u{FF9E}" /* extending letter: one grapheme, refused for the letter */, 'a', 'ab', '📁📁', '📁a', '1️⃣', '<', '📁<', ' 📁', '&', str_repeat('🇩', 9), '"', null, 5, ['📁']] as $bad) {
+	check('isIcon refuses ' . var_export($bad, true), !Marks::isIcon($bad));
+}
+// Plugin data: deleted entry, broken JSON, wrong types
+$ud = fn (array $m) => ['user_data' => json_encode([Marks::PLUGIN => ['m' => $m]])];
+eq('plugin: deleted entry ignored', [], Marks::folder($ud(['v' => ['v' => 1, 'c' => 'red'], 't' => 1, 'd' => 1])));
+eq('plugin: broken user_data ignored', [], Marks::folder(['user_data' => '{"io.github.notdirk.notebook-multitool":']));
+eq('plugin: other plugin ignored', [], Marks::folder(['user_data' => json_encode(['other.plugin' => ['m' => ['v' => ['c' => 'red'], 't' => 1]]])]));
+eq('plugin: colour by own property only', [], Marks::folder($ud(['v' => ['c' => 'constructor'], 't' => 1])));
+eq('plugin: order must be finite number', [], Marks::folder($ud(['v' => ['o' => '5'], 't' => 1])));
+eq('plugin: float order kept', ['order' => 1500.5], Marks::folder($ud(['v' => ['o' => 1500.5], 't' => 1])));
+// Joplin icon: data URL only as a real raster image, small; FontAwesome name only as class list
+$ic = fn (array $i) => Marks::folder(['icon' => json_encode($i)])['icon'] ?? null;
+$gif = 'data:image/gif;base64,' . base64_encode("GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;");
+eq('icon: GIF data URL', 'image', $ic(['type' => 2, 'dataUrl' => $gif])['type'] ?? null);
+eq('icon: PNG header but HTML type refused', null, $ic(['type' => 2, 'dataUrl' => 'data:text/html;base64,' . base64_encode("\x89PNG\r\n\x1a\n")]));
+eq('icon: HTML content declared as PNG refused', null, $ic(['type' => 2, 'dataUrl' => 'data:image/png;base64,' . base64_encode('<script>alert(1)</script>')]));
+eq('icon: not base64 refused', null, $ic(['type' => 2, 'dataUrl' => 'data:image/png,%89PNG']));
+eq('icon: too large refused', null, $ic(['type' => 2, 'dataUrl' => 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\n" . str_repeat('x', 300000))]));
+eq('icon: http URL refused', null, $ic(['type' => 2, 'dataUrl' => 'https://evil.example/x.png']));
+eq('icon: FontAwesome with quote refused', null, $ic(['type' => 3, 'name' => 'fas fa-book" onclick="x']));
+eq('icon: FontAwesome without fa- refused', null, $ic(['type' => 3, 'name' => 'javascript']));
+eq('icon: FontAwesome brands', ['type' => 'fa', 'name' => 'fab fa-github'], $ic(['type' => 3, 'name' => 'fab fa-github']));
+eq('icon: emoji with markup refused', null, $ic(['type' => 1, 'emoji' => '<img src=x>']));
+eq('icon: unknown type refused', null, $ic(['type' => 9, 'emoji' => '📁']));
+eq('icon: broken JSON refused', null, Marks::folder(['icon' => '{"type":1,'])['icon'] ?? null);
+// Subpages: like the plugin's effectiveParents (unknown ids out, loop members to the top level)
+[$a, $b, $c, $d, $x] = [str_repeat('1', 32), str_repeat('2', 32), str_repeat('3', 32), str_repeat('4', 32), str_repeat('9', 32)];
+eq('subpages: valid chain kept, unknown and loop dropped', [$b => $a, $d => $b], Marks::effectiveParents([$b => $a, $d => $b, $x => $a, $a => $c, $c => $a, $b . 'x' => $a], [$a, $b, $c, $d]));
+eq('subpages: self parent dropped', [], Marks::effectiveParents([$a => $a], [$a]));
+// Folder order like the plugin's folderTree compare: ordered first (ascending), then title
+$rows = [['id' => $a, 'title' => 'b'], ['id' => $b, 'title' => 'A', 'order' => 2000], ['id' => $c, 'title' => 'c', 'order' => 500], ['id' => $d, 'title' => 'a10'], ['id' => $x, 'title' => 'a9']];
+usort($rows, [Marks::class, 'compare']);
+eq('folder order: plugin order first, then natural title', ['c', 'A', 'a9', 'a10', 'b'], array_column($rows, 'title'));
 
 // ---- Sanitizer ----
 $links = function (string $rid): ?array {
@@ -335,6 +406,52 @@ foreach (['', '/', '//', '..', '../x', 'x/..', 'a/../b', './a', 'a/./b', 'a//b',
 	"\xff\xfe"] as $in) {
 	eq('folder setting refuses ' . json_encode($in, JSON_INVALID_UTF8_SUBSTITUTE), null, OnlineSettings::normalize($in));
 }
+
+// ---- Layout of the online view (OnlineSettings::normalizeLayout): only known keys, numbers clamped, booleans ----
+eq('layout: partial input filled with defaults', ['w1' => 300, 'w2' => 340, 'c1' => true, 'c2' => false], OnlineSettings::normalizeLayout(['w1' => 300, 'c1' => true]));
+eq('layout: widths clamped', ['w1' => 150, 'w2' => 900, 'c1' => false, 'c2' => false], OnlineSettings::normalizeLayout(['w1' => 3, 'w2' => 99999]));
+eq('layout: float rounded', 261, OnlineSettings::normalizeLayout(['w1' => 260.6])['w1'] ?? null);
+foreach ([null, 'x', [], [1, 2], ['w1' => '300'], ['w1' => NAN], ['w1' => INF], ['c1' => 1], ['c1' => 'true'], ['w3' => 1], ['w1' => 300, 'evil' => '<x>']] as $bad) {
+	eq('layout refused: ' . json_encode($bad), null, OnlineSettings::normalizeLayout($bad));
+}
+
+// ---- Search: words in title, text or tag names; "#tag" = tag name prefix; all terms must match ----
+eq('search parse: words and tags, lower case', ['words' => ['angebot', 'kunde'], 'tags' => ['wich']], Search::parse('  Angebot #Wich   KUNDE '));
+eq('search parse: lone # is no tag', ['words' => [], 'tags' => []], Search::parse('# '));
+eq('search parse: at most 10 terms', 10, count(Search::parse(str_repeat('a ', 30) . '#b')['words']) + count(Search::parse(str_repeat('a ', 30) . '#b')['tags']));
+$q = Search::parse('angebot #wich');
+check('search: word in text + tag prefix', Search::matches('Titel', 'ein angebot schicken', ['wichtig', 'x'], $q));
+check('search: tag prefix missing', !Search::matches('Titel', 'ein angebot', ['unwichtig'], $q));
+check('search: word missing', !Search::matches('Titel', 'nichts', ['wichtig'], $q));
+check('search: word in title, case-insensitive', Search::matches('Angebot an Kunde', '', ['wichtig'], $q));
+check('search: word in a tag name', Search::matches('x', '', ['angebote', 'wichtig'], Search::parse('angebot')));
+check('search: umlauts lower-cased', Search::matches('ÜBERSICHT', '', [], Search::parse('übersicht')));
+check('search: empty query matches nothing', !Search::matches('x', 'x', ['x'], Search::parse('')));
+eq('search: tags shown as chips (prefix and word)', ['t1', 't3'], Search::matchingTags(['t1' => 'Wichtig', 't2' => 'privat', 't3' => 'angebote'], $q));
+
+check('tag filter: all of', Search::tagFilter(['a', 'b', 'c'], ['a', 'b'], [], 'all'));
+check('tag filter: all of, one missing', !Search::tagFilter(['a'], ['a', 'b'], [], 'all'));
+check('tag filter: any of', Search::tagFilter(['b'], ['a', 'b'], [], 'any'));
+check('tag filter: any of, none', !Search::tagFilter(['c'], ['a', 'b'], [], 'any'));
+check('tag filter: excluded tag', !Search::tagFilter(['a', 'x'], ['a'], ['x'], 'all'));
+check('tag filter: only exclusions', Search::tagFilter(['a'], [], ['x'], 'any') && !Search::tagFilter(['x'], [], ['x'], 'any'));
+check('tag filter: empty filter passes', Search::tagFilter([], [], [], 'all'));
+eq('tag ids list: only ids, unique, at most 20', [str_repeat('a', 32), str_repeat('b', 32)], Search::ids(str_repeat('a', 32) . ',x,<b>,' . str_repeat('b', 32) . ',' . str_repeat('a', 32)));
+eq('tag ids list: invalid entry refuses', null, Search::ids(str_repeat('a', 32) . ',' . str_repeat('g', 32), true));
+
+// ---- Hidden notebooks (user setting): ids only, unique; a hidden notebook hides its sub-notebooks ----
+[$h1, $h2, $h3, $h4, $h5] = [str_repeat('1', 32), str_repeat('2', 32), str_repeat('3', 32), str_repeat('4', 32), str_repeat('5', 32)];
+eq('hidden ids: valid, unique', [$h1, $h2], OnlineSettings::normalizeHidden([$h1, $h2, $h1]));
+eq('hidden ids: refused if not a list of ids', null, OnlineSettings::normalizeHidden([$h1, '<b>']));
+eq('hidden ids: refused if not a list', null, OnlineSettings::normalizeHidden('x'));
+eq('hidden ids: empty list ok', [], OnlineSettings::normalizeHidden([]));
+eq('hidden ids: at most 1000', null, OnlineSettings::normalizeHidden(array_map(fn ($i) => sprintf('%032x', $i), range(1, 1001))));
+// parents: h2 in h1, h3 in h2, h4 top, h5 in an unknown folder; loop h4<->? none
+$parentsOf = [$h1 => '', $h2 => $h1, $h3 => $h2, $h4 => '', $h5 => str_repeat('9', 32)];
+$hs = Marks::hiddenFolders($parentsOf, [$h2, str_repeat('e', 32)]);
+ksort($hs);
+eq('hidden: notebook and its sub-notebooks, unknown id ignored', [$h2 => true, $h3 => true], $hs);
+eq('hidden: parent loop in broken data ends', [$h1 => true, $h2 => true], (function () use ($h1, $h2) { $r = Marks::hiddenFolders([$h1 => $h2, $h2 => $h1], [$h1]); ksort($r); return $r; })());
 
 // ---- Renderer ----
 $r = new Renderer($s);

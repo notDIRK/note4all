@@ -4,3 +4,15 @@ plain/: mkbook "Echt Oben", mkbook --parent "Echt Oben" "Echt Unter", mknote + s
 table, an <img onerror>), attach red.png, mktodo, tag add, an HTML note (set markup_language 2), rmnote (trash),
 then sync to a filesystem target (sync.target 2). Only the .md files are kept (no .resource blob, no info.json).
 e2ee/: a second profile with `e2ee enable` (test password), a notebook, a note and an attachment, synced the same way.
+marks/: Joplin's own marks and the Notebook Multitool plugin's notebook data. CLI: mkbook "Marken Oben" (with
+"Marken Unter" inside), "Marken Drei", "Marken FA", "Marken Bild", "Marken Böse"; in "Marken Oben" mknote
+"Seite Eltern", "Seite Kind", "Mit Anhang" (attach red.png), "Konfliktfassung", mktodo "Aufgabe offen" (set todo_due)
+and "Aufgabe erledigt" (done); tag add "wichtig" and a tag named <img src=x onerror=alert(1)>; sync. The CLI cannot
+set a notebook icon or plugin data, so then in the profile database, as the desktop app and the plugin write them:
+folders.icon = JSON.stringify({...defaultFolderIcon(), …}) (Folder.serializeIcon: type 1 emoji, 2 dataUrl,
+3 FontAwesome name) and folders.user_data = {"io.github.notdirk.notebook-multitool": {"m": {v: {v, o, f, c, i}, t},
+"h": {v: {v: 1, p: {child: parent}}, t}}} (@joplin/lib models/utils/userData.ts setUserData; plugin src/meta.ts and
+src/hierarchy.ts), plus notes.is_conflict = 1 and conflict_original_id (Joplin syncs a conflict only with it) on "Konfliktfassung", with a new updated_time; sync again: Joplin
+serialized the items. Values: Oben 📚 + blue, order 1000, favourite, plugin emoji 🚀, subpage Kind → Eltern (and one
+unknown child id); Unter green, order 2000; Drei invalid (emoji "ab", colour "magenta", order "x"); FA "fas fa-book",
+red, order 500; Bild a 1x1 PNG data URL; Böse an SVG data URL with onload, format v 9, emoji "<b>x</b>", f "yes".

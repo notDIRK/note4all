@@ -156,18 +156,33 @@ Nextcloud beendet die Anmeldung der Notiz-App, die Kopie im Browser bleibt aber.
 
 ## Online-Ansicht (nur lesen)
 
-**Note4ALL Online** (eigener Eintrag im Nextcloud-Menü) zeigt deine Joplin-Notizen wie ein Webmail-Programm:
-Notizbücher, Notizliste, Titelsuche und die Notiz selbst, **nur zum Lesen**, auf dem Server direkt aus deinem
-Sync-Ordner aufbereitet. Im Browser bleibt nichts liegen (keine Datenbank, kein Cache, kein Service Worker); das passt
-für fremde Geräte und sehr große Sammlungen. Es funktioniert mit jedem Joplin, das mit deiner Nextcloud
-synchronisiert (Desktop, Mobil, die Web-App).
+**Note4ALL Online** (eigener Eintrag im Nextcloud-Menü) zeigt deine Joplin-Notizen wie ein Datei-Explorer, **nur
+zum Lesen**, auf dem Server direkt aus deinem Sync-Ordner aufbereitet: Notizbücher | Unter-Notizbücher und Notizen des
+gewählten Notizbuchs | die Notiz. Im Browser bleibt nichts liegen (keine Datenbank, kein Cache, kein Service
+Worker); das passt für fremde Geräte und sehr große Sammlungen. Es funktioniert mit jedem Joplin, das mit deiner
+Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
 
+| <img src="screenshots/30-online-view-de.png" alt="Notizbücher, Unter-Notizbücher und Notizen, die Notiz" width="420"><br>Drei Ebenen | <img src="screenshots/31-online-tags-de.png" alt="Tag-Filter über alle Notizbücher, Kontextmenü" width="420"><br>Tag-Filter, Kontextmenü |
+|---|---|
+| <img src="screenshots/32-online-search-de.png" alt="Suche in Titel, Text und Tags" width="420"><br>Suche: Titel, Text, Tags | <img src="screenshots/33-online-mobile-de.png" alt="Auf dem Handy: eine Ebene nach der anderen" width="420"><br>Auf dem Handy |
+
+- **Wie in Joplin:** Notizbuch-Symbole (Emoji; Bilder), Aufgaben (Kästchen, erledigte durchgestrichen, offene mit
+  Fälligkeit in Rot), Tags als farbige Chips (Joplin kennt keine Tag-Farben: die Farbe ergibt sich aus dem Namen),
+  📎 für Notizen mit Anhängen, Konfliktkopien markiert. Farben, Emoji, Reihenfolge und ★ Favoriten des Plugins
+  [Notebook Multitool](https://github.com/notDIRK/joplin-plugin-notebook-multitool) werden gezeigt, ebenso seine
+  Unterseiten (Notizen unter Notizen).
+- **Finden:** Suche in Titel, Text und Tag-Namen; `#tag` im Suchfeld grenzt auf einen Tag ein. Ein Klick auf Tags
+  baut einen Filter über alle Notizbücher: einschließen oder ausschließen (`nicht #x`), alle davon oder eines davon.
+- **Deine Ansicht:** Trenner ziehen (oder mit den Pfeiltasten darauf), Spalten einklappen, Notizbücher, Notizen oder
+  Tags ausblenden (Rechtsklick oder Kontextmenü-Taste); auf dem Handy eine Ebene nach der anderen mit *Zurück*. Diese
+  Einstellungen liegen als deine Nextcloud-Benutzereinstellungen auf dem Server, nie im Browser und nie in deinen
+  Joplin-Daten.
 - **Sync-Ordner:** `Joplin/` in deinen Dateien, derselbe Ordner wie bei der Sync-Voreinstellung der Web-App. Einen
   anderen Ordner (zum Beispiel `Dokumente/Joplin` oder einen mit dir geteilten Ordner) stellst du unter
   *Persönliche Einstellungen → Note4ALL* ein. Mit dir geteilte Ordner, Gruppenordner und externe Speicher
   funktionieren, soweit du sie lesen darfst.
-- **Erster Aufruf:** Der Server liest den Sync-Ordner einmal und legt einen kleinen Index an (Titel, Notizbücher,
-  Zeiten; kein Notiztext), in den App-Daten auf dem Server. Bei einer großen Sammlung geschieht das in Schritten und
+- **Erster Aufruf:** Der Server liest den Sync-Ordner einmal und legt einen Index an (Titel, Notizbücher, Zeiten,
+  Tags und die Notiztexte für die Suche), in den App-Daten auf dem Server. Bei einer großen Sammlung geschieht das in Schritten und
   als Hintergrundjob; die Seite zeigt den Fortschritt. Danach werden nur geänderte Dateien neu gelesen.
 - **In Joplin öffnen:** Jede Notiz hat einen Knopf *In Joplin öffnen* (`joplin://x-callback-url/openNote?id=…`). Er
   öffnet die Notiz in der auf diesem Gerät installierten Joplin-App, sobald die Notiz dort synchronisiert ist. Der
@@ -182,8 +197,9 @@ synchronisiert (Desktop, Mobil, die Web-App).
 - Sie läuft unter der Nextcloud-Adresse mit deiner Nextcloud-Anmeldung (auch mit Zwei-Faktor-Anmeldung), nie unter
   der Notizadresse. Sicherheit: siehe [Sicherheit](#sicherheit) und [SECURITY.md](SECURITY.md).
 
-Für Admins: Der Index liegt im App-Datenordner der Nextcloud (`appdata_<instanz>/note4all/online/`, eine Datei je
-Benutzer, benannt nach einem Hash der Benutzer-ID) und wird beim Löschen des Benutzers entfernt. Gelesen wird über
+Für Admins: Der Index liegt im App-Datenordner der Nextcloud (`appdata_<instanz>/note4all/online/`, zwei Dateien
+je Benutzer, benannt nach einem Hash der Benutzer-ID: Titel und Aufbau sowie die Notiztexte für die Volltextsuche,
+unverschlüsselt) und wird beim Löschen des Benutzers oder beim Wechsel des Sync-Ordners entfernt. Gelesen wird über
 Nextclouds Datei-API (Dateisperren, Speicher-Wrapper, das Lese-Ereignis des Audit-Logs). Mit Dateisperren in der
 Datenbank (ohne Redis) dauert der erste Index einer großen Sammlung einige Minuten (siehe Prüfen, Messwerte);
 `memcache.locking` mit Redis, wie von Nextcloud empfohlen, macht ihn deutlich schneller.

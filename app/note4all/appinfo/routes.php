@@ -19,13 +19,14 @@ $routes = [
 		['name' => 'handover#revoke', 'url' => '/revoke', 'verb' => 'POST'],
 		['name' => 'settings#save', 'url' => '/settings', 'verb' => 'POST'],
 		['name' => 'settings#saveOnline', 'url' => '/settings/online', 'verb' => 'POST'],
-		// Online view: read only, GET only.
+		// Online view: read only (the one POST stores the page's settings as user settings, no file).
 		['name' => 'online#page', 'url' => '/online/', 'verb' => 'GET'],
 		['name' => 'online#script', 'url' => '/online/app.js', 'verb' => 'GET'],
 		['name' => 'online#tree', 'url' => '/online/api/tree', 'verb' => 'GET'],
 		['name' => 'online#notes', 'url' => '/online/api/notes', 'verb' => 'GET'],
 		['name' => 'online#note', 'url' => '/online/note/{id}', 'verb' => 'GET'],
 		['name' => 'online#resource', 'url' => '/online/res/{id}', 'verb' => 'GET'],
+		['name' => 'online#savePrefs', 'url' => '/online/api/prefs', 'verb' => 'POST'],
 		// Any other path of the app: not found, with the app's policy.
 		['name' => 'page#notFound', 'url' => '/{path}', 'verb' => 'GET', 'requirements' => ['path' => '.+']],
 	],

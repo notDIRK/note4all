@@ -31,6 +31,7 @@ python3 tests/online/gen-sync.py "$tmp/u1/Joplin" "${ONLINE_NOTES:-400}" "${ONLI
 mkdir -p "$tmp/u2" "$tmp/u3"
 cp -r tests/online/fixtures/joplin-cli-3.7.4/plain "$tmp/u2/Joplin"
 cp -r tests/online/fixtures/joplin-cli-3.7.4/plain "$tmp/u2/Freigabe-Joplin"   # shared with user 1
+cp -r tests/online/fixtures/joplin-cli-3.7.4/marks "$tmp/u2/Marken-Joplin"     # notebook icons, Multitool data, tags, todos
 cp -r tests/online/fixtures/joplin-cli-3.7.4/e2ee "$tmp/u3/Joplin"
 for i in 1 2 3; do
 	u=$P$i

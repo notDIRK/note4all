@@ -12,16 +12,23 @@ first, those entries move to its section. The web app changes need a new web app
 patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on purpose.
 
 ### Added
-- Online view (read only): "Note4ALL Online" in the Nextcloud menu shows the Joplin notes like a web mail client
-  (notebooks, note list, title search, the note), rendered on the server from the user's sync folder, without a
-  copy in the browser. Runs on the Nextcloud address with the Nextcloud login (two-factor authentication applies),
+- Online view (read only): "Note4ALL Online" in the Nextcloud menu shows the Joplin notes like a file explorer in
+  three levels (notebooks | sub-notebooks and notes | the note), rendered on the server from the user's sync folder,
+  without a copy in the browser. Runs on the Nextcloud address with the Nextcloud login (two-factor authentication applies),
   never on the notes address. Notes with Joplin's end-to-end encryption show a notice.
-- Online view: button "Open in Joplin" per note (`joplin://x-callback-url/openNote?id=...`).
+- Online view: button "Open in Joplin" per note (`joplin://x-callback-url/openNote?id=...`), "Copy link", print.
+- Online view: Joplin's marks (notebook icons, to-dos with due date, tags, attachments, conflicts) and the Notebook
+  Multitool plugin's colours, emoji, order, favourites and sub-pages.
+- Online view: search in title, text and tag names (`#tag`), tag filter across all notebooks (include, exclude, all
+  or any), context menus (mouse and keyboard; "Move" and "Share" shown disabled, not built).
+- Online view: column widths (drag or arrow keys), collapsed columns and hidden notebooks, notes and tags are kept
+  as Nextcloud user settings (CSRF-protected endpoint), not in the browser and not in the Joplin data; phone layout
+  with one level at a time.
 - Online view: the first index of a large collection is built in steps and by a background job; the page shows the
   progress. Afterwards only changed files are read again.
 - Personal settings > Note4ALL: the folder of the user's Joplin sync target for the online view (default `Joplin`).
   Folders shared with the user, group folders and external storages work as far as the user can read them.
-- The online view's index of a user (in the app data) is removed when the user is deleted.
+- The online view's index and note texts of a user (in the app data) are removed when the user is deleted.
 - Vendored Parsedown 1.7.4 (MIT) for Markdown on the server (NOTICE.md).
 
 ### Fixed

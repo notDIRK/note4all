@@ -13,7 +13,8 @@ use OCP\Lock\LockedException;
 
 /**
  * Storage of the online view's index: one gzip'd file per user in the app's own app data
- * (`appdata_<instance>/note4all/online/<sha256(uid)>.idx`), and a lock per user so that only one process (a request
+ * (`appdata_<instance>/note4all/online/<sha256(uid)>.idx`), the note texts for the full-text search beside it
+ * (`<sha256(uid)>.txt`: lower-case plain text per note, capped; written under the same lock), and a lock per user so that only one process (a request
  * or the background job) builds or updates a user's index at a time. The only class of the online view that writes,
  * and it has no access to users' files (only IAppData of this app). The index of a deleted user is removed
  * (OnlineCleanupListener).
@@ -48,11 +49,34 @@ class IndexStore {
 		}
 	}
 
-	/** Removes the user's index (user deleted, or the sync folder setting changed). */
-	public function delete(string $uid): void {
+	/** The note texts of the user's index (id => text), [] if none or of another index version or folder. */
+	public function readText(string $uid, int $version, int $folder): array {
 		try {
-			$this->dir()->getFile(self::file($uid))->delete();
+			$data = $this->dir()->getFile(self::file($uid, 'txt'))->getContent();
 		} catch (NotFoundException $e) {
+			return [];
+		}
+		$t = @unserialize((string)@gzdecode($data), ['allowed_classes' => false]);
+		return is_array($t) && ($t['v'] ?? 0) === $version && ($t['folder'] ?? 0) === $folder && is_array($t['t'] ?? null) ? $t['t'] : [];
+	}
+
+	public function writeText(string $uid, int $version, int $folder, array $texts): void {
+		$dir = $this->dir();
+		$data = (string)gzencode(serialize(['v' => $version, 'folder' => $folder, 't' => $texts]), 1);
+		try {
+			$dir->getFile(self::file($uid, 'txt'))->putContent($data);
+		} catch (NotFoundException $e) {
+			$dir->newFile(self::file($uid, 'txt'), $data);
+		}
+	}
+
+	/** Removes the user's index and texts (user deleted, or the sync folder setting changed). */
+	public function delete(string $uid): void {
+		foreach (['idx', 'txt'] as $ext) {
+			try {
+				$this->dir()->getFile(self::file($uid, $ext))->delete();
+			} catch (NotFoundException $e) {
+			}
 		}
 	}
 
@@ -78,8 +102,8 @@ class IndexStore {
 		}
 	}
 
-	private static function file(string $uid): string {
-		return hash('sha256', $uid) . '.idx';
+	private static function file(string $uid, string $ext = 'idx'): string {
+		return hash('sha256', $uid) . '.' . $ext;
 	}
 
 	/** Lock key: at most 64 characters (oc_file_locks.key is varchar(64) on PostgreSQL and MySQL). */

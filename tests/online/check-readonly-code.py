@@ -8,7 +8,8 @@ file API (IRootFolder -> user folder -> Node), never past it.
 - Index reads through Nodes only: no storage, cache, view or internal path (getStorage, getCache, getInternalPath,
   \\OC\\ classes, Filesystem, View); every fopen is a method call on a node with the literal mode 'r'/'rb'.
 - The only class that writes (IndexStore: the index in the app's own app data) has no access to users' files.
-- All online view routes are GET.
+- All online view routes are GET, except the one POST that stores the page's settings (online#savePrefs): that
+  method touches nothing but the user's settings (no index, no file).
 Usage: check-readonly-code.py [APP_DIR]   (exit 0 = ok). Comments are removed before checking (PHP tokenizer).
 """
 import os, re, subprocess, sys
@@ -21,6 +22,7 @@ def code(f):
 
 
 READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Sanitizer.php', 'lib/Online/Renderer.php',
+           'lib/Online/Marks.php', 'lib/Online/Search.php',
            'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
@@ -56,7 +58,16 @@ routes = open(os.path.join(A, 'appinfo/routes.php')).read()
 online = [l for l in routes.splitlines() if "'online#" in l]
 if len(online) < 6:
     fail.append('online routes missing')
-fail += [f'online route not GET: {l.strip()}' for l in online if "'verb' => 'GET'" not in l]
+LAYOUT = "['name' => 'online#savePrefs', 'url' => '/online/api/prefs', 'verb' => 'POST'],"
+fail += [f'online route not GET: {l.strip()}' for l in online if "'verb' => 'GET'" not in l and l.strip() != LAYOUT]
+ctl = code(os.path.join(A, 'lib/Controller/OnlineController.php'))
+m = re.search(r'function savePrefs\(\)[^{]*\{(.*?)\n\t\}', ctl, re.S)
+if not m:
+    fail.append('savePrefs missing')
+else:
+    calls = set(re.findall(r'\$this->(\w+)', m.group(1)))
+    if not calls <= {'apiUser', 'request', 'settings'} or 'setFolder' in m.group(1) or re.search(r'->(index|jobs)\b', m.group(1)):
+        fail.append(f'savePrefs does more than storing the settings: {sorted(calls)}')
 for x in fail:
     print('FAIL', x)
 print('read-only code check:', 'ok' if not fail else f'{len(fail)} problems')

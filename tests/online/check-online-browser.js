@@ -1,7 +1,8 @@
 // Browser test of the online view, headless Chromium via playwright-core. Run by tests/online/check-online.sh when PW
 // and CHROME are set (user 1 of that check, index removed and a small step limit set before, so PROGRESS=1).
 // env: PW (playwright-core dir), CHROME (binary), NC, NC_USER, NC_PASS, MANIFEST, OUT (screenshots), PROGRESS
-// Checks: first index shows its progress; tree/list/reader work, German texts; attack notes run nothing (no dialog),
+// Checks: first index shows its progress; three levels (tree | sub-notebooks + notes | note), separators by keyboard
+// and mouse kept on the server, collapsing columns, tags filter, context menus, hiding a notebook, phone levels; German texts; attack notes run nothing (no dialog),
 // load nothing external; an attachment image loads; a note link opens the note; "Open in Joplin" link per note;
 // external links open a new tab without opener and referrer; nothing is kept in the browser (no IndexedDB, Cache
 // Storage, local/session storage, service worker); the note frame is sandboxed without scripts.
@@ -35,6 +36,15 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.fill('#password', process.env.NC_PASS);
 	await Promise.all([page.waitForURL(u => !u.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
 	const keysBefore = await page.evaluate(() => Object.keys(localStorage).sort());
+	// Count every storage write made while the online view is the page (Nextcloud's own pages write their keys).
+	await ctx.addInitScript(() => {
+		if (!location.pathname.includes('/apps/note4all/online/')) return;
+		window.__n4aWrites = 0;
+		for (const fn of ['setItem', 'removeItem', 'clear']) {
+			const orig = Storage.prototype[fn];
+			Storage.prototype[fn] = function (...a) { window.__n4aWrites++; return orig.apply(this, a); };
+		}
+	});
 	const t0 = Date.now();
 	await page.goto(NC + '/index.php/apps/note4all/online/');
 	if (process.env.PROGRESS) {
@@ -47,11 +57,92 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	check('page language German (browser language de-DE)', (await page.evaluate(() => document.documentElement.lang)).startsWith('de'));
 	const navText = await page.locator('#tree').innerText();
 	check('tree shows all notes count', navText.includes('Alle Notizen') && navText.includes(String(M.notes_visible)), navText.slice(0, 200));
-	check('tree shows nested notebooks', navText.includes('Buch 00.0.0 tief'));
 	check('list filled (first page of all, at most 500)', await page.locator('#list button[data-id]').count() === Math.min(500, M.notes_visible));
-	// A notebook.
-	await page.locator('nav button', { hasText: /^\d+Buch 00$/ }).first().click().catch(() => {});
-	await page.waitForTimeout(500);
+	const folderBtn = name => page.locator('#tree button.go', { has: page.locator('.name', { hasText: new RegExp('^' + name.replace(/\./g, '\\.') + '$') }) }).first();
+	// Three levels: notebook -> its sub-notebooks and notes -> note; the tree follows.
+	await folderBtn('Buch 00').click();
+	await page.locator('#list .row.sub').first().waitFor({ timeout: 10000 });
+	const subs = await page.locator('#list .row.sub .t').allInnerTexts();
+	check('level 2 lists the sub-notebooks first', subs.length === 4 && subs[0] === 'Buch 00.0' && (await page.locator('#list .sec').first().innerText()).toLowerCase().includes('notizbücher'), JSON.stringify(subs));
+	check('level 2 lists the notes after them', await page.locator('#list .row.sub ~ .sec ~ .row button[data-id]').count() > 0);
+	await page.locator('#list .row.sub button', { hasText: 'Buch 00.0' }).first().click();
+	await page.locator('#list .row.sub button', { hasText: 'Buch 00.0.0' }).first().waitFor({ timeout: 10000 });
+	check('path shows the notebook path', (await page.locator('#crumb').innerText()).replace(/\s+/g, ' ') === 'Buch 00 › Buch 00.0', await page.locator('#crumb').innerText());
+	check('tree follows: sub-notebook expanded and selected', await page.locator('#tree .node.sel .name').innerText() === 'Buch 00.0');
+	await page.locator('#list .row.sub button', { hasText: 'Buch 00.0.0' }).first().click();
+	await page.locator('#list .row.sub button', { hasText: 'Buch 00.0.0 tief' }).first().waitFor({ timeout: 10000 });
+	check('nested notebooks reachable 4 levels deep', (await page.locator('#crumb').innerText()).replace(/\s+/g, ' ') === 'Buch 00 › Buch 00.0 › Buch 00.0.0'
+		&& await page.locator('#tree .node.sel .name').innerText() === 'Buch 00.0.0', await page.locator('#crumb').innerText());
+	// Separators: keyboard and mouse; widths stored on the server (not in the browser), kept after a reload.
+	const w = async id => Math.round((await page.locator(id).boundingBox()).width);
+	const w1 = await w('#p1');
+	await page.locator('#s1').focus();
+	await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+	check('separator 1 by keyboard: +40 px, aria-valuenow', await w('#p1') === w1 + 40 && await page.locator('#s1').getAttribute('aria-valuenow') === String(w1 + 40), `${w1} ${await w('#p1')}`);
+	const b2 = await page.locator('#s2').boundingBox();
+	const w2 = await w('#p2');
+	await page.mouse.move(b2.x + 3, b2.y + 200); await page.mouse.down(); await page.mouse.move(b2.x + 63, b2.y + 200, { steps: 5 }); await page.mouse.up();
+	check('separator 2 by mouse: +60 px', Math.abs(await w('#p2') - (w2 + 60)) <= 2, `${w2} ${await w('#p2')}`);
+	const saved = page.waitForResponse(r => r.url().endsWith('/online/api/prefs') && r.request().method() === 'POST', { timeout: 5000 }).catch(() => null);
+	const sr = await saved;
+	check('widths saved on the server (POST api/prefs with CSRF token)', !!sr && sr.status() === 200 && !!sr.request().headers()['requesttoken'], sr ? String(sr.status()) : 'no request');
+	await page.locator('.collapse[data-col="1"]').click();
+	check('column 1 collapses, "all columns" appears', !(await page.locator('#p1').isVisible()) && await page.locator('.showall').isVisible());
+	await page.waitForTimeout(800);
+	await page.reload();
+	await page.locator('#list button[data-id]').first().waitFor({ timeout: 30000 });
+	check('after reload: column 1 still collapsed, widths kept (from the server)', !(await page.locator('#p1').isVisible()) && Math.abs(await w('#p2') - (w2 + 60)) <= 2, String(await w('#p2')));
+	await page.locator('.showall').click();
+	check('"all columns" shows column 1 again with its width', await page.locator('#p1').isVisible() && await w('#p1') === w1 + 40);
+	await page.locator('#s1').focus(); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+	await page.locator('#s2').focus(); for (let k = 0; k < 3; k++) await page.keyboard.press('ArrowLeft');
+	await page.waitForTimeout(800);
+	// Tags: colour chips, filter over all notebooks (server side), include/exclude, clear; markup in a tag name stays text.
+	const xssTag = page.locator('#tree button.go[data-tag="' + M.tags[0] + '"]');
+	check('tag with markup in its name listed as text', (await xssTag.innerText()).includes('#<img src=x onerror=alert(9)>'), await xssTag.innerText());
+	const tag1 = page.locator('#tree button.go[data-tag="' + M.tags[1] + '"]');
+	const tag1Count = Number((await tag1.locator('.cnt').innerText()).trim());
+	await tag1.click();
+	await page.waitForFunction(c => document.querySelectorAll('#filter .tag').length === 1 && document.getElementById('notes-count')?.textContent.includes('(' + c + ')'), tag1Count, { timeout: 10000 }).catch(() => {});
+	check('tag click: filter chip, path "über alle Notizbücher", list = tag count', (await page.locator('#crumb').innerText()).includes('über alle Notizbücher')
+		&& (await page.locator('#notes-count').innerText()).includes('(' + tag1Count + ')'), await page.locator('#crumb').innerText() + ' ' + await page.locator('#notes-count').innerText());
+	check('sidebar marks the tag as included (✓)', (await tag1.locator('.st').innerText()) === '✓');
+	await page.locator('#filter .tag').first().click();
+	await page.waitForFunction(() => document.querySelector('#filter .tag.exc'), null, { timeout: 10000 });
+	check('filter chip click: exclude ("nicht #"), sidebar shows −', (await page.locator('#filter .tag').innerText()).startsWith('nicht #') && (await tag1.locator('.st').innerText()) === '−');
+	await page.locator('#filter .clear').click();
+	await page.waitForFunction(() => !document.querySelector('#filter .tag'), null, { timeout: 10000 });
+	// Context menus: own menu on notes, tags and notebooks; keyboard; reading actions only ("Move" disabled).
+	const firstNote = page.locator('#list button[data-id]').first();
+	await firstNote.click({ button: 'right' });
+	const menuItems = async () => page.locator('.cmenu button').allInnerTexts();
+	const items = await menuItems();
+	check('note context menu: open, Joplin, link, notebook, tags, print, hide, move', ['Öffnen', 'In Joplin öffnen', 'Link kopieren', 'Im Notizbuch zeigen', 'Nach Tags dieser Notiz filtern', 'Drucken / als PDF', 'Notiz ausblenden', 'Verschieben … (bald)', 'Teilen … (bald)'].every(t => items.includes(t)), JSON.stringify(items));
+	check('"Move" and "Share" are disabled (no writing, no sharing in 0.2)', await page.locator('.cmenu button', { hasText: 'Verschieben' }).isDisabled() && await page.locator('.cmenu button', { hasText: 'Teilen' }).isDisabled());
+	const mb = await page.locator('.cmenu').boundingBox();
+	check('menu inside the window', mb.x >= 0 && mb.y >= 0 && mb.x + mb.width <= 1400 && mb.y + mb.height <= 850, JSON.stringify(mb));
+	await page.keyboard.press('ArrowDown');
+	check('menu: arrow keys move the focus', await page.evaluate(() => document.activeElement?.textContent) === 'In Joplin öffnen');
+	await page.keyboard.press('Escape');
+	check('menu: Escape closes', await page.locator('.cmenu').count() === 0);
+	await firstNote.focus(); await page.keyboard.press('Shift+F10');
+	check('menu by keyboard (Shift+F10)', await page.locator('.cmenu').count() === 1);
+	await page.keyboard.press('Escape');
+	await tag1.click({ button: 'right' });
+	const titems = await menuItems();
+	check('tag context menu', ['Nach diesem Tag filtern', 'Notizen mit diesem Tag ausschließen', 'Nur diesen Tag', 'Tag ausblenden', 'Teilen … (bald)'].every(t => titems.includes(t)), JSON.stringify(titems));
+	await page.keyboard.press('Escape');
+	// Hide a notebook (user setting): gone, a double line marks the place, a click shows it again.
+	await folderBtn('Buch 01').click({ button: 'right' });
+	await page.locator('.cmenu button', { hasText: /^Ausblenden$/ }).click();
+	await page.locator('#tree .hline').first().waitFor({ timeout: 10000 });
+	check('hidden notebook gone from the tree, line with label', await folderBtn('Buch 01').count() === 0 && /1 ausgeblendet/.test(await page.locator('#tree .hline').first().getAttribute('aria-label')));
+	await page.reload();
+	await page.locator('#list button[data-id]').first().waitFor({ timeout: 30000 });
+	check('hidden notebook stays hidden after a reload (server setting)', await folderBtn('Buch 01').count() === 0);
+	await page.locator('#tree .hline').first().click();
+	await folderBtn('Buch 01').waitFor({ timeout: 10000 });
+	check('line click shows the notebook again', await folderBtn('Buch 01').count() === 1);
 	// Search and open the attack notes.
 	await page.fill('#q', 'Angriff');
 	await page.waitForFunction(() => document.querySelectorAll('#list button[data-id]').length === 4, null, { timeout: 10000 });
@@ -126,6 +217,24 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	check('the page itself stayed on the online view', page.url().startsWith(NC + '/index.php/apps/note4all/online/'), page.url());
 	await popup.close();
 	await ctx.unroute('https://evil.example/**');
+	// Narrow screen (phone): one level at a time, with back buttons.
+	const mob = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 800 }, storageState: await ctx.storageState() });
+	const mp = await mob.newPage();
+	mp.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
+	await mp.goto(NC + '/index.php/apps/note4all/online/');
+	await mp.locator('#tree button.go').first().waitFor({ timeout: 30000 });
+	const vis = async () => ({ p1: await mp.locator('#p1').isVisible(), p2: await mp.locator('#p2').isVisible(), p3: await mp.locator('#p3').isVisible() });
+	check('phone: level 1 only (notebooks)', JSON.stringify(await vis()) === JSON.stringify({ p1: true, p2: false, p3: false }), JSON.stringify(await vis()));
+	await mp.locator('#tree button.go', { has: mp.locator('.name', { hasText: /^Buch 00$/ }) }).first().click();
+	await mp.locator('#list button[data-id]').first().waitFor({ timeout: 10000 });
+	check('phone: notebook opens level 2 with a back button', JSON.stringify(await vis()) === JSON.stringify({ p1: false, p2: true, p3: false }) && await mp.locator('#p2 .back').isVisible());
+	await mp.locator('#list button[data-id]').first().click();
+	await mp.locator('#reader iframe').waitFor({ timeout: 10000 });
+	check('phone: note opens level 3', JSON.stringify(await vis()) === JSON.stringify({ p1: false, p2: false, p3: true }));
+	await mp.screenshot({ path: path.join(OUT, 'online-phone.png') });
+	await mp.locator('#p3 .back').click();
+	check('phone: back goes to level 2', JSON.stringify(await vis()) === JSON.stringify({ p1: false, p2: true, p3: false }));
+	await mob.close();
 	// Nothing stored in the browser.
 	const store = await page.evaluate(async () => ({
 		idb: (await indexedDB.databases()).map(d => d.name),
@@ -135,7 +244,8 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	}));
 	check('no IndexedDB', store.idb.length === 0, JSON.stringify(store));
 	check('no Cache Storage', store.caches.length === 0, JSON.stringify(store));
-	check('no local/session storage added by the online view (Nextcloud\'s own keys from the dashboard stay)', JSON.stringify(store.local) === JSON.stringify(keysBefore) && store.session === 0, JSON.stringify({ store, keysBefore }));
+	const writes = await page.evaluate(() => window.__n4aWrites);
+	check('no local/session storage written by the online view (Nextcloud\'s own keys from its pages aside)', writes === 0 && store.local.filter(k => !k.startsWith('nextcloud_') && !keysBefore.includes(k)).length === 0 && store.session === 0, JSON.stringify({ writes, store, keysBefore }));
 	check('no service worker', store.sw === 0, JSON.stringify(store));
 	// The online responses were not stored in the HTTP cache: after a reload every one comes over the network again
 	// (Resource Timing: transferSize 0 would mean served from the browser's cache).
@@ -149,6 +259,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	check('CSP reported the blocked external image', consoleMsgs.some(m => m.includes("Loading the image 'https://evil.example/bypass.png' violates")));
 	const csp = consoleMsgs.filter(m => /Content.Security.Policy|Refused/i.test(m));
 	console.log(JSON.stringify({ first_list_ms: firstPaint, big_note_ms: bigMs, csp_console: csp.length, csp_sample: csp.slice(0, 3) }));
+	check('no dialog at all (attack notes, tag names, menus)', dialogs.length === 0, dialogs.join(' | '));
 	await browser.close();
 	console.log(`${n} checks, ${fails} failed`);
 	process.exit(fails ? 1 : 0);

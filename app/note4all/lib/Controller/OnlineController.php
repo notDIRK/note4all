@@ -7,8 +7,10 @@ namespace OCA\Note4All\Controller;
 use OCA\Note4All\BackgroundJob\BuildOnlineIndex;
 use OCA\Note4All\Http\OnlineResponse;
 use OCA\Note4All\Online\Index;
+use OCA\Note4All\Online\Marks;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Sanitizer;
+use OCA\Note4All\Online\Search;
 use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
@@ -52,30 +54,70 @@ class OnlineController extends Controller {
 	private const STEP_SECONDS = 1.5;
 	private const INLINE_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
 
-	private const PAGE_CSS = 'html,body{margin:0;height:100%;font:14px/1.4 system-ui,sans-serif;color:#222}'
-		. '#n4o{display:grid;grid-template-columns:260px 340px 1fr;grid-template-rows:44px 1fr;height:100vh}'
-		. 'header{grid-column:1/4;display:flex;align-items:center;gap:12px;padding:0 12px;background:#0b5cad;color:#fff}'
-		. 'header h1{font-size:16px;margin:0}header input{flex:0 1 320px;padding:5px 8px;border:0;border-radius:4px}'
-		. 'header .ro{margin-left:auto;font-size:12px;opacity:.9}'
-		. 'nav,#list{overflow:auto;border-right:1px solid #ddd}nav ul{list-style:none;margin:0;padding-left:14px}'
-		. 'nav>ul{padding:6px}nav button,#list button{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}'
-		. 'nav button{padding:3px 6px;border-radius:4px}nav button.sel,#list button.sel{background:#e3eefb}'
-		. 'nav .cnt{float:right;color:#777;font-size:12px}#list button{padding:8px 10px;border-bottom:1px solid #eee}'
-		. '#list .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list .d{font-size:12px;color:#777}'
-		. '#list .more{padding:8px 10px;color:#777}#reader{display:flex;flex-direction:column;min-width:0}'
-		. '#reader .head{display:flex;align-items:flex-start;gap:12px;padding:10px 16px 4px}'
-		. '#reader h2{margin:0;font-size:20px;flex:1;min-width:0;overflow-wrap:anywhere}'
-		. '#reader .open{flex:none;padding:4px 10px;border:1px solid #0b5cad;border-radius:4px;color:#0b5cad;text-decoration:none;font-size:13px}'
-		. '#reader .meta{padding:0 16px 8px;color:#777;font-size:12px;border-bottom:1px solid #eee}'
-		. '#reader iframe{flex:1;border:0;width:100%}.enc{color:#b45309}.empty{padding:16px;color:#777}'
+	/**
+	 * Look of the page: Nextcloud's light/dark colours (own variables, the page is not a Nextcloud template), accent
+	 * as the approved mockup (.planning, D-bbf). Three columns with draggable separators; narrow screens show one level
+	 * at a time (data-level) with a back button.
+	 */
+	private const PAGE_CSS = ':root{--acc:#00a3ad;--bg:#fff;--bg2:#f7f8f9;--fg:#1d1f23;--muted:#6b6f76;--line:#e3e5e8;--hov:#eceef0;--sel:#e6f7f8;--hdr:#1a1a1a;--chip:#eef0f3;--due:#e5484d}'
+		. '@media (prefers-color-scheme:dark){:root{--bg:#171717;--bg2:#1f1f1f;--fg:#ebebeb;--muted:#a4a4a4;--line:#3a3a3a;--hov:#2a2a2a;--sel:#0e3b3e;--hdr:#0d0d0d;--chip:#333;--due:#ff6b70}}'
+		. '*{box-sizing:border-box}html,body{margin:0;height:100%}'
+		. 'body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}'
+		. '#n4o{height:100vh;display:flex;flex-direction:column}'
+		. 'header{background:var(--hdr);color:#fff;display:flex;align-items:center;gap:14px;padding:8px 14px;flex:none}'
+		. 'header h1{font-size:15px;margin:0;font-weight:700;white-space:nowrap}header h1 b{color:#00f2ff}'
+		. 'header input{flex:0 1 380px;min-width:0;border:0;border-radius:6px;padding:6px 10px;font:inherit}'
+		. 'header .ro{margin-left:auto;font-size:12px;opacity:.85;border:1px solid #555;border-radius:12px;padding:2px 10px;white-space:nowrap}'
+		. 'main{flex:1;display:flex;min-height:0}.pane{overflow:auto;min-width:0;background:var(--bg)}'
+		. '#p1{width:260px;background:var(--bg2);flex:none}#p2{width:340px;flex:none}#p3{flex:1;display:flex;flex-direction:column}'
+		. '.split{width:6px;cursor:col-resize;background:var(--line);flex:none;touch-action:none}'
+		. '.split:hover,.split.drag{background:var(--acc)}.split:focus-visible{outline:2px solid var(--acc);outline-offset:-1px}'
+		. '.ptitle{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:1px solid var(--line);position:sticky;top:0;background:inherit;z-index:1}'
+		. 'button{font:inherit;color:inherit}.ptitle button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:13px;padding:2px 6px;text-transform:none}'
+		. '.back,.showall,.hidden{display:none}#n4o.c1 #p1,#n4o.c1 #s1,#n4o.c2 #p2,#n4o.c2 #s2{display:none}#n4o.c1 .showall,#n4o.c2 .showall{display:inline}'
+		. '#tree ul{list-style:none;margin:0;padding:0}.node{display:flex;align-items:center;gap:6px;padding:3px 8px 3px var(--ind,8px);margin:1px 4px;border-radius:4px}'
+		. '.node:hover{background:var(--hov)}.node.sel{background:var(--sel);font-weight:600}'
+		. '.node>button.go{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:6px}.node>button.go:focus-visible{outline:2px solid var(--acc)}'
+		. '.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+		. '.tw{all:unset;cursor:pointer;width:14px;color:var(--muted);font-size:10px;text-align:center;flex:none}.tw:focus-visible{outline:2px solid var(--acc)}'
+		. '.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c)}.ico{width:16px;text-align:center;flex:none}.ico img{width:16px;height:16px;vertical-align:middle}'
+		. '.cnt{margin-left:auto;color:var(--muted);font-size:12px}.fav{color:#e2b308;font-size:11px}.st{color:var(--acc);font-weight:700;width:12px;text-align:center}'
+		. '.sec{padding:10px 12px 4px;font-size:12px;color:var(--muted);font-weight:600}'
+		. '.row{display:flex;gap:10px;align-items:flex-start;padding:8px 12px 8px var(--ind,12px);border-bottom:1px solid var(--line)}.row:hover{background:var(--hov)}.row.sel{background:var(--sel)}'
+		. '.row>button.go{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start}.row>button.go:focus-visible{outline:2px solid var(--acc)}'
+		. '.row .t{font-weight:500;overflow-wrap:anywhere}.m{font-size:12px;color:var(--muted)}.row.done .t{text-decoration:line-through;color:var(--muted)}'
+		. '.chk{width:15px;height:15px;border:1.5px solid #9aa0a6;border-radius:3px;flex:none;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:11px}'
+		. '.chk.on{background:#30a46c;border-color:#30a46c;color:#fff}.due{color:var(--due)}.enc{color:#b45309}'
+		. '.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}'
+		. '.tag{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:0 7px;border-radius:9px;background:var(--chip);line-height:18px}.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}'
+		. '.tag:focus-visible{outline:2px solid var(--acc)}.tag.exc{text-decoration:line-through;opacity:.8}.tag .x{font-size:10px;opacity:.7}'
+		. '.conf{font-size:11px;color:#fff;background:#f76b15;border-radius:9px;padding:0 6px}'
+		. '.crumb{font-size:12px;color:var(--muted);padding:6px 12px;border-bottom:1px solid var(--line)}.crumb button{all:unset;color:var(--acc);cursor:pointer}'
+		. '#filter{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}#filter:empty{display:none}'
+		. '#filter select,#filter .clear{font-size:12px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:1px 6px;cursor:pointer}'
+		. '.empty{padding:16px;color:var(--muted)}.more{all:unset;cursor:pointer;display:block;padding:8px 12px;color:var(--muted)}'
+		. '#reader{flex:1;display:flex;flex-direction:column;min-height:0}#reader .head{padding:14px 22px 0}#reader h2{margin:0 0 4px;font-size:21px;overflow-wrap:anywhere}'
+		. '.btns{display:flex;gap:8px;margin:10px 0 12px}.btn{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:13px;text-decoration:none;color:var(--fg)}'
+		. '.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}#reader iframe{flex:1;border:0;border-top:1px solid var(--line);width:100%;background:var(--bg)}'
 		. '#progress{padding:12px}#progress progress{width:100%}'
-		. '@media (max-width:800px){#n4o{grid-template-columns:1fr;grid-template-rows:44px 30vh 30vh 1fr}header{grid-column:1}'
-		. 'nav,#list{border-right:0;border-bottom:1px solid #ddd}}';
+		. '.hide{all:unset;cursor:pointer;opacity:0;font-size:12px;padding:0 2px}.node:hover .hide,.node:focus-within .hide,.ghost .hide{opacity:1}.hide:focus-visible{outline:2px solid var(--acc);opacity:1}'
+		. '.ghost{opacity:.55}.row.ghost{background:var(--bg2)}'
+		. '.hline{all:unset;cursor:pointer;display:block;height:0;border-top:3px double var(--muted);margin:3px 8px 3px var(--ind,8px);position:relative;width:calc(100% - 16px - var(--ind,8px))}'
+		. '.hline span{display:none;position:absolute;left:0;top:-9px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:11px;color:var(--muted);white-space:nowrap}'
+		. '.hline:hover span,.hline:focus-visible span{display:block}.hline:focus-visible{outline:2px solid var(--acc)}'
+		. '.cmenu{position:fixed;z-index:10;min-width:200px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px #0003;padding:4px 0}'
+		. '.cmenu button{all:unset;display:block;box-sizing:border-box;width:100%;padding:6px 14px;cursor:pointer}.cmenu button:hover,.cmenu button:focus{background:var(--sel)}'
+		. '.cmenu button[disabled]{color:var(--muted);cursor:default;background:none}.cmenu .sep{height:1px;background:var(--line);margin:4px 0}'
+		. '@media (max-width:760px){main{display:block}.split{display:none}.pane{width:100%!important;height:100%}'
+		. '#n4o[data-level="1"] #p2,#n4o[data-level="1"] #p3,#n4o[data-level="2"] #p1,#n4o[data-level="2"] #p3,#n4o[data-level="3"] #p1,#n4o[data-level="3"] #p2{display:none}'
+		. '#n4o.c1 #p1,#n4o.c2 #p2{display:block}.collapse,.showall,header .ro{display:none!important}.back{display:inline}header{flex-wrap:wrap}header input{flex:1 1 100%}}';
 
 	private const NOTE_CSS = 'body{font:15px/1.55 system-ui,sans-serif;color:#222;margin:16px;overflow-wrap:anywhere}'
 		. 'img{max-width:100%;height:auto}pre{background:#f6f8fa;padding:8px;overflow:auto}code{background:#f6f8fa;padding:0 2px}'
 		. 'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:3px 6px}blockquote{border-left:4px solid #ddd;margin:0;padding-left:12px;color:#555}'
-		. '.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;padding:8px 12px}';
+		. '.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;padding:8px 12px}'
+		. '@media (prefers-color-scheme:dark){body{background:#171717;color:#ebebeb}pre,code{background:#262626}a{color:#5cc8ff}.n4a-notice{background:#3a2a17}}'
+		. '@media print{body{margin:0}}';
 
 	public function __construct(
 		string $appName,
@@ -106,6 +148,7 @@ class OnlineController extends Controller {
 		$text = [
 			'all' => $this->l->t('All notes'),
 			'notebooks' => $this->l->t('Notebooks'),
+			'tags' => $this->l->t('Tags'),
 			'orphans' => $this->l->t('Without notebook'),
 			'conflicts' => $this->l->t('Conflicts'),
 			'untitled' => $this->l->t('(untitled)'),
@@ -120,23 +163,84 @@ class OnlineController extends Controller {
 			'open' => $this->l->t('Open in Joplin'),
 			'openTitle' => $this->l->t('Opens this note in the Joplin app on this device (the note must have been synced there).'),
 			'note' => $this->l->t('Note'),
+			'notes' => $this->l->t('Notes (%s)', ['%s']),
+			'entries' => $this->l->t('%s notes', ['%s']),
+			'due' => $this->l->t('due %s', ['%s']),
+			'conflict' => $this->l->t('Conflict'),
+			'attachments' => $this->l->t('Has attachments'),
+			'copy' => $this->l->t('Copy link'),
+			'copied' => $this->l->t('Link copied'),
+			'filterAll' => $this->l->t('all of them'),
+			'filterAny' => $this->l->t('any of them'),
+			'clear' => $this->l->t('Clear filter'),
+			'not' => $this->l->t('not %s', ['%s']),
+			'remove' => $this->l->t('Remove %s from the filter', ['%s']),
+			'toggleTag' => $this->l->t('Click: include or exclude this tag'),
+			'addTag' => $this->l->t('Filter by tag %s', ['%s']),
+			'tagPath' => $this->l->t('Tag %s · across all notebooks', ['%s']),
+			'filterPath' => $this->l->t('Tag filter · across all notebooks'),
+			'searchPath' => $this->l->t('Search “%s” · across all notebooks', ['%s']),
+			'matchTags' => $this->l->t('Matching tags'),
+			'inNotebook' => $this->l->t('Notebook %s', ['%s']),
+			'hide' => $this->l->t('Hide'),
+			'hideTitle' => $this->l->t('Hide this notebook and its sub-notebooks (only in this view, Joplin is not changed)'),
+			'unhide' => $this->l->t('Show again'),
+			'unhideSub' => $this->l->t('Show hidden sub-notebooks'),
+			'unhideAll' => $this->l->t('Show all'),
+			'hiddenCount' => $this->l->t('%s notebooks hidden', ['%s']),
+			'hiddenManage' => $this->l->t('show / manage'),
+			'hiddenHere' => $this->l->t('%s hidden · show', ['%s']),
+			'menu' => $this->l->t('Notebook menu'),
+			'expand' => $this->l->t('Expand or collapse %s', ['%s']),
+			'mOpen' => $this->l->t('Open'),
+			'mShowIn' => $this->l->t('Show in notebook'),
+			'mByTags' => $this->l->t('Filter by the tags of this note'),
+			'mPrint' => $this->l->t('Print / save as PDF'),
+			'mHideNote' => $this->l->t('Hide note'),
+			'mUnhideNote' => $this->l->t('Show note again'),
+			'mMove' => $this->l->t('Move … (soon)'),
+			'mShare' => $this->l->t('Share … (soon)'),
+			'mFilter' => $this->l->t('Filter by this tag'),
+			'mExclude' => $this->l->t('Exclude notes with this tag'),
+			'mOnly' => $this->l->t('Only this tag'),
+			'mHideTag' => $this->l->t('Hide tag'),
+			'mUnhideTag' => $this->l->t('Show tag again'),
+			'hiddenNotes' => $this->l->t('%s notes hidden · show', ['%s']),
+			'hiddenTags' => $this->l->t('%s tags hidden · show', ['%s']),
 		];
 		$title = $this->l->t('Note4ALL Online');
+		$back = $e($this->l->t('Back'));
+		$collapse = $e($this->l->t('Collapse column'));
+		$prefs = ['layout' => $this->settings->layout($user->getUID())];
+		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
+			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
+		}
 		$html = '<!DOCTYPE html><html lang="' . $e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $e($title) . '</title>'
-			. '<style>' . self::PAGE_CSS . '</style></head><body><div id="n4o" data-base="' . $e($this->origins->app('online/')) . '"'
+			. '<style>' . self::PAGE_CSS . '</style></head><body><div id="n4o" data-level="1" data-base="' . $e($this->origins->app('online/')) . '"'
+			. ' data-token="' . $e((string)\OCP\Util::callRegister()) . '"'
+			. ' data-prefs="' . $e((string)json_encode($prefs)) . '"'
 			. ' data-l10n="' . $e((string)json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '">'
-			. '<header><h1>' . $e($title) . '</h1><input id="q" type="search" placeholder="' . $e($this->l->t('Search titles'))
-			. '" aria-label="' . $e($this->l->t('Search titles')) . '" autocomplete="off">'
-			. '<span class="ro">' . $e($this->l->t('Read only · no copy in the browser')) . '</span></header>'
-			. '<nav id="tree" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="empty">' . $e($this->l->t('Loading …')) . '</div></nav>'
-			. '<div id="list" aria-label="' . $e($this->l->t('Notes')) . '"></div>'
-			. '<main id="reader"><div class="empty">' . $e($this->l->t('Select a note.')) . '</div></main></div>'
+			. '<header><h1>Note4<b>ALL</b> Online</h1><input id="q" type="search" placeholder="' . $e($this->l->t('Search title, text and tags (#tag)'))
+			. '" aria-label="' . $e($this->l->t('Search title, text and tags (#tag)')) . '" autocomplete="off">'
+			. '<span class="ro">' . $e($this->l->t('Read only · no copy in the browser')) . '</span></header><main>'
+			. '<section class="pane" id="p1" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="ptitle"><span>' . $e($this->l->t('Notebooks'))
+			. '</span><button type="button" class="collapse" data-col="1" title="' . $collapse . '" aria-label="' . $collapse . '">«</button></div>'
+			. '<nav id="tree" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="empty">' . $e($this->l->t('Loading …')) . '</div></nav></section>'
+			. '<div class="split" id="s1" tabindex="0" role="separator" aria-orientation="vertical" aria-label="' . $e($this->l->t('Width of column %s', ['1'])) . '"></div>'
+			. '<section class="pane" id="p2" aria-label="' . $e($this->l->t('Content')) . '"><div class="ptitle"><span><button type="button" class="back" data-to="1">‹ ' . $back . '</button> '
+			. $e($this->l->t('Content')) . '</span><button type="button" class="collapse" data-col="2" title="' . $collapse . '" aria-label="' . $collapse . '">«</button></div>'
+			. '<div class="crumb" id="crumb"></div><div id="filter"></div><div id="list" aria-label="' . $e($this->l->t('Notes')) . '"></div></section>'
+			. '<div class="split" id="s2" tabindex="0" role="separator" aria-orientation="vertical" aria-label="' . $e($this->l->t('Width of column %s', ['2'])) . '"></div>'
+			. '<section class="pane" id="p3" aria-label="' . $e($this->l->t('Note')) . '"><div class="ptitle"><span><button type="button" class="back" data-to="2">‹ ' . $back . '</button> '
+			. $e($this->l->t('Note')) . '</span><button type="button" class="showall">» ' . $e($this->l->t('Show all columns')) . '</button></div>'
+			. '<main id="reader"><div class="empty">' . $e($this->l->t('Select a note.')) . '</div></main></section></main></div>'
 			. '<script src="' . $e($script) . '"></script></body></html>';
 		$note = $this->origins->app('online/note/');
 		$csp = "default-src 'none'; script-src " . $script . "; style-src 'sha256-" . base64_encode(hash('sha256', self::PAGE_CSS, true)) . "'; "
 			. 'connect-src ' . $this->origins->app('online/api/') . '; frame-src ' . $note . '; child-src ' . $note . '; '
-			. "img-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
+			// data: only for notebook icons: re-encoded PNG/JPEG/GIF/WebP checked on the server (Marks), never SVG
+			. "img-src data:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 		$r->addHeader('Cross-Origin-Opener-Policy', 'same-origin');
 		return $r;
@@ -177,13 +281,27 @@ class OnlineController extends Controller {
 		$folders = [];
 		$counts = [];
 		$all = $conflicts = $orphans = $encrypted = 0;
+		$uid = $user->getUID();
+		$hidden = $this->hiddenFolders($uid, $idx['items']);
+		$hiddenRoots = array_flip($this->settings->hidden($uid));
+		$hiddenNotes = array_flip($this->settings->hidden($uid, 'notes'));
+		$hiddenTags = array_flip($this->settings->hidden($uid, 'tags'));
 		foreach ($idx['items'] as $id => $r) {
 			if ($r['t'] === SyncItem::FOLDER && !($r['f'] & 1)) {
-				$folders[$id] = ['id' => $id, 'parent' => $r['p'], 'title' => $r['n'], 'enc' => (bool)($r['f'] & 4)];
+				$folders[$id] = ['id' => $id, 'parent' => $r['p'], 'title' => $r['n'], 'enc' => (bool)($r['f'] & 4)]
+					+ array_intersect_key($r['mk'] ?? [], ['icon' => 1, 'color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1]);
 			}
 		}
-		foreach ($idx['items'] as $r) {
+		$visibleNotes = [];
+		foreach ($idx['items'] as $nid => $r) {
 			if ($r['t'] !== SyncItem::NOTE || ($r['f'] & 1)) {
+				continue;
+			}
+			if (isset($hiddenNotes[$nid])) { // hidden note: counted nowhere
+				continue;
+			}
+			if (isset($hidden[$r['p']])) { // in a hidden notebook: counted only there
+				$counts[$r['p']] = ($counts[$r['p']] ?? 0) + (($r['f'] & 2) ? 0 : 1);
 				continue;
 			}
 			if ($r['f'] & 2) {
@@ -191,6 +309,7 @@ class OnlineController extends Controller {
 				continue;
 			}
 			$all++;
+			$visibleNotes[$nid] = true;
 			if ($r['f'] & 4) {
 				$encrypted++;
 			}
@@ -202,16 +321,57 @@ class OnlineController extends Controller {
 		}
 		foreach ($folders as $id => &$f) {
 			$f['count'] = $counts[$id] ?? 0;
+			$f['total'] = $f['count'];
 			if (!isset($folders[$f['parent']])) {
 				$f['parent'] = '';
 			}
 		}
 		unset($f);
-		$list = array_values($folders);
-		usort($list, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
+		// Notes in the notebook and all notebooks below it (a parent loop in broken data stops after 100 levels).
+		foreach ($counts as $id => $c) {
+			for ($p = $folders[$id]['parent'] ?? '', $depth = 0; $p !== '' && $depth < 100; $p = $folders[$p]['parent'], $depth++) {
+				if (isset($hidden[$id]) && !isset($hidden[$p])) {
+					break; // notes of a hidden notebook do not count in the visible ones above it
+				}
+				$folders[$p]['total'] += $c;
+			}
+		}
+		$list = [];
+		$hiddenList = [];
+		foreach ($folders as $id => $f) {
+			if (isset($hidden[$id])) {
+				$hiddenList[] = $f + ['root' => isset($hiddenRoots[$id])];
+			} else {
+				$list[] = $f;
+			}
+		}
+		usort($list, [Marks::class, 'compare']); // the Multitool plugin's order first, then by title
+		usort($hiddenList, [Marks::class, 'compare']);
 		$stats = $this->index->stats;
 		$total = round((hrtime(true) - $t0) / 1e6, 1);
-		$out = ['folders' => $list, 'all' => $all, 'conflicts' => $conflicts, 'orphans' => $orphans,
+		$tags = [];
+		foreach ($this->noteTags($idx['items']) as $nid => $ids) {
+			if (!isset($visibleNotes[$nid])) { // conflicts and notes of hidden notebooks do not count
+				continue;
+			}
+			foreach ($ids as $tid) {
+				$tags[$tid] = ($tags[$tid] ?? 0) + 1;
+			}
+		}
+		$tagList = [];
+		$hiddenTagList = [];
+		foreach ($tags as $tid => $c) {
+			$r = $idx['items'][$tid];
+			$t = ['id' => $tid, 'title' => $r['n'], 'enc' => (bool)($r['f'] & 4), 'count' => $c];
+			if (isset($hiddenTags[$tid])) {
+				$hiddenTagList[] = $t;
+			} else {
+				$tagList[] = $t;
+			}
+		}
+		usort($tagList, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
+		usort($hiddenTagList, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
+		$out = ['folders' => $list, 'hidden' => $hiddenList, 'tags' => $tagList, 'hiddenTags' => $hiddenTagList, 'all' => $all, 'conflicts' => $conflicts, 'orphans' => $orphans,
 			'encrypted' => $encrypted, 'items' => count($idx['items']), 'index' => $stats];
 		if (!$idx['complete']) {
 			$out['updating'] = $progress;
@@ -219,45 +379,108 @@ class OnlineController extends Controller {
 		return OnlineResponse::json($out, 'index;dur=' . ($stats['total_ms'] ?? 0) . ', total;dur=' . $total);
 	}
 
-	/** Notes of a notebook, of a virtual list (all, conflicts, without notebook) or matching a title search. */
+	/**
+	 * Notes of a notebook or of a virtual list (all, conflicts, without notebook), or of all notebooks when searching
+	 * (q: words in title, text or tag names, `#prefix` for tag names) or filtering by tags (inc: tag ids, all of them
+	 * or with mode=any any of them; exc: none of these). Search and tag filter combine; with either, a notebook or
+	 * list does not narrow it down. Conflicts only in view=conflicts.
+	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
-	public function notes(string $folder = '', string $view = '', string $q = '', int $offset = 0): Response {
+	public function notes(string $folder = '', string $view = '', string $q = '', string $inc = '', string $exc = '',
+		string $mode = 'all', int $offset = 0): Response {
 		$t0 = hrtime(true);
 		$user = $this->apiUser();
 		if ($user instanceof Response) {
 			return $user;
 		}
-		if (($folder !== '' && !preg_match(SyncItem::ID, $folder)) || !in_array($view, ['', 'all', 'conflicts', 'orphans'], true)
+		$include = Search::ids($inc, true);
+		$exclude = Search::ids($exc, true);
+		if (($folder !== '' && !preg_match(SyncItem::ID, $folder)) || $include === null || $exclude === null
+			|| !in_array($view, ['', 'all', 'conflicts', 'orphans'], true) || !in_array($mode, ['all', 'any'], true)
 			|| mb_strlen($q) > 200 || $offset < 0) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
-		$idx = $this->load($user->getUID());
+		$uid = $user->getUID();
+		$idx = $this->load($uid);
 		$items = ($idx['built'] ?? false) ? $idx['items'] : [];
-		$q = trim($q);
+		$query = Search::parse($q);
+		$searching = $query['words'] !== [] || $query['tags'] !== [];
+		$filtering = $include !== [] || $exclude !== [];
+		$texts = $query['words'] !== [] ? $this->index->texts($uid) : [];
+		$noteTags = $this->noteTags($items);
+		$hidden = $this->hiddenFolders($uid, $items);
+		$hiddenNotes = array_flip($this->settings->hidden($uid, 'notes'));
+		$hiddenTags = array_flip($this->settings->hidden($uid, 'tags'));
+		$tagTitles = [];
+		foreach ($items as $id => $r) {
+			if ($r['t'] === SyncItem::TAG && !($r['f'] & 1) && !($r['f'] & 4) && !isset($hiddenTags[$id])) {
+				$tagTitles[$id] = $r['n'];
+			}
+		}
 		$hits = [];
+		$hiddenHits = [];
 		foreach ($items as $id => $r) {
 			if ($r['t'] !== SyncItem::NOTE || ($r['f'] & 1)) {
 				continue;
 			}
 			$conflict = (bool)($r['f'] & 2);
-			$ok = match (true) {
-				$q !== '' => !$conflict && mb_stripos($r['n'], $q) !== false,
-				$view === 'conflicts' => $conflict,
-				$view === 'all' => !$conflict,
-				$view === 'orphans' => !$conflict && !$this->isFolder($items, $r['p']),
-				default => !$conflict && $r['p'] === $folder,
-			};
-			if ($ok) {
-				$hits[] = ['id' => $id, 'title' => $r['n'], 'updated' => $r['u'], 'folder' => $r['p'],
-					'todo' => (bool)($r['f'] & 8), 'done' => (bool)($r['f'] & 16), 'enc' => (bool)($r['f'] & 4)];
+			$tags = $noteTags[$id] ?? [];
+			if (isset($hidden[$r['p']]) && ($searching || $filtering || $view !== '')) {
+				continue; // hidden notebooks: only when opened themselves
 			}
+			if ($searching || $filtering) {
+				$ok = !$conflict && (!$filtering || Search::tagFilter($tags, $include, $exclude, $mode))
+					&& (!$searching || Search::matches($r['n'], $texts[$id] ?? '',
+						array_values(array_intersect_key($tagTitles, array_flip($tags))), $query));
+			} else {
+				$ok = match (true) {
+					$view === 'conflicts' => $conflict,
+					$view === 'all' => !$conflict,
+					$view === 'orphans' => !$conflict && !$this->isFolder($items, $r['p']),
+					default => !$conflict && $r['p'] === $folder,
+				};
+			}
+			if ($ok) {
+				$att = false;
+				foreach ($r['l'] ?? [] as $lid) {
+					if (($items[$lid]['t'] ?? 0) === SyncItem::RESOURCE && !($items[$lid]['f'] & 1)) {
+						$att = true;
+						break;
+					}
+				}
+				$hit = ['id' => $id, 'title' => $r['n'], 'updated' => $r['u'], 'folder' => $r['p'],
+					'todo' => (bool)($r['f'] & 8), 'done' => (bool)($r['f'] & 16), 'enc' => (bool)($r['f'] & 4),
+					'due' => $r['due'] ?? 0, 'conflict' => $conflict, 'attachments' => $att,
+					'tags' => array_values(array_filter($tags, fn ($t) => !isset($hiddenTags[$t])))];
+				if (isset($hiddenNotes[$id])) {
+					$hiddenHits[] = $hit; // hidden by the user: listed apart, to show them again
+				} else {
+					$hits[] = $hit;
+				}
+			}
+		}
+		if ($folder !== '' && !$searching && !$filtering && $view === '') {
+			// Subpages of the Multitool plugin: parent note per note, only notes of this notebook, loops broken.
+			$parents = Marks::effectiveParents($items[$folder]['mk']['subpages'] ?? [], array_column($hits, 'id'));
+			foreach ($hits as &$h) {
+				if (isset($parents[$h['id']])) {
+					$h['parent'] = $parents[$h['id']];
+				}
+			}
+			unset($h);
 		}
 		usort($hits, fn ($a, $b) => $b['updated'] <=> $a['updated']);
 		$total = count($hits);
 		$page = array_slice($hits, $offset, self::LIST_LIMIT);
-		return OnlineResponse::json(['notes' => $page, 'total' => $total, 'offset' => $offset],
-			'index;dur=' . ($this->index->stats['total_ms'] ?? 0) . ', total;dur=' . round((hrtime(true) - $t0) / 1e6, 1));
+		usort($hiddenHits, fn ($a, $b) => $b['updated'] <=> $a['updated']);
+		$out = ['notes' => $page, 'total' => $total, 'offset' => $offset, 'hidden' => array_slice($hiddenHits, 0, self::LIST_LIMIT),
+			'hiddenTotal' => count($hiddenHits)];
+		if ($searching) {
+			$out['tags'] = Search::matchingTags($tagTitles, $query);
+		}
+		return OnlineResponse::json($out, 'index;dur=' . ($this->index->stats['total_ms'] ?? 0)
+			. ', text;dur=' . ($this->index->stats['text_ms'] ?? 0) . ', total;dur=' . round((hrtime(true) - $t0) / 1e6, 1));
 	}
 
 	/** One note as a document of its own, rendered and sanitized, for the page's sandboxed iframe. */
@@ -310,7 +533,8 @@ class OnlineController extends Controller {
 		$res = $this->origins->app('online/res/');
 		$csp = "default-src 'none'; img-src " . $res . " data:; style-src 'sha256-" . base64_encode(hash('sha256', self::NOTE_CSS, true)) . "'; "
 			. "script-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'; "
-			. 'sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation';
+			// allow-modals only so that the page can print the note (no script can run in it to open a dialog)
+			. 'sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals';
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 		$r->addHeader('Server-Timing', 'index;dur=' . ($this->index->stats['total_ms'] ?? 0) . ', total;dur=' . round((hrtime(true) - $t0) / 1e6, 1));
 		return $r;
@@ -355,6 +579,82 @@ class OnlineController extends Controller {
 			$this->jobs->add(BuildOnlineIndex::class, ['uid' => $uid]);
 		}
 		return $idx;
+	}
+
+	/**
+	 * Tag ids per note: note-tag links whose note and tag exist and are not deleted (a tag in the trash or a deleted
+	 * link does not count).
+	 * @return array<string, list<string>>
+	 */
+	private function noteTags(array $items): array {
+		$out = [];
+		foreach ($items as $r) {
+			if ($r['t'] !== SyncItem::NOTE_TAG || ($r['f'] & 1)) {
+				continue;
+			}
+			$note = $r['note'] ?? '';
+			$tag = $r['tag'] ?? '';
+			if (($items[$tag]['t'] ?? 0) === SyncItem::TAG && !($items[$tag]['f'] & 1)
+				&& ($items[$note]['t'] ?? 0) === SyncItem::NOTE && !($items[$note]['f'] & 1)
+				&& !in_array($tag, $out[$note] ?? [], true)) {
+				$out[$note][] = $tag;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Stores the page's settings as Nextcloud user settings (nothing is kept in the browser, nothing in Joplin's data):
+	 * column widths and collapsed columns (w1, w2, c1, c2) and what is hidden (hidden: notebooks, hiddenNotes,
+	 * hiddenTags: lists of ids). Logged-in
+	 * users only, with Nextcloud's CSRF token (header requesttoken) and the X-Note4ALL header; JSON body with some of
+	 * these keys. Changes no file. Answers the stored settings.
+	 */
+	#[PublicPage] // login checked here (apiUser), so that the notes address answers 404; the CSRF check stays
+	public function savePrefs(): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$uid = $user->getUID();
+		// Nextcloud parses the JSON body into the request parameters; only the settings' own keys are taken.
+		$params = $this->request->getParams();
+		$layout = array_intersect_key($params, OnlineSettings::LAYOUT_DEFAULT);
+		$lists = array_intersect_key($params, OnlineSettings::HIDDEN_PARAMS);
+		if (($layout === [] && $lists === []) || ($layout !== [] && OnlineSettings::normalizeLayout($layout) === null)) {
+			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
+		}
+		foreach ($lists as $v) {
+			if (OnlineSettings::normalizeHidden($v) === null) {
+				return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
+			}
+		}
+		if ($layout !== []) {
+			$this->settings->setLayout($uid, $layout);
+		}
+		foreach ($lists as $key => $v) {
+			$this->settings->setHidden($uid, $v, OnlineSettings::HIDDEN_PARAMS[$key]);
+		}
+		$out = ['layout' => $this->settings->layout($uid)];
+		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
+			$out[$key] = $this->settings->hidden($uid, $kind);
+		}
+		return OnlineResponse::json($out);
+	}
+
+	/** Notebooks hidden by the user (with their sub-notebooks), as a set of ids. */
+	private function hiddenFolders(string $uid, array $items): array {
+		$hidden = $this->settings->hidden($uid);
+		if ($hidden === []) {
+			return [];
+		}
+		$parentOf = [];
+		foreach ($items as $id => $r) {
+			if ($r['t'] === SyncItem::FOLDER && !($r['f'] & 1)) {
+				$parentOf[$id] = $r['p'];
+			}
+		}
+		return Marks::hiddenFolders($parentOf, $hidden);
 	}
 
 	private function isFolder(array $items, string $id): bool {

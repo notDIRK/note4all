@@ -152,16 +152,31 @@ ends, but the copy in the browser stays.
 
 ## Online view (read only)
 
-**Note4ALL Online** (its own entry in the Nextcloud menu) shows your Joplin notes like a web mail client: notebooks,
-note list, title search and the note itself, **read only**, rendered on the server straight from your sync folder.
-Nothing is copied into the browser (no database, no cache, no service worker), so it suits shared devices and very
-large collections. It works with any Joplin client that syncs to your Nextcloud (desktop, mobile, the web app).
+**Note4ALL Online** (its own entry in the Nextcloud menu) shows your Joplin notes like a file explorer, **read
+only**, rendered on the server straight from your sync folder: notebooks | the chosen notebook's sub-notebooks and
+notes | the note. Nothing is copied into the browser (no database, no cache, no service worker), so it suits shared
+devices and very large collections. It works with any Joplin client that syncs to your Nextcloud (desktop, mobile,
+the web app).
 
+| <img src="screenshots/30-online-view-en.png" alt="Notebooks, sub-notebooks and notes, the note" width="420"><br>Three levels | <img src="screenshots/31-online-tags-en.png" alt="Tag filter across all notebooks, context menu" width="420"><br>Tag filter, context menu |
+|---|---|
+| <img src="screenshots/32-online-search-en.png" alt="Search in title, text and tags" width="420"><br>Search: title, text, tags | <img src="screenshots/33-online-mobile-en.png" alt="On a phone: one level at a time" width="420"><br>On a phone |
+
+- **Like Joplin:** notebook icons (emoji; pictures), to-dos (checkbox, done ones struck through, due date in red when
+  open), tags as coloured chips (Joplin has no tag colours: the colour comes from the name), 📎 for notes with
+  attachments, conflict copies marked. Colours, emoji, order and ★ favourites of the
+  [Notebook Multitool](https://github.com/notDIRK/joplin-plugin-notebook-multitool) plugin are shown, as are its
+  sub-pages (notes below notes).
+- **Find:** search in title, text and tag names; `#tag` in the search box narrows to a tag. Clicking tags builds a
+  filter across all notebooks: include or exclude (`not #x`), all of them or any of them.
+- **Your view:** drag the separators (or use the arrow keys on them), collapse columns, hide notebooks, notes or tags
+  (right-click or the context menu key); on a phone one level at a time with *Back*. These settings are kept as
+  your Nextcloud user settings, never in the browser and never in your Joplin data.
 - **Sync folder:** `Joplin/` in your files, the same folder the web app's sync preset uses. A different folder (for
   example `Documents/Joplin`, or a folder someone shared with you) is set under *Personal settings → Note4ALL*.
   Folders shared with you, group folders and external storages work as far as you can read them.
-- **First visit:** the server reads the sync folder once and keeps a small index (titles, notebooks, times; no
-  note text) in the app's data on the server. For a large collection this runs in steps and as a background job;
+- **First visit:** the server reads the sync folder once and keeps an index (titles, notebooks, times, tags, and
+  the note texts for the search) in the app's data on the server. For a large collection this runs in steps and as a background job;
   the page shows the progress. Afterwards only changed files are read again.
 - **Open in Joplin:** each note has a button *Open in Joplin* (`joplin://x-callback-url/openNote?id=…`). It opens
   the note in the Joplin app installed on that device, once the note has been synced there. The browser asks the
@@ -174,8 +189,9 @@ large collections. It works with any Joplin client that syncs to your Nextcloud 
 - It runs on the Nextcloud address with your Nextcloud login (also with two-factor authentication), never on the
   notes address. Security: see [Security](#security) and [SECURITY.md](SECURITY.md).
 
-For admins: the index lives in the app data folder of Nextcloud (`appdata_<instance>/note4all/online/`, one file
-per user, named by a hash of the user id) and is removed when the user is deleted. Reading goes through Nextcloud's
+For admins: the index lives in the app data folder of Nextcloud (`appdata_<instance>/note4all/online/`, two files
+per user, named by a hash of the user id: titles and structure, and the note texts for the full-text search, not
+encrypted) and is removed when the user is deleted or changes the sync folder. Reading goes through Nextcloud's
 file API (file locks, storage wrappers, the read event of the audit log). With file locking in the database (no
 Redis) the first index of a large collection takes some minutes (see Testing, measurements); `memcache.locking`
 with Redis, as Nextcloud recommends, makes it much faster. `occ config:app:set note4all online_index_step

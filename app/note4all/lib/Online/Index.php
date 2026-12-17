@@ -36,8 +36,9 @@ use Psr\Log\LoggerInterface;
  * shows the progress. Only one process works on a user's index at a time (IndexStore lock).
  */
 class Index {
-	private const VERSION = 2;
+	private const VERSION = 3; // 3: marks (notebook icon, plugin data, todo due, links)
 	private const FULL_READ = 262144; // files up to this size are read whole
+	private const TEXT_MAX = 20000; // characters of a note's text kept for the full-text search
 	private const HEAD = 4096;
 	private const TAIL = 65536;
 	private const INDEXED = [SyncItem::NOTE, SyncItem::FOLDER, SyncItem::RESOURCE, SyncItem::TAG, SyncItem::NOTE_TAG];
@@ -45,6 +46,10 @@ class Index {
 
 	/** @var array<string, array> per request */
 	private array $memo = [];
+	/** @var array<string, array<string, string>> */
+	private array $textMemo = [];
+	/** @var array<string, ?string> text changes of the current step (null = remove) */
+	private array $texts = [];
 	/** @var array<string, float|int> measurements of the last load() */
 	public array $stats = [];
 
@@ -104,6 +109,7 @@ class Index {
 		try {
 			$stored = $this->store->read($uid, self::VERSION); // may have changed while waiting for the lock
 			$index = $stored !== null && $stored['folder'] === $fid ? $stored : self::fresh($fid);
+			$this->texts = [];
 			if ($index['pending'] === [] && $index['etag'] !== $etag) {
 				$this->listChanges($folder, $index, $etag);
 			}
@@ -114,6 +120,18 @@ class Index {
 			}
 			$t3 = hrtime(true);
 			$this->store->write($uid, $index);
+			if ($this->texts !== []) {
+				$texts = $this->store->readText($uid, self::VERSION, $fid);
+				foreach ($this->texts as $id => $text) {
+					if ($text === null || $text === '') {
+						unset($texts[$id]);
+					} else {
+						$texts[$id] = $text;
+					}
+				}
+				$this->store->writeText($uid, self::VERSION, $fid, $texts);
+				$this->textMemo[$uid] = $texts;
+			}
 			$this->stats['write_ms'] = self::ms($t3);
 		} finally {
 			$this->store->release($uid);
@@ -126,6 +144,26 @@ class Index {
 	/** Forget the per-request result (the background job loads repeatedly). */
 	public function reset(): void {
 		$this->memo = [];
+		$this->textMemo = [];
+	}
+
+	/**
+	 * Note texts for the full-text search (id => lower-case text), of the index load() returned for this user.
+	 * Read from the app data only (no user file).
+	 */
+	public function texts(string $uid): array {
+		if (!isset($this->textMemo[$uid])) {
+			$t = hrtime(true);
+			$this->textMemo[$uid] = $this->store->readText($uid, self::VERSION, (int)($this->memo[$uid]['folder'] ?? 0));
+			$this->stats['text_ms'] = self::ms($t);
+		}
+		return $this->textMemo[$uid];
+	}
+
+	/** Searchable text of a note body: lower case, whitespace collapsed, capped. */
+	public static function text(string $body): string {
+		$t = preg_replace('/\s+/u', ' ', mb_strtolower(mb_substr($body, 0, self::TEXT_MAX)));
+		return trim((string)$t);
 	}
 
 	/** Lists the folder once: files to read go to 'pending', files that are gone leave the index. */
@@ -148,6 +186,7 @@ class Index {
 		foreach (array_keys($index['files']) as $name) {
 			if (!isset($seen[$name])) {
 				unset($index['files'][$name], $index['items'][substr($name, 0, 32)]);
+				$this->texts[substr($name, 0, 32)] = null;
 				$this->stats['removed']++;
 			}
 		}
@@ -174,6 +213,7 @@ class Index {
 				$item = $node instanceof File ? $this->readItem($node, $sig[1]) : null;
 			} catch (NotFoundException $e) {
 				unset($index['files'][$name], $index['items'][$id]);
+				$this->texts[$id] = null;
 				continue;
 			} catch (LockedException $e) {
 				// Being written right now (a Joplin client syncs): read it again with the next listing.
@@ -184,8 +224,12 @@ class Index {
 			$this->stats['parsed']++;
 			$index['files'][$name] = $sig;
 			unset($index['items'][$id]);
+			$this->texts[$id] = null;
 			if ($item !== null && $item['id'] === $id && in_array($item['type'], self::INDEXED, true)) {
 				$index['items'][$id] = self::row($item, $sig[1]);
+				if ($item['type'] === SyncItem::NOTE && !$item['encrypted']) {
+					$this->texts[$id] = self::text($item['body']);
+				}
 			}
 		}
 		$this->stats['parse_ms'] = self::ms($t2);
@@ -253,6 +297,18 @@ class Index {
 		];
 		if ($item['type'] === SyncItem::NOTE) {
 			$r['m'] = $item['markup'];
+			$marks = Marks::note($item);
+			if ($marks['due']) {
+				$r['due'] = $marks['due'];
+			}
+			if ($marks['links']) {
+				$r['l'] = $marks['links']; // large notes (read by head and tail): none
+			}
+		} elseif ($item['type'] === SyncItem::FOLDER) {
+			$marks = Marks::folder($item['props']);
+			if ($marks) {
+				$r['mk'] = $marks;
+			}
 		} elseif ($item['type'] === SyncItem::RESOURCE) {
 			$r['mime'] = (string)($item['props']['mime'] ?? '');
 			$r['be'] = ($item['props']['encryption_blob_encrypted'] ?? '0') === '1';

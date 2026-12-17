@@ -124,14 +124,24 @@ the session, each tested on its own (`tests/online/`):
    equals the output (no mutation on re-parsing).
 2. **CSP of the note document:** `default-src 'none'; script-src 'none'`, images only from the attachment endpoint
    and `data:`, style only by hash, `form-action 'none'`, `base-uri 'none'`, plus `sandbox` without `allow-scripts`.
-3. **iframe sandbox** without `allow-scripts` on the page. The browser test injects a script, an event handler, an
+3. **iframe sandbox** without `allow-scripts` on the page (`allow-modals` only so that the page can print the note;
+   without scripts nothing in the note can open a dialog). The browser test injects a script, an event handler, an
    external image and CSS into the shown note document: nothing runs, nothing loads.
+
+The page itself: CSP `default-src 'none'`, its own script file only, style by hash, images only `data:` (notebook
+icons), `connect-src` only the online API. Every value from the notes (titles, tag and notebook names, icons) goes
+into the page through DOM APIs as text or attribute, never as HTML (browser test with markup in a tag name).
+Notebook icons: an emoji, or a picture only as a small PNG/JPEG/GIF/WebP whose bytes are checked and re-encoded on
+the server (no SVG); FontAwesome names are not loaded (no font is fetched).
 
 Attachments are served inline only for raster images; everything else (SVG, HTML, PDF, ...) as
 `application/octet-stream` with `Content-Disposition: attachment`, `nosniff`, a `sandbox` CSP and
 `Cross-Origin-Resource-Policy: same-origin`. Every answer is `Cache-Control: no-store`.
 
-Requests: GET only (other methods 404/405). The JSON endpoints want the header `X-Note4ALL: 1` (a cross-site page
+Requests: GET only (other methods 404/405), except one POST (`api/prefs`) that stores the page's own settings
+(column widths, collapsed columns, hidden notebooks/notes/tags) as Nextcloud user settings: it needs Nextcloud's
+CSRF token and the header below, accepts only those keys and values (ids, numbers in a range, booleans) and touches no
+file and no Joplin data (static check). The JSON endpoints want the header `X-Note4ALL: 1` (a cross-site page
 cannot send it without a CORS preflight) and refuse `Sec-Fetch-Site: cross-site`/`same-site`; documents and
 attachments refuse cross-site requests. Login: the routes check the Nextcloud login themselves (so the notes
 address never shows a Nextcloud login: there every online path answers 404). Nextcloud's two-factor middleware
@@ -142,9 +152,10 @@ from the index, never from the request; the folder setting refuses `..`, empty s
 Reading goes through Nextcloud's file API only (user folder, nodes, `fopen('r')`): file locks, storage wrappers
 (server-side encryption, access control) and the audit log's read event apply. The code has no write call on users'
 files (static check `tests/online/check-readonly-code.py`); the HTTP check compares the sync folders and
-Nextcloud's file cache before and after the whole run. The index (titles, notebook structure, times; no note text)
-is stored in the app's data folder, **not** in the user's files: server-side encryption of user files does not cover
-it. It is removed when the user is deleted.
+Nextcloud's file cache before and after the whole run. The index (titles, notebook structure, times, tags) and the
+note texts for the full-text search (lower case, up to 20 000 characters per note; not of end-to-end encrypted notes)
+are stored in the app's data folder, **not** in the user's files: server-side encryption of user files does not cover
+them. Both are removed when the user is deleted or changes the sync folder.
 
 ## Limits
 

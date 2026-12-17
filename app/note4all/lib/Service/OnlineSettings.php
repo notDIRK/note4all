@@ -21,6 +21,15 @@ class OnlineSettings {
 	public const FOLDER_KEY = 'online_folder';
 	public const DEFAULT_FOLDER = 'Joplin';
 	public const STEP_KEY = 'online_index_step';
+	public const LAYOUT_KEY = 'online_layout';
+	/** Notebooks the user hid in the online view (ids; with their sub-notebooks). Only here, never in Joplin's data. */
+	public const HIDDEN_KEYS = ['folders' => 'online_hidden', 'notes' => 'online_hidden_notes', 'tags' => 'online_hidden_tags'];
+	/** Request keys of savePrefs for the three lists. */
+	public const HIDDEN_PARAMS = ['hidden' => 'folders', 'hiddenNotes' => 'notes', 'hiddenTags' => 'tags'];
+	private const MAX_HIDDEN = 1000;
+	/** Column widths (px, clamped) and collapsed columns of the online view; kept on the server, not in the browser. */
+	public const LAYOUT_DEFAULT = ['w1' => 260, 'w2' => 340, 'c1' => false, 'c2' => false];
+	private const LAYOUT_LIMITS = ['w1' => [150, 800], 'w2' => [200, 900]];
 	private const MAX_LENGTH = 250;
 
 	public function __construct(
@@ -66,6 +75,85 @@ class OnlineSettings {
 			$this->config->deleteUserValue($uid, self::APP, self::FOLDER_KEY);
 		} else {
 			$this->config->setUserValue($uid, self::APP, self::FOLDER_KEY, $f);
+		}
+		return true;
+	}
+
+	/**
+	 * A layout from untrusted input: exactly w1, w2 (numbers, clamped) and c1, c2 (booleans); null if anything else.
+	 */
+	public static function normalizeLayout(mixed $in): ?array {
+		if (!is_array($in) || array_is_list($in) || array_diff(array_keys($in), array_keys(self::LAYOUT_DEFAULT)) !== []) {
+			return null;
+		}
+		$out = self::LAYOUT_DEFAULT;
+		foreach (self::LAYOUT_LIMITS as $k => [$min, $max]) {
+			if (array_key_exists($k, $in)) {
+				if (!is_int($in[$k]) && !is_float($in[$k]) || !is_finite((float)$in[$k])) {
+					return null;
+				}
+				$out[$k] = (int)max($min, min($max, round((float)$in[$k])));
+			}
+		}
+		foreach (['c1', 'c2'] as $k) {
+			if (array_key_exists($k, $in)) {
+				if (!is_bool($in[$k])) {
+					return null;
+				}
+				$out[$k] = $in[$k];
+			}
+		}
+		return $out;
+	}
+
+	public function layout(string $uid): array {
+		$raw = $this->config->getUserValue($uid, self::APP, self::LAYOUT_KEY, '');
+		return ($raw !== '' ? self::normalizeLayout(json_decode($raw, true)) : null) ?? self::LAYOUT_DEFAULT;
+	}
+
+	/** Stores the layout; false if it is not one. */
+	public function setLayout(string $uid, mixed $in): bool {
+		$l = self::normalizeLayout($in);
+		if ($l === null) {
+			return false;
+		}
+		$this->config->setUserValue($uid, self::APP, self::LAYOUT_KEY, (string)json_encode($l));
+		return true;
+	}
+
+	/** A list of notebook ids from untrusted input: unique, at most 1000; null if anything is not an id. */
+	public static function normalizeHidden(mixed $in): ?array {
+		if (!is_array($in) || !array_is_list($in) || count($in) > self::MAX_HIDDEN) {
+			return null;
+		}
+		$out = [];
+		foreach ($in as $id) {
+			if (!is_string($id) || !preg_match('/^[0-9a-f]{32}\z/', $id)) {
+				return null;
+			}
+			$out[$id] = true;
+		}
+		return array_keys($out);
+	}
+
+	/**
+	 * What the user hid in the online view: 'folders' (notebooks, with their sub-notebooks), 'notes', 'tags' (ids as
+	 * stored; unknown or deleted ones are ignored when used). Only Nextcloud user settings, never Joplin's data.
+	 */
+	public function hidden(string $uid, string $kind = 'folders'): array {
+		$raw = $this->config->getUserValue($uid, self::APP, self::HIDDEN_KEYS[$kind], '');
+		return ($raw !== '' ? self::normalizeHidden(json_decode($raw, true)) : null) ?? [];
+	}
+
+	public function setHidden(string $uid, mixed $in, string $kind = 'folders'): bool {
+		$ids = self::normalizeHidden($in);
+		if ($ids === null) {
+			return false;
+		}
+		if ($ids === []) {
+			$this->config->deleteUserValue($uid, self::APP, self::HIDDEN_KEYS[$kind]);
+		} else {
+			$this->config->setUserValue($uid, self::APP, self::HIDDEN_KEYS[$kind], (string)json_encode($ids));
 		}
 		return true;
 	}

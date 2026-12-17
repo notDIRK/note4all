@@ -132,12 +132,15 @@ manifest['encrypted_folder'] = encrypted(2, '', i); i += 1
 manifest['deleted'] = [note(f'Im Papierkorb {k}', 'weg', folders[3], i + k, deleted=1700000000000) for k in range(30)]; i += 30
 manifest['conflicts'] = [note(f'Konflikt {k}', 'Konfliktfassung', folders[4], i + k, conflict=1) for k in range(10)]; i += 10
 manifest['orphan'] = note('Waise', 'Notizbuch fehlt', uid(), i); i += 1
+manifest['fulltext'] = note('Nur im Text zu finden', 'Ein Wort nur im Text: quokkasonnenhut, sonst nirgends.', folders[0], i); i += 1
 # Tags and note-tags (title-less items), revisions (type 13, not shown).
 tags = []
 for k in range(50):
     tid = uid(); t = ts(i + k); n_items += 1; tags.append(tid)
-    write(tid, f"tag{k}\n\nid: {tid}\ncreated_time: {t}\nupdated_time: {t}\nuser_created_time: {t}\nuser_updated_time: {t}\n"
+    name = '<img src=x onerror=alert(9)>' if k == 0 else f'tag{k}'  # tag 0: markup in the name (must stay text)
+    write(tid, f"{name}\n\nid: {tid}\ncreated_time: {t}\nupdated_time: {t}\nuser_created_time: {t}\nuser_updated_time: {t}\n"
           f"encryption_cipher_text: \nencryption_applied: 0\nis_shared: 0\nparent_id: \nuser_data: \ntype_: 5")
+manifest['tags'] = tags[:5]
 i += 50
 for k in range(2000):
     ntid = uid(); t = ts(i + k); n_items += 1
@@ -149,6 +152,6 @@ for k in range(1000):
     write(rid, f"id: {rid}\nparent_id: \nitem_type: 1\nitem_id: {manifest['notes'][0]}\nitem_updated_time: 0\ntitle_diff: \n"
           f"body_diff: \nmetadata_diff: {{}}\nencryption_cipher_text: \nencryption_applied: 0\ncreated_time: {t}\nupdated_time: {t}\ntype_: 13")
 manifest['items'] = n_items
-manifest['notes_visible'] = NOTES + len(A) + 1 + 21 + 1  # + big note + encrypted notes + orphan
+manifest['notes_visible'] = NOTES + len(A) + 1 + 21 + 1 + 1  # + big note + encrypted notes + orphan + full-text note
 json.dump(manifest, open(f'{out}/../manifest.json', 'w'), indent=1)
 print(json.dumps({'items': n_items, 'notes_visible': manifest['notes_visible']}))
