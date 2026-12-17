@@ -40,6 +40,7 @@ use Psr\Log\LoggerInterface;
 class Index {
 	private const VERSION = 3; // 3: marks (notebook icon, plugin data, todo due, links)
 	private const FULL_READ = 262144; // files up to this size are read whole
+	private const MAX_WHOLE = 16777216; // larger files whose props are not in the tail are not read (memory)
 	private const TEXT_MAX = 20000; // characters of a note's text kept for the full-text search
 	private const HEAD = 4096;
 	private const TAIL = 65536;
@@ -48,8 +49,10 @@ class Index {
 
 	/** @var array<string, array> per request */
 	private array $memo = [];
-	/** @var array<string, array<string, string>> */
-	private array $textMemo = [];
+	/** Sync file a previous step died on (IndexStore::reading), skipped by this step */
+	private ?string $skip = null;
+	/** Unix time of the last heartbeat of the lock this process holds */
+	private int $beatAt = 0;
 	/** @var array<string, ?string> text changes of the current step (null = remove) */
 	private array $texts = [];
 	/** @var array<string, float|int> measurements of the last load() */
@@ -133,27 +136,37 @@ class Index {
 			$stored = $this->store->read($uid, self::VERSION); // may have changed while waiting for the lock
 			$index = $stored !== null && $stored['folder'] === $fid ? $stored : self::fresh($fid);
 			$this->texts = [];
+			$this->beatAt = time();
+			$this->skipCrashed($uid);
 			if ($index['pending'] === [] && $index['etag'] !== $etag) {
 				$this->listChanges($folder, $index, $etag);
 			}
-			$this->readPending($folder, $index, $t0, $budget);
+			$this->readPending($uid, $folder, $index, $t0, $budget);
 			if ($index['pending'] === []) {
 				$index['etag'] = $index['next'];
 				$index['built'] = true;
 			}
 			$t3 = hrtime(true);
 			$this->store->write($uid, $index);
-			if ($this->texts !== []) {
-				$texts = $this->store->readText($uid, self::VERSION, $fid);
-				foreach ($this->texts as $id => $text) {
+			// Note texts: only the parts the changed notes are in, one at a time.
+			$byPart = [];
+			foreach ($this->texts as $id => $text) {
+				$byPart[IndexStore::textPart((string)$id)][(string)$id] = $text;
+			}
+			$this->texts = [];
+			ksort($byPart);
+			foreach ($byPart as $part => $changes) {
+				$texts = $this->store->readTextPart($uid, self::VERSION, $fid, (string)$part);
+				foreach ($changes as $id => $text) {
 					if ($text === null || $text === '') {
 						unset($texts[$id]);
 					} else {
 						$texts[$id] = $text;
 					}
 				}
-				$this->store->writeText($uid, self::VERSION, $fid, $texts);
-				$this->textMemo[$uid] = $texts;
+				$this->store->writeTextPart($uid, self::VERSION, $fid, (string)$part, $texts);
+				unset($texts);
+				$this->keepAlive($uid);
 			}
 			$this->stats['write_ms'] = self::ms($t3);
 		} finally {
@@ -167,20 +180,51 @@ class Index {
 	/** Forget the per-request result (the background job loads repeatedly). */
 	public function reset(): void {
 		$this->memo = [];
-		$this->textMemo = [];
 	}
 
 	/**
-	 * Note texts for the full-text search (id => lower-case text), of the index load() returned for this user.
-	 * Read from the app data only (no user file).
+	 * Full-text search in the note texts of the index load() returned for this user: per note whose text contains at
+	 * least one of the words, those words (id => [word => true]). Reads the texts part by part from the app data (no
+	 * user file), so memory stays at one part.
+	 * @param list<string> $words lower case
+	 * @return array<string, array<string, true>>
 	 */
-	public function texts(string $uid): array {
-		if (!isset($this->textMemo[$uid])) {
-			$t = hrtime(true);
-			$this->textMemo[$uid] = $this->store->readText($uid, self::VERSION, (int)($this->memo[$uid]['folder'] ?? 0));
-			$this->stats['text_ms'] = self::ms($t);
+	public function textHits(string $uid, array $words): array {
+		$t = hrtime(true);
+		$folder = (int)($this->memo[$uid]['folder'] ?? 0);
+		$out = [];
+		if ($words !== []) {
+			foreach (IndexStore::textParts() as $part) {
+				foreach ($this->store->readTextPart($uid, self::VERSION, $folder, $part) as $id => $text) {
+					foreach ($words as $w) {
+						if (str_contains($text, $w)) {
+							$out[(string)$id][$w] = true;
+						}
+					}
+				}
+			}
 		}
-		return $this->textMemo[$uid];
+		$this->stats['text_ms'] = self::ms($t);
+		return $out;
+	}
+
+	/**
+	 * A previous step died while reading a file (out of memory, killed): readPending takes that file as unreadable
+	 * with its current signature, so the index goes on (it is read again when it changes).
+	 */
+	private function skipCrashed(string $uid): void {
+		$this->skip = $this->store->reading($uid);
+		if ($this->skip !== null) {
+			$this->store->setReading($uid, null);
+		}
+	}
+
+	/** Renews the lock's heartbeat every 30 s of a long step. */
+	private function keepAlive(string $uid): void {
+		if (time() - $this->beatAt >= 30) {
+			$this->store->beat($uid);
+			$this->beatAt = time();
+		}
 	}
 
 	/** Searchable text of a note body: lower case, whitespace collapsed, capped. */
@@ -213,6 +257,9 @@ class Index {
 				$this->stats['removed']++;
 			}
 		}
+		// By text part, then name: consecutive files share text parts, so a step writes few of them.
+		$key = fn ($p) => IndexStore::textPart(substr($p[0], 0, 32)) . $p[0];
+		usort($pending, fn ($a, $b) => strcmp($key($a), $key($b)));
 		$index['pending'] = $pending;
 		$index['total'] = count($pending);
 		$index['next'] = $etag;
@@ -220,7 +267,7 @@ class Index {
 	}
 
 	/** Reads pending files until the step limit or the time budget is reached. */
-	private function readPending(Folder $folder, array &$index, int $t0, float $budget): void {
+	private function readPending(string $uid, Folder $folder, array &$index, int $t0, float $budget): void {
 		$t2 = hrtime(true);
 		$limit = $this->settings->step();
 		$done = 0;
@@ -231,6 +278,18 @@ class Index {
 			[$name, $sig] = array_shift($index['pending']);
 			$done++;
 			$id = substr($name, 0, 32);
+			$this->keepAlive($uid);
+			if ($name === $this->skip) {
+				$this->logger->warning('Note4ALL online: sync item ' . $name . ' skipped, a step died while reading it');
+				$index['files'][$name] = $sig;
+				unset($index['items'][$id]);
+				$this->texts[$id] = null;
+				continue;
+			}
+			$large = $sig[1] > self::FULL_READ;
+			if ($large) {
+				$this->store->setReading($uid, $name); // skipped by the next step if this one dies on it
+			}
 			try {
 				$node = $folder->get($name);
 				$item = $node instanceof File ? $this->readItem($node, $sig[1]) : null;
@@ -243,6 +302,10 @@ class Index {
 				$this->stats['locked']++;
 				$index['next'] = '';
 				continue;
+			} finally {
+				if ($large) {
+					$this->store->setReading($uid, null);
+				}
 			}
 			$this->stats['parsed']++;
 			$index['files'][$name] = $sig;
@@ -378,6 +441,9 @@ class Index {
 				$meta = SyncItem::parseMeta($head, (string)stream_get_contents($h), false);
 			}
 			if ($meta === null) { // props longer than the tail (e.g. a large encrypted note), or no seeking: whole file
+				if ($size > self::MAX_WHOLE) {
+					return null; // unreadable: stays in the index with its signature, read again when it changes
+				}
 				fclose($h);
 				$h = $file->fopen('r');
 				$this->stats['full']++;

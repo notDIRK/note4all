@@ -36,8 +36,13 @@ class Search {
 		return $out;
 	}
 
-	/** @param list<string> $tagTitles */
-	public static function matches(string $title, string $text, array $tagTitles, array $q): bool {
+	/**
+	 * Whether a note matches: every `#prefix` starts one of its tag titles, every word is in its title, text or a tag
+	 * title. $inText: words already found in the text (Index::textHits), for callers that do not hold the text.
+	 * @param list<string> $tagTitles
+	 * @param array<string, true> $inText
+	 */
+	public static function matches(string $title, string $text, array $tagTitles, array $q, array $inText = []): bool {
 		if ($q['words'] === [] && $q['tags'] === []) {
 			return false;
 		}
@@ -56,7 +61,7 @@ class Search {
 		}
 		$title = mb_strtolower($title);
 		foreach ($q['words'] as $w) {
-			if (str_contains($title, $w) || str_contains($text, $w)) {
+			if (isset($inText[$w]) || str_contains($title, $w) || str_contains($text, $w)) {
 				continue;
 			}
 			$hit = false;

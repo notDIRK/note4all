@@ -125,8 +125,10 @@ def timed(fn):
 
 
 def index_file(uid, ext='idx'):
+    """The user's index file (ext idx), or with ext 'txt' its note text parts (`.t00` … `.tff`), as ls lists them."""
     h = hashlib.sha256(uid.encode()).hexdigest()
-    return dexec('sh', '-c', f'ls {DATA}/appdata_*/note4all/online/{h}.{ext} 2>/dev/null || true').strip()
+    pattern = f'{h}.t[0-9a-f][0-9a-f]' if ext == 'txt' else f'{h}.{ext}'
+    return dexec('sh', '-c', f'ls {DATA}/appdata_*/note4all/online/{pattern} 2>/dev/null || true').strip()
 
 
 def drop_index(uid):
@@ -585,7 +587,7 @@ had = online_dir()
 try:
     occ('app:disable', 'note4all')
     gone = online_dir()
-    check('app disabled: online view data (indexes, note texts) removed', any(f.endswith('.idx') for f in had) and not any(f.endswith(('.idx', '.txt')) for f in gone), f'{had} -> {gone}')
+    check('app disabled: online view data (indexes, note texts) removed', any(f.endswith('.idx') for f in had) and not any(re.search(r'\.(idx|t[0-9a-f]{2})$', f) for f in gone), f'{had} -> {gone}')
 finally:
     occ('app:enable', 'note4all')
 check('app enabled again', 'note4all' in json.loads(occ('app:list', '--output=json') or '{}').get('enabled', {}))

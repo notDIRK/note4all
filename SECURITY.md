@@ -131,8 +131,9 @@ the session, each tested on its own (`tests/online/`):
 The page itself: CSP `default-src 'none'`, its own script file only, style by hash, images only `data:` (notebook
 icons), `connect-src` only the online API. Every value from the notes (titles, tag and notebook names, icons) goes
 into the page through DOM APIs as text or attribute, never as HTML (browser test with markup in a tag name).
-Notebook icons: an emoji, or a picture only as a small PNG/JPEG/GIF/WebP whose bytes are checked and re-encoded on
-the server (no SVG); FontAwesome names are not loaded (no font is fetched).
+Notebook icons: an emoji, or a picture only as a small PNG/JPEG/GIF/WebP whose bytes the server decodes, checks
+(image type, at most 1024 px) and writes as a new data URL (the image itself is not re-encoded; no SVG); FontAwesome
+names are not loaded (no font is fetched).
 
 Attachments are served inline only for raster images; everything else (SVG, HTML, PDF, ...) as
 `application/octet-stream` with `Content-Disposition: attachment`, `nosniff`, a `sandbox` CSP and
@@ -161,17 +162,29 @@ when the sync folder's etag changes: on a storage that does not pass changes up 
 storage changed outside Nextcloud without update detection), the online view keeps showing the old state.
 
 Resource limits against hostile notes (memory and time per request, `tests/online/unit.php` measures each case in a
-process with `memory_limit=512M`): a note is read up to 8 MB (larger ones: the beginning, properties from the file's
-end); Markdown over 256 KB, HTML over 2 MB, HTML with more than 120 000 elements or nested deeper than 300 open
-elements (an end tag counts only if it matches an open element) are shown as escaped plain text instead of being
-formatted; runs of more than 20 block markers at the start of a line (`>>>>`, `- - -`) are cut to 20. Parsedown is
-quadratic in more constructs than limits on the input can catch (emphasis runs like `___…x___…`: 120 KB took 7 s and
-420 MB), so it runs with a budget of 2 s and 100 MB, checked before every line, inline construct and element; over it
-the note is shown as plain text. Worst measured case of 80 hostile cases after the limits: about 2 s and 134 MB
-(PHP 8.5). Notebook parent loops in broken data are shown at the top level. The index lock of a process killed while
-building (no shutdown handler) is taken over after 5 minutes (`online_lock_stale`), not only after the locking TTL of 1
-hour; one process only (second lock, heartbeat with a random token checked again). An index is removed only when the
-sync folder does not exist, not while it cannot be read (external storage offline).
+process with `memory_limit=512M`, also with the PHP 8.5 of the test containers): a note is read up to 8 MB (larger
+ones: the beginning, properties from the file's end); Markdown over 256 KB and HTML over 2 MB are shown as escaped
+plain text instead of being formatted; runs of more than 20 block markers at the start of a line (`>>>>`, `- - -`)
+are cut to 20. Parsedown is quadratic in more constructs than limits on the input can catch (emphasis runs like
+`___…x___…`: 120 KB took 7 s and 420 MB), so it runs with a budget of 2 s and 100 MB, checked before every line,
+inline construct and element; over it the note is shown as plain text. Before every HTML parse (HTML notes, raw
+HTML in Markdown, Parsedown's output) a linear scan (`HtmlLimits`) checks length (4 MB), elements (120 000;
+formatting elements the parser rebuilds after a block are counted again), attributes (64 per element, 200 000 in
+all), depth of open elements (300; an end tag counts only if it matches an open element) and active formatting
+elements (20); over any, plain text. Measured before: 20 KB of unclosed `<b>` followed by blocks needed 161 MB,
+60 KB ran out of memory; 100 000 attributes on one element took 34 s. Worst of 93 hostile cases after the limits:
+about 2 s and 134 MB (PHP 8.5).
+
+Index of large collections: the note texts for the search are stored in 256 parts by a hash of the note id; a step and a search
+hold one part at a time (20 000 notes of 20 KB: see README, Testing). Sync files are parsed without splitting them
+into lines; a file over 16 MB whose properties are not in its last 64 KB is not read, and a step that dies on a large
+file (out of memory, killed) leaves a marker so that the next step skips that file. Plugin data (`user_data`) over
+256 KB is not decoded.
+
+Notebook parent loops in broken data are shown at the top level. The index lock of a process killed while building
+(no shutdown handler) is taken over after 5 minutes (`online_lock_stale`), not only after the locking TTL of 1 hour;
+one process only (second lock, heartbeat with a random token checked again); a long step renews its heartbeat. An
+index is removed only when the sync folder does not exist, not while it cannot be read (external storage offline).
 
 ## Limits
 

@@ -23,6 +23,8 @@ class SyncItem {
 	public const NOTE_TAG = 6;
 
 	public const ID = '/^[0-9a-f]{32}\z/';
+	/** More property lines than this: not a sync item (Joplin writes fewer than 100). */
+	private const MAX_PROPS = 1000;
 
 	/**
 	 * The whole file as an item, or null if it is not one.
@@ -30,24 +32,45 @@ class SyncItem {
 	 *   deleted: bool, conflict: bool, encrypted: bool, todo: bool, done: bool, markup: int, props: array<string, string>}|null
 	 */
 	public static function parse(string $content): ?array {
-		$lines = explode("\n", str_replace("\r\n", "\n", $content));
+		// From the end, line by line, without splitting the whole file (that took about 65 times its size).
+		$c = str_contains($content, "\r\n") ? str_replace("\r\n", "\n", $content) : $content;
+		unset($content);
+		$len = strlen($c);
 		$props = [];
-		$rest = null;
-		for ($i = count($lines) - 1; $i >= 0; $i--) {
-			$line = trim($lines[$i]);
+		$end = $len;     // end of the current line (exclusive)
+		$restEnd = null; // end of title and body: before the newline that precedes the blank line
+		while (true) {
+			$nl = $end > 0 ? strrpos($c, "\n", $end - $len - 1) : false;
+			$start = $nl === false ? 0 : $nl + 1;
+			$line = trim(substr($c, $start, $end - $start));
 			if ($line === '') {
-				$rest = array_slice($lines, 0, $i);
+				$restEnd = $nl === false ? 0 : max(0, $start - 1);
+				if ($nl === false) {
+					$restEnd = -1; // the blank line is the first line: no title, no body
+				}
 				break;
 			}
-			if (!self::prop($line, $props)) {
+			if (count($props) >= self::MAX_PROPS || !self::prop($line, $props)) {
 				return null;
 			}
+			if ($nl === false) {
+				break; // props only
+			}
+			$end = $nl;
 		}
 		$title = '';
 		$body = '';
-		if ($rest !== null && $rest !== []) {
-			$title = $rest[0];
-			$body = implode("\n", array_slice($rest, 2));
+		if ($restEnd !== null && $restEnd >= 0) {
+			$p1 = strpos($c, "\n");
+			if ($p1 === false || $p1 >= $restEnd) {
+				$title = substr($c, 0, $restEnd);
+			} else {
+				$title = substr($c, 0, $p1);
+				$p2 = strpos($c, "\n", $p1 + 1);
+				if ($p2 !== false && $p2 < $restEnd) {
+					$body = substr($c, $p2 + 1, $restEnd - $p2 - 1);
+				}
+			}
 		}
 		return self::item($props, $title, $body);
 	}

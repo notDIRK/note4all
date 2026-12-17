@@ -17,7 +17,8 @@ use Psr\Log\LoggerInterface;
 /**
  * Storage of the online view's index: one gzip'd file per user in the app's own app data
  * (`appdata_<instance>/note4all/online/<sha256(uid)>.idx`), the note texts for the full-text search beside it
- * (`<sha256(uid)>.txt`: lower-case plain text per note, capped; written under the same lock), and a lock per user so that only one process (a request
+ * (`<sha256(uid)>.t00` … `.tff`: lower-case plain text per note, capped, in 256 parts by id; written under the same
+ * lock), and a lock per user so that only one process (a request
  * or the background job) builds or updates a user's index at a time. The only class of the online view that writes,
  * and it has no access to users' files (only IAppData of this app). The index of a deleted user is removed
  * (OnlineCleanupListener), all of them when the app is disabled or removed (RemoveOnlineData).
@@ -64,10 +65,15 @@ class IndexStore {
 		}
 	}
 
-	/** The note texts of the user's index (id => text), [] if none or of another index version or folder. */
-	public function readText(string $uid, int $version, int $folder): array {
+	/**
+	 * The note texts of one part of the user's index (id => text; the ids of textPart() $part, two hex digits), [] if
+	 * none or of another index version or folder. The texts are kept in 256 parts so that a step reads and writes only
+	 * the parts its notes are in, and a search holds one part at a time (a collection of 400 MB text in one block took
+	 * more than 512 MB per step).
+	 */
+	public function readTextPart(string $uid, int $version, int $folder, string $part): array {
 		try {
-			$data = $this->dir()->getFile(self::file($uid, 'txt'))->getContent();
+			$data = $this->dir()->getFile(self::file($uid, 't' . self::part($part)))->getContent();
 		} catch (NotFoundException $e) {
 			return [];
 		}
@@ -75,19 +81,75 @@ class IndexStore {
 		return is_array($t) && ($t['v'] ?? 0) === $version && ($t['folder'] ?? 0) === $folder && is_array($t['t'] ?? null) ? $t['t'] : [];
 	}
 
-	public function writeText(string $uid, int $version, int $folder, array $texts): void {
-		$dir = $this->dir();
-		$data = (string)gzencode(serialize(['v' => $version, 'folder' => $folder, 't' => $texts]), 1);
+	/** Stores one part of the note texts (see readTextPart); an empty part removes its file. */
+	public function writeTextPart(string $uid, int $version, int $folder, string $part, array $texts): void {
+		$name = self::file($uid, 't' . self::part($part));
+		if ($texts === []) {
+			try {
+				$this->dir()->getFile($name)->delete();
+			} catch (NotFoundException $e) {
+			}
+			return;
+		}
+		$this->put($name, (string)gzencode(serialize(['v' => $version, 'folder' => $folder, 't' => $texts]), 1));
+	}
+
+	/**
+	 * The part a note's text is stored in: from a hash of its id (ids need not be random: Joplin's are, but a sync
+	 * folder may hold any `<32 hex>.md`; by hash the parts stay about equal in size).
+	 */
+	public static function textPart(string $id): string {
+		return sprintf('%02x', crc32($id) & 0xff);
+	}
+
+	/** @return list<string> all part names, 00 … ff */
+	public static function textParts(): array {
+		return array_map(fn ($i) => sprintf('%02x', $i), range(0, 255));
+	}
+
+	private static function part(string $part): string {
+		if (!preg_match('/^[0-9a-f]{2}\z/', $part)) {
+			throw new \InvalidArgumentException('Note4ALL: bad text part');
+		}
+		return $part;
+	}
+
+	/**
+	 * Remembers the sync file a step is reading right now (a large one), so that the next step skips it if this
+	 * process dies on it (out of memory, killed): null clears it.
+	 */
+	public function setReading(string $uid, ?string $name): void {
+		if ($name !== null) {
+			$this->put(self::file($uid, 'cur'), $name);
+			return;
+		}
 		try {
-			$dir->getFile(self::file($uid, 'txt'))->putContent($data);
+			$this->dir()->getFile(self::file($uid, 'cur'))->delete();
 		} catch (NotFoundException $e) {
-			$dir->newFile(self::file($uid, 'txt'), $data);
+		}
+	}
+
+	/** The file a previous step was reading when it died (see setReading), or null. */
+	public function reading(string $uid): ?string {
+		try {
+			$t = $this->dir()->getFile(self::file($uid, 'cur'))->getContent();
+		} catch (NotFoundException|NotPermittedException $e) {
+			return null;
+		}
+		return is_string($t) && preg_match(Index::NAME, $t) ? $t : null;
+	}
+
+	/** Renews the heartbeat of a lock this process holds (long steps: not taken over as stale). */
+	public function beat(string $uid): void {
+		$mine = $this->tokens[$uid] ?? null;
+		if ($mine !== null && str_ends_with((string)$this->heartbeat($uid), ':' . $mine)) {
+			$this->put(self::file($uid, 'run'), time() . ':' . $mine);
 		}
 	}
 
 	/** Removes the user's index and texts (user deleted, or the sync folder setting changed). */
 	public function delete(string $uid): void {
-		foreach (['idx', 'txt', 'run'] as $ext) {
+		foreach (['idx', 'txt', 'run', 'cur', ...array_map(fn ($p) => 't' . $p, self::textParts())] as $ext) {
 			try {
 				$this->dir()->getFile(self::file($uid, $ext))->delete();
 			} catch (NotFoundException $e) {

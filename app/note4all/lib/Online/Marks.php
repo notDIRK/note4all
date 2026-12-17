@@ -293,7 +293,7 @@ class Marks {
 
 	/** The plugin's values in a user_data field (deleted entries left out). */
 	private static function userData(string $raw): array {
-		if ($raw === '' || strlen($raw) > 4 * 1024 * 1024) {
+		if ($raw === '' || strlen($raw) > 262144) { // larger: not decoded (memory per JSON value)
 			return [];
 		}
 		$d = json_decode($raw, true, 64);

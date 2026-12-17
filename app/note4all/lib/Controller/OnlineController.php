@@ -239,7 +239,7 @@ class OnlineController extends Controller {
 		$note = $this->origins->app('online/note/');
 		$csp = "default-src 'none'; script-src " . $script . "; style-src 'sha256-" . base64_encode(hash('sha256', self::PAGE_CSS, true)) . "'; "
 			. 'connect-src ' . $this->origins->app('online/api/') . '; frame-src ' . $note . '; child-src ' . $note . '; '
-			// data: only for notebook icons: re-encoded PNG/JPEG/GIF/WebP checked on the server (Marks), never SVG
+			// data: only for notebook icons: PNG/JPEG/GIF/WebP decoded, checked (type, size) and written as a new data URL by the server (Marks; the image is not re-encoded), never SVG
 			. "img-src data:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 		$r->addHeader('Cross-Origin-Opener-Policy', 'same-origin');
@@ -407,7 +407,7 @@ class OnlineController extends Controller {
 		$query = Search::parse($q);
 		$searching = $query['words'] !== [] || $query['tags'] !== [];
 		$filtering = $include !== [] || $exclude !== [];
-		$texts = $query['words'] !== [] ? $this->index->texts($uid) : [];
+		$textHits = $this->index->textHits($uid, $query['words']); // words found in each note's text
 		$noteTags = $this->noteTags($items);
 		$hidden = $this->hiddenFolders($uid, $items);
 		$hiddenNotes = array_flip($this->settings->hidden($uid, 'notes'));
@@ -431,8 +431,7 @@ class OnlineController extends Controller {
 			}
 			if ($searching || $filtering) {
 				$ok = !$conflict && (!$filtering || Search::tagFilter($tags, $include, $exclude, $mode))
-					&& (!$searching || Search::matches($r['n'], $texts[$id] ?? '',
-						array_values(array_intersect_key($tagTitles, array_flip($tags))), $query));
+					&& (!$searching || Search::matches($r['n'], '', self::titles($tagTitles, $tags), $query, $textHits[$id] ?? []));
 			} else {
 				$ok = match (true) {
 					$view === 'conflicts' => $conflict,
@@ -592,6 +591,22 @@ class OnlineController extends Controller {
 	}
 
 	/**
+	 * Titles of the given tag ids that are in $tagTitles (id => title), without building a set per note.
+	 * @param array<string, string> $tagTitles
+	 * @param list<string> $ids
+	 * @return list<string>
+	 */
+	private static function titles(array $tagTitles, array $ids): array {
+		$out = [];
+		foreach ($ids as $id) {
+			if (isset($tagTitles[$id])) {
+				$out[] = $tagTitles[$id];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Tag ids per note: note-tag links whose note and tag exist and are not deleted (a tag in the trash or a deleted
 	 * link does not count).
 	 * @return array<string, list<string>>
@@ -605,12 +620,11 @@ class OnlineController extends Controller {
 			$note = $r['note'] ?? '';
 			$tag = $r['tag'] ?? '';
 			if (($items[$tag]['t'] ?? 0) === SyncItem::TAG && !($items[$tag]['f'] & 1)
-				&& ($items[$note]['t'] ?? 0) === SyncItem::NOTE && !($items[$note]['f'] & 1)
-				&& !in_array($tag, $out[$note] ?? [], true)) {
-				$out[$note][] = $tag;
+				&& ($items[$note]['t'] ?? 0) === SyncItem::NOTE && !($items[$note]['f'] & 1)) {
+				$out[$note][$tag] = true; // a set: many links of one note stay linear
 			}
 		}
-		return $out;
+		return array_map(fn ($set) => array_map('strval', array_keys($set)), $out);
 	}
 
 	/**

@@ -48,6 +48,31 @@ sleep 7
 check 'lock older than online_lock_stale taken over' "$(php_store '$c = $s->claim($u); echo $c ? "yes" : "no"; if ($c) { $s->release($u); }')" 'yes'
 check 'after the take-over the lock works as before' "$(php_store '$c = $s->claim($u); echo $c ? "yes" : "no"; if ($c) { $s->release($u); }')" 'yes'
 
+# Heartbeat of a long step (third review): beat() renews it for the holder, not for another process.
+run_t() { docker exec "$C" sh -c "cat $DATA/appdata_*/note4all/online/$(printf %s "$U" | sha256sum | cut -c1-64).run 2>/dev/null | cut -d: -f1"; }
+DATA=$(occ config:system:get datadirectory)
+php_store '$s->claim($u); echo "x";' >/dev/null # holder ends without release (lock freed by the shutdown handler)
+before=$(run_t)
+check 'heartbeat of the holder present' "$([[ $before =~ ^[0-9]{10}$ ]] && echo yes)" 'yes'
+sleep 2
+php_store '$s->beat($u); echo "x";' >/dev/null # another process: holds no token
+check 'beat of a process without the lock changes nothing' "$(run_t)" "$before"
+out=$(docker exec -u www-data "$C" php -r '
+	require "/var/www/html/lib/base.php";
+	\OCP\Server::get(\OCP\App\IAppManager::class)->loadApp("note4all");
+	$s = \OCP\Server::get(\OCA\Note4All\Online\IndexStore::class);
+	$u = $argv[1];
+	$s->release($u); // the lock of the call before (released by its shutdown handler already)
+	$s->claim($u);
+	$f = glob($argv[2] . "/appdata_*/note4all/online/" . hash("sha256", $u) . ".run")[0];
+	$t0 = (int)explode(":", file_get_contents($f))[0];
+	sleep(2); clearstatcache();
+	$s->beat($u);
+	$t1 = (int)explode(":", file_get_contents($f))[0];
+	echo $t1 > $t0 ? "renewed" : "same";
+	$s->release($u);' "$U" "$DATA" 2>&1 | tail -1)
+check 'beat of the holder renews the heartbeat' "$out" 'renewed'
+
 # Races (second review): 8 processes claim within 0.2 s, a winner holds the lock 3 s. Exactly one may win,
 # in normal rounds (the last holder released it) and after the holder was killed (heartbeat older than 5 s).
 race() {

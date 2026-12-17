@@ -92,6 +92,22 @@ eq('meta title', 'Großer Titel', $m['title'] ?? null);
 eq('meta parent', $pid, $m['parent_id'] ?? null);
 // Tail without the separating blank line is not enough: null (caller then reads the whole file).
 $encBig = "id: $id\nparent_id: $pid\nencryption_cipher_text: " . str_repeat('x', 200000) . "\nencryption_applied: 1\ntype_: 1";
+// Third review: parse without splitting the whole file into lines (it took about 65 times the file's size).
+$child = function (string $code): string {
+	$p = proc_open([PHP_BINARY, '-d', 'memory_limit=96M', '-r', 'require ' . var_export(__DIR__ . '/../../app/note4all/lib/Online/SyncItem.php', true) . '; ' . $code],
+		[1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+	proc_close($p);
+	return trim($out);
+};
+eq('parse: 8 MB of empty lines in the body within 96 MB', 'ok 8388608', $child('$s = "T\n\n" . str_repeat("\n", 8388608) . "\n\nid: " . str_repeat("a", 32) . "\ntype_: 1"; $i = OCA\Note4All\Online\SyncItem::parse($s); echo $i ? "ok " . strlen($i["body"]) : "null";'));
+eq('parse: 16 MB without props within 96 MB', 'NULL', $child('$s = str_repeat("x\n", 8388608); var_export(OCA\Note4All\Online\SyncItem::parse($s) === null ? null : 1);'));
+eq('parse: a million property lines is no item (Joplin writes fewer than 100)', 'NULL', $child('$s = "T\n\nb\n\n"; for ($i = 0; $i < 1000000; $i++) { $s .= "k$i: v\n"; } $s .= "id: " . str_repeat("a", 32) . "\ntype_: 1"; var_export(OCA\Note4All\Online\SyncItem::parse($s) === null ? null : 1);'));
+eq('parse: CRLF file', ['T', "eins\nzwei"], (fn ($i) => [$i['title'] ?? null, $i['body'] ?? null])(SyncItem::parse("T\r\n\r\neins\r\nzwei\r\n\r\nid: " . str_repeat('a', 32) . "\r\ntype_: 1")));
+eq('parse: title only', ['T', ''], (fn ($i) => [$i['title'] ?? null, $i['body'] ?? null])(SyncItem::parse("T\n\nid: " . str_repeat('a', 32) . "\ntype_: 1")));
+eq('parse: props only', ['', ''], (fn ($i) => [$i['title'] ?? null, $i['body'] ?? null])(SyncItem::parse("id: " . str_repeat('a', 32) . "\ntype_: 1")));
+eq('parse: trailing newline is no item (as Joplin: last line must be a property)', null, SyncItem::parse("T\n\nb\n\nid: " . str_repeat('a', 32) . "\ntype_: 1\n"));
+
 eq('meta tail without separator', null, SyncItem::parseMeta(substr($encBig, 0, 4096), substr($encBig, -1000), false));
 eq('meta complete encrypted', $pid, SyncItem::parseMeta($encBig, '', true)['parent_id'] ?? null);
 
@@ -168,6 +184,9 @@ eq('plugin: other plugin ignored', [], Marks::folder(['user_data' => json_encode
 eq('plugin: colour by own property only', [], Marks::folder($ud(['v' => ['c' => 'constructor'], 't' => 1])));
 eq('plugin: order must be finite number', [], Marks::folder($ud(['v' => ['o' => '5'], 't' => 1])));
 eq('plugin: float order kept', ['order' => 1500.5], Marks::folder($ud(['v' => ['o' => 1500.5], 't' => 1])));
+// Third review: user_data over 256 KB is not decoded (json_decode of MB of nested arrays costs memory per value).
+eq('plugin: user_data of 256 KB decoded', ['color' => 'red'], Marks::folder(['user_data' => json_encode([Marks::PLUGIN => ['m' => ['v' => ['c' => 'red'], 't' => 1]], 'pad' => str_repeat('x', 262144 - 120)])]));
+eq('plugin: user_data over 256 KB ignored', [], Marks::folder(['user_data' => json_encode([Marks::PLUGIN => ['m' => ['v' => ['c' => 'red'], 't' => 1]], 'pad' => str_repeat('x', 262144)])]));
 // Joplin icon: data URL only as a real raster image, small; FontAwesome name only as class list
 $ic = fn (array $i) => Marks::folder(['icon' => json_encode($i)])['icon'] ?? null;
 $gif = 'data:image/gif;base64,' . base64_encode("GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;");
@@ -430,6 +449,8 @@ check('search: word in title, case-insensitive', Search::matches('Angebot an Kun
 check('search: word in a tag name', Search::matches('x', '', ['angebote', 'wichtig'], Search::parse('angebot')));
 check('search: umlauts lower-cased', Search::matches('ÜBERSICHT', '', [], Search::parse('übersicht')));
 check('search: empty query matches nothing', !Search::matches('x', 'x', ['x'], Search::parse('')));
+check('search: word found in the text by the caller (Index::textHits)', Search::matches('Titel', '', ['wichtig'], $q, ['angebot' => true]));
+check('search: other word found in the text does not count', !Search::matches('Titel', '', ['wichtig'], $q, ['kunde' => true]));
 eq('search: tags shown as chips (prefix and word)', ['t1', 't3'], Search::matchingTags(['t1' => 'Wichtig', 't2' => 'privat', 't3' => 'angebote'], $q));
 
 check('tag filter: all of', Search::tagFilter(['a', 'b', 'c'], ['a', 'b'], [], 'all'));
