@@ -401,7 +401,7 @@ Je Version (`v` = 33/34/35):
 
 Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mit PostgreSQL:
 
-    php tests/online/unit.php                    # 684: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, Renderer, Ordner-Einstellung,
+    php tests/online/unit.php                    # 732: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, Renderer, Ordner-Einstellung,
                                                  # Renderer-Grenzen (jeder feindliche Fall im eigenen Prozess, memory_limit=512M)
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
@@ -410,9 +410,13 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre
-    CONTAINER=nc-v$v tests/online/check-lock.sh  # 15: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
-                                                 # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner
+    CONTAINER=nc-v$v tests/online/check-lock.sh  # 18: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
+                                                 # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert
     CONTAINER=nc-v$v tests/online/check-folder-gone.sh  # 4: externer Speicher offline behält den Index, fehlender Ordner entfernt ihn
+    CONTAINER=nc-v$v tests/online/unit-in-container.sh  # unit.php mit dem PHP 8.5 des Containers (\Dom\HTMLDocument)
+    CONTAINER=nc-v$v tests/online/check-bad-files.sh    # 6: unlesbare Sync-Dateien; ein Schritt ohne Speicher wird nicht wiederholt
+    CONTAINER=<eigener Container> NC=.. tests/online/check-bigtext.sh  # 5: 20 000 Notizen à 20 KB (etwa 400 MB Text), nicht in run.sh:
+                                     # jeder Schritt unter 150 MB (gemessen: 3,2 s, 82 MB), die Suche findet jede Notiz (5,7 s)
     THROWAWAY=yes CONTAINER=<eigener Container> NC=.. python3 tests/online/check-online-extra.py
                                      # 21, ändert die Instanz: Audit-Log, Zwei-Faktor (twofactor_totp), externer Speicher, Gruppenordner
     xvfb-run -a env PW=.. JOPLIN=<squashfs-root/joplin> WORK=<leerer Ordner> node tests/online/check-joplin-open.js

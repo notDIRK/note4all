@@ -5,10 +5,10 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - not released yet
 
-Planned as 0.2.0 (with the online view); it contains the changes planned for 0.1.3 below. If 0.1.3 is released
-first, those entries move to its section. The web app changes need a new web app build (`webapp-v3.7.24-nd2`, source
+The online view, and the changes planned for 0.1.3 (delegated admins, web app without welcome notes, fixed sync
+progress). If 0.1.3 is released first, those entries move to its section. The web app changes need a new web app build (`webapp-v3.7.24-nd2`, source
 patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on purpose.
 
 ### Added
@@ -30,19 +30,29 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
   Folders shared with the user, group folders and external storages work as far as the user can read them.
 - The online view's index and note texts of a user (in the app data) are removed when the user is deleted.
 - Vendored Parsedown 1.7.4 (MIT) for Markdown on the server (NOTICE.md).
-- Online view limits against hostile or huge notes: Markdown over 256 KB, HTML over 2 MB, with more than 120 000
-  elements or nested deeper than 300 elements is shown as plain text with a notice; runs of more than 20 block markers
-  (`>>>>`, `- - -`) are cut to 20; Markdown formatting has a budget of 2 s and 100 MB (Parsedown is quadratic also in
-  emphasis runs: 120 KB of `___…x___…` took 7 s and 420 MB), over it plain text. Worst of 80 hostile cases: about 2 s
-  and 134 MB (PHP 8.5).
-  Notes over 8 MB open with their beginning (before: "Not found"). Large notes thus lose their formatting in the
-  online view (Parsedown is quadratic in tables, lists and quotes: a 1 MB table took 79 s). Notebook parent loops in broken data appear at the
-  top level (before: hidden, counts multiplied, the page could hang); hiding a notebook hides what the tree shows
-  below it. Subpage loops of notes (own parent, A <-> B) and chains deeper than 20 lose no note in the list.
+- Online view limits against hostile or huge notes (each measured on PHP 8.5, `tests/online/render-case.php`):
+  Markdown over 256 KB and HTML over 2 MB are shown as plain text with a notice; runs of more than 20 block markers
+  (`>>>>`, `- - -`) are cut to 20; Markdown formatting has a budget of 2 s and 100 MB (Parsedown 1.7.4 is quadratic
+  in tables, lists, quotes and emphasis runs: a 1 MB table took 79 s, 120 KB of `___…x___…` 7 s and 420 MB). Before
+  every HTML parse (HTML notes, raw HTML in Markdown, Parsedown's output) a linear scan checks length (4 MB),
+  elements (120 000, formatting elements the parser rebuilds after a block counted again), attributes (64 per
+  element, 200 000 in all), depth (300) and active formatting elements (20); over any, plain text (the parser needed
+  161 MB for 20 KB of unclosed `<b>` and 34 s for 100 000 attributes). Worst of 93 hostile cases: about 2 s and
+  134 MB. Notes over 8 MB open with their beginning (before: "Not found").
+- Online view: notebook parent loops in broken data appear at the top level (before: hidden, counts multiplied, the
+  page could hang); hiding a notebook hides what the tree shows below it. Subpage loops of notes (own parent,
+  A <-> B) and chains deeper than 20 lose no note in the list.
+- Online view index of large collections: the note texts for the search are kept in 256 parts by a hash of the note id; a step
+  reads and writes only the parts of its notes, a search reads one part at a time (one block of 150 MB text made
+  every step fail with out of memory: 20 000 notes of 20 KB never finished, search found nothing). A sync file the
+  index cannot read (over 16 MB with its properties not in the last 64 KB, or not a sync item) is left out until it
+  changes; a step that dies on a large file (out of memory, killed) is not repeated: the next step skips that file.
+  Sync files are parsed without splitting them into lines (that took about 65 times the file size).
 - Online view data (indexes, note texts) of all users is removed when the app is disabled or removed, and a user's
   when the sync folder no longer exists (not while it cannot be read, e.g. external storage offline). A stale index
-  lock of a killed process is taken over after 5 minutes, by one process only; the background
-  job stays within PHP's `max_execution_time`. A partial layout update keeps the other stored values.
+  lock of a killed process is taken over after 5 minutes, by one process only; a long step renews its heartbeat; the
+  background job stays within PHP's `max_execution_time`. A partial layout update keeps the other stored values.
+  Plugin data (`user_data`) over 256 KB is not read.
 
 ### Fixed
 - Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
@@ -71,6 +81,12 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
   traversal, other users, notes address, user deletion; optional browser checks),
   `tests/online/check-online-extra.sh` (throwaway container only: audit log, two-factor login, group folder,
   external storage).
+- Online view robustness: `tests/online/render-case.php` (93 hostile notes, each in its own process with
+  `memory_limit=512M`; limits 3 s and 150 MB in `unit.php`), `tests/online/unit-in-container.sh` (`unit.php` with the
+  container's PHP 8.5, in `tests/run.sh` and CI), `tests/online/check-lock.sh` (lock after a fatal error and SIGKILL,
+  races of 8 claims), `tests/online/check-folder-gone.sh` (external storage offline), `tests/online/check-bad-files.sh`
+  (unreadable and memory-killing sync files), `tests/online/check-bigtext.sh` (20 000 notes of 20 KB: memory and time
+  per step and per search, every note found; not in `run.sh`, takes several minutes).
 - `tests/check-delegation.sh` (in `tests/run.sh` and CI): delegated admins on Nextcloud 33, 34, 35.
 - `tests/check-source-patches.sh` / `.mjs`: the source patches 0002 and 0003 on the upstream source (anchors,
   idempotence, only additions; the basic delta returns the same items and context as upstream; fixed progress total;

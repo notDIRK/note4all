@@ -382,7 +382,7 @@ Per version (`v` = 33/34/35):
 
 Online view (read only), per version and once on a throwaway container with PostgreSQL:
 
-    php tests/online/unit.php                    # 684: parser (real Joplin CLI files), sanitizer + XSS corpus, renderer, folder setting,
+    php tests/online/unit.php                    # 732: parser (real Joplin CLI files), sanitizer + XSS corpus, renderer, folder setting,
                                                  # renderer limits (each hostile case in its own process, memory_limit=512M)
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
@@ -391,9 +391,13 @@ Online view (read only), per version and once on a throwaway container with Post
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
-    CONTAINER=nc-v$v tests/online/check-lock.sh  # 15: index lock after a fatal error and after SIGKILL (stale take-over),
-                                                 # races of 8 claims (normal and after SIGKILL): one winner
+    CONTAINER=nc-v$v tests/online/check-lock.sh  # 18: index lock after a fatal error and after SIGKILL (stale take-over),
+                                                 # races of 8 claims (normal and after SIGKILL): one winner; heartbeat renewal
     CONTAINER=nc-v$v tests/online/check-folder-gone.sh  # 4: external storage offline keeps the index, missing folder removes it
+    CONTAINER=nc-v$v tests/online/unit-in-container.sh  # unit.php with the container's PHP 8.5 (\Dom\HTMLDocument)
+    CONTAINER=nc-v$v tests/online/check-bad-files.sh    # 6: unreadable sync files; a step that runs out of memory is not repeated
+    CONTAINER=<own container> NC=.. tests/online/check-bigtext.sh  # 5: 20 000 notes of 20 KB (about 400 MB text), not in run.sh:
+                                     # every step under 150 MB (measured: 3.2 s, 82 MB), search finds every note (5.7 s)
     THROWAWAY=yes CONTAINER=<own container> NC=.. python3 tests/online/check-online-extra.py
                                      # 21, changes the instance: audit log, two-factor (twofactor_totp), external storage, group folder
     xvfb-run -a env PW=.. JOPLIN=<squashfs-root/joplin> WORK=<empty dir> node tests/online/check-joplin-open.js
