@@ -287,9 +287,11 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	const clicked = await page.locator('.cmenu button', { hasText: 'Im Notizbuch zeigen' }).click({ timeout: 5000 }).then(() => true, () => false);
 	const alive = clicked && await Promise.race([page.evaluate(() => document.getElementById('crumb').textContent.length).then(() => true), new Promise(r => setTimeout(() => r(false), 5000))]);
 	check('notebook loop: "Show in notebook" does not hang the page', alive && !!loopFolder, String(loopFolder));
-	if (alive) {
-		const alive2 = await Promise.race([page.locator('#crumb button').first().click({ timeout: 3000 }).then(() => page.evaluate(() => 1)).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 5000))]);
-		check('notebook loop: path click does not hang the page', alive2);
+	const alive2 = alive && await Promise.race([page.locator('#crumb button').first().click({ timeout: 3000 }).then(() => page.evaluate(() => 1)).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 5000))]);
+	check('notebook loop: path click does not hang the page', alive2);
+	if (!alive2) { // a hanging page would block everything after it, closing the browser too
+		console.log(`${n} checks, ${fails} failed (stopped: page hangs)`);
+		process.exit(1);
 	}
 	await ctx.unroute('**/apps/note4all/online/api/tree**');
 	check('no dialog at all (attack notes, tag names, menus)', dialogs.length === 0, dialogs.join(' | '));
