@@ -45,4 +45,17 @@ if [[ $out == SHOTS\ * && -d $dir && $dir != "$tmp"* && ! -e $tmp/undefined ]]; 
 out=$(cd "$tmp" && SHOTS="$tmp/s" SHOTS_ONLY=1 node "$here/check-browser.js" 2>&1)
 if [[ $out == "SHOTS $tmp/s" && -d $tmp/s ]]; then ok "check-browser: SHOTS is used"; else bad "check-browser: SHOTS ignored ($out)"; fi
 
+# check-readonly-code.py (online view): calls on the IndexStore count as app-data writes only in a class that declares
+# `IndexStore $store`; the IndexStore itself may only reach this app's app data.
+ro() { # $1 = name, $2 = file below the app, $3 = sed expression; the check must fail on the changed copy
+	local d=$tmp/ro-$1; mkdir -p "$d"; cp -r "$here/../app/note4all" "$d/"
+	sed -i "$3" "$d/note4all/$2"
+	if cmp -s "$here/../app/note4all/$2" "$d/note4all/$2"; then bad "readonly check: $1 (mutation did not apply)"; return; fi
+	if python3 "$here/online/check-readonly-code.py" "$d/note4all" >/dev/null; then bad "readonly check: $1"; else ok "readonly check: $1"; fi
+}
+if python3 "$here/online/check-readonly-code.py" >/dev/null; then ok "readonly check: app passes"; else bad "readonly check: app passes"; fi
+ro 'store call without IndexStore $store' lib/Online/Index.php 's/private IndexStore \$store,/private \\OCP\\Files\\Folder $store,/'
+ro 'IndexStore with the mount manager' lib/Online/IndexStore.php 's/^use OCP\\Lock\\LockedException;/use OCP\\Lock\\LockedException;\nuse OCP\\Files\\Mount\\IMountManager;/'
+ro 'IndexStore with the lazy root folder' lib/Online/IndexStore.php 's/^use OCP\\Lock\\LockedException;/use OCP\\Lock\\LockedException;\nuse OCP\\Files\\ILazyRootFolder;/'
+ro 'IndexStore with app data of another app' lib/Online/IndexStore.php "s/->get('note4all')/->get('files')/"
 exit $fails

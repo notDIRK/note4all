@@ -9,7 +9,8 @@ file API (IRootFolder -> user folder -> Node), never past it.
   \\OC\\ classes, Filesystem, View); every fopen is a method call on a node with the literal mode 'r'/'rb'.
 - The only class that writes (IndexStore: the index in the app's own app data) has no access to users' files; calls
   on it (`$this->store->…`, e.g. removing the index when the sync folder is gone) are therefore not write calls on
-  users' files and are not counted.
+  users' files and are not counted, in classes that declare `IndexStore $store`. The IndexStore uses no mount manager,
+  root folder, view or storage, and only the app data of this app (`get('note4all')`), no other OCP\\Files class.
 - All online view routes are GET, except the one POST that stores the page's settings (online#savePrefs): that
   method touches nothing but the user's settings (no index, no file).
 Usage: check-readonly-code.py [APP_DIR]   (exit 0 = ok). Comments are removed before checking (PHP tokenizer).
@@ -36,7 +37,9 @@ for rel in READERS:
     f = os.path.join(A, rel)
     if not os.path.isfile(f):
         fail.append(f'missing {rel}'); continue
-    c = STORE_CALL.sub('STORECALL(', code(f))
+    c = code(f)
+    if re.search(r'\bIndexStore\s+\$store\b', c):  # only where $store is declared as the IndexStore
+        c = STORE_CALL.sub('STORECALL(', c)
     c_funcs = APP_FILE.sub('APPFILE', c)
     for rx, what, src in ((WRITE, 'write call', c), (FUNCS, 'PHP file function', c_funcs)):
         for m in rx.finditer(src):
@@ -52,8 +55,12 @@ for rx in (r'getStorage\s*\(', r'getCache\s*\(', r'getInternalPath\s*\(', r'\\OC
 if 'getUserFolder' not in idx:
     fail.append('Index does not use the user folder')
 store = code(os.path.join(A, 'lib/Online/IndexStore.php'))
-if re.search(r'IRootFolder|getUserFolder|IUserSession|IStorage|Filesystem|\\OC\\', store):
+if re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserFolder|IUserSession|IStorage|Filesystem|\bView\b|IUserMountCache|\\OC\\', store):
     fail.append("IndexStore can reach users' files")
+# Its only storage: this app's own app data.
+if re.findall(r"IAppDataFactory\s*->\s*get\(|->get\(\s*'[^']*'\s*\)", store) != ["->get('note4all')"] \
+        or re.search(r'\buse\s+OCP\\Files\\(?!AppData\\IAppDataFactory|IAppData|NotFoundException|NotPermittedException|SimpleFS\\ISimpleFolder)', store):
+    fail.append("IndexStore uses more than this app's app data")
 for rel in ('lib/Controller/OnlineController.php', 'lib/BackgroundJob/BuildOnlineIndex.php', 'lib/Listener/OnlineCleanupListener.php'):
     f = os.path.join(A, rel)
     if os.path.isfile(f) and re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\', code(f)):
