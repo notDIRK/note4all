@@ -8,6 +8,7 @@ use OCA\Note4All\Service\OnlineSettings;
 use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
 use OCP\Files\SimpleFS\ISimpleFolder;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
@@ -23,12 +24,16 @@ use Psr\Log\LoggerInterface;
  *
  * The lock: a fatal error or timeout of the holder releases it (Nextcloud's shutdown handler releases all locks of the
  * process); a holder killed hard (OOM killer, a web server's request timeout) leaves it in the locking provider for its
- * TTL (filelocking.ttl, 1 h). So claim() also writes a heartbeat (`<sha256(uid)>.run`, Unix time); a lock whose
- * heartbeat is older than OnlineSettings::lockStale() (default 300 s; one step of the index takes seconds) is taken
- * over. A lock without heartbeat is respected.
+ * TTL (filelocking.ttl, 1 h). So claim() also writes a heartbeat (`<sha256(uid)>.run`: Unix time and a random token;
+ * removed by release()); a lock whose heartbeat is older than OnlineSettings::lockStale() (default 300 s; one step of
+ * the index takes seconds) is taken over, by one process only (second lock, heartbeat checked again). A lock without
+ * heartbeat is respected. If a process is killed during a take-over (milliseconds), the take-over lock waits for the
+ * locking TTL.
  */
 class IndexStore {
 	private IAppData $appData;
+	/** @var array<string, string> token of the heartbeat of each lock this process holds */
+	private array $tokens = [];
 
 	public function __construct(
 		IAppDataFactory $appDataFactory,
@@ -92,19 +97,47 @@ class IndexStore {
 
 	/**
 	 * Takes the user's build lock without waiting; false if another process holds it (and its heartbeat is fresh).
+	 * Taking over a stale lock happens under a second lock and only if the stale heartbeat is still the one seen
+	 * (so two processes never both take it over, and a lock just taken normally is never taken away).
 	 */
 	public function claim(string $uid): bool {
 		if ($this->acquire($uid)) {
 			return true;
 		}
-		$beat = $this->heartbeat($uid);
-		if ($beat === null || time() - $beat <= $this->settings->lockStale()) {
-			return false;
+		$seen = $this->heartbeat($uid);
+		if ($seen === null || time() - self::beatTime($seen) <= $this->settings->lockStale()) {
+			return false; // held, and the holder is alive (or its heartbeat is not written yet)
 		}
-		// The holder stopped without releasing it (killed): take it over.
-		$this->logger->warning('Note4ALL online: index lock of a stopped process taken over (heartbeat ' . (time() - $beat) . ' s old)');
+		try {
+			$this->locks->acquireLock(self::lockKey($uid, 'n4a-online-t/'), ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL online index take-over');
+		} catch (LockedException $e) {
+			return false; // another process is taking it over
+		}
+		try {
+			if ($this->heartbeat($uid) !== $seen) {
+				return false; // taken over or released meanwhile
+			}
+			$this->logger->warning('Note4ALL online: index lock of a stopped process taken over (heartbeat ' . (time() - self::beatTime($seen)) . ' s old)');
+			$this->locks->releaseLock(self::lockKey($uid), ILockingProvider::LOCK_EXCLUSIVE);
+			return $this->acquire($uid);
+		} finally {
+			$this->locks->releaseLock(self::lockKey($uid, 'n4a-online-t/'), ILockingProvider::LOCK_EXCLUSIVE);
+		}
+	}
+
+	/** Releases the lock, unless another process took it over (its heartbeat then has another token). */
+	public function release(string $uid): void {
+		$beat = $this->heartbeat($uid);
+		$mine = $this->tokens[$uid] ?? null;
+		unset($this->tokens[$uid]);
+		if ($beat !== null && $mine !== null && !str_ends_with($beat, ':' . $mine)) {
+			return; // taken over: the lock is the other process's now
+		}
+		try {
+			$this->dir()->getFile(self::file($uid, 'run'))->delete();
+		} catch (NotFoundException $e) {
+		}
 		$this->locks->releaseLock(self::lockKey($uid), ILockingProvider::LOCK_EXCLUSIVE);
-		return $this->acquire($uid);
 	}
 
 	private function acquire(string $uid): bool {
@@ -113,18 +146,23 @@ class IndexStore {
 		} catch (LockedException $e) {
 			return false;
 		}
-		$this->put(self::file($uid, 'run'), (string)time());
+		$this->tokens[$uid] = bin2hex(random_bytes(8));
+		$this->put(self::file($uid, 'run'), time() . ':' . $this->tokens[$uid]);
 		return true;
 	}
 
-	/** Unix time of the lock holder's claim, or null if there is none. */
-	private function heartbeat(string $uid): ?int {
+	/** The lock holder's heartbeat (`<unix time>:<token>`), or null if there is none. */
+	private function heartbeat(string $uid): ?string {
 		try {
 			$t = $this->dir()->getFile(self::file($uid, 'run'))->getContent();
-		} catch (NotFoundException $e) {
+		} catch (NotFoundException|NotPermittedException $e) {
 			return null;
 		}
-		return ctype_digit($t) ? (int)$t : null;
+		return is_string($t) && preg_match('/^\d+:[0-9a-f]{16}\z/', $t) ? $t : null;
+	}
+
+	private static function beatTime(string $beat): int {
+		return (int)explode(':', $beat, 2)[0];
 	}
 
 	/** Removes the whole online view data of all users (indexes, note texts, heartbeats): the app is disabled or removed. */
@@ -144,9 +182,6 @@ class IndexStore {
 		}
 	}
 
-	public function release(string $uid): void {
-		$this->locks->releaseLock(self::lockKey($uid), ILockingProvider::LOCK_EXCLUSIVE);
-	}
 
 	private function dir(): ISimpleFolder {
 		try {
@@ -161,7 +196,7 @@ class IndexStore {
 	}
 
 	/** Lock key: at most 64 characters (oc_file_locks.key is varchar(64) on PostgreSQL and MySQL). */
-	private static function lockKey(string $uid): string {
-		return 'n4a-online/' . substr(hash('sha256', $uid), 0, 48);
+	private static function lockKey(string $uid, string $prefix = 'n4a-online/'): string {
+		return $prefix . substr(hash('sha256', $uid), 0, 48);
 	}
 }

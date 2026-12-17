@@ -4,7 +4,8 @@
 # 1. fatal error (memory) while holding it: Nextcloud's shutdown handler releases it, the next claim succeeds;
 # 2. killed hard (SIGKILL: no shutdown handler, e.g. the OOM killer or a web server's request timeout): the lock stays
 #    in the locking provider (TTL 1 h); a fresh lock is respected, one older than online_lock_stale seconds (default
-#    300, here 5) is taken over.
+#    300, here 5) is taken over;
+# 3. races: 8 processes claim at once, in normal rounds and after a killed holder: exactly one wins.
 # Uses a user id that does not exist (only the lock and its heartbeat file in the app data); removes both at the end.
 # Usage: CONTAINER=n4a020-nc tests/online/check-lock.sh
 set -u
@@ -46,5 +47,28 @@ occ config:app:set note4all online_lock_stale --value=5 >/dev/null
 sleep 7
 check 'lock older than online_lock_stale taken over' "$(php_store '$c = $s->claim($u); echo $c ? "yes" : "no"; if ($c) { $s->release($u); }')" 'yes'
 check 'after the take-over the lock works as before' "$(php_store '$c = $s->claim($u); echo $c ? "yes" : "no"; if ($c) { $s->release($u); }')" 'yes'
+
+# Races (second review): 8 processes claim within 0.2 s, a winner holds the lock 3 s. Exactly one may win,
+# in normal rounds (the last holder released it) and after the holder was killed (heartbeat older than 5 s).
+race() {
+	local start=$(( $(date +%s) + 4 )) i
+	for i in 1 2 3 4 5 6 7 8; do
+		docker exec -u www-data "$C" php -r '
+			require "/var/www/html/lib/base.php";
+			\OCP\Server::get(\OCP\App\IAppManager::class)->loadApp("note4all");
+			$s = \OCP\Server::get(\OCA\Note4All\Online\IndexStore::class);
+			time_sleep_until((float)$argv[2] + 0.004 * (int)$argv[3]); // staggered by 4 ms: also claimers just after a take-over
+			if ($s->claim($argv[1])) { echo "won\n"; sleep(3); $s->release($argv[1]); }' "$U" "$start" "$i" 2>&1 &
+	done
+	wait
+}
+for r in 1 2 3 4 5 6; do
+	check "race, normal round $r: one winner" "$(race | grep -c '^won')" '1'
+done
+for r in 1 2 3; do
+	php_store 'echo $s->claim($u) ? "claimed\n" : "busy\n"; posix_kill(getmypid(), SIGKILL);' >/dev/null
+	sleep 7
+	check "race after a killed holder, round $r: one winner" "$(race | grep -c '^won')" '1'
+done
 echo "$n checks, $fails failed"
 exit $((fails > 0))
