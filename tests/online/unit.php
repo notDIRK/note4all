@@ -452,7 +452,20 @@ $parentsOf = [$h1 => '', $h2 => $h1, $h3 => $h2, $h4 => '', $h5 => str_repeat('9
 $hs = Marks::hiddenFolders($parentsOf, [$h2, str_repeat('e', 32)]);
 ksort($hs);
 eq('hidden: notebook and its sub-notebooks, unknown id ignored', [$h2 => true, $h3 => true], $hs);
-eq('hidden: parent loop in broken data ends', [$h1 => true, $h2 => true], (function () use ($h1, $h2) { $r = Marks::hiddenFolders([$h1 => $h2, $h2 => $h1], [$h1]); ksort($r); return $r; })());
+// Second review: hiding works on the parents the tree shows (loop members at the top level, folderParents).
+eq('hidden: in a parent loop only the hidden member (the tree shows both at the top)', [$h1 => true], Marks::hiddenFolders([$h1 => $h2, $h2 => $h1], [$h1]));
+eq('hidden: notebook that is its own parent, with its sub-notebook', [$h1 => true, $h2 => true],
+	(function () use ($h1, $h2) { $r = Marks::hiddenFolders([$h1 => $h1, $h2 => $h1], [$h1]); ksort($r); return $r; })());
+eq('hidden: notebook under a loop member hidden with it, the other member not', [$h2 => true, $h3 => true],
+	(function () use ($h1, $h2, $h3) { $r = Marks::hiddenFolders([$h3 => $h2, $h2 => $h1, $h1 => $h2], [$h2]); ksort($r); return $r; })());
+$chain = [];
+for ($i = 1; $i <= 20000; $i++) {
+	$chain[sprintf('%032x', $i)] = $i === 1 ? '' : sprintf('%032x', $i - 1);
+}
+$t0 = hrtime(true);
+$hs = Marks::hiddenFolders($chain, [sprintf('%032x', 1)]);
+check('hidden: chain of 20 000 notebooks all hidden, linear (under 1 s)', count($hs) === 20000 && hrtime(true) - $t0 < 1e9,
+	count($hs) . ' in ' . round((hrtime(true) - $t0) / 1e6) . ' ms');
 
 // ---- Renderer ----
 $r = new Renderer($s);

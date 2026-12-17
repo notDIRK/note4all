@@ -233,20 +233,29 @@ class Marks {
 	 * @return array<string, true>
 	 */
 	public static function hiddenFolders(array $parentOf, array $hidden): array {
-		$roots = array_flip(array_filter($hidden, fn ($id) => isset($parentOf[$id])));
-		if ($roots === []) {
+		$hidden = array_flip(array_filter($hidden, fn ($id) => isset($parentOf[$id])));
+		if ($hidden === []) {
 			return [];
 		}
-		$out = [];
-		foreach ($parentOf as $id => $p) {
-			for ($cur = (string)$id, $depth = 0; $cur !== '' && $depth < 1000; $cur = $parentOf[$cur] ?? '', $depth++) {
-				if (isset($roots[$cur])) {
-					$out[(string)$id] = true;
+		// The parents the tree shows (loops broken: their members at the top level), so what is hidden is what the
+		// tree shows below a hidden notebook. Memoised walk: linear also for long chains.
+		$parents = self::folderParents($parentOf);
+		$state = []; // id => true (hidden) / false (not)
+		foreach ($parents as $id => $p) {
+			$path = [];
+			for ($cur = (string)$id; $cur !== '' && !isset($state[$cur]); $cur = (string)($parents[$cur] ?? '')) {
+				if (isset($hidden[$cur])) {
+					$state[$cur] = true;
 					break;
 				}
+				$path[] = $cur;
+			}
+			$h = $cur !== '' && $state[$cur];
+			foreach ($path as $q) {
+				$state[$q] = $h;
 			}
 		}
-		return $out;
+		return array_filter($state);
 	}
 
 	private static function icon(string $raw): ?array {
