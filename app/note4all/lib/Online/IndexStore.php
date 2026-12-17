@@ -8,16 +8,23 @@ use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 
 /**
  * Storage of the online view's index: one gzip'd file per user in the app's own app data
- * (`appdata_<instance>/note4all/online/<sha256(uid)>.idx`). The only class of the online view that writes, and it
- * has no access to users' files (only IAppData of this app).
+ * (`appdata_<instance>/note4all/online/<sha256(uid)>.idx`), and a lock per user so that only one process (a request
+ * or the background job) builds or updates a user's index at a time. The only class of the online view that writes,
+ * and it has no access to users' files (only IAppData of this app). The index of a deleted user is removed
+ * (OnlineCleanupListener).
  */
 class IndexStore {
 	private IAppData $appData;
 
-	public function __construct(IAppDataFactory $appDataFactory) {
+	public function __construct(
+		IAppDataFactory $appDataFactory,
+		private ILockingProvider $locks,
+	) {
 		$this->appData = $appDataFactory->get('note4all');
 	}
 
@@ -41,6 +48,28 @@ class IndexStore {
 		}
 	}
 
+	/** Removes the user's index (user deleted, or the sync folder setting changed). */
+	public function delete(string $uid): void {
+		try {
+			$this->dir()->getFile(self::file($uid))->delete();
+		} catch (NotFoundException $e) {
+		}
+	}
+
+	/** Takes the user's build lock without waiting; false if another process holds it. */
+	public function claim(string $uid): bool {
+		try {
+			$this->locks->acquireLock(self::lockKey($uid), ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL online index');
+			return true;
+		} catch (LockedException $e) {
+			return false;
+		}
+	}
+
+	public function release(string $uid): void {
+		$this->locks->releaseLock(self::lockKey($uid), ILockingProvider::LOCK_EXCLUSIVE);
+	}
+
 	private function dir(): ISimpleFolder {
 		try {
 			return $this->appData->getFolder('online');
@@ -51,5 +80,10 @@ class IndexStore {
 
 	private static function file(string $uid): string {
 		return hash('sha256', $uid) . '.idx';
+	}
+
+	/** Lock key: at most 64 characters (oc_file_locks.key is varchar(64) on PostgreSQL and MySQL). */
+	private static function lockKey(string $uid): string {
+		return 'n4a-online/' . substr(hash('sha256', $uid), 0, 48);
 	}
 }

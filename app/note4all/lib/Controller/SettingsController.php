@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace OCA\Note4All\Controller;
 
+use OCA\Note4All\Online\IndexStore;
+use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
 use OCA\Note4All\Service\Tokens;
 use OCA\Note4All\Settings\Admin;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\RedirectResponse;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
@@ -29,6 +32,8 @@ class SettingsController extends Controller {
 		private ITrustedDomainHelper $trusted,
 		private IUserSession $userSession,
 		private IGroupManager $groupManager,
+		private OnlineSettings $onlineSettings,
+		private IndexStore $indexStore,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -71,5 +76,26 @@ class SettingsController extends Controller {
 			}
 		}
 		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a=' . $result);
+	}
+
+	/**
+	 * Personal settings > Note4ALL: the folder of the user's own Joplin sync target that the online view reads
+	 * (relative to the user's files). Any logged-in user, for themselves only, with Nextcloud's CSRF token. A changed
+	 * folder drops the stored index (it is built again for the new folder).
+	 */
+	#[NoAdminRequired]
+	public function saveOnline(string $folder = ''): RedirectResponse {
+		$uid = $this->userSession->getUser()?->getUID();
+		$result = 'invalid';
+		if ($uid !== null && !$this->origins->onNotes()) {
+			$before = $this->onlineSettings->folder($uid);
+			if ($this->onlineSettings->setFolder($uid, $folder)) {
+				$result = 'saved';
+				if ($this->onlineSettings->folder($uid) !== $before) {
+					$this->indexStore->delete($uid);
+				}
+			}
+		}
+		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.PersonalSettings.index', ['section' => 'note4all']) . '?n4a-online=' . $result);
 	}
 }

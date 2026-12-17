@@ -4,34 +4,44 @@ declare(strict_types=1);
 
 namespace OCA\Note4All\Online;
 
+use OCA\Note4All\Service\OnlineSettings;
+use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
+use OCP\Files\NotPermittedException;
+use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 
 /**
- * Server-side index of a user's Joplin sync folder (`Joplin/` in the user's files), READ ONLY on that folder.
+ * Server-side index of a user's Joplin sync folder (`Joplin/` in the user's files, or the folder the user set),
+ * READ ONLY on that folder, and only through Nextcloud's file API.
  *
- * Calls on the sync folder (and nothing else of the user's files): IRootFolder::getUserFolder(), Folder::get() /
- * nodeExists() to find `Joplin`, Node getters (getId, getEtag, getStorage, getInternalPath), ICache::get() and
- * ICache::getFolderContentsById() (file cache rows, no file access) and IStorage::fopen($path, 'r') (reading). No
- * write, delete, rename, touch, lock, scan or create call. Reading goes through the storage, not the Nextcloud View,
- * so not even a shared read lock is taken. If `Joplin/` does not exist, nothing is created.
+ * Calls on the user's files: IRootFolder::getUserFolder(), Folder::nodeExists() / get() / getDirectoryListing(), Node
+ * getters (getId, getName, getEtag, getSize, getMTime) and File::fopen('r'). Reading through the Node API goes through
+ * Nextcloud's view: it sees shares, group folders and external storages like the Files app, takes the shared read lock
+ * of the file while reading, applies storage wrappers (server-side encryption, access control) and emits the read
+ * event that e.g. the audit log records. No write, delete, rename, touch, lock, scan or create call. If the folder
+ * does not exist, nothing is created.
  *
- * This class has no write call at all; the index is stored by IndexStore, which has no access to users' files.
+ * The index (titles, parents, types, times, flags, sizes, MIME types, file signatures; no note bodies) is stored per
+ * user in the app's own app data (IndexStore, never in the user's files) with the sync folder's etag. Nextcloud
+ * propagates every change below the folder to its etag: an unchanged etag means an unchanged folder, the stored index
+ * is used as it is. Otherwise the folder is listed once and only `<id>.md` files whose etag/size/mtime changed are
+ * read again.
  *
- * Incremental: the index is stored per user in the app's own app data (appdata_<instance>/note4all/online/, never in
- * the user's files) with the sync folder's etag. Nextcloud propagates every change below the folder to its etag, so
- * an unchanged etag means an unchanged folder: the stored index is used as it is (one cache lookup). Otherwise the
- * folder's file cache rows are listed once (one query) and only `<id>.md` files whose etag/size/mtime changed are
- * read again. Large files are read by their first and last bytes only (title and props, not the body).
+ * Built in steps: one call of load() reads at most the step limit (OnlineSettings::step()) or for the time budget,
+ * then stores what it has with the files still to read ("pending"). The first index of a large collection is thus
+ * built over several requests and by the background job (BuildOnlineIndex), never in one long request; the page
+ * shows the progress. Only one process works on a user's index at a time (IndexStore lock).
  */
 class Index {
-	public const FOLDER = 'Joplin';
-	private const VERSION = 1;
+	private const VERSION = 2;
 	private const FULL_READ = 262144; // files up to this size are read whole
 	private const HEAD = 4096;
 	private const TAIL = 65536;
 	private const INDEXED = [SyncItem::NOTE, SyncItem::FOLDER, SyncItem::RESOURCE, SyncItem::TAG, SyncItem::NOTE_TAG];
+	public const NAME = '/^([0-9a-f]{32})\.md\z/';
 
 	/** @var array<string, array> per request */
 	private array $memo = [];
@@ -41,66 +51,98 @@ class Index {
 	public function __construct(
 		private IRootFolder $rootFolder,
 		private IndexStore $store,
+		private OnlineSettings $settings,
 		private LoggerInterface $logger,
 	) {
 	}
 
 	/** The user's sync folder, or null if there is none (never created here). */
 	public function syncFolder(string $uid): ?Folder {
-		$home = $this->rootFolder->getUserFolder($uid);
-		if (!$home->nodeExists(self::FOLDER)) {
+		try {
+			$home = $this->rootFolder->getUserFolder($uid);
+			$name = $this->settings->folder($uid);
+			if (!$home->nodeExists($name)) {
+				return null;
+			}
+			$f = $home->get($name);
+		} catch (NotFoundException|NotPermittedException $e) {
 			return null;
 		}
-		$f = $home->get(self::FOLDER);
-		return $f instanceof Folder ? $f : null;
+		return $f instanceof Folder && $f->isReadable() ? $f : null;
 	}
 
 	/**
-	 * The index of the user's sync folder, brought up to date.
-	 * @return array{etag: string, items: array<string, array>, files: array<string, array{0: string, 1: int, 2: int}>}|null
+	 * The index of the user's sync folder, brought up to date as far as one step allows.
+	 * 'complete' is false while files are still to be read ('pending' of 'total'); 'built' is true once the index
+	 * was complete at least once (then the items are those of the last complete state plus what was read since).
+	 * @param float $budget seconds of reading in this call
+	 * @return array{etag: string, items: array<string, array>, files: array<string, array{0: string, 1: int, 2: int}>, pending: list<array>, total: int, built: bool, complete: bool}|null
 	 */
-	public function load(string $uid): ?array {
+	public function load(string $uid, float $budget = 1.5): ?array {
 		if (isset($this->memo[$uid])) {
 			return $this->memo[$uid];
 		}
 		$t0 = hrtime(true);
+		$this->stats = ['listed' => 0, 'parsed' => 0, 'removed' => 0, 'full' => 0, 'locked' => 0];
 		$folder = $this->syncFolder($uid);
 		if ($folder === null) {
 			return null;
 		}
 		$etag = $folder->getEtag();
+		$fid = $folder->getId();
 		$stored = $this->store->read($uid, self::VERSION);
-		$this->stats = ['read_ms' => self::ms($t0), 'listed' => 0, 'parsed' => 0, 'removed' => 0, 'full' => 0];
-		if ($stored !== null && $stored['etag'] === $etag && $stored['folder'] === $folder->getId()) {
+		if ($stored !== null && $stored['folder'] === $fid && $stored['pending'] === [] && $stored['etag'] === $etag) {
 			$this->stats['total_ms'] = self::ms($t0);
-			return $this->memo[$uid] = $stored;
+			return $this->memo[$uid] = $stored + ['complete' => true];
 		}
-		$index = $stored !== null && $stored['folder'] === $folder->getId() ? $stored
-			: ['v' => self::VERSION, 'folder' => $folder->getId(), 'etag' => '', 'items' => [], 'files' => []];
-		$storage = $folder->getStorage();
-		$base = $folder->getInternalPath();
+		if (!$this->store->claim($uid)) {
+			// Another process (the background job, another tab) is working on it: show what is stored.
+			$this->stats['busy'] = 1;
+			$index = $stored !== null && $stored['folder'] === $fid ? $stored : self::fresh($fid);
+			return $this->memo[$uid] = $index + ['complete' => false];
+		}
+		try {
+			$stored = $this->store->read($uid, self::VERSION); // may have changed while waiting for the lock
+			$index = $stored !== null && $stored['folder'] === $fid ? $stored : self::fresh($fid);
+			if ($index['pending'] === [] && $index['etag'] !== $etag) {
+				$this->listChanges($folder, $index, $etag);
+			}
+			$this->readPending($folder, $index, $t0, $budget);
+			if ($index['pending'] === []) {
+				$index['etag'] = $index['next'];
+				$index['built'] = true;
+			}
+			$t3 = hrtime(true);
+			$this->store->write($uid, $index);
+			$this->stats['write_ms'] = self::ms($t3);
+		} finally {
+			$this->store->release($uid);
+		}
+		$this->stats['total_ms'] = self::ms($t0);
+		$this->stats['peak_mb'] = round(memory_get_peak_usage() / 1048576, 1);
+		return $this->memo[$uid] = $index + ['complete' => $index['pending'] === []];
+	}
+
+	/** Forget the per-request result (the background job loads repeatedly). */
+	public function reset(): void {
+		$this->memo = [];
+	}
+
+	/** Lists the folder once: files to read go to 'pending', files that are gone leave the index. */
+	private function listChanges(Folder $folder, array &$index, string $etag): void {
 		$t1 = hrtime(true);
-		$rows = $storage->getCache()->getFolderContentsById($folder->getId());
-		$this->stats['list_ms'] = self::ms($t1);
 		$seen = [];
-		$t2 = hrtime(true);
-		foreach ($rows as $row) {
-			$name = $row->getName();
-			if (!preg_match('/^([0-9a-f]{32})\.md\z/', $name, $m) || $row->getMimeType() === 'httpd/unix-directory') {
+		$pending = [];
+		foreach ($folder->getDirectoryListing() as $node) {
+			$name = $node->getName();
+			if (!($node instanceof File) || !preg_match(self::NAME, $name)) {
 				continue;
 			}
 			$this->stats['listed']++;
 			$seen[$name] = true;
-			$sig = [(string)$row->getEtag(), (int)$row->getSize(), (int)$row->getMTime()];
-			if (($index['files'][$name] ?? null) === $sig) {
-				continue;
-			}
-			$item = $this->readItem($storage, $base . '/' . $name, $sig[1]);
-			$this->stats['parsed']++;
-			$index['files'][$name] = $sig;
-			unset($index['items'][$m[1]]);
-			if ($item !== null && $item['id'] === $m[1] && in_array($item['type'], self::INDEXED, true)) {
-				$index['items'][$m[1]] = self::row($item, $sig[1]);
+			$sig = [(string)$node->getEtag(), (int)$node->getSize(), (int)$node->getMTime()];
+			if (($index['files'][$name] ?? null) !== $sig) {
+				$pending[] = [$name, $sig];
 			}
 		}
 		foreach (array_keys($index['files']) as $name) {
@@ -109,25 +151,55 @@ class Index {
 				$this->stats['removed']++;
 			}
 		}
+		$index['pending'] = $pending;
+		$index['total'] = count($pending);
+		$index['next'] = $etag;
+		$this->stats['list_ms'] = self::ms($t1);
+	}
+
+	/** Reads pending files until the step limit or the time budget is reached. */
+	private function readPending(Folder $folder, array &$index, int $t0, float $budget): void {
+		$t2 = hrtime(true);
+		$limit = $this->settings->step();
+		$done = 0;
+		while ($index['pending'] !== []) {
+			if (($limit > 0 && $done >= $limit) || (hrtime(true) - $t0) / 1e9 > $budget) {
+				break;
+			}
+			[$name, $sig] = array_shift($index['pending']);
+			$done++;
+			$id = substr($name, 0, 32);
+			try {
+				$node = $folder->get($name);
+				$item = $node instanceof File ? $this->readItem($node, $sig[1]) : null;
+			} catch (NotFoundException $e) {
+				unset($index['files'][$name], $index['items'][$id]);
+				continue;
+			} catch (LockedException $e) {
+				// Being written right now (a Joplin client syncs): read it again with the next listing.
+				$this->stats['locked']++;
+				$index['next'] = '';
+				continue;
+			}
+			$this->stats['parsed']++;
+			$index['files'][$name] = $sig;
+			unset($index['items'][$id]);
+			if ($item !== null && $item['id'] === $id && in_array($item['type'], self::INDEXED, true)) {
+				$index['items'][$id] = self::row($item, $sig[1]);
+			}
+		}
 		$this->stats['parse_ms'] = self::ms($t2);
-		$index['etag'] = $etag;
-		$t3 = hrtime(true);
-		$this->store->write($uid, $index);
-		$this->stats['write_ms'] = self::ms($t3);
-		$this->stats['total_ms'] = self::ms($t0);
-		$this->stats['peak_mb'] = round(memory_get_peak_usage() / 1048576, 1);
-		return $this->memo[$uid] = $index;
 	}
 
 	/**
 	 * Raw content of one note file (whole, up to $max bytes), or null.
 	 */
 	public function readNote(string $uid, string $id, int $max): ?string {
-		$folder = $this->syncFolder($uid);
-		if ($folder === null || !preg_match(SyncItem::ID, $id)) {
+		$file = $this->syncFile($uid, $id . '.md', $id);
+		if ($file === null) {
 			return null;
 		}
-		$h = $folder->getStorage()->fopen($folder->getInternalPath() . '/' . $id . '.md', 'r');
+		$h = $file->fopen('r');
 		if ($h === false) {
 			return null;
 		}
@@ -141,18 +213,31 @@ class Index {
 	 * @return array{0: resource, 1: int}|null
 	 */
 	public function openResource(string $uid, string $id): ?array {
+		$file = $this->syncFile($uid, '.resource/' . $id, $id);
+		if ($file === null) {
+			return null;
+		}
+		$h = $file->fopen('r');
+		return $h === false ? null : [$h, (int)$file->getSize()];
+	}
+
+	/** A file of the sync folder by a checked id, or null. */
+	private function syncFile(string $uid, string $path, string $id): ?File {
+		if (!preg_match(SyncItem::ID, $id)) {
+			return null;
+		}
 		$folder = $this->syncFolder($uid);
-		if ($folder === null || !preg_match(SyncItem::ID, $id)) {
+		try {
+			$node = $folder?->get($path);
+		} catch (NotFoundException|NotPermittedException|LockedException $e) {
 			return null;
 		}
-		$storage = $folder->getStorage();
-		$path = $folder->getInternalPath() . '/.resource/' . $id;
-		$entry = $storage->getCache()->get($path);
-		if ($entry === false || $entry->getMimeType() === 'httpd/unix-directory') {
-			return null;
-		}
-		$h = $storage->fopen($path, 'r');
-		return $h === false ? null : [$h, (int)$entry->getSize()];
+		return $node instanceof File && $node->isReadable() ? $node : null;
+	}
+
+	private static function fresh(int $fid): array {
+		return ['v' => self::VERSION, 'folder' => $fid, 'etag' => '', 'next' => '', 'items' => [], 'files' => [],
+			'pending' => [], 'total' => 0, 'built' => false];
 	}
 
 	/** Compact row of the index: what lists, tree and links need, no body. */
@@ -178,9 +263,9 @@ class Index {
 		return $r;
 	}
 
-	/** One item from the storage: small files whole, large ones by head and tail. */
-	private function readItem(object $storage, string $path, int $size): ?array {
-		$h = $storage->fopen($path, 'r');
+	/** One item through the file API: small files whole, large ones by head and tail. */
+	private function readItem(File $file, int $size): ?array {
+		$h = $file->fopen('r');
 		if ($h === false) {
 			return null;
 		}
@@ -196,13 +281,15 @@ class Index {
 			}
 			if ($meta === null) { // props longer than the tail (e.g. a large encrypted note), or no seeking: whole file
 				fclose($h);
-				$h = $storage->fopen($path, 'r');
+				$h = $file->fopen('r');
 				$this->stats['full']++;
 				return $h === false ? null : SyncItem::parse((string)stream_get_contents($h));
 			}
 			return $meta;
+		} catch (LockedException $e) {
+			throw $e;
 		} catch (\Throwable $e) {
-			$this->logger->info('Note4ALL online: unreadable sync item ' . basename($path), ['exception' => $e]);
+			$this->logger->info('Note4ALL online: unreadable sync item ' . $file->getName(), ['exception' => $e]);
 			return null;
 		} finally {
 			if (is_resource($h)) {

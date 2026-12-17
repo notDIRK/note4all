@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic Joplin sync target (format of @joplin/lib 3.7 BaseItem.serialize, prop order as written by the Joplin
-CLI, see fixtures/joplin-cli-3.7.4) for the online view spike. Synthetic content only, no real data.
+CLI, see fixtures/joplin-cli-3.7.4) for the online view tests. Synthetic content only, no real data.
 
 gen-sync.py OUT [NOTES] [BIG_MB]
   NOTES   number of normal notes (default 17000); with folders, resources, tags, note-tags and revisions the target
@@ -101,7 +101,7 @@ for k in range(5):
     big.append(resource(f'video{k}.mp4', 'video/mp4', 'mp4', sparse=per * 1024 * 1024, i=i)); i += 1
 svg = resource('bild.svg', 'image/svg+xml', 'svg', b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', i=i); i += 1
 html_res = resource('seite.html', 'text/html', 'html', b'<script>alert(document.cookie)</script>', i=i); i += 1
-manifest['images'] = images[:3]; manifest['pdf'] = pdfs[0]; manifest['big'] = big; manifest['svg'] = svg; manifest['html_res'] = html_res
+manifest['images'] = images[:3]; manifest['pdf'] = pdfs[0]; manifest['big'] = big; manifest['big_bytes'] = per * 1024 * 1024; manifest['svg'] = svg; manifest['html_res'] = html_res
 
 words = 'alpha beta gamma delta Notiz Projekt Einkauf Rezept Reise Idee Protokoll Termin Liste Garten Auto Haus'.split()
 for k in range(NOTES):

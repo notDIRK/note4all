@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\Note4All\AppInfo;
 
 use OCA\Note4All\Listener\LoginListener;
+use OCA\Note4All\Listener\OnlineCleanupListener;
 use OCA\Note4All\Listener\RevokeListener;
 use OCP\Authentication\Events\TokenInvalidatedEvent;
 use OCP\AppFramework\App;
@@ -29,6 +30,8 @@ class Application extends App implements IBootstrap {
 		// The notes-address logins of a user end with a password change, when the user is deleted or disabled.
 		$context->registerEventListener(PasswordUpdatedEvent::class, RevokeListener::class);
 		$context->registerEventListener(UserDeletedEvent::class, RevokeListener::class);
+		// The online view's index of a deleted user goes with the user.
+		$context->registerEventListener(UserDeletedEvent::class, OnlineCleanupListener::class);
 		$context->registerEventListener(UserChangedEvent::class, RevokeListener::class);
 		// ... and with the Nextcloud login they were opened from (logout, session or device revoked).
 		$context->registerEventListener(TokenInvalidatedEvent::class, RevokeListener::class);

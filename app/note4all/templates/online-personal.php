@@ -1,0 +1,17 @@
+<?php
+/** @var array $_ */
+/** @var \OCP\IL10N $l */
+?>
+<div id="note4all-online-personal" class="section">
+	<h2><?php p($l->t('Online view')); ?></h2>
+	<p><?php p($l->t('The online view shows your Joplin notes read only, straight from your sync folder on this server, without a copy in the browser.')); ?>
+		<a href="<?php p($_['online']); ?>"><?php p($l->t('Open the online view')); ?></a></p>
+	<?php if ($_['result'] === 'saved') { ?><p id="n4a-online-saved"><strong><?php p($l->t('Saved.')); ?></strong></p><?php } ?>
+	<?php if ($_['result'] === 'invalid') { ?><p id="n4a-online-invalid"><strong><?php p($l->t('Not saved: give a folder of your files, e.g. Joplin or Documents/Joplin (no "..", no leading "/").')); ?></strong></p><?php } ?>
+	<form method="post" action="<?php p($_['action']); ?>">
+		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
+		<label for="n4a-online-folder"><?php p($l->t('Folder of your Joplin sync target (default: %s)', [$_['default']])); ?></label>
+		<input id="n4a-online-folder" type="text" name="folder" value="<?php p($_['folder']); ?>" maxlength="250" required>
+		<button type="submit"><?php p($l->t('Save')); ?></button>
+	</form>
+</div>

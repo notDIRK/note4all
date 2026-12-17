@@ -1,43 +1,63 @@
 #!/usr/bin/env python3
-"""Static check (spike D-bb9): the online view's code that can reach users' files only reads.
-- Classes with access to users' files (Index, OnlineController; parser, sanitizer, renderer, response have none) contain
-  no write, delete, move, lock, scan or create call and no fopen in a writing mode; every fopen in Index is mode 'r'.
-- The only class that writes (IndexStore: the index in app data) has no access to users' files.
-- All online routes are GET.
+"""Static check of the online view: the code that can reach users' files only reads, and only through Nextcloud's
+file API (IRootFolder -> user folder -> Node), never past it.
+
+- Classes with access to users' files (Index, OnlineController, the background job, the listener; parser, sanitizer,
+  renderer, response have none) contain no write, delete, move, copy, lock, scan or create call, no fopen in a
+  writing mode and no PHP file function on paths.
+- Index reads through Nodes only: no storage, cache, view or internal path (getStorage, getCache, getInternalPath,
+  \\OC\\ classes, Filesystem, View); every fopen is a method call on a node with the literal mode 'r'/'rb'.
+- The only class that writes (IndexStore: the index in the app's own app data) has no access to users' files.
+- All online view routes are GET.
 Usage: check-readonly-code.py [APP_DIR]   (exit 0 = ok). Comments are removed before checking (PHP tokenizer).
 """
 import os, re, subprocess, sys
 A = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '../../app/note4all')
 fail = []
+
+
 def code(f):
     return subprocess.run(['php', '-r', 'foreach (token_get_all(file_get_contents($argv[1])) as $t) { if (is_array($t) && in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true)) continue; echo is_array($t) ? $t[1] : $t; }', f], capture_output=True, text=True, check=True).stdout
-READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Sanitizer.php', 'lib/Online/Renderer.php', 'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php']
-WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream)\s*\(', re.I)
-FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
-FOPEN = re.compile(r'fopen\s*\(([^;]*?),\s*([\'"][^\'"]*[\'"])\s*\)')
+
+
+READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Sanitizer.php', 'lib/Online/Renderer.php',
+           'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php']
+WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
+FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
+# Allowed exceptions of FUNCS: the page script read from the app's own folder (OnlineController::script).
+APP_FILE = re.compile(r"file_get_contents\(\s*__DIR__\s*\.\s*'/\.\./\.\./online/online\.js'\s*\)")
 for rel in READERS:
     f = os.path.join(A, rel)
     if not os.path.isfile(f):
         fail.append(f'missing {rel}'); continue
     c = code(f)
-    for rx, what in ((WRITE, 'write call'), (FUNCS, 'file-changing function')):
-        for m in rx.finditer(c):
+    c_funcs = APP_FILE.sub('APPFILE', c)
+    for rx, what, src in ((WRITE, 'write call', c), (FUNCS, 'PHP file function', c_funcs)):
+        for m in rx.finditer(src):
             fail.append(f'{what} in {rel}: {m.group(0)}')
-    for m in FOPEN.finditer(c):
-        if m.group(2) not in ("'r'", "'rb'", '"r"', '"rb"'):
-            fail.append(f'fopen not read-only in {rel}: {m.group(0)}')
-    if re.search(r'fopen\s*\(', c) and not FOPEN.search(c):
-        fail.append(f'fopen without literal mode in {rel}')
+    for m in re.finditer(r'fopen\s*\(', c):
+        tail = c[m.start() - 2:m.start() + 40]
+        if not re.search(r"->\s*fopen\s*\(\s*['\"]rb?['\"]\s*\)", c[max(0, m.start() - 4):m.start() + 16]):
+            fail.append(f'fopen not a read-only node call in {rel}: {tail.strip()}')
+idx = code(os.path.join(A, 'lib/Online/Index.php'))
+for rx in (r'getStorage\s*\(', r'getCache\s*\(', r'getInternalPath\s*\(', r'\\OC\\', r'\bFilesystem\b', r'\bView\b', r'IStorage', r'getById\s*\(', r'getMountPoint\s*\('):
+    if re.search(rx, idx):
+        fail.append(f'Index goes past the Node API: {rx}')
+if 'getUserFolder' not in idx:
+    fail.append('Index does not use the user folder')
 store = code(os.path.join(A, 'lib/Online/IndexStore.php'))
 if re.search(r'IRootFolder|getUserFolder|IUserSession|IStorage|Filesystem|\\OC\\', store):
     fail.append("IndexStore can reach users' files")
-ctl = code(os.path.join(A, 'lib/Controller/OnlineController.php'))
-if re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|IndexStore', ctl):
-    fail.append('OnlineController reaches files or the store directly')
+for rel in ('lib/Controller/OnlineController.php', 'lib/BackgroundJob/BuildOnlineIndex.php', 'lib/Listener/OnlineCleanupListener.php'):
+    f = os.path.join(A, rel)
+    if os.path.isfile(f) and re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\', code(f)):
+        fail.append(f'{rel} reaches users\' files directly (only through Index)')
 routes = open(os.path.join(A, 'appinfo/routes.php')).read()
 online = [l for l in routes.splitlines() if "'online#" in l]
-if len(online) < 6: fail.append('online routes missing')
+if len(online) < 6:
+    fail.append('online routes missing')
 fail += [f'online route not GET: {l.strip()}' for l in online if "'verb' => 'GET'" not in l]
-for x in fail: print('FAIL', x)
+for x in fail:
+    print('FAIL', x)
 print('read-only code check:', 'ok' if not fail else f'{len(fail)} problems')
 sys.exit(1 if fail else 0)

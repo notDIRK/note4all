@@ -35,16 +35,23 @@ class Sanitizer {
 		'button', 'select', 'option', 'optgroup', 'datalist', 'xmp', 'plaintext', 'listing', 'video', 'audio', 'source', 'track',
 		'canvas', 'picture', 'map', 'area', 'portal', 'dialog', 'slot', 'marquee', 'fencedframe', 'search', 'selectedcontent'];
 	private const MAX_DEPTH = 100;
+	/** Characters a kept URL may not contain (the browser would percent-encode them; refusing keeps output simple). */
+	private const URL = '[^\\s"<>`]+';
+
+	/** Inside a kept link: no link in it (the HTML parser would split nested links, so the output would change). */
+	private int $inLink = 0;
 
 	/**
 	 * @param \Closure(string): string $resourceUrl URL of the attachment endpoint for an id
 	 * @param \Closure(string): string $noteUrl URL of a note in the online view
 	 * @param \Closure(string): ?array $lookup what an id is: ['kind' => 'note'|'resource', 'mime' => …] or null
+	 * @param string $imageLabel text of the link that replaces an external image (%s = alt text or URL)
 	 */
 	public function __construct(
 		private \Closure $resourceUrl,
 		private \Closure $noteUrl,
 		private \Closure $lookup,
+		private string $imageLabel = '[Image: %s]',
 	) {
 	}
 
@@ -107,12 +114,17 @@ class Sanitizer {
 		}
 		switch ($name) {
 			case 'a':
-				$link = $this->href($attrs['href'] ?? '');
+				$link = $this->inLink > 0 ? null : $this->href($attrs['href'] ?? '');
 				if ($link === null) {
 					return $this->children($node, $depth + 1);
 				}
 				$keep = $link + $keep;
-				break;
+				$this->inLink++;
+				try {
+					return '<a' . self::attrs($keep) . '>' . $this->children($node, $depth + 1) . '</a>';
+				} finally {
+					$this->inLink--;
+				}
 			case 'img':
 				return $this->img($attrs, $keep);
 			case 'input':
@@ -160,7 +172,7 @@ class Sanitizer {
 		if (preg_match('/^#[A-Za-z0-9_-]+\z/', $href)) {
 			return ['href' => $href];
 		}
-		if (preg_match('#^(https?://[^\s]+|mailto:[^\s]+)\z#i', $href)) {
+		if (preg_match('#^(https?://' . self::URL . '|mailto:' . self::URL . ')\z#i', $href)) {
 			return ['href' => $href, 'target' => '_blank', 'rel' => 'noopener noreferrer nofollow'];
 		}
 		return null;
@@ -178,10 +190,13 @@ class Sanitizer {
 			}
 		} elseif (preg_match('#^data:image/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+\z#', $src)) {
 			$out = $src;
-		} elseif (preg_match('#^https?://[^\s]+\z#i', $src)) {
-			// Not loaded: a link the user may follow.
+		} elseif (preg_match('#^https?://' . self::URL . '\z#i', $src)) {
+			// Not loaded: a link the user may follow (inside a link: only the label).
+			if ($this->inLink > 0) {
+				return self::e(sprintf($this->imageLabel, $alt !== '' ? $alt : $src));
+			}
 			return '<a' . self::attrs(['href' => $src, 'target' => '_blank', 'rel' => 'noopener noreferrer nofollow',
-				'class' => 'n4a-external']) . '>' . self::e('[Bild: ' . ($alt !== '' ? $alt : $src) . ']') . '</a>';
+				'class' => 'n4a-external']) . '>' . self::e(sprintf($this->imageLabel, $alt !== '' ? $alt : $src)) . '</a>';
 		}
 		if ($out === null) {
 			return $alt !== '' ? self::e('[' . $alt . ']') : '';

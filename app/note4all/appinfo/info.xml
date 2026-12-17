@@ -55,11 +55,19 @@ Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine
 		<admin>OCA\Note4All\Settings\Admin</admin>
 		<admin-section>OCA\Note4All\Settings\AdminSection</admin-section>
 		<personal>OCA\Note4All\Settings\Personal</personal>
+		<personal>OCA\Note4All\Settings\OnlinePersonal</personal>
+		<personal-section>OCA\Note4All\Settings\PersonalSection</personal-section>
 	</settings>
 	<navigations>
 		<navigation>
 			<name>Note4ALL</name>
 			<route>note4all.page.index</route>
+			<icon>app.svg</icon>
+		</navigation>
+		<navigation>
+			<id>note4all_online</id>
+			<name>Note4ALL Online</name>
+			<route>note4all.online.page</route>
 			<icon>app.svg</icon>
 		</navigation>
 	</navigations>
