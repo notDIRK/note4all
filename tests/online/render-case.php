@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Vendor/Parsedown.php';
-require $lib . '/Online/HtmlLimits.php';
+require $lib . '/Online/HtmlNormalizer.php';
 require $lib . '/Online/Sanitizer.php';
 require $lib . '/Online/SafeParsedown.php';
 require $lib . '/Online/Renderer.php';
@@ -73,6 +73,37 @@ $deepAt = function (int $n, string $ind, string $m): string {
 	// Third review: reconstruction of active formatting elements, attributes (lexbor quadratic per element).
 	'html-recon-20k' => ['<div>' . implode('', array_map(fn ($i) => "<b x$i>", range(1, 280))) . '</div>' . str_repeat('<div>x</div>', 1200), 2],
 	'html-recon-60k' => ['<div>' . implode('', array_map(fn ($i) => "<b x$i>", range(1, 280))) . '</div>' . str_repeat('<div>x</div>', 5000), 2],
+	// Fourth review: the pre-scan tokenized differently from the parser (end tags in comments, quotes, stray </p>).
+	'r4-fbomb' => ['<div>' . implode('', array_map(fn ($i) => "<b x=$i><!--</b>-->", range(1, 400))) . '</div>' . str_repeat('<div>x</div>', 10000), 2],
+	'r4-fbomb-2m' => ['<div>' . implode('', array_map(fn ($i) => "<b x=$i><!--</b>-->", range(1, 400))) . '</div>' . $rep('<div>x</div>', $H - 10000), 2],
+	'r4-fbombq' => ['<div>' . implode('', array_map(fn ($i) => "<br a=x\"><b x=$i><br a=x\">", range(1, 400))) . '</div>' . $rep('<div>x</div>', $H - 20000), 2],
+	'r4-qdepth' => [$rep('<br a=x">' . str_repeat('<div>', 60) . '<br a=x">', $H), 2],
+	'r4-cdepth' => [str_repeat('<div>', 100000) . '<!--' . str_repeat('</div>', 100000) . '-->', 2],
+	'r4-cdepthrep' => [$rep(str_repeat('<div>', 250) . '<!--' . str_repeat('</div>', 250) . '-->', $H), 2],
+	'r4-fbomb19t' => ['<table>' . implode('', array_map(fn ($i) => "<b x=$i>", range(1, 19))) . $rep('<tr><td>x</td></tr>', $H - 200) . '</table>', 2],
+	'r4-endtags' => ['<div>' . $rep('</foo>', $H), 2],
+	'r4-unknownend' => [$rep('<span>x</q>', $H), 2],
+	'r4-deeplist' => [$rep('<ul><li>', $H), 2],
+	'r4-tables' => [$rep('<table><tr><td>', $H), 2],
+	'r4-selects' => [$rep('<select><option>', $H), 2],
+	'r4-templ' => [$rep('<template>', $H), 2],
+	'r4-svg' => ['<svg>' . $rep('<g>', $H), 2],
+	'r4-foster' => ['<table>' . $rep('<b x=1>x', $H) . '</table>', 2],
+	'r4-aaa' => [str_repeat('<a x=1>', 19) . $rep('<p>x</a>', $H), 2],
+	'r4-aaa2' => [str_repeat('<b x=1><i x=1><u x=1><s x=1><em x=1>', 3) . $rep('<div>x</b></div>', $H), 2],
+	'r4-nobr' => [$rep('<nobr>x', $H), 2],
+	'r4-attrs' => [$rep('<span ' . implode(' ', array_map(fn ($i) => "a$i", range(1, 64))) . '>', $H), 2],
+	'r4-strayp' => [$rep('</p>', $H), 2],
+	'r4-straypx' => [$rep('x</p>', $H), 2],
+	'r4-straybr' => [$rep('</br>', $H), 2],
+	'r4-aaadiv' => [implode('', array_map(fn ($i) => "<b x=$i><div>x</b>", range(1, 100000))), 2],
+	'r4-aaanest' => [$rep('<a x=1>' . str_repeat('<div>', 250) . '</a>', $H), 2],
+	'r4-p-flood' => [$rep('<p>', $H), 2],
+	'r4-br-flood' => [$rep('<br>', $H), 2],
+	'r4-td-flood' => ['<table>' . $rep('<td>', $H), 2],
+	'r4-li-flood' => ['<ul>' . $rep('<li>', $H), 2],
+	'r4-fbomb-md' => ['<div>' . implode('', array_map(fn ($i) => "<b x=$i><!--</b>-->", range(1, 400))) . "</div>\n\n" . $rep("<div>x</div>\n", $K - 12000), 1],
+	'r4-qdepth-md' => [$rep('<br a=x">' . str_repeat('<div>', 60) . '<br a=x">', $K), 1],
 	'html-recon-20-119k' => ['<div>' . str_repeat('<b>', 20) . '</div>' . str_repeat('<div>x</div>', 119000), 2],
 	'html-recon-5-50k' => ['<div>' . str_repeat('<i>', 5) . '</div>' . str_repeat('<div>x</div>', 50000), 2],
 	'html-recon-21' => ['<div>' . implode('', array_map(fn ($i) => "<i y$i>", range(1, 21))) . '</div>' . str_repeat('<div>x</div>', 100000), 2],

@@ -7,7 +7,7 @@ declare(strict_types=1);
 $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Vendor/Parsedown.php';
 require $lib . '/Online/SyncItem.php';
-require $lib . '/Online/HtmlLimits.php';
+require $lib . '/Online/HtmlNormalizer.php';
 require $lib . '/Online/Sanitizer.php';
 require $lib . '/Online/SafeParsedown.php';
 require $lib . '/Online/Renderer.php';
@@ -16,7 +16,7 @@ require $lib . '/Online/Marks.php';
 require $lib . '/Online/Search.php';
 
 use OCA\Note4All\Online\Marks;
-use OCA\Note4All\Online\HtmlLimits;
+use OCA\Note4All\Online\HtmlNormalizer;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Search;
 use OCA\Note4All\Online\Sanitizer;
@@ -490,20 +490,111 @@ $hs = Marks::hiddenFolders($chain, [sprintf('%032x', 1)]);
 check('hidden: chain of 20 000 notebooks all hidden, linear (under 1 s)', count($hs) === 20000 && hrtime(true) - $t0 < 1e9,
 	count($hs) . ' in ' . round((hrtime(true) - $t0) / 1e6) . ' ms');
 
-// ---- HtmlLimits (third review: linear pre-scan before every HTML parse) ----
-eq('html limits: ordinary note', null, HtmlLimits::exceeded('<p>Hallo <b>fett</b> <a href="https://x.example/?a=1&b=2" title="a > b">l</a></p>'));
-eq('html limits: text without tags', null, HtmlLimits::exceeded(str_repeat('a < b = c ', 1000)));
-eq('html limits: 64 attributes', null, HtmlLimits::exceeded('<div ' . implode(' ', array_map(fn ($i) => "a$i=\"v $i\"", range(1, 64))) . '>'));
-eq('html limits: 65 attributes', 'attributes', HtmlLimits::exceeded('<div ' . implode(' ', array_map(fn ($i) => "a$i='v'", range(1, 65))) . '>'));
-eq('html limits: 20 open formatting elements', null, HtmlLimits::exceeded('<div>' . str_repeat('<b>', 20) . '</div>' . str_repeat('<div>x</div>', 50)));
-eq('html limits: 21 open formatting elements, closed by a block', 'formatting', HtmlLimits::exceeded('<div>' . str_repeat('<em>', 21) . '</div>'));
-eq('html limits: 1000 formatting elements, each closed', null, HtmlLimits::exceeded(str_repeat('<b>x</b><i>y</i>', 500)));
-eq('html limits: depth 300', null, HtmlLimits::exceeded(str_repeat('<div>', 300)));
-eq('html limits: depth 301', 'depth', HtmlLimits::exceeded(str_repeat('<div>', 301)));
-eq('html limits: stray end tags do not lower the depth', 'depth', HtmlLimits::exceeded(str_repeat('<div></x>', 301)));
-eq('html limits: rebuilt formatting elements count as elements', 'tags', HtmlLimits::exceeded('<div>' . str_repeat('<b>', 10) . '</div>' . str_repeat('<div>x</div>', 11000)));
-eq('html limits: tags', 'tags', HtmlLimits::exceeded(str_repeat('<p>x', HtmlLimits::MAX_TAGS + 1)));
-eq('html limits: length', 'length', HtmlLimits::exceeded(str_repeat('x', HtmlLimits::MAX_LENGTH + 1)));
+// ---- HtmlNormalizer (fourth review): the HTML parser only gets canonical HTML written by the normalizer ----
+$nK = (new ReflectionClassConstant(Sanitizer::class, 'KEEP'))->getValue();
+$nD = (new ReflectionClassConstant(Sanitizer::class, 'DROP'))->getValue();
+$norm = fn (string $h) => HtmlNormalizer::normalize($h, $nK, $nD);
+foreach ([
+	'ordinary markup unchanged' => ['<p>Hallo <b>fett</b> <a href="https://x.example/?a=1&amp;b=2" title="a &gt; b">l</a></p>', '<p>Hallo <b>fett</b> <a href="https://x.example/?a=1&amp;b=2" title="a &gt; b">l</a></p>'],
+	'end tag in a comment does not close' => ['<b>x<!--</b>-->y', '<b>xy</b>'],
+	'comments, doctype, PI, CDATA dropped' => ['<!doctype html>a<!-- c -->b<?x y?>c<![CDATA[d]]>e<!-->f<!--->g', 'abcefg'],
+	'quote in an unquoted value stays in the value' => ['<br a=x"><div>y</div><br a=x">', '<br><div>y</div><br>'],
+	'stray end tags dropped' => ['x</p></br></div></b>', 'x'],
+	'a block closes the paragraph' => ['<p>a<div>b</div>', '<p>a</p><div>b</div>'],
+	'formatting closed by the end of its block, not rebuilt' => ['<div><b>x</div>y', '<div><b>x</b></div>y'],
+	'a paragraph closes open formatting' => ['<p><b>x<p>y', '<p><b>x</b></p><p>y</p>'],
+	'list items' => ['<ul><li>a<li>b</ul>', '<ul><li>a</li><li>b</li></ul>'],
+	'nested list keeps its item' => ['<ul><li>a<ul><li>b</ul></ul>', '<ul><li>a<ul><li>b</li></ul></li></ul>'],
+	'definition list' => ['<dl><dt>a<dd>b<dt>c</dl>', '<dl><dt>a</dt><dd>b</dd><dt>c</dt></dl>'],
+	'no link in a link' => ['<a href="#x">a<a href="#y">b</a>', '<a href="#x">a</a><a href="#y">b</a>'],
+	'heading in a heading' => ['<h1>a<h2>b', '<h1>a</h1><h2>b</h2>'],
+	'table parts added, content outside cells dropped' => ['<table><td>x</td>junk<b>y</b></table>', '<table><tbody><tr><td>x</td></tr></tbody></table>'],
+	'table rows and cells closed' => ['<table><tr><th>a<td>b<tr><td>c</table>', '<table><tbody><tr><th>a</th><td>b</td></tr><tr><td>c</td></tr></tbody></table>'],
+	'end tag does not leave a cell' => ['<div><table><tr><td>x</div>y</td></tr></table>z</div>', '<div><table><tbody><tr><td>xy</td></tr></tbody></table>z</div>'],
+	'table in a paragraph closes it' => ['<p>a<table><tr><td>b</table>', '<p>a</p><table><tbody><tr><td>b</td></tr></tbody></table>'],
+	'table parts outside a table ignored' => ['<td>a</td><tr>b', 'ab'],
+	'raw text dropped' => ['a<script>alert("</p>")</script>b<style>p{}</style>c<textarea><b></textarea>d', 'abcd'],
+	'raw text end needs the full name' => ['<SCRIPT>x</scripty>y</Script >z', 'z'],
+	'plaintext drops the rest' => ['a<plaintext><b>x', 'a'],
+	'dropped elements with their content' => ['<svg><a href="#x">x</a></svg>y<template><b>t</b></template>z', 'yz'],
+	'head and its raw text' => ['<html><head><title>T</title><style>s</style></head><body><p>x</p>', '<p>x</p>'],
+	'unknown elements unwrapped' => ['<font color=red><nobr>a</nobr></font>', 'a'],
+	'only the attributes the sanitizer reads, first wins' => ['<a href=x onclick=y title="t" href=z>', '<a href="x" title="t"></a>'],
+	'text decoded once and escaped' => ['a &amp; b &lt; c < d', 'a &amp; b &lt; c &lt; d'],
+	'input ends inside a tag' => ['a<b title="x', 'a'],
+	'depth 100' => [str_repeat('<div>', 100), str_repeat('<div>', 100) . str_repeat('</div>', 100)],
+	'depth over 100: deeper start tags not written, their text kept' => [str_repeat('<div>', 101) . 'x', str_repeat('<div>', 100) . 'x' . str_repeat('</div>', 100)],
+	'elements over the limit' => [str_repeat('<br>', HtmlNormalizer::MAX_ELEMENTS + 1), null],
+] as $label => [$in, $want]) {
+	eq('normalizer: ' . $label, $want, $norm($in));
+}
+// Differential fuzz: random HTML of tags the parser treats specially, comments, raw text, quotes, stray end tags.
+// The normalizer's output, parsed with the HTML5 parser (\Dom\HTMLDocument, PHP 8.4+), has exactly the elements the
+// normalizer wrote (no element added by the parser: no rebuilt formatting, no foster parenting, no implied end
+// tags it did not write) and no deeper nesting; after the Sanitizer: no event attribute, no javascript: URL.
+$pool = ['<b>', '</b>', '<i x=1>', '</i>', '<a href="javascript:alert(1)">', '<a href=#a>', '</a>', '<p>', '</p>', '<div>',
+	'</div>', '<table>', '</table>', '<tr>', '</tr>', '<td>', '</td>', '<th>', '<tbody>', '</tbody>', '<thead>', '<caption>',
+	'</caption>', '<colgroup>', '<col>', '</colgroup>', '<ul>', '</ul>', '<ol>', '<li>', '</li>', '<dl>', '<dt>', '<dd>',
+	'<h1>', '</h1>', '<h2>', '<pre>', '<br>', '</br>', '<hr>', '<img src=x onerror=alert(1)>', '<img src="javascript:x">',
+	'<!--', '-->', '<!--</b>-->', '<script>', '</script>', '<style>', '<textarea>', '<title>', '<svg>', '</svg>', '<math>',
+	'<template>', '</template>', '<select>', '<option>', '<form>', '</form>', '<button>', '<plaintext>', '<xmp>', '<noscript>',
+	'<iframe>', '<span onclick="x" title=\'t\'>', '</span>', '"', "'", '=', '<', '>', 'x', 'y z', '&amp;', '&lt;',
+	'<details>', '<summary>', '<blockquote>', '</blockquote>', '<code>', '<em>', '<strong>', '<u>', '<s>', '<small>', '<big>',
+	'<font>', '<nobr>', '</nobr>', '<center>', '<section>', '</p >', '<p/>', '<b/>', '<input type=checkbox checked>', '<a>',
+	'<html>', '<body>', '<head>', '</head>', '<frameset>', '<image src=x>', '<listing>', "\n", ' ', '</ x>', '</>', '<?x>',
+	'<!doctype html>', '<![CDATA[x]]>', '<br a=x">', '<b x=1>', '<a title="t" onmouseover=alert(1) href=#b>', '<object>',
+	'<li value=1>', '<td colspan=2>', '</td></tr>', '<h3>', '</h3>', '<figure>', '<figcaption>', '<mark>', '<q>', '<cite>'];
+$S = new Sanitizer(fn ($id) => '/r/' . $id, fn ($id) => '/n/' . $id, fn ($id) => null);
+$hasDom = class_exists(\Dom\HTMLDocument::class);
+mt_srand(20261217);
+$bad = ['count' => [], 'xss' => [], 'limit' => []];
+$worst = ['ms' => 0, 'mb' => 0];
+for ($f = 0; $f < 4000; $f++) {
+	$h = '';
+	for ($tk = mt_rand(1, 80); $tk > 0; $tk--) {
+		$h .= $pool[mt_rand(0, count($pool) - 1)];
+	}
+	if ($f % 50 === 0) {
+		$h = str_repeat($h, 200); // longer inputs
+	}
+	$out = $norm($h);
+	if ($out === null) {
+		continue;
+	}
+	if ($hasDom) {
+		$doc = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' . $out, LIBXML_NOERROR, 'UTF-8');
+		$els = $doc->getElementsByTagName('*')->length - 4; // html, head, meta, body
+		$wrote = preg_match_all('/<[a-z]/', $out);
+		$depth = 0;
+		for ($node = $doc->body, $stack = [[$doc->body, 0]]; $stack;) {
+			[$node, $d] = array_pop($stack);
+			$depth = max($depth, $d);
+			foreach ($node->children as $c) {
+				$stack[] = [$c, $d + 1];
+			}
+		}
+		if ($els !== $wrote && count($bad['count']) < 3) {
+			$bad['count'][] = "$els != $wrote: " . substr($h, 0, 300) . ' => ' . substr($out, 0, 300);
+		}
+		if ($depth > HtmlNormalizer::MAX_DEPTH && count($bad['limit']) < 3) {
+			$bad['limit'][] = "depth $depth: " . substr($h, 0, 200);
+		}
+	}
+	try {
+		$clean = $S->clean($h);
+	} catch (\OverflowException $e) {
+		continue;
+	}
+	preg_match_all('/<[a-z][^>]*>/i', $clean, $tags);
+	foreach ($tags[0] as $tg) {
+		if (preg_match('/\son[a-z]+\s*=|javascript:/i', $tg) && count($bad['xss']) < 3) {
+			$bad['xss'][] = $tg . ' in ' . substr($h, 0, 200);
+		}
+	}
+}
+eq('normalizer fuzz: the parser builds exactly the elements written' . ($hasDom ? '' : ' (skipped: no \Dom\HTMLDocument)'), [], $bad['count']);
+eq('normalizer fuzz: depth within the limit', [], $bad['limit']);
+eq('normalizer fuzz: no event attribute or javascript: URL after the sanitizer', [], $bad['xss']);
 
 // ---- Renderer ----
 $r = new Renderer($s);
@@ -580,9 +671,9 @@ $cases = [
 	'brackets-250k' => fn ($j) => !$j['plain'],
 	'table-250k' => fn ($j) => true, // 42 000 rows: over MAX_ELEMENTS, plain text since the second review
 	'lt-250k' => fn ($j) => !$j['plain'],
-	'html-nest-200k' => fn ($j) => $j['plain'],
-	'md-html-nest-200k' => fn ($j) => $j['plain'],
-	'html-b-200k' => fn ($j) => $j['plain'],
+	'html-nest-200k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'md-html-nest-200k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'html-b-200k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
 	'html-flat-2m' => fn ($j) => !$j['plain'] && $j['has']['<b>'],
 	'html-p-unclosed' => fn ($j) => !$j['plain'],
 	'html-3m' => fn ($j) => $j['plain'] && $j['script'] === 0,	'html-stray-close' => fn ($j) => true, // limits only
@@ -590,18 +681,48 @@ $cases = [
 	'html-span-stray' => fn ($j) => true, // limits only
 	'html-b-stray' => fn ($j) => true, // limits only
 	'html-b-stray-md' => fn ($j) => true, // limits only
-	'html-b-stray-700k' => fn ($j) => $j['plain'],
-	'html-recon-20k' => fn ($j) => $j['plain'],
-	'html-recon-60k' => fn ($j) => $j['plain'],
-	'html-recon-20-119k' => fn ($j) => $j['plain'], // 20 rebuilt in each of 119 000 blocks: 2.4 million elements
-	'html-recon-5-50k' => fn ($j) => $j['plain'], // 5 rebuilt in each of 50 000 blocks: 300 000 elements
-	'html-recon-21' => fn ($j) => $j['plain'],
-	'md-recon-raw' => fn ($j) => $j['plain'],
-	'html-attrs-100k' => fn ($j) => $j['plain'],
-	'html-attrs-255k' => fn ($j) => $j['plain'],
-	'md-attrs-raw' => fn ($j) => $j['plain'],
+	'html-b-stray-700k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'html-recon-20k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'html-recon-60k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'r4-fbomb' => fn ($j) => true, // limits only
+	'r4-fbomb-2m' => fn ($j) => true, // limits only
+	'r4-fbombq' => fn ($j) => true, // limits only
+	'r4-qdepth' => fn ($j) => true, // limits only
+	'r4-cdepth' => fn ($j) => true, // limits only
+	'r4-cdepthrep' => fn ($j) => true, // limits only
+	'r4-fbomb19t' => fn ($j) => true, // limits only
+	'r4-endtags' => fn ($j) => true, // limits only
+	'r4-unknownend' => fn ($j) => true, // limits only
+	'r4-deeplist' => fn ($j) => true, // limits only
+	'r4-tables' => fn ($j) => true, // limits only
+	'r4-selects' => fn ($j) => true, // limits only
+	'r4-templ' => fn ($j) => true, // limits only
+	'r4-svg' => fn ($j) => true, // limits only
+	'r4-foster' => fn ($j) => true, // limits only
+	'r4-aaa' => fn ($j) => true, // limits only
+	'r4-aaa2' => fn ($j) => true, // limits only
+	'r4-nobr' => fn ($j) => true, // limits only
+	'r4-attrs' => fn ($j) => true, // limits only
+	'r4-strayp' => fn ($j) => true, // limits only
+	'r4-straypx' => fn ($j) => true, // limits only
+	'r4-straybr' => fn ($j) => true, // limits only
+	'r4-aaadiv' => fn ($j) => true, // limits only
+	'r4-aaanest' => fn ($j) => true, // limits only
+	'r4-p-flood' => fn ($j) => true, // limits only
+	'r4-br-flood' => fn ($j) => true, // limits only
+	'r4-td-flood' => fn ($j) => true, // limits only
+	'r4-li-flood' => fn ($j) => true, // limits only
+	'r4-fbomb-md' => fn ($j) => true, // limits only
+	'r4-qdepth-md' => fn ($j) => true, // limits only
+	'html-recon-20-119k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'html-recon-5-50k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'html-recon-21' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'md-recon-raw' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'html-attrs-100k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'html-attrs-255k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
+	'md-attrs-raw' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
 	'html-attrs-64-many' => fn ($j) => !$j['plain'], // 64 attributes per element, 192 000 in all: formatted
-	'html-attrs-newline' => fn ($j) => $j['plain'],
+	'html-attrs-newline' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
 	'html-fmt-20-ok' => fn ($j) => !$j['plain'], // 20 nested formatting elements and normal markup: formatted
 	'html-only-stray' => fn ($j) => true, // limits only
 	'html-div-b-reopen' => fn ($j) => true, // limits only

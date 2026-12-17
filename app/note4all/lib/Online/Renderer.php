@@ -15,10 +15,10 @@ namespace OCA\Note4All\Online;
  * Parsedown nests one level per block marker at the start of a line (`>>>>…`, `- - - …`: 50 KB of `>` needed over
  * 512 MB) and is quadratic in several constructs (1 MB table: 79 s, 380 MB); the HTML parser is quadratic in deep
  * nesting (200 KB of `<div>`: 7 s). So: a run of more than MAX_MARKERS block markers is cut to MAX_MARKERS; Markdown
- * over MAX_MARKDOWN bytes, HTML over MAX_HTML bytes, and HTML over HtmlLimits (checked on the source, also raw HTML in
- * Markdown, and by the Sanitizer before every parse, also on Parsedown's output) is shown as plain text (escaped, in
- * <pre>; cheap, also for MB of text), and $plain says so (the caller shows a notice). Parsedown runs with a time and
- * memory budget (SafeParsedown).
+ * over MAX_MARKDOWN bytes and HTML over MAX_HTML bytes are shown as plain text (escaped, in <pre>; cheap, also for MB
+ * of text), and $plain says so (the caller shows a notice). Parsedown runs with a time and memory budget
+ * (SafeParsedown). The HTML parser only gets HtmlNormalizer's output (Sanitizer::clean: HTML notes, raw HTML in
+ * Markdown, Parsedown's output); over its limits, plain text too.
  */
 class Renderer {
 	public const MAX_MARKDOWN = 262144;
@@ -39,8 +39,7 @@ class Renderer {
 
 	public function body(string $source, int $markup): string {
 		$this->plain = false;
-		if (strlen($source) > ($markup === 2 ? self::MAX_HTML : self::MAX_MARKDOWN)
-			|| HtmlLimits::exceeded($source) !== null) { // also raw HTML in Markdown, before Parsedown's work
+		if (strlen($source) > ($markup === 2 ? self::MAX_HTML : self::MAX_MARKDOWN)) {
 			return $this->plainText($source);
 		}
 		if ($markup === 2) {
@@ -63,10 +62,10 @@ class Renderer {
 		unset($pd);
 		$html = preg_replace_callback('#<li>(\s*<p>)?\[([ xX])\]\s#', fn ($m) => '<li>' . ($m[1] ?? '')
 			. '<input type="checkbox"' . ($m[2] === ' ' ? '' : ' checked') . '> ', $html) ?? $html;
-		return $this->clean($html, $source); // the Sanitizer checks HtmlLimits on Parsedown's output too
+		return $this->clean($html, $source); // the Sanitizer normalizes Parsedown's output too
 	}
 
-	/** Sanitized HTML, or the source as plain text if the HTML is over HtmlLimits (checked before parsing). */
+	/** Sanitized HTML, or the source as plain text if the HTML is over HtmlNormalizer's limits. */
 	private function clean(string $html, string $source): string {
 		try {
 			return $this->sanitizer->clean($html);

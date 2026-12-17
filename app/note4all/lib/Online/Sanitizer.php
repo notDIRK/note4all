@@ -56,13 +56,13 @@ class Sanitizer {
 	}
 
 	/**
-	 * The HTML cleaned. Throws \OverflowException if it exceeds HtmlLimits (checked before parsing; the caller shows
-	 * plain text instead).
+	 * The HTML cleaned. The parser only gets HtmlNormalizer's canonical HTML (so its cost is bounded by what that
+	 * wrote); throws \OverflowException if that is over its limits (the caller shows plain text instead).
 	 */
 	public function clean(string $html): string {
-		$over = HtmlLimits::exceeded($html);
-		if ($over !== null) {
-			throw new \OverflowException('Note4ALL: HTML over the ' . $over . ' limit');
+		$html = HtmlNormalizer::normalize($html, self::KEEP, self::DROP);
+		if ($html === null) {
+			throw new \OverflowException('Note4ALL: HTML over the normalizer\'s limits');
 		}
 		if (class_exists(\Dom\HTMLDocument::class)) {
 			$doc = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' . $html,
