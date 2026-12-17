@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Vendor/Parsedown.php';
+require $lib . '/Online/HtmlLimits.php';
 require $lib . '/Online/Sanitizer.php';
 require $lib . '/Online/SafeParsedown.php';
 require $lib . '/Online/Renderer.php';
@@ -69,6 +70,19 @@ $deepAt = function (int $n, string $ind, string $m): string {
 	'html-b-stray' => [$rep('<b></q>', $H), 2],
 	'html-b-stray-md' => [$rep('<b></q>', $K), 1],
 	'html-b-stray-700k' => [$rep('<b></q>', 700000), 2], // 100 000 elements: under MAX_ELEMENTS, only the depth stack stops it
+	// Third review: reconstruction of active formatting elements, attributes (lexbor quadratic per element).
+	'html-recon-20k' => ['<div>' . implode('', array_map(fn ($i) => "<b x$i>", range(1, 280))) . '</div>' . str_repeat('<div>x</div>', 1200), 2],
+	'html-recon-60k' => ['<div>' . implode('', array_map(fn ($i) => "<b x$i>", range(1, 280))) . '</div>' . str_repeat('<div>x</div>', 5000), 2],
+	'html-recon-20-119k' => ['<div>' . str_repeat('<b>', 20) . '</div>' . str_repeat('<div>x</div>', 119000), 2],
+	'html-recon-5-50k' => ['<div>' . str_repeat('<i>', 5) . '</div>' . str_repeat('<div>x</div>', 50000), 2],
+	'html-recon-21' => ['<div>' . implode('', array_map(fn ($i) => "<i y$i>", range(1, 21))) . '</div>' . str_repeat('<div>x</div>', 100000), 2],
+	'md-recon-raw' => ['<div>' . implode('', array_map(fn ($i) => "<b x$i>", range(1, 280))) . "</div>\n\n" . str_repeat("<div>x</div>\n", 15000), 1],
+	'html-attrs-100k' => ['<div ' . implode(' ', array_map(fn ($i) => "a$i", range(1, 100000))) . '>x</div>', 2],
+	'html-attrs-255k' => ['<div ' . implode(' ', array_map(fn ($i) => "a$i", range(1, 255000))) . '>x</div>', 2],
+	'md-attrs-raw' => ['<div ' . implode(' ', array_map(fn ($i) => "a$i", range(1, 25000))) . '>x</div>', 1],
+	'html-attrs-64-many' => [str_repeat('<span ' . implode(' ', array_map(fn ($i) => "a$i", range(1, 64))) . ">x</span>\n", 3000), 2],
+	'html-attrs-newline' => ['<div' . implode('', array_map(fn ($i) => "\na$i", range(1, 100000))) . '>x</div>', 2],
+	'html-fmt-20-ok' => [str_repeat('<b>', 20) . 'tief' . str_repeat('</b>', 20) . str_repeat('<p><b>fett</b> <i>kursiv</i> <a href="https://example.org">l</a></p>', 3000), 2],
 	'html-only-stray' => [$rep('</x>', $H), 2],
 	'html-div-b-reopen' => [$rep('<div><b></div>', $H), 2],
 	'html-p-b-reopen' => [$rep('<p><b></p>', $H), 2],

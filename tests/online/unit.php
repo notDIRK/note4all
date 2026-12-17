@@ -7,6 +7,7 @@ declare(strict_types=1);
 $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Vendor/Parsedown.php';
 require $lib . '/Online/SyncItem.php';
+require $lib . '/Online/HtmlLimits.php';
 require $lib . '/Online/Sanitizer.php';
 require $lib . '/Online/SafeParsedown.php';
 require $lib . '/Online/Renderer.php';
@@ -15,6 +16,7 @@ require $lib . '/Online/Marks.php';
 require $lib . '/Online/Search.php';
 
 use OCA\Note4All\Online\Marks;
+use OCA\Note4All\Online\HtmlLimits;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Search;
 use OCA\Note4All\Online\Sanitizer;
@@ -467,6 +469,21 @@ $hs = Marks::hiddenFolders($chain, [sprintf('%032x', 1)]);
 check('hidden: chain of 20 000 notebooks all hidden, linear (under 1 s)', count($hs) === 20000 && hrtime(true) - $t0 < 1e9,
 	count($hs) . ' in ' . round((hrtime(true) - $t0) / 1e6) . ' ms');
 
+// ---- HtmlLimits (third review: linear pre-scan before every HTML parse) ----
+eq('html limits: ordinary note', null, HtmlLimits::exceeded('<p>Hallo <b>fett</b> <a href="https://x.example/?a=1&b=2" title="a > b">l</a></p>'));
+eq('html limits: text without tags', null, HtmlLimits::exceeded(str_repeat('a < b = c ', 1000)));
+eq('html limits: 64 attributes', null, HtmlLimits::exceeded('<div ' . implode(' ', array_map(fn ($i) => "a$i=\"v $i\"", range(1, 64))) . '>'));
+eq('html limits: 65 attributes', 'attributes', HtmlLimits::exceeded('<div ' . implode(' ', array_map(fn ($i) => "a$i='v'", range(1, 65))) . '>'));
+eq('html limits: 20 open formatting elements', null, HtmlLimits::exceeded('<div>' . str_repeat('<b>', 20) . '</div>' . str_repeat('<div>x</div>', 50)));
+eq('html limits: 21 open formatting elements, closed by a block', 'formatting', HtmlLimits::exceeded('<div>' . str_repeat('<em>', 21) . '</div>'));
+eq('html limits: 1000 formatting elements, each closed', null, HtmlLimits::exceeded(str_repeat('<b>x</b><i>y</i>', 500)));
+eq('html limits: depth 300', null, HtmlLimits::exceeded(str_repeat('<div>', 300)));
+eq('html limits: depth 301', 'depth', HtmlLimits::exceeded(str_repeat('<div>', 301)));
+eq('html limits: stray end tags do not lower the depth', 'depth', HtmlLimits::exceeded(str_repeat('<div></x>', 301)));
+eq('html limits: rebuilt formatting elements count as elements', 'tags', HtmlLimits::exceeded('<div>' . str_repeat('<b>', 10) . '</div>' . str_repeat('<div>x</div>', 11000)));
+eq('html limits: tags', 'tags', HtmlLimits::exceeded(str_repeat('<p>x', HtmlLimits::MAX_TAGS + 1)));
+eq('html limits: length', 'length', HtmlLimits::exceeded(str_repeat('x', HtmlLimits::MAX_LENGTH + 1)));
+
 // ---- Renderer ----
 $r = new Renderer($s);
 $html = $r->body("# Titel\n\n- [ ] offen\n- [x] erledigt\n\n![bild](:/" . str_repeat('c', 32) . ")\n\n<script>alert(1)</script>\n\n| a | b |\n|---|---|\n| 1 | 2 |", 1);
@@ -553,6 +570,18 @@ $cases = [
 	'html-b-stray' => fn ($j) => true, // limits only
 	'html-b-stray-md' => fn ($j) => true, // limits only
 	'html-b-stray-700k' => fn ($j) => $j['plain'],
+	'html-recon-20k' => fn ($j) => $j['plain'],
+	'html-recon-60k' => fn ($j) => $j['plain'],
+	'html-recon-20-119k' => fn ($j) => $j['plain'], // 20 rebuilt in each of 119 000 blocks: 2.4 million elements
+	'html-recon-5-50k' => fn ($j) => $j['plain'], // 5 rebuilt in each of 50 000 blocks: 300 000 elements
+	'html-recon-21' => fn ($j) => $j['plain'],
+	'md-recon-raw' => fn ($j) => $j['plain'],
+	'html-attrs-100k' => fn ($j) => $j['plain'],
+	'html-attrs-255k' => fn ($j) => $j['plain'],
+	'md-attrs-raw' => fn ($j) => $j['plain'],
+	'html-attrs-64-many' => fn ($j) => !$j['plain'], // 64 attributes per element, 192 000 in all: formatted
+	'html-attrs-newline' => fn ($j) => $j['plain'],
+	'html-fmt-20-ok' => fn ($j) => !$j['plain'], // 20 nested formatting elements and normal markup: formatted
 	'html-only-stray' => fn ($j) => true, // limits only
 	'html-div-b-reopen' => fn ($j) => true, // limits only
 	'html-p-b-reopen' => fn ($j) => true, // limits only

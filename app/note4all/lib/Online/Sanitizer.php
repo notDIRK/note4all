@@ -55,7 +55,15 @@ class Sanitizer {
 	) {
 	}
 
+	/**
+	 * The HTML cleaned. Throws \OverflowException if it exceeds HtmlLimits (checked before parsing; the caller shows
+	 * plain text instead).
+	 */
 	public function clean(string $html): string {
+		$over = HtmlLimits::exceeded($html);
+		if ($over !== null) {
+			throw new \OverflowException('Note4ALL: HTML over the ' . $over . ' limit');
+		}
 		if (class_exists(\Dom\HTMLDocument::class)) {
 			$doc = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' . $html,
 				LIBXML_NOERROR, 'UTF-8');

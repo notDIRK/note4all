@@ -15,9 +15,10 @@ namespace OCA\Note4All\Online;
  * Parsedown nests one level per block marker at the start of a line (`>>>>…`, `- - - …`: 50 KB of `>` needed over
  * 512 MB) and is quadratic in several constructs (1 MB table: 79 s, 380 MB); the HTML parser is quadratic in deep
  * nesting (200 KB of `<div>`: 7 s). So: a run of more than MAX_MARKERS block markers is cut to MAX_MARKERS; Markdown
- * over MAX_MARKDOWN bytes, HTML over MAX_HTML bytes and HTML (also raw HTML in Markdown) nested deeper than MAX_DEPTH
- * is shown as plain text (escaped, in <pre>; cheap, also for MB of text), and $plain says so (the caller shows a
- * notice).
+ * over MAX_MARKDOWN bytes, HTML over MAX_HTML bytes, and HTML over HtmlLimits (checked on the source, also raw HTML in
+ * Markdown, and by the Sanitizer before every parse, also on Parsedown's output) is shown as plain text (escaped, in
+ * <pre>; cheap, also for MB of text), and $plain says so (the caller shows a notice). Parsedown runs with a time and
+ * memory budget (SafeParsedown).
  */
 class Renderer {
 	public const MAX_MARKDOWN = 262144;
@@ -27,14 +28,6 @@ class Renderer {
 	/** Budget of Parsedown (SafeParsedown): over it, plain text. */
 	private const BRAKE_SECONDS = 2.0;
 	private const BRAKE_BYTES = 100 * 1024 * 1024;
-	/** Formatting elements: an end tag of another element above them does not end them (the HTML parser reopens them). */
-	private const FORMATTING = ['a', 'b', 'big', 'code', 'em', 'font', 'i', 'nobr', 's', 'small', 'strike', 'strong', 'tt', 'u'];
-	private const MAX_DEPTH = 300;
-	private const MAX_ELEMENTS = 120000;
-	/** Elements whose end tag may be left out or that have none: not counted for the nesting depth. */
-	private const UNCOUNTED = ['p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'option', 'optgroup', 'thead', 'tbody', 'tfoot',
-		'colgroup', 'rt', 'rp', 'rb', 'rtc', 'html', 'head', 'body', 'area', 'base', 'br', 'col', 'embed', 'hr', 'img',
-		'input', 'link', 'meta', 'source', 'track', 'wbr', 'param', 'keygen', 'basefont', 'bgsound', 'frame', 'image'];
 
 	/** The last body() was shown as plain text (too large or too deeply nested to format). */
 	public bool $plain = false;
@@ -46,11 +39,12 @@ class Renderer {
 
 	public function body(string $source, int $markup): string {
 		$this->plain = false;
-		if (strlen($source) > ($markup === 2 ? self::MAX_HTML : self::MAX_MARKDOWN) || self::tooComplex($source)) {
+		if (strlen($source) > ($markup === 2 ? self::MAX_HTML : self::MAX_MARKDOWN)
+			|| HtmlLimits::exceeded($source) !== null) { // also raw HTML in Markdown, before Parsedown's work
 			return $this->plainText($source);
 		}
 		if ($markup === 2) {
-			return $this->sanitizer->clean($source);
+			return $this->clean($source, $source);
 		}
 		$capped = self::capMarkers($source);
 		if ($capped === null) {
@@ -67,12 +61,18 @@ class Renderer {
 			return $this->plainText($source);
 		}
 		unset($pd);
-		if (self::tooComplex($html)) { // nesting Parsedown built (emphasis in emphasis, …)
-			return $this->plainText($source);
-		}
 		$html = preg_replace_callback('#<li>(\s*<p>)?\[([ xX])\]\s#', fn ($m) => '<li>' . ($m[1] ?? '')
 			. '<input type="checkbox"' . ($m[2] === ' ' ? '' : ' checked') . '> ', $html) ?? $html;
-		return $this->sanitizer->clean($html);
+		return $this->clean($html, $source); // the Sanitizer checks HtmlLimits on Parsedown's output too
+	}
+
+	/** Sanitized HTML, or the source as plain text if the HTML is over HtmlLimits (checked before parsing). */
+	private function clean(string $html, string $source): string {
+		try {
+			return $this->sanitizer->clean($html);
+		} catch (\OverflowException $e) {
+			return $this->plainText($source);
+		}
 	}
 
 	/** The text escaped, at most MAX_PLAIN bytes (cut at a character boundary). */
@@ -96,57 +96,4 @@ class Renderer {
 			}, $source);
 	}
 
-	/**
-	 * Whether HTML in the text has more than MAX_ELEMENTS elements or may nest more than MAX_DEPTH (one pass, no
-	 * parser): a stack of the open
-	 * elements' names; an end tag closes only a matching open element (and what was opened after it, except formatting
-	 * elements, which the HTML parser reopens); end tags without an open element are ignored. Elements that need no
-	 * end tag are not counted. Errs on the side of "too deep" (the note is then plain text).
-	 */
-	private static function tooComplex(string $source): bool {
-		if (substr_count($source, '<') <= self::MAX_DEPTH) {
-			return false;
-		}
-		static $uncounted = null, $formatting = null;
-		$uncounted ??= array_flip(self::UNCOUNTED);
-		$formatting ??= array_flip(self::FORMATTING);
-		$stack = [];
-		$open = []; // name => how often on the stack
-		$offset = 0;
-		$elements = 0;
-		while (preg_match('#<(/?)([a-zA-Z][a-zA-Z0-9-]*)#', $source, $m, PREG_OFFSET_CAPTURE, $offset)) {
-			$offset = $m[0][1] + strlen($m[0][0]);
-			$name = strtolower($m[2][0]);
-			if ($m[1][0] === '' && ++$elements > self::MAX_ELEMENTS) {
-				return true; // the parsed tree would need too much memory (2 MB of `<p>x`: 355 MB)
-			}
-			if (isset($uncounted[$name])) {
-				continue;
-			}
-			if ($m[1][0] === '') {
-				$stack[] = $name;
-				$open[$name] = ($open[$name] ?? 0) + 1;
-				if (count($stack) > self::MAX_DEPTH) {
-					return true;
-				}
-				continue;
-			}
-			if (($open[$name] ?? 0) === 0) {
-				continue; // stray end tag
-			}
-			$kept = [];
-			while (($top = array_pop($stack)) !== $name) {
-				if (isset($formatting[$top])) {
-					$kept[] = $top; // reopened by the HTML parser
-				} else {
-					$open[$top]--;
-				}
-			}
-			$open[$name]--;
-			foreach (array_reverse($kept) as $k) {
-				$stack[] = $k;
-			}
-		}
-		return false;
-	}
 }
