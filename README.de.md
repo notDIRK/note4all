@@ -427,6 +427,10 @@ Messwerte (17.12.2026, Nextcloud 34 + PostgreSQL 16 im Container auf einem Arbei
 | eine geänderte Datei übernehmen | 294 ms | 306 ms |
 | Anhang mit 220 MB: erste Bytes / vollständig (lokal) | 74 ms / 263 ms | 67 ms / 229 ms |
 
+Mit dem Volltext-Index (0.2.0, gleiche Sammlung, Dateisperren in der Datenbank): erster Aufruf 486 ms, Hintergrundjob
+460 s (2 Läufe), Baum 57–64 ms, Notizliste 63–80 ms, Suche in Titel, Text und Tags über 17 000 Notizen 82–99 ms
+(davon 15–17 ms Lesen des Text-Index), Notiz öffnen 76–89 ms, eine geänderte Datei übernehmen 374 ms.
+
 Alle Prüfungen außer den Browser-Tests in einem Befehl (statische Prüfungen, Brücken-Prüfung,
 `info.xml`-Schema, Scan auf private Daten, Deploy, HTTP-Prüfungen, nginx-Prüfung); der lokale pre-push-Hook führt ihn gegen `nc-v33` aus:
 

@@ -408,6 +408,10 @@ Measurements (2026-12-17, Nextcloud 34 + PostgreSQL 16 in a container on one des
 | one changed file picked up | 294 ms | 306 ms |
 | 220 MB attachment: first bytes / complete (local network) | 74 ms / 263 ms | 67 ms / 229 ms |
 
+With the full-text index (0.2.0, same collection, DB file locking): first request 486 ms, background job 460 s
+(2 runs), tree 57-64 ms, note list 63-80 ms, search in title, text and tags over 17 000 notes 82-99 ms (of which
+15-17 ms reading the text index), open a note 76-89 ms, one changed file picked up 374 ms.
+
 All checks except the browser tests in one command (static checks, bridge unit check, `info.xml` schema,
 private-data scan, deploy, HTTP checks, nginx check); the local pre-push hook runs it against `nc-v33`:
 
