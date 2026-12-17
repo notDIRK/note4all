@@ -7,7 +7,9 @@ file API (IRootFolder -> user folder -> Node), never past it.
   writing mode and no PHP file function on paths.
 - Index reads through Nodes only: no storage, cache, view or internal path (getStorage, getCache, getInternalPath,
   \\OC\\ classes, Filesystem, View); every fopen is a method call on a node with the literal mode 'r'/'rb'.
-- The only class that writes (IndexStore: the index in the app's own app data) has no access to users' files.
+- The only class that writes (IndexStore: the index in the app's own app data) has no access to users' files; calls
+  on it (`$this->store->…`, e.g. removing the index when the sync folder is gone) are therefore not write calls on
+  users' files and are not counted.
 - All online view routes are GET, except the one POST that stores the page's settings (online#savePrefs): that
   method touches nothing but the user's settings (no index, no file).
 Usage: check-readonly-code.py [APP_DIR]   (exit 0 = ok). Comments are removed before checking (PHP tokenizer).
@@ -28,11 +30,13 @@ WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|re
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script read from the app's own folder (OnlineController::script).
 APP_FILE = re.compile(r"file_get_contents\(\s*__DIR__\s*\.\s*'/\.\./\.\./online/online\.js'\s*\)")
+# Calls on the IndexStore (app data only; checked below that it cannot reach users' files).
+STORE_CALL = re.compile(r'\$this->store->\w+\s*\(')
 for rel in READERS:
     f = os.path.join(A, rel)
     if not os.path.isfile(f):
         fail.append(f'missing {rel}'); continue
-    c = code(f)
+    c = STORE_CALL.sub('STORECALL(', code(f))
     c_funcs = APP_FILE.sub('APPFILE', c)
     for rx, what, src in ((WRITE, 'write call', c), (FUNCS, 'PHP file function', c_funcs)):
         for m in rx.finditer(src):

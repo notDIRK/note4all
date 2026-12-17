@@ -14,13 +14,15 @@ use OCP\IConfig;
  *   the web app's sync preset uses). Set in Personal settings > Note4ALL. Only a path below the user's files: no
  *   empty segment, no `.` or `..`, no backslash or control character (normalize()).
  * - Per instance (occ, tests and very large collections): `online_index_step` = how many sync files one request reads
- *   at most while the index is built or updated (default 1000; 0 = no limit, only the time budget).
+ *   at most while the index is built or updated (default 1000; 0 = no limit, only the time budget);
+ *   `online_lock_stale` = seconds after which the index lock of a killed process is taken over (default 300).
  */
 class OnlineSettings {
 	public const APP = 'note4all';
 	public const FOLDER_KEY = 'online_folder';
 	public const DEFAULT_FOLDER = 'Joplin';
 	public const STEP_KEY = 'online_index_step';
+	public const STALE_KEY = 'online_lock_stale';
 	public const LAYOUT_KEY = 'online_layout';
 	/** Notebooks the user hid in the online view (ids; with their sub-notebooks). Only here, never in Joplin's data. */
 	public const HIDDEN_KEYS = ['folders' => 'online_hidden', 'notes' => 'online_hidden_notes', 'tags' => 'online_hidden_tags'];
@@ -80,13 +82,14 @@ class OnlineSettings {
 	}
 
 	/**
-	 * A layout from untrusted input: exactly w1, w2 (numbers, clamped) and c1, c2 (booleans); null if anything else.
+	 * A layout from untrusted input: some of w1, w2 (numbers, clamped) and c1, c2 (booleans); null if anything else.
+	 * Keys not given keep their value in $base (the stored layout; the defaults if $base is not a valid layout).
 	 */
-	public static function normalizeLayout(mixed $in): ?array {
+	public static function normalizeLayout(mixed $in, ?array $base = null): ?array {
 		if (!is_array($in) || array_is_list($in) || array_diff(array_keys($in), array_keys(self::LAYOUT_DEFAULT)) !== []) {
 			return null;
 		}
-		$out = self::LAYOUT_DEFAULT;
+		$out = $base !== null && $base !== [] ? (self::normalizeLayout($base) ?? self::LAYOUT_DEFAULT) : self::LAYOUT_DEFAULT;
 		foreach (self::LAYOUT_LIMITS as $k => [$min, $max]) {
 			if (array_key_exists($k, $in)) {
 				if (!is_int($in[$k]) && !is_float($in[$k]) || !is_finite((float)$in[$k])) {
@@ -111,9 +114,9 @@ class OnlineSettings {
 		return ($raw !== '' ? self::normalizeLayout(json_decode($raw, true)) : null) ?? self::LAYOUT_DEFAULT;
 	}
 
-	/** Stores the layout; false if it is not one. */
+	/** Stores the layout (keys not given keep their stored value); false if it is not one. */
 	public function setLayout(string $uid, mixed $in): bool {
-		$l = self::normalizeLayout($in);
+		$l = self::normalizeLayout($in, $this->layout($uid));
 		if ($l === null) {
 			return false;
 		}
@@ -156,6 +159,19 @@ class OnlineSettings {
 			$this->config->setUserValue($uid, self::APP, self::HIDDEN_KEYS[$kind], (string)json_encode($ids));
 		}
 		return true;
+	}
+
+	/**
+	 * Seconds one run of the background job may work: at most 5 minutes, and at most half of PHP's
+	 * max_execution_time (web or AJAX cron), so that the run ends on its own and releases the index lock.
+	 */
+	public static function jobSeconds(int $maxExecutionTime): int {
+		return $maxExecutionTime > 0 ? max(1, min(300, intdiv($maxExecutionTime, 2))) : 300;
+	}
+
+	/** Seconds after which the index lock of a process that stopped without releasing it is taken over (min. 5). */
+	public function lockStale(): int {
+		return max(5, (int)$this->appConfig->getValueString(self::APP, self::STALE_KEY, '300'));
 	}
 
 	/** Most sync files read per request while building or updating the index (0 = only the time budget). */

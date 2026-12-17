@@ -466,5 +466,90 @@ check('html note sanitized', str_contains($html, 'HTML-Notiz') && !str_contains(
 $html = $r->body("Zeile1\nZeile2", 1);
 check('md newline is a line break (Joplin default)', str_contains($html, '<br'), $html);
 
+// ---- Layout: a partial update keeps the stored values (savePrefs sends only what changed) ----
+$stored = ['w1' => 300, 'w2' => 500, 'c1' => true, 'c2' => false];
+eq('layout merge: missing keys keep the stored values', ['w1' => 300, 'w2' => 640, 'c1' => true, 'c2' => false], OnlineSettings::normalizeLayout(['w2' => 640], $stored));
+eq('layout merge: collapsing keeps the widths', ['w1' => 300, 'w2' => 500, 'c1' => true, 'c2' => true], OnlineSettings::normalizeLayout(['c2' => true], $stored));
+eq('layout merge: bad input still refused', null, OnlineSettings::normalizeLayout(['w2' => '640'], $stored));
+eq('layout merge: broken stored layout falls back to the defaults', ['w1' => 260, 'w2' => 640, 'c1' => false, 'c2' => false], OnlineSettings::normalizeLayout(['w2' => 640], ['w1' => 'x', 'evil' => 1]));
+
+// ---- Background job run time: within PHP's max_execution_time (0 = no limit) ----
+$jobSeconds = fn (int $m) => method_exists(OnlineSettings::class, 'jobSeconds') ? OnlineSettings::jobSeconds($m) : 'missing';
+eq('job seconds: no limit', 300, $jobSeconds(0));
+eq('job seconds: 3600 (Nextcloud .user.ini)', 300, $jobSeconds(3600));
+eq('job seconds: 30 (web cron)', 15, $jobSeconds(30));
+eq('job seconds: tiny limit', 1, $jobSeconds(1));
+
+// ---- Notebook parents: loops in broken data (self parent, A <-> B) go to the top level ----
+$folderParents = fn (array $p) => method_exists(Marks::class, 'folderParents') ? Marks::folderParents($p) : ['missing'];
+[$ra, $rb, $rc, $rs, $rt, $ru] = [str_repeat('a1', 16), str_repeat('b2', 16), str_repeat('c3', 16), str_repeat('d4', 16), str_repeat('e5', 16), str_repeat('f6', 16)];
+$fp = $folderParents([$ra => $rb, $rb => $ra, $rc => $ra, $rs => $rs, $rt => '', $ru => str_repeat('9', 32)]);
+ksort($fp);
+$want = [$ra => '', $rb => '', $rc => $ra, $rs => '', $rt => '', $ru => ''];
+ksort($want);
+eq('folder parents: loop members and self parent at the top, child of a loop member kept, unknown parent at the top', $want, $fp);
+$chain = [];
+for ($i = 0; $i < 3000; $i++) {
+	$chain[sprintf('%032x', $i + 1)] = $i === 0 ? '' : sprintf('%032x', $i);
+}
+$t = hrtime(true);
+$fp = $folderParents($chain);
+check('folder parents: long chain kept, quick', $fp === $chain && (hrtime(true) - $t) / 1e9 < 2, sprintf('%.2f s', (hrtime(true) - $t) / 1e9));
+$ring = [];
+for ($i = 0; $i < 3000; $i++) {
+	$ring[sprintf('%032x', $i + 1)] = sprintf('%032x', ($i + 1) % 3000 + 1);
+}
+$t = hrtime(true);
+$fp = $folderParents($ring);
+check('folder parents: long ring all at the top, quick', array_unique(array_values($fp)) === [''] && (hrtime(true) - $t) / 1e9 < 2, sprintf('%.2f s', (hrtime(true) - $t) / 1e9));
+
+// ---- Renderer robustness: every case in a process of its own with the server's memory_limit (512M) ----
+// Measured before the limits (PHP 8.5, Parsedown 1.7.4): 50 KB of '>' and 32 KB of '- - - …' end with a fatal error
+// (memory), 6.7 MB task list 83 s / 312 MB, 1 MB table 79 s / 380 MB, 200 KB of nested <div> 7 s.
+// Goal: each case well under 512M and within a few seconds; formatting kept where it is sane. Parsedown copies the
+// open block for every line (quadratic): a 256 KB table takes 2 s with PHP 8.5 (test container), 4 s with PHP 8.1.
+$MAX_MS = 5000;
+$MAX_MB = 160;
+$cases = [
+	'quote-run-50k' => fn ($j) => !$j['plain'] && $j['blockquote'] <= 20,
+	'quote-run-30' => fn ($j) => $j['blockquote'] === 20 && $j['has']['Tiefes Zitat'],
+	'quote-20' => fn ($j) => $j['blockquote'] === 20 && $j['has']['Zwanzig'],
+	'list-run-32k' => fn ($j) => !$j['plain'] && $j['ul'] + $j['ol'] + $j['blockquote'] <= 20,
+	'olist-run-32k' => fn ($j) => !$j['plain'] && $j['ul'] + $j['ol'] + $j['blockquote'] <= 20,
+	'mixed-run-32k' => fn ($j) => !$j['plain'] && $j['ul'] + $j['ol'] + $j['blockquote'] <= 20,
+	'hr-stars' => fn ($j) => $j['hr'] === 1,
+	'deep-indent-list' => fn ($j) => !$j['plain'] && $j['ul'] >= 40, // formatted; the Sanitizer flattens below depth 100
+	'tasks-6.7m' => fn ($j) => $j['plain'] && $j['has']['<pre'],
+	'table-1m' => fn ($j) => $j['plain'],
+	'quotes-1m' => fn ($j) => $j['plain'],
+	'big-plain-script' => fn ($j) => $j['plain'] && $j['script'] === 0 && $j['has']['&lt;script'],
+	'brackets-250k' => fn ($j) => !$j['plain'],
+	'table-250k' => fn ($j) => !$j['plain'],
+	'lt-250k' => fn ($j) => !$j['plain'],
+	'html-nest-200k' => fn ($j) => $j['plain'],
+	'md-html-nest-200k' => fn ($j) => $j['plain'],
+	'html-b-200k' => fn ($j) => $j['plain'],
+	'html-flat-2m' => fn ($j) => !$j['plain'] && $j['has']['<b>'],
+	'html-p-unclosed' => fn ($j) => !$j['plain'],
+	'html-3m' => fn ($j) => $j['plain'] && $j['script'] === 0,
+];
+$worst = ['ms' => 0, 'peak_mb' => 0];
+foreach ($cases as $case => $want) {
+	$cmd = escapeshellarg(PHP_BINARY) . ' -d memory_limit=512M -d max_execution_time=20 ' . escapeshellarg(__DIR__ . '/render-case.php') . ' ' . escapeshellarg($case) . ' 2>&1';
+	$t = hrtime(true);
+	$raw = (string)shell_exec($cmd);
+	$wall = (hrtime(true) - $t) / 1e6;
+	$j = json_decode(trim($raw), true);
+	if (!is_array($j)) {
+		check("render robustness $case: no fatal error", false, substr(trim($raw), 0, 200) . sprintf(' (%.0f ms)', $wall));
+		continue;
+	}
+	$worst['ms'] = max($worst['ms'], $j['ms']);
+	$worst['peak_mb'] = max($worst['peak_mb'], $j['peak_mb']);
+	check("render robustness $case: under {$MAX_MS} ms and {$MAX_MB} MB", $j['ms'] < $MAX_MS && $j['peak_mb'] < $MAX_MB, json_encode($j));
+	check("render robustness $case: output as expected", $want($j), json_encode($j));
+}
+echo 'RENDER worst ' . json_encode($worst) . "\n";
+
 echo "$n checks, $fail failed\n";
 exit($fail === 0 ? 0 : 1);

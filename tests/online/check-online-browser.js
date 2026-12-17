@@ -181,9 +181,11 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.locator(`#list button[data-id="${M.big_note}"]`).waitFor({ timeout: 10000 });
 	const tb = Date.now();
 	await page.locator(`#list button[data-id="${M.big_note}"]`).click();
-	await page.frameLocator('#reader iframe').locator('p', { hasText: /^Ende$/ }).waitFor({ state: 'attached', timeout: 20000 });
+	// Over the Markdown limit (256 KB): shown whole as plain text, with a notice.
+	await page.frameLocator('#reader iframe').locator('pre', { hasText: /Ende\s*$/ }).waitFor({ state: 'attached', timeout: 20000 });
 	const bigMs = Date.now() - tb;
-	check('big note rendered to the end', await page.frameLocator('#reader iframe').locator('p', { hasText: 'Anfang der Riesennotiz' }).count() === 1);
+	check('big note shown to the end (plain text, notice)', await page.frameLocator('#reader iframe').locator('pre', { hasText: 'Anfang der Riesennotiz' }).count() === 1
+		&& await page.frameLocator('#reader iframe').locator('.n4a-notice').count() === 1);
 	// Layers 2 and 3 without the sanitizer: markup that got through anyway (put into the note document from outside)
 	// must neither run nor load anything external.
 	const before = finished.length;
@@ -259,6 +261,37 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	check('CSP reported the blocked external image', consoleMsgs.some(m => m.includes("Loading the image 'https://evil.example/bypass.png' violates")));
 	const csp = consoleMsgs.filter(m => /Content.Security.Policy|Refused/i.test(m));
 	console.log(JSON.stringify({ first_list_ms: firstPaint, big_note_ms: bigMs, csp_console: csp.length, csp_sample: csp.slice(0, 3) }));
+	// Notebook loops in broken data: the server puts loop members at the top level; the page must not hang on a loop
+	// either. The tree answer is changed in the browser: the first note's notebook becomes its own parent, two other
+	// notebooks each other's parent; then "Show in notebook" on that note and a click on a crumb.
+	await ctx.route('**/apps/note4all/online/api/tree**', async route => {
+		const res = await route.fetch();
+		const j = await res.json();
+		const f = j.folders || [];
+		const target = loopFolder && f.find(x => x.id === loopFolder);
+		if (target) target.parent = target.id;
+		const others = f.filter(x => x.id !== loopFolder).slice(0, 2);
+		if (others.length === 2) { others[0].parent = others[1].id; others[1].parent = others[0].id; }
+		await route.fulfill({ response: res, json: j });
+	});
+	const loopFolder = await page.evaluate(async () => {
+		const r = await fetch('api/notes?view=all', { headers: { 'X-Note4ALL': '1' } });
+		return (await r.json()).notes.find(n => n.folder)?.folder;
+	});
+	await page.reload();
+	await page.locator('#tree button.go[data-view="all"]').click();
+	await page.locator('#list button[data-id]').first().waitFor({ timeout: 30000 });
+	const loopNote = page.locator('#list button[data-id]').first();
+	await loopNote.click({ button: 'right' });
+	// A hanging page does not finish the click (Playwright waits for it): give it 5 s.
+	const clicked = await page.locator('.cmenu button', { hasText: 'Im Notizbuch zeigen' }).click({ timeout: 5000 }).then(() => true, () => false);
+	const alive = clicked && await Promise.race([page.evaluate(() => document.getElementById('crumb').textContent.length).then(() => true), new Promise(r => setTimeout(() => r(false), 5000))]);
+	check('notebook loop: "Show in notebook" does not hang the page', alive && !!loopFolder, String(loopFolder));
+	if (alive) {
+		const alive2 = await Promise.race([page.locator('#crumb button').first().click({ timeout: 3000 }).then(() => page.evaluate(() => 1)).then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 5000))]);
+		check('notebook loop: path click does not hang the page', alive2);
+	}
+	await ctx.unroute('**/apps/note4all/online/api/tree**');
 	check('no dialog at all (attack notes, tag names, menus)', dialogs.length === 0, dialogs.join(' | '));
 	await browser.close();
 	console.log(`${n} checks, ${fails} failed`);

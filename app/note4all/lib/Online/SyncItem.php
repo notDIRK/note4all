@@ -85,6 +85,19 @@ class SyncItem {
 		return self::item($props, $title, '');
 	}
 
+	/**
+	 * A note too large to read whole: props from the file's end ($tail), title and the beginning of the body from its
+	 * start ($head, cut anywhere). Null if the tail does not hold the whole props block.
+	 */
+	public static function parseLarge(string $head, string $tail): ?array {
+		$item = self::parseMeta($head, $tail, false);
+		if ($item === null || $item['encrypted'] || $item['type'] !== self::NOTE) {
+			return $item;
+		}
+		$item['body'] = explode("\n", str_replace("\r\n", "\n", $head), 3)[2] ?? '';
+		return $item;
+	}
+
 	/** @param array<string, string> $props */
 	private static function prop(string $line, array &$props): bool {
 		$p = strpos($line, ':');

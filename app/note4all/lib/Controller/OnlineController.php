@@ -319,15 +319,15 @@ class OnlineController extends Controller {
 				$orphans++;
 			}
 		}
+		// Unknown parents and parent loops in broken data (own parent, A <-> B): those notebooks at the top level.
+		$parents = Marks::folderParents(array_map(fn ($f) => $f['parent'], $folders));
 		foreach ($folders as $id => &$f) {
 			$f['count'] = $counts[$id] ?? 0;
 			$f['total'] = $f['count'];
-			if (!isset($folders[$f['parent']])) {
-				$f['parent'] = '';
-			}
+			$f['parent'] = $parents[(string)$id] ?? '';
 		}
 		unset($f);
-		// Notes in the notebook and all notebooks below it (a parent loop in broken data stops after 100 levels).
+		// Notes in the notebook and all notebooks below it (no loops left; the depth limit stays as a guard).
 		foreach ($counts as $id => $c) {
 			for ($p = $folders[$id]['parent'] ?? '', $depth = 0; $p !== '' && $depth < 100; $p = $folders[$p]['parent'], $depth++) {
 				if (isset($hidden[$id]) && !isset($hidden[$p])) {
@@ -505,7 +505,13 @@ class OnlineController extends Controller {
 			$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is end-to-end encrypted (Joplin E2EE). The online view cannot decrypt it; the key stays in your Joplin apps.')) . '</p>';
 		} else {
 			$raw = $this->index->readNote($uid, $id, self::MAX_NOTE + 1);
-			$item = $raw === null ? null : SyncItem::parse($raw);
+			$large = $raw !== null && strlen($raw) > self::MAX_NOTE;
+			if ($large) { // cut: props from the file's end, the beginning of the text from what was read
+				$tail = $this->index->readNoteTail($uid, $id, 65536);
+				$item = $tail === null ? null : SyncItem::parseLarge($raw, $tail);
+			} else {
+				$item = $raw === null ? null : SyncItem::parse($raw);
+			}
 			if ($item === null || $item['id'] !== $id) {
 				return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
 			}
@@ -523,8 +529,12 @@ class OnlineController extends Controller {
 				},
 				'[' . $this->l->t('Image: %s', ['%s']) . ']',
 			);
-			$body = (new Renderer($sanitizer))->body($item['body'], $item['markup']);
-			if (strlen($raw) > self::MAX_NOTE) {
+			$renderer = new Renderer($sanitizer);
+			$body = $renderer->body($item['body'], $item['markup']);
+			if ($renderer->plain) {
+				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is too large or too deeply nested to be formatted here; it is shown as plain text.')) . '</p>' . $body;
+			}
+			if ($large || strlen($item['body']) > Renderer::MAX_PLAIN) {
 				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is very large; only its beginning is shown.')) . '</p>' . $body;
 			}
 		}

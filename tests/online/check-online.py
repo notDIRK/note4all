@@ -7,7 +7,7 @@ fixtures/joplin-cli-3.7.4/plain), USER_3 (Joplin CLI with end-to-end encryption,
 Includes the read-only proof: the sync folders (content hash, size, mtime, inode, mode) and Nextcloud's file cache rows
 of all three users (etag, mtime, size, storage_mtime) before and after the whole run must be identical.
 
-env: NC, CONTAINER, MANIFEST, USER_1..3, PASS_1..3, DATA (data directory in the container)
+env: NC, CONTAINER, MANIFEST, EDGE (gen-edge.py), USER_1..3, PASS_1..3, DATA (data directory in the container)
 Exit 0 = all checks pass. Prints measurements (Server-Timing and wall clock) as JSON.
 """
 import base64, hashlib, http.cookiejar, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
@@ -295,7 +295,7 @@ st, _, body = u1.get(APP + 'note/' + M['attack']['notelink'])
 check('note link to the online view, image to the endpoint', f'#note={M["notes"][0]}"' in body.decode() and f'online/res/{M["images"][0]}"' in body.decode(), body.decode()[-600:])
 (st, h, body), wall = timed(lambda: u1.get(APP + 'note/' + M['big_note']))
 measure['big_note'] = {'wall_ms': wall, **timing(h), 'bytes': len(body)}
-check('big note (2.5 MB) renders whole', st == 200 and 'Anfang der Riesennotiz' in body.decode() and 'Ende' in body.decode()[-200:])
+check('big note (2.5 MB) shown whole, as plain text with the notice (over the Markdown limit of 256 KB)', st == 200 and 'Anfang der Riesennotiz' in body.decode() and 'Ende' in body.decode()[-200:] and 'n4a-notice' in body.decode() and '<pre>' in body.decode())
 st, _, body = u1.get(APP + 'note/' + M['encrypted'][0])
 check('encrypted note: notice, no cipher text', st == 200 and 'n4a-notice' in body.decode() and 'JED01' not in body.decode())
 st, _, _ = u1.get(APP + 'note/' + M['deleted'][0])
@@ -360,6 +360,46 @@ st, _, body = u3.get(APP + 'note/231c937440404f2a892776666640f571')
 check('user 3: encrypted note shows the notice, no cipher text', st == 200 and 'n4a-notice' in body.decode() and 'JED01' not in body.decode())
 st, _, _ = u3.get(APP + 'res/e8559b18d50c41bba5d098d74264a2df')
 check('user 3: encrypted attachment not served', st in (403, 404), str(st))
+
+# --- Edge cases (gen-edge.py, user 3's folder Rand-Joplin): notebook loops, very large and deeply nested notes ---
+E = json.load(open(os.environ['EDGE']))
+def rand_files():
+    return dexec('sh', '-c', f'cd {DATA}/{U[2]}/files/Rand-Joplin && find . -printf "%p %s %T@ %i %m\\n" | sort && find . -type f -print0 | sort -z | xargs -0 sha256sum')
+rand_before = rand_files()
+st, loc = u3.set_folder('Rand-Joplin')
+st, _, te = u3.built_tree()
+fe = {f['title']: f for f in te.get('folders', [])}
+check('edge: loop members and a self parent shown at the top level, child of a loop member kept',
+      all(fe.get(t, {}).get('parent') == '' for t in ('Ring A', 'Ring B', 'Selbst', 'Normal')) and fe.get('Unter Ring', {}).get('parent') == E['Ring A'],
+      str([(f['title'], f['parent'][:6]) for f in te.get('folders', [])]))
+check('edge: sums not multiplied by a loop', [(fe.get(t, {}).get('count'), fe.get(t, {}).get('total')) for t in ('Selbst', 'Ring A', 'Ring B', 'Unter Ring', 'Normal')]
+      == [(1, 1), (1, 2), (0, 0), (1, 1), (4, 4)] and te.get('all') == 7,
+      str([(t, fe.get(t, {}).get('count'), fe.get(t, {}).get('total')) for t in ('Selbst', 'Ring A', 'Ring B', 'Unter Ring', 'Normal')]) + f" all={te.get('all')}")
+(st, h, body), wall = timed(lambda: u3.get(APP + 'note/' + E['Riesig']))
+html = body.decode(errors='replace')
+measure['edge_note_over_8mb'] = {'wall_ms': wall, 'bytes': len(body)}
+check('edge: note over 8 MB opens: its beginning as plain text with the notice (props read from the end)',
+      st == 200 and 'ANFANG der großen Notiz' in html and 'n4a-notice' in html and '&lt;script&gt;' in html and '<script' not in html and wall < 10000,
+      f'{st} {wall} ms ' + html[:300])
+for t in ('Tiefes Zitat', 'Aufgabenliste', 'Klein'):
+    (st, h, body), wall = timed(lambda: u3.get(APP + 'note/' + E[t]))
+    measure['edge_' + t] = {'wall_ms': wall, 'bytes': len(body)}
+    check(f'edge: note "{t}" opens within 10 s (no fatal error)', st == 200 and wall < 10000 and '<article>' in body.decode(errors='replace'), f'{st} {wall} ms')
+st, _, body = u3.get(APP + 'note/' + E['Aufgabenliste'])
+check('edge: 6.7 MB task list shown as plain text with the notice', 'n4a-notice' in body.decode() and '<pre' in body.decode() and '- [ ] eine Aufgabe' in body.decode())
+st, _, body = u3.get(APP + 'note/' + E['Klein'])
+check('edge: small note still formatted', '<h1>Kleine Notiz</h1>' in body.decode() and '<strong>Text</strong>' in body.decode(), body.decode()[-300:])
+check('edge: READ ONLY: Rand-Joplin unchanged by the view', rand_before == rand_files())
+# Sync folder gone (moved away by the user): the view says so and the index with its note texts is removed.
+had = (index_file(U[2]), index_file(U[2], 'txt'))
+mv = urllib.request.Request(f'{NC}/remote.php/dav/files/{U[2]}/Rand-Joplin', method='MOVE', headers={
+    'Authorization': 'Basic ' + base64.b64encode(f'{U[2]}:{PW[U[2]]}'.encode()).decode(), 'Destination': f'{NC}/remote.php/dav/files/{U[2]}/Rand-Weg'})
+urllib.request.urlopen(mv, timeout=60)
+st, _, t = u3.tree()
+check('edge: sync folder gone: view says missing, index and note texts removed', all(had) and t.get('missing') is True
+      and index_file(U[2]) == '' and index_file(U[2], 'txt') == '', f'{had} {t} {index_file(U[2])!r} {index_file(U[2], "txt")!r}')
+st, loc = u3.set_folder('Joplin')
+u3.built_tree()
 
 # --- Settings: the sync folder of the online view (per user), CSRF, traversal ---
 st, loc = u1.set_folder('Joplin', token=False)
@@ -458,6 +498,9 @@ st, _, body = prefs({'w1': 333, 'w2': 99999, 'c2': True})
 check('prefs: layout saved (clamped)', st == 200 and json.loads(body)['layout'] == {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, body[:200])
 page = u2.get(APP)[2].decode()
 check('page carries the saved layout', '&quot;w1&quot;:333' in page and '&quot;c2&quot;:true' in page, re.search(r'data-prefs="[^"]*"', page).group(0)[:200] if 'data-prefs' in page else 'none')
+st, _, body = prefs({'c1': True})
+check('prefs: a partial layout keeps the stored values', st == 200 and json.loads(body)['layout'] == {'w1': 333, 'w2': 900, 'c1': True, 'c2': True}, body[:200])
+st, _, body = prefs({'c1': False})
 uid_ = fb.get('Marken Unter', {}).get('id', '')
 st, _, body = prefs({'hidden': [o.get('id', ''), 'f' * 32]})
 st, _, th = u2.tree()
@@ -535,6 +578,17 @@ finally:
     occ('config:app:delete', 'note4all', 'notes_origin')
     occ('config:app:delete', 'note4all', 'test_insecure')
     settle(303)
+
+# --- App disabled (also the first step of removing it): the online view's app data (indexes, note texts) is removed ---
+online_dir = lambda: dexec('sh', '-c', f'ls {DATA}/appdata_*/note4all/online/ 2>/dev/null || true').split()
+had = online_dir()
+try:
+    occ('app:disable', 'note4all')
+    gone = online_dir()
+    check('app disabled: online view data (indexes, note texts) removed', any(f.endswith('.idx') for f in had) and not any(f.endswith(('.idx', '.txt')) for f in gone), f'{had} -> {gone}')
+finally:
+    occ('app:enable', 'note4all')
+check('app enabled again', 'note4all' in json.loads(occ('app:list', '--output=json') or '{}').get('enabled', {}))
 
 print('MEASURE ' + json.dumps(measure, ensure_ascii=False))
 print(f'{checks} checks, {fails} failed')

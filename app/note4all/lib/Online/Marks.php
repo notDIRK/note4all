@@ -191,6 +191,42 @@ class Marks {
 	}
 
 	/**
+	 * Parent of each notebook as the tree shows it: '' (top level) for a notebook without parent, with a parent that is
+	 * not a notebook of the list, and for every member of a parent loop in broken data (its own parent, A <-> B, …), so
+	 * that loop members are shown and no sum runs around a loop. A notebook below a loop member keeps its parent.
+	 * Linear in the number of notebooks.
+	 * @param array<string, string> $parentOf notebook id => parent id
+	 * @return array<string, string>
+	 */
+	public static function folderParents(array $parentOf): array {
+		$parent = [];
+		foreach ($parentOf as $id => $p) {
+			$id = (string)$id;
+			$parent[$id] = $p !== '' && $p !== $id && isset($parentOf[$p]) ? $p : '';
+		}
+		$state = []; // 1: on the path being walked, 2: done
+		foreach ($parent as $start => $_) {
+			if (isset($state[$start])) {
+				continue;
+			}
+			$path = [];
+			for ($cur = (string)$start; $cur !== '' && !isset($state[$cur]); $cur = $parent[$cur]) {
+				$state[$cur] = 1;
+				$path[$cur] = count($path);
+			}
+			if ($cur !== '' && $state[$cur] === 1) { // the walk came back to its own path: a loop from $cur on
+				foreach (array_slice(array_keys($path), $path[$cur]) as $member) {
+					$parent[(string)$member] = '';
+				}
+			}
+			foreach ($path as $id => $_) {
+				$state[(string)$id] = 2;
+			}
+		}
+		return $parent;
+	}
+
+	/**
 	 * Notebooks hidden by the user's setting: each listed notebook that exists, and every notebook below it.
 	 * @param array<string, string> $parentOf notebook id => parent id ('' = top level)
 	 * @param list<string> $hidden

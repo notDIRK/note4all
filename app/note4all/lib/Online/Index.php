@@ -91,6 +91,8 @@ class Index {
 		$this->stats = ['listed' => 0, 'parsed' => 0, 'removed' => 0, 'full' => 0, 'locked' => 0];
 		$folder = $this->syncFolder($uid);
 		if ($folder === null) {
+			// No sync folder (moved, deleted, not readable): its index and note texts do not stay in the app data.
+			$this->store->delete($uid);
 			return null;
 		}
 		$etag = $folder->getEtag();
@@ -250,6 +252,25 @@ class Index {
 		$s = stream_get_contents($h, $max);
 		fclose($h);
 		return $s === false ? null : $s;
+	}
+
+	/** The last $bytes bytes of a note file (all of it if it is smaller), or null (also if the stream cannot seek). */
+	public function readNoteTail(string $uid, string $id, int $bytes): ?string {
+		$file = $this->syncFile($uid, $id . '.md', $id);
+		$h = $file?->fopen('r');
+		if (!is_resource($h)) {
+			return null;
+		}
+		try {
+			$size = (int)$file->getSize();
+			if ($size > $bytes && fseek($h, -$bytes, SEEK_END) !== 0) {
+				return null;
+			}
+			$s = stream_get_contents($h, $bytes);
+			return $s === false ? null : $s;
+		} finally {
+			fclose($h);
+		}
 	}
 
 	/**

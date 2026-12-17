@@ -58,6 +58,7 @@
         "This note is end-to-end encrypted (Joplin E2EE). The online view cannot decrypt it; the key stays in your Joplin apps.": "Diese Notiz ist Ende-zu-Ende-verschlüsselt (Joplin-E2EE). Die Online-Ansicht kann sie nicht entschlüsseln; der Schlüssel bleibt in deinen Joplin-Apps.",
         "Image: %s": "Bild: %s",
         "This note is very large; only its beginning is shown.": "Diese Notiz ist sehr groß; gezeigt wird nur ihr Anfang.",
+        "This note is too large or too deeply nested to be formatted here; it is shown as plain text.": "Diese Notiz ist zu groß oder zu tief verschachtelt, um hier formatiert zu werden; sie wird als reiner Text gezeigt.",
         "Online view": "Online-Ansicht",
         "The online view shows your Joplin notes read only, straight from your sync folder on this server, without a copy in the browser.": "Die Online-Ansicht zeigt deine Joplin-Notizen nur zum Lesen, direkt aus deinem Sync-Ordner auf diesem Server, ohne Kopie im Browser.",
         "Open the online view": "Online-Ansicht öffnen",

@@ -291,7 +291,8 @@
 	function goFolder(id) {
 		view = { kind: 'folder', id };
 		query = ''; $('q').value = '';
-		for (let p = F.get(id)?.parent; p; p = F.get(p)?.parent) open.add(p);
+		// open the notebooks above it (a parent loop in broken data ends: each notebook once, at most 100 levels)
+		for (let p = F.get(id)?.parent, seen = new Set([id]); p && !seen.has(p) && seen.size < 100; p = F.get(p)?.parent) { seen.add(p); open.add(p); }
 		renderTree(); showList(); level(2);
 	}
 	function goView(v) { view = { kind: 'view', view: v }; query = ''; $('q').value = ''; renderTree(); showList(); level(2); }

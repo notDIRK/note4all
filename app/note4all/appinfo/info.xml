@@ -51,6 +51,11 @@ Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine
 	<dependencies>
 		<nextcloud min-version="33" max-version="35"/>
 	</dependencies>
+	<repair-steps>
+		<uninstall>
+			<step>OCA\Note4All\Migration\RemoveOnlineData</step>
+		</uninstall>
+	</repair-steps>
 	<settings>
 		<admin>OCA\Note4All\Settings\Admin</admin>
 		<admin-section>OCA\Note4All\Settings\AdminSection</admin-section>

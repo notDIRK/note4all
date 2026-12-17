@@ -40,4 +40,5 @@ CONTAINER=$C NC=$NC ENVFILE=$ENVFILE WEBAPP=app/note4all/webapp tests/check-http
 CONTAINER=$C NC=$NC NOTES=$NOTES ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-origin.sh
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-delegation.sh
 CONTAINER=$C NC=$NC tests/online/check-online.sh
+CONTAINER=$C tests/online/check-lock.sh
 tests/check-static.sh

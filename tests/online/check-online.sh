@@ -33,6 +33,7 @@ cp -r tests/online/fixtures/joplin-cli-3.7.4/plain "$tmp/u2/Joplin"
 cp -r tests/online/fixtures/joplin-cli-3.7.4/plain "$tmp/u2/Freigabe-Joplin"   # shared with user 1
 cp -r tests/online/fixtures/joplin-cli-3.7.4/marks "$tmp/u2/Marken-Joplin"     # notebook icons, Multitool data, tags, todos
 cp -r tests/online/fixtures/joplin-cli-3.7.4/e2ee "$tmp/u3/Joplin"
+python3 tests/online/gen-edge.py "$tmp/u3/Rand-Joplin"                          # loops, very large and deeply nested notes
 for i in 1 2 3; do
 	u=$P$i
 	occ user:delete "$u" >/dev/null 2>&1   # leftovers of an interrupted run
@@ -44,7 +45,7 @@ for i in 1 2 3; do
 	docker exec "$C" chown -R www-data:www-data "$DATA/$u"
 	occ files:scan "$u" >/dev/null 2>&1; occ files:scan "$u" >/dev/null 2>&1   # the first run may only create the home
 done
-NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/u1/manifest.json python3 tests/online/check-online.py; rc=$?
+NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/u1/manifest.json EDGE=$tmp/u3/edge-manifest.json python3 tests/online/check-online.py; rc=$?
 # Browser checks (optional: PW = playwright-core folder, CHROME = Chromium binary), with user 1 and a fresh index
 # built in small steps, so that the page shows the progress first.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then
