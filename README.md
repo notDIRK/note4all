@@ -380,6 +380,18 @@ Online view (read only), per version and once on a throwaway container with Post
 
 `ONLINE_NOTES=17000 ONLINE_BIG_MB=1100` gives the large collection of the measurements (about 21 300 files, > 1 GB).
 
+Measurements (2026-12-17, Nextcloud 34 + PostgreSQL 16 in a container on one desktop machine, 21 232 files,
+17 028 notes, a 220 MB attachment):
+
+| | DB file locking (default) | Redis `memcache.locking` |
+|---|---|---|
+| first request (step of 50 files, progress shown) | 463 ms | 389 ms |
+| first index by the background job | 422 s (2 runs) | 78 s |
+| tree / note list / search, index complete | 53-72 ms | 53-63 ms |
+| open a note / a 2.9 MB note | 70-82 ms / 186 ms | 59-65 ms / 169 ms |
+| one changed file picked up | 294 ms | 306 ms |
+| 220 MB attachment: first bytes / complete (local network) | 74 ms / 263 ms | 67 ms / 229 ms |
+
 All checks except the browser tests in one command (static checks, bridge unit check, `info.xml` schema,
 private-data scan, deploy, HTTP checks, nginx check); the local pre-push hook runs it against `nc-v33`:
 

@@ -399,6 +399,18 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
 
 `ONLINE_NOTES=17000 ONLINE_BIG_MB=1100` ergibt die große Sammlung der Messwerte (etwa 21 300 Dateien, > 1 GB).
 
+Messwerte (17.12.2026, Nextcloud 34 + PostgreSQL 16 im Container auf einem Arbeitsplatzrechner, 21 232 Dateien,
+17 028 Notizen, ein Anhang mit 220 MB):
+
+| | Dateisperren in der Datenbank (Standard) | Redis `memcache.locking` |
+|---|---|---|
+| erster Aufruf (Schritt mit 50 Dateien, Fortschritt sichtbar) | 463 ms | 389 ms |
+| erster Index durch den Hintergrundjob | 422 s (2 Läufe) | 78 s |
+| Baum / Notizliste / Suche, Index fertig | 53–72 ms | 53–63 ms |
+| Notiz öffnen / Notiz mit 2,9 MB | 70–82 ms / 186 ms | 59–65 ms / 169 ms |
+| eine geänderte Datei übernehmen | 294 ms | 306 ms |
+| Anhang mit 220 MB: erste Bytes / vollständig (lokal) | 74 ms / 263 ms | 67 ms / 229 ms |
+
 Alle Prüfungen außer den Browser-Tests in einem Befehl (statische Prüfungen, Brücken-Prüfung,
 `info.xml`-Schema, Scan auf private Daten, Deploy, HTTP-Prüfungen, nginx-Prüfung); der lokale pre-push-Hook führt ihn gegen `nc-v33` aus:
 
