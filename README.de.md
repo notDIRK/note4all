@@ -171,8 +171,8 @@ synchronisiert (Desktop, Mobil, die Web-App).
   als Hintergrundjob; die Seite zeigt den Fortschritt. Danach werden nur geänderte Dateien neu gelesen.
 - **In Joplin öffnen:** Jede Notiz hat einen Knopf *In Joplin öffnen* (`joplin://x-callback-url/openNote?id=…`). Er
   öffnet die Notiz in der auf diesem Gerät installierten Joplin-App, sobald die Notiz dort synchronisiert ist. Der
-  Browser fragt beim ersten Mal, ob er Joplin öffnen darf. Geprüft mit Joplin Desktop unter Linux; Android und iOS
-  nicht geprüft.
+  Browser fragt beim ersten Mal, ob er Joplin öffnen darf. Geprüft mit Joplin Desktop 3.7 unter Linux
+  (`tests/online/check-joplin-open.js`); Android und iOS nicht geprüft.
 - **Als Text gezeigt, nicht dargestellt:** Mathematik (KaTeX), Mermaid-Diagramme, Plugin-Syntax. Notizen mit
   Joplins Ende-zu-Ende-Verschlüsselung zeigen einen Hinweis (der Schlüssel bleibt in deinen Joplin-Apps). Anhänge:
   Bilder in der Notiz; SVG, PDF und andere Dateien als Download. Von anderen Seiten verlinkte Bilder werden nicht
@@ -382,6 +382,22 @@ Je Version (`v` = 33/34/35):
                                        # ruft tests/test-hardening-sabotage.py (12 Regressionen müssen auffallen)
     release/runner-test.sh             # dasselbe auf Ubuntu 24.04 in Docker + echtes occ integrity:check-app (Wegwerf-CA)
     WEBAPP_URL=<asset> tests/release-conf-matrix.sh  # alle Einstellungen von release/release.conf lassen die Prüfungen grün
+
+Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mit PostgreSQL:
+
+    php tests/online/unit.php                    # 407: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, Renderer, Ordner-Einstellung
+    python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
+    python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
+                                     # 147 HTTP (+ 26 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
+                                     # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
+                                     # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung; nimmt die Konfigurationssperre
+    THROWAWAY=yes CONTAINER=<eigener Container> NC=.. python3 tests/online/check-online-extra.py
+                                     # 21, ändert die Instanz: Audit-Log, Zwei-Faktor (twofactor_totp), externer Speicher, Gruppenordner
+    xvfb-run -a env PW=.. JOPLIN=<squashfs-root/joplin> WORK=<leerer Ordner> node tests/online/check-joplin-open.js
+                                     # 5: „In Joplin öffnen“ öffnet die Notiz in Joplin Desktop (PROBE_ID=<andere ID> muss scheitern)
+
+`ONLINE_NOTES=17000 ONLINE_BIG_MB=1100` ergibt die große Sammlung der Messwerte (etwa 21 300 Dateien, > 1 GB).
 
 Alle Prüfungen außer den Browser-Tests in einem Befehl (statische Prüfungen, Brücken-Prüfung,
 `info.xml`-Schema, Scan auf private Daten, Deploy, HTTP-Prüfungen, nginx-Prüfung); der lokale pre-push-Hook führt ihn gegen `nc-v33` aus:

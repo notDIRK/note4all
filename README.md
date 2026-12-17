@@ -165,7 +165,7 @@ large collections. It works with any Joplin client that syncs to your Nextcloud 
   the page shows the progress. Afterwards only changed files are read again.
 - **Open in Joplin:** each note has a button *Open in Joplin* (`joplin://x-callback-url/openNote?id=…`). It opens
   the note in the Joplin app installed on that device, once the note has been synced there. The browser asks the
-  first time whether to open Joplin. Tested with Joplin desktop on Linux; Android and iOS not tested.
+  first time whether to open Joplin. Tested with Joplin desktop 3.7 on Linux (`tests/online/check-joplin-open.js`); Android and iOS not tested.
 - **Shown as text, not rendered:** math (KaTeX), Mermaid diagrams, plugin syntax. Notes with Joplin's end-to-end
   encryption show a notice (the key stays in your Joplin apps). Attachments: pictures inline; SVG, PDF and other
   files as downloads. Images linked from other sites are not loaded; they become links.
@@ -363,6 +363,22 @@ Per version (`v` = 33/34/35):
                                        # runs tests/test-hardening-sabotage.py (12 regressions must be caught)
     release/runner-test.sh             # same on Ubuntu 24.04 in docker + real occ integrity:check-app (throwaway CA)
     WEBAPP_URL=<asset> tests/release-conf-matrix.sh  # all settings of release/release.conf keep the checks green
+
+Online view (read only), per version and once on a throwaway container with PostgreSQL:
+
+    php tests/online/unit.php                    # 407: parser (real Joplin CLI files), sanitizer + XSS corpus, renderer, folder setting
+    python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
+    python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
+                                     # 147 HTTP (+ 26 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # file cache before/after), steps + background job, shared folder, folder setting,
+                                     # traversal, other users, notes address, user deletion; takes the config lock
+    THROWAWAY=yes CONTAINER=<own container> NC=.. python3 tests/online/check-online-extra.py
+                                     # 21, changes the instance: audit log, two-factor (twofactor_totp), external storage, group folder
+    xvfb-run -a env PW=.. JOPLIN=<squashfs-root/joplin> WORK=<empty dir> node tests/online/check-joplin-open.js
+                                     # 5: "Open in Joplin" opens the note in Joplin desktop (PROBE_ID=<other id> must fail)
+
+`ONLINE_NOTES=17000 ONLINE_BIG_MB=1100` gives the large collection of the measurements (about 21 300 files, > 1 GB).
 
 All checks except the browser tests in one command (static checks, bridge unit check, `info.xml` schema,
 private-data scan, deploy, HTTP checks, nginx check); the local pre-push hook runs it against `nc-v33`:

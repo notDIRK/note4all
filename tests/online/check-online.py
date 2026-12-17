@@ -188,10 +188,14 @@ check('every request reads one more step (list 100, tree 150)', t2.get('building
 ids = jobs(U[0])
 check('background job queued for the user', len(ids) == 1, str(ids))
 occ('config:app:set', 'note4all', 'online_index_step', '--value=0')
-if ids:
-    t0 = time.perf_counter()
-    out = occ('background-job:execute', '--force-execute', ids[0])
-    measure['job_ms'] = round((time.perf_counter() - t0) * 1000)
+t0 = time.perf_counter()
+runs = 0
+while ids and runs < 10:  # a run ends after 5 minutes and queues the job again (very large collections)
+    occ('background-job:execute', '--force-execute', ids[0])
+    runs += 1
+    ids = jobs(U[0])
+measure['job_ms'] = round((time.perf_counter() - t0) * 1000)
+measure['job_runs'] = runs
 st, h, tree = u1.tree()
 check('after the background job the index is complete (no building, nothing read)', st == 200 and 'building' not in tree and tree.get('index', {}).get('parsed') == 0, str({k: tree.get(k) for k in ('building', 'index')}))
 check('job left the queue', jobs(U[0]) == [], str(jobs(U[0])))
