@@ -27,6 +27,14 @@ $routes = [
 		['name' => 'online#note', 'url' => '/online/note/{id}', 'verb' => 'GET'],
 		['name' => 'online#resource', 'url' => '/online/res/{id}', 'verb' => 'GET'],
 		['name' => 'online#savePrefs', 'url' => '/online/api/prefs', 'verb' => 'POST'],
+		// Share by link (0.3), the owner's API: list and preview read; the POSTs change only the share table.
+		['name' => 'sharing#list', 'url' => '/online/api/shares', 'verb' => 'GET'],
+		['name' => 'sharing#preview', 'url' => '/online/api/shares/preview', 'verb' => 'GET'],
+		['name' => 'sharing#create', 'url' => '/online/api/shares', 'verb' => 'POST'],
+		['name' => 'sharing#change', 'url' => '/online/api/shares/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9]{1,18}']],
+		['name' => 'sharing#renew', 'url' => '/online/api/shares/{id}/renew', 'verb' => 'POST', 'requirements' => ['id' => '[0-9]{1,18}']],
+		['name' => 'sharing#copyLink', 'url' => '/online/api/shares/{id}/copy', 'verb' => 'POST', 'requirements' => ['id' => '[0-9]{1,18}']],
+		['name' => 'sharing#revoke', 'url' => '/online/api/shares/{id}/revoke', 'verb' => 'POST', 'requirements' => ['id' => '[0-9]{1,18}']],
 		// Shared links (0.3): public, read only, no login (the password form posts to the link itself).
 		['name' => 'share#show', 'url' => '/s/{token}', 'verb' => 'GET'],
 		['name' => 'share#unlock', 'url' => '/s/{token}', 'verb' => 'POST'],

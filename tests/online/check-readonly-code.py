@@ -27,13 +27,15 @@ def code(f):
 READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Sanitizer.php', 'lib/Online/Renderer.php',
            'lib/Online/Marks.php', 'lib/Online/Search.php',
            'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php',
-           'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php']
+           'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php', 'lib/Controller/SharingController.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script read from the app's own folder (OnlineController::script).
 APP_FILE = re.compile(r"file_get_contents\(\s*__DIR__\s*\.\s*'/\.\./\.\./online/online\.js'\s*\)")
 # Calls on the IndexStore (app data only; checked below that it cannot reach users' files).
 STORE_CALL = re.compile(r'\$this->store->\w+\s*\(')
+# Calls on the share service (its table only; checked below that it cannot reach users' files).
+SHARES_CALL = re.compile(r'\$this->shares->\w+\s*\(')
 for rel in READERS:
     f = os.path.join(A, rel)
     if not os.path.isfile(f):
@@ -41,6 +43,8 @@ for rel in READERS:
     c = code(f)
     if re.search(r'\bIndexStore\s+\$store\b', c):  # only where $store is declared as the IndexStore
         c = STORE_CALL.sub('STORECALL(', c)
+    if re.search(r'\bShares\s+\$shares\b', c):  # the share table only (Shares reaches no files: checked below)
+        c = SHARES_CALL.sub('SHARESCALL(', c)
     c_funcs = APP_FILE.sub('APPFILE', c)
     for rx, what, src in ((WRITE, 'write call', c), (FUNCS, 'PHP file function', c_funcs)):
         for m in rx.finditer(src):
@@ -77,7 +81,7 @@ shroutes = [l for l in open(os.path.join(A, 'appinfo/routes.php')).read().splitl
 if len(shroutes) != 4 or [l for l in shroutes if "'verb' => 'GET'" not in l and "'share#unlock'" not in l]:
     fail.append(f'share routes not as expected: {shroutes}')
 for rel in ('lib/Controller/OnlineController.php', 'lib/BackgroundJob/BuildOnlineIndex.php', 'lib/Listener/OnlineCleanupListener.php',
-            'lib/Controller/ShareController.php'):
+            'lib/Controller/ShareController.php', 'lib/Controller/SharingController.php'):
     f = os.path.join(A, rel)
     if os.path.isfile(f) and re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\', code(f)):
         fail.append(f'{rel} reaches users\' files directly (only through Index)')

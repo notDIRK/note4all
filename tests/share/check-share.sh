@@ -4,6 +4,7 @@
 # synthetic sync folder of gen-share.py, switches sharing on for the group; removes all of it at the end. The test
 # containers are shared: takes the config lock /tmp/note4all-config-test.lock in the container (as the other checks
 # that change the app's config) and refuses to start while another check holds it.
+# Also the owner's API (check-share-api.py).
 # Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 [NOTES=http://notes.n4a.test:8183] tests/share/check-share.sh
 set -u
 cd "$(dirname "$0")/../.."
@@ -57,5 +58,8 @@ docker exec "$C" chown www-data "$H"
 occ config:app:set note4all share_enabled --value=yes >/dev/null
 occ config:app:set note4all share_groups --value="[\"$G\"]" >/dev/null
 occ config:app:set note4all share_password_required --value=no >/dev/null
-CONTAINER=$C NC=$NC NOTES=$NOTES HELPER=$H GROUP=$G GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")" \
-	python3 tests/share/check-share.py
+export CONTAINER=$C NC NOTES HELPER=$H GROUP=$G GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")"
+# The owner's API (stage 2) first: check-share.py ends by deleting user 1.
+python3 tests/share/check-share-api.py; rc=$?
+python3 tests/share/check-share.py || rc=1
+exit $rc
