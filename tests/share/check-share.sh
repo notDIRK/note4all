@@ -72,6 +72,7 @@ fi
 # owner's API (stage 2) first: check-share.py ends by deleting user 1.
 python3 tests/share/check-share-strict.py; rc=$?
 python3 tests/share/check-share-api.py || rc=1
+python3 tests/share/check-share-purge.py || rc=1
 # Browser checks (optional: PW = playwright-core folder, CHROME = Chromium binary): the owner's dialog, marks and
 # overview (user 1), the recipient's pages on desktop and phone, the XSS corpus through a link of user 2.
 # Screenshots (test data only) to SHOTS.

@@ -53,6 +53,9 @@ Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine
 	<dependencies>
 		<nextcloud min-version="33" max-version="35"/>
 	</dependencies>
+	<background-jobs>
+		<job>OCA\Note4All\BackgroundJob\PurgeShares</job>
+	</background-jobs>
 	<repair-steps>
 		<uninstall>
 			<step>OCA\Note4All\Migration\RemoveOnlineData</step>

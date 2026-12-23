@@ -41,6 +41,9 @@ try {
 		// test only: created and last changed $days days ago (the expiry stays), as if time had passed
 		'age' => $db->executeStatement('UPDATE `*PREFIX*note4all_shares` SET `created` = `created` - ?, `changed` = `changed` - ? WHERE `id` = ?',
 			[(int)$a['days'] * 86400, (int)$a['days'] * 86400, (int)$a['id']]),
+		// test only: the link ended $days days ago (purge 30 days after the end, background job PurgeShares)
+		'endedAgo' => $db->executeStatement('UPDATE `*PREFIX*note4all_shares` SET `expires` = ? WHERE `id` = ?', [time() - (int)$a['days'] * 86400, (int)$a['id']]),
+		'exists' => $raw('SELECT `id` FROM `*PREFIX*note4all_shares` WHERE `id` = ?', [(int)$a['id']]) !== [],
 		'dump' => $raw('SELECT * FROM `*PREFIX*note4all_shares`'),
 		'count' => (int)$raw('SELECT COUNT(*) AS `n` FROM `*PREFIX*note4all_shares`')[0]['n'],
 		default => throw new \RuntimeException('unknown op'),
