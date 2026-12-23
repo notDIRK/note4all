@@ -5,6 +5,54 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - not released yet
+
+Share by link: notes, notebooks and tags on a public, read-only page.
+
+### Added
+- Share by link (stage 1): table `note4all_shares` (one row per link: owner, kind note/notebook/tag, item, with
+  sub-notebooks, expiry, password hash, active, display name shown, view counter, failed attempts, lock). Shares
+  service: the link token has 256 bits from Nextcloud's secure random source; the table keeps only its SHA-256 hash
+  (checked on every visit) and a copy encrypted with Nextcloud's `ICrypto` (instance secret), only for "Copy link"
+  by the logged-in owner; passwords only as `IHasher` hashes.
+- Share scope (ShareScope): a link shows exactly its note, the notes of its notebook (optionally with
+  sub-notebooks) or the notes with its tag (dynamic), never encrypted (E2EE) notes, conflicts, the trash, or notes
+  and notebooks the owner hides; links to notes outside the share become plain text without title; only attachments
+  of shared notes.
+- Public page `…/apps/note4all/s/<token>` without login and without JavaScript, rendered on the server with the
+  online view's sanitizer: strict CSP (`script-src 'none'`, sandbox), `noindex`, no referrer, no caching; list and
+  note side by side, on phones one at a time. Optional password page with an own cookie (HttpOnly, SameSite=Strict,
+  path of the link, 12 h, invalid when the password changes); a lock of 15 minutes after 10 wrong passwords;
+  Nextcloud's brute-force protection and a rate limit per address. Unknown, expired, deactivated, revoked links and
+  links of users who may not share any more: one and the same "not valid" page (404). Served on the notes address
+  when there is one (own origin, no Nextcloud cookies).
+- Life cycle: a user's links are removed when the user is deleted, the table when the app is removed. Settings for
+  now per `occ` (`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`, `share_password_required`,
+  `share_folders`, `share_tags`, `share_max_per_user`); off by default.
+- Share by link (stage 2): the owner's API in the online view (`online/api/shares`: list, preview, create, change,
+  new link, copy, revoke; own header, same origin, Nextcloud CSRF token; only the owner's own links).
+- Online view: "Share …" / "Manage share …" in the context menus of notes, notebooks (also sub-notebook rows) and
+  tags; disabled with the reason for encrypted or hidden items and when the admin does not allow it.
+- Online view: share dialog as in the approved mockup: sub-notebooks with the number of notes that become visible,
+  the notice what is never shared (tags and Multitool marks, hidden and encrypted notes, conflicts, trash), the
+  warning that tag shares are dynamic, expiry in days (admin's default and maximum), password (with "Generate"),
+  display name on or off; then the link with "Copy", the view counter (no IP addresses), "Link active/deactivated",
+  "New link" and "Revoke for good".
+- Online view: marks for shared items (people icon in the tree and the list, orange when the link ends in under
+  two days, grey when deactivated) and a pill with "Manage share" in the note's head.
+- Online view: filter "Shared" at the top of column 1 with the overview of the user's links (object, kind, status,
+  expiry, views; edit, copy, deactivate/activate, new link, revoke; expired ones on request); usable on phones.
+- Own line icons for sharing (no third-party graphics).
+
+### Fixed
+- Public page: the password form failed in browsers with "Cross-site request" (the page's no-referrer policy makes
+  the browser send `Origin: null`); now accepted when `Sec-Fetch-Site` says same origin.
+
+### Tests
+- Units of the share rules, HTTP checks of the public page and of the owner's API (2 users, a group), browser checks
+  of the dialog, marks and overview (owner) and of the public page on desktop and phone, the XSS corpus as Markdown
+  and HTML notes through a link (nothing runs, nothing loads from outside, no script in any answer).
+
 ## [0.2.0] - 2026-12-23
 
 The online view (read only).

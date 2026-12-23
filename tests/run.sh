@@ -17,7 +17,7 @@ tests/test-checks.sh >/dev/null
 tests/check-syntax.sh release/*.sh webapp-build/*.sh
 tests/test-release.sh >/dev/null
 tests/test-git-isolation.sh >/dev/null
-for f in tests/*.js tests/online/*.js app/note4all/bridge/bridge.js app/note4all/online/online.js; do node --check "$f"; done
+for f in tests/*.js tests/online/*.js tests/share/*.js app/note4all/bridge/bridge.js app/note4all/online/online.js; do node --check "$f"; done
 node tests/check-bridge.js >/dev/null
 python3 tests/check-l10n.py >/dev/null
 python3 tests/check-store.py >/dev/null

@@ -138,8 +138,12 @@ class ShareController extends Controller {
 	#[AnonRateLimit(limit: 30, period: 60)]
 	public function unlock(string $token): Response {
 		$origin = $this->request->getHeader('Origin');
-		if (($origin !== '' && Origins::normalize($origin) !== $this->origins->request())
-			|| in_array($this->request->getHeader('Sec-Fetch-Site'), ['cross-site', 'same-site'], true)) {
+		$site = $this->request->getHeader('Sec-Fetch-Site');
+		// The page says Referrer-Policy no-referrer: a browser sends its own form with "Origin: null"; then only a
+		// same-origin Sec-Fetch-Site counts.
+		$nullOk = $origin === 'null' && $site === 'same-origin';
+		if (($origin !== '' && !$nullOk && Origins::normalize($origin) !== $this->origins->request())
+			|| in_array($site, ['cross-site', 'same-site'], true)) {
 			return OnlineResponse::text(Http::STATUS_FORBIDDEN, 'Cross-site request');
 		}
 		$row = $this->valid($token);

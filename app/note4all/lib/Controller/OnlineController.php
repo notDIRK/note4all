@@ -111,7 +111,54 @@ class OnlineController extends Controller {
 		. '.cmenu button[disabled]{color:var(--muted);cursor:default;background:none}.cmenu .sep{height:1px;background:var(--line);margin:4px 0}'
 		. '@media (max-width:760px){main{display:block}.split{display:none}.pane{width:100%!important;height:100%}'
 		. '#n4o[data-level="1"] #p2,#n4o[data-level="1"] #p3,#n4o[data-level="2"] #p1,#n4o[data-level="2"] #p3,#n4o[data-level="3"] #p1,#n4o[data-level="3"] #p2{display:none}'
-		. '#n4o.c1 #p1,#n4o.c2 #p2{display:block}.collapse,.showall,header .ro{display:none!important}.back{display:inline}header{flex-wrap:wrap}header input{flex:1 1 100%}}';
+		. '#n4o.c1 #p1,#n4o.c2 #p2{display:block}.collapse,.showall,header .ro{display:none!important}.back{display:inline}header{flex-wrap:wrap}header input{flex:1 1 100%}}'
+		// Share by link (0.3): icons, marks, pill, dialog, toast, overview "Shared" (mockup D-c36, icons D-c37)
+		. '.sprite{position:absolute;width:0;height:0;overflow:hidden}'
+		. '.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}'
+		. '.shm{display:inline-flex;color:var(--acc);flex:none}.shm.soon{color:#f76b15}.shm.off{color:var(--muted)}'
+		. '.shbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}'
+		. '.pill{display:inline-flex;gap:4px;align-items:center;font-size:11px;padding:1px 8px;border-radius:9px;background:var(--sel);color:#00747b;border:1px solid #b5e3e6}'
+		. '.pill.soon{background:#fff1e7;color:#b34a00;border-color:#f8c9a6}.pill.off{background:var(--chip);color:var(--muted);border-color:var(--line)}'
+		. '.btn.red{color:#c4302b;border-color:#f0c4c2}.btn:disabled{opacity:.5;cursor:default}.btn .ic{margin-right:3px}'
+		. '.ov{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center;z-index:20}'
+		. '.dlg{background:var(--bg);color:var(--fg);border-radius:10px;width:min(480px,94vw);box-shadow:0 10px 40px #0005;max-height:92vh;overflow:auto}'
+		. '.dlg h2{margin:0;font-size:16px;padding:14px 18px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}'
+		. '.dlg .bd{padding:14px 18px;display:grid;gap:12px}.dlg .ft{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}'
+		. '.dlg .lbl{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}.dlg .sp{flex:1}'
+		. '.dlg input[type=text],.dlg input[type=password],.dlg input[type=number]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}'
+		. '.link{display:flex;gap:6px}.link input{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:12px}'
+		. '.warn{background:#fff1e7;border:1px solid #f8c9a6;color:#7a3300;border-radius:6px;padding:8px 10px;font-size:12px}'
+		. '.info{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;color:var(--muted)}'
+		. '.err{background:#fdecec;border:1px solid #f0c4c2;color:#a3221d;border-radius:6px;padding:8px 10px;font-size:12px}'
+		. '.hint{font-size:11px;color:var(--muted)}.sw2{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}'
+		. '.sw{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px}.sw::before{content:"";width:38px;height:20px;border-radius:10px;background:#c8ccd1;flex:none;box-shadow:inset 2px 0 0 2px #c8ccd1,inset 20px 0 0 2px #fff}'
+		. '.sw[aria-checked="true"]::before{background:var(--acc);box-shadow:inset 18px 0 0 2px var(--acc),inset 36px 0 0 2px #fff}.sw:focus-visible{outline:2px solid var(--acc)}'
+		. '#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d1f23;color:#fff;padding:8px 14px;border-radius:6px;font-size:13px;z-index:30}'
+		. '#n4o.shared #p2,#n4o.shared #s2{display:none}#shared{padding:14px 18px;overflow:auto}#shared .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}'
+		. '#shared h2{margin:0;font-size:17px}#shared .top label{margin-left:auto}'
+		. 'table.sh{border-collapse:collapse;width:100%;font-size:13px}table.sh th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}'
+		. 'table.sh td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}table.sh .act{display:flex;flex-wrap:wrap;gap:4px}tr.off td{opacity:.6}tr.off td:last-child{opacity:1}'
+		. '.sts{font-size:11px;padding:1px 8px;border-radius:9px;background:var(--chip);color:var(--muted);white-space:nowrap}.sts.a{background:#e6f6ec;color:#1f7a3f}'
+		. '@media (max-width:760px){#n4o.shared #p3{display:flex}table.sh thead{display:none}table.sh,table.sh tbody,table.sh tr,table.sh td{display:block;width:auto}'
+		. 'table.sh tr{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:4px}table.sh td{border:0;padding:4px 8px}}';
+
+	/**
+	 * Icons of "share by link" (0.3): own line icons in the Fluent style of the approved mockup (D-c37: own SVGs, no
+	 * Microsoft graphics), used by the page script as <svg><use href="#i-…">. A constant: nothing from a user.
+	 */
+	private const ICONS = '<svg class="sprite" aria-hidden="true" focusable="false">'
+		. '<symbol id="i-people" viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="2.75"/><path d="M2.75 16c.4-2.6 2.4-4.25 4.75-4.25s4.35 1.65 4.75 4.25"/><circle cx="14" cy="7.75" r="2.1"/><path d="M13.5 11.8c2 .1 3.4 1.4 3.75 3.7"/></symbol>'
+		. '<symbol id="i-share" viewBox="0 0 20 20"><path d="M11 3.5h5.5V9"/><path d="M16.5 3.5 9.5 10.5"/><path d="M14.5 12v2.75a1.75 1.75 0 0 1-1.75 1.75h-7.5a1.75 1.75 0 0 1-1.75-1.75v-7.5A1.75 1.75 0 0 1 5.25 5.5H8"/></symbol>'
+		. '<symbol id="i-link" viewBox="0 0 20 20"><path d="M8.5 11.5a3 3 0 0 0 4.25 0l2.5-2.5a3 3 0 0 0-4.25-4.25l-.9.9"/><path d="M11.5 8.5a3 3 0 0 0-4.25 0l-2.5 2.5a3 3 0 0 0 4.25 4.25l.9-.9"/></symbol>'
+		. '<symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.75"/><path d="M10 6.25V10l2.5 1.75"/></symbol>'
+		. '<symbol id="i-book" viewBox="0 0 20 20"><path d="M5.75 3.5h8.5a1.25 1.25 0 0 1 1.25 1.25v10.5a1.25 1.25 0 0 1-1.25 1.25h-8.5A1.25 1.25 0 0 1 4.5 15.25V4.75A1.25 1.25 0 0 1 5.75 3.5z"/><path d="M7.5 3.5v13M10 7h3"/></symbol>'
+		. '<symbol id="i-tag" viewBox="0 0 20 20"><path d="M3.5 4.75v4.4c0 .33.13.65.37.88l6.6 6.6a1.25 1.25 0 0 0 1.76 0l4.03-4.03a1.25 1.25 0 0 0 0-1.76l-6.6-6.6a1.25 1.25 0 0 0-.88-.37h-4.03A1.25 1.25 0 0 0 3.5 4.75z"/><circle cx="7" cy="7" r=".9"/></symbol>'
+		. '<symbol id="i-note" viewBox="0 0 20 20"><path d="M5.75 3h5.5l4 4v8.25a1.75 1.75 0 0 1-1.75 1.75h-7.75A1.75 1.75 0 0 1 4 15.25v-10.5A1.75 1.75 0 0 1 5.75 3z"/><path d="M11 3v4.25h4.25M7 11h6M7 13.75h4"/></symbol>'
+		. '<symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9.5" height="9.5" rx="1.75"/><path d="M13 7V5.25A1.75 1.75 0 0 0 11.25 3.5h-6A1.75 1.75 0 0 0 3.5 5.25v6A1.75 1.75 0 0 0 5.25 13H7"/></symbol>'
+		. '<symbol id="i-pause" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.75"/><path d="M8.25 7.5v5M11.75 7.5v5"/></symbol>'
+		. '<symbol id="i-refresh" viewBox="0 0 20 20"><path d="M15.5 9.5a5.5 5.5 0 1 1-1.6-3.9"/><path d="M14.5 3v3.25h-3.25"/></symbol>'
+		. '<symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 5.75h12M8.25 5.75V4.5h3.5v1.25M5.5 5.75l.7 9.6a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9.6"/></symbol>'
+		. '</svg>';
 
 	private const NOTE_CSS = 'body{font:15px/1.55 system-ui,sans-serif;color:#222;margin:16px;overflow-wrap:anywhere}'
 		. 'img{max-width:100%;height:auto}pre{background:#f6f8fa;padding:8px;overflow:auto}code{background:#f6f8fa;padding:0 2px}'
@@ -203,7 +250,100 @@ class OnlineController extends Controller {
 			'mHideNote' => $this->l->t('Hide note'),
 			'mUnhideNote' => $this->l->t('Show note again'),
 			'mMove' => $this->l->t('Move … (soon)'),
-			'mShare' => $this->l->t('Share … (soon)'),
+			'mShare' => $this->l->t('Share …'),
+			// Share by link (0.3): menus, dialog, marks, overview "Shared"
+			'mManage' => $this->l->t('Manage share …'),
+			'mShareEnc' => $this->l->t('Share – encrypted notes cannot be shared'),
+			'mShareEncItem' => $this->l->t('Share – encrypted items cannot be shared'),
+			'mShareHidden' => $this->l->t('Share – hidden items are not shared'),
+			'mShareOff' => $this->l->t('Share – not allowed by the admin'),
+			'mShareNoFolders' => $this->l->t('Share – sharing notebooks is not allowed by the admin'),
+			'mShareNoTags' => $this->l->t('Share – sharing tags is not allowed by the admin'),
+			'kNote' => $this->l->t('Note'),
+			'kFolder' => $this->l->t('Notebook'),
+			'kTag' => $this->l->t('Tag'),
+			'shNew' => $this->l->t('Share: %1$s (%2$s)', ['%1$s', '%2$s']),
+			'shEdit' => $this->l->t('Manage share: %1$s (%2$s)', ['%1$s', '%2$s']),
+			'shSub' => $this->l->t('include sub-notebooks (%s)', ['%s']),
+			'shPreview' => $this->l->t('%1$s notes will be visible. Not shared: %2$s encrypted, %3$s hidden, conflicts and trash.', ['%1$s', '%2$s', '%3$s']),
+			'shNotLabel' => $this->l->t('Not shared:'),
+			'shNot' => $this->l->t('tags and Multitool marks, hidden notes and notebooks, encrypted (E2EE) notes, conflicts and trash.'),
+			'shTag' => $this->l->t('Tag shares are dynamic: every note you tag “%s” later becomes visible through this link as well.', ['%s']),
+			'shExpires' => $this->l->t('Expires after'),
+			'shDays' => $this->l->t('days'),
+			'shDaysHint' => $this->l->t('Default set by the admin: %1$s days, at most %2$s. Can be changed later here or in the overview.', ['%1$s', '%2$s']),
+			'shPw' => $this->l->t('Password'),
+			'shPwReq' => $this->l->t('Password (required by the admin)'),
+			'shPwKeep' => $this->l->t('unchanged (leave empty)'),
+			'shPwRemove' => $this->l->t('remove password'),
+			'shGen' => $this->l->t('Generate'),
+			'shPwHint' => $this->l->t('Send the password through another channel than the link.'),
+			'shName' => $this->l->t('show my display name to the recipient'),
+			'shLink' => $this->l->t('Link'),
+			'shCopy' => $this->l->t('Copy'),
+			'shHits0' => $this->l->t('No views yet (no IP addresses stored)'),
+			'shHits1' => $this->l->t('1 view, last %s (no IP addresses stored)', ['%s']),
+			'shHits' => $this->l->t('%1$s views, last %2$s (no IP addresses stored)', ['%1$s', '%2$s']),
+			'shActive' => $this->l->t('Link active'),
+			'shInactive' => $this->l->t('Link deactivated'),
+			'shRenew' => $this->l->t('New link'),
+			'shActHint' => $this->l->t('Deactivated: the link shows “not valid” until you activate it again. New link: the old link stops working at once.'),
+			'shRevoke' => $this->l->t('Revoke for good'),
+			'shSure' => $this->l->t('Really revoke?'),
+			'shCancel' => $this->l->t('Cancel'),
+			'shCreate' => $this->l->t('Create link'),
+			'shSave' => $this->l->t('Save'),
+			'tCreated' => $this->l->t('Link created – copy it now'),
+			'tCopyManual' => $this->l->t('Link selected – copy it with Ctrl+C'),
+			'tSaved' => $this->l->t('Saved'),
+			'tActive' => $this->l->t('Link active again'),
+			'tInactive' => $this->l->t('Link deactivated – shows “not valid”'),
+			'tRenewed' => $this->l->t('New link created – the old one is invalid at once'),
+			'tRevoked' => $this->l->t('Share revoked – link invalid at once'),
+			'errDays' => $this->l->t('Expiry: at least 1, at most %s days.', ['%s']),
+			'errPassword' => $this->l->t('The admin requires a password.'),
+			'errNotAllowed' => $this->l->t('Sharing is not allowed for you (admin settings).'),
+			'errItem' => $this->l->t('This item cannot be shared (encrypted, hidden, in the trash or gone).'),
+			'errLimit' => $this->l->t('Maximum number of active shares reached.'),
+			'errRenew' => $this->l->t('This link cannot be copied any more (the server key has changed). Please choose “New link”.'),
+			'errNotFound' => $this->l->t('This share does not exist any more.'),
+			'pill' => $this->l->t('shared until %s', ['%s']),
+			'pillPw' => $this->l->t('password'),
+			'pillHit1' => $this->l->t('1 view'),
+			'pillHits' => $this->l->t('%s views', ['%s']),
+			'pillOff' => $this->l->t('deactivated'),
+			'markShared' => $this->l->t('Shared until %s', ['%s']),
+			'markOff' => $this->l->t('Shared, link deactivated'),
+			'shManage' => $this->l->t('Manage share'),
+			'shared' => $this->l->t('Shared'),
+			'ovTitle' => $this->l->t('Shared (%s active)', ['%s']),
+			'ovHint' => $this->l->t('Links stop working at once when revoked.'),
+			'ovExpired' => $this->l->t('show expired (deleted after 30 days)'),
+			'ovObject' => $this->l->t('Object'),
+			'ovType' => $this->l->t('Type'),
+			'ovStatus' => $this->l->t('Status'),
+			'ovExpires' => $this->l->t('Expires'),
+			'ovViews' => $this->l->t('Views'),
+			'ovActions' => $this->l->t('Actions'),
+			'stActive' => $this->l->t('active'),
+			'stOff' => $this->l->t('deactivated'),
+			'stExpired' => $this->l->t('expired'),
+			'stGone' => $this->l->t('not available'),
+			'ovSub' => $this->l->t('incl. sub-notebooks · %s notes', ['%s']),
+			'ovTagHint' => $this->l->t('dynamic · currently %s notes', ['%s']),
+			'ovDays' => $this->l->t('%s days', ['%s']),
+			'ovTomorrow' => $this->l->t('tomorrow'),
+			'ovToday' => $this->l->t('today'),
+			'ovEdit' => $this->l->t('Edit'),
+			'ovEditTitle' => $this->l->t('Expiry, password, display name'),
+			'ovDeactivate' => $this->l->t('Deactivate'),
+			'ovActivate' => $this->l->t('Activate'),
+			'ovRevoke' => $this->l->t('Revoke'),
+			'ovExplain' => $this->l->t('Deactivate = link answers “not valid” until activated again. Revoke = share deleted for good. New link = old link stops working at once. Expiry can be changed under “Edit”.'),
+			'ovEmpty' => $this->l->t('No shares.'),
+			'ovOff' => $this->l->t('Sharing by link is not allowed for you at the moment: your links answer “not valid” until the admin allows it again. You can still revoke them.'),
+			'unavailable' => $this->l->t('(not available)'),
+			'select' => $this->l->t('Select a note.'),
 			'mFilter' => $this->l->t('Filter by this tag'),
 			'mExclude' => $this->l->t('Exclude notes with this tag'),
 			'mOnly' => $this->l->t('Only this tag'),
@@ -221,7 +361,7 @@ class OnlineController extends Controller {
 		}
 		$html = '<!DOCTYPE html><html lang="' . $e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $e($title) . '</title>'
-			. '<style>' . self::PAGE_CSS . '</style></head><body><div id="n4o" data-level="1" data-base="' . $e($this->origins->app('online/')) . '"'
+			. '<style>' . self::PAGE_CSS . '</style></head><body>' . self::ICONS . '<div id="n4o" data-level="1" data-base="' . $e($this->origins->app('online/')) . '"'
 			. ' data-token="' . $e((string)\OCP\Util::callRegister()) . '"'
 			. ' data-prefs="' . $e((string)json_encode($prefs)) . '"'
 			. ' data-l10n="' . $e((string)json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '">'

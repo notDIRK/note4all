@@ -259,6 +259,13 @@ check('wrong passwords are throttled by Nextcloud', int((h.get('X-Nextcloud-Brut
 unthrottle()
 st, h, body = b.req(url(ptok), data=b'password=Gartenpass-1', headers={'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'https://evil.example'})
 check('password from another site refused', st == 403, str(st))
+# The page says Referrer-Policy: no-referrer, so a browser sends its own form with "Origin: null"; Sec-Fetch-Site tells.
+st, h, body = b.req(url(ptok), data=b'password=Gartenpass-1', headers={'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'null', 'Sec-Fetch-Site': 'cross-site'})
+check('password with Origin null from another site refused', st == 403, str(st))
+st, h, body = b.req(url(ptok), data=b'password=Gartenpass-1', headers={'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'null'})
+check('password with Origin null without Sec-Fetch-Site refused', st == 403, str(st))
+st, h, body = b.req(url(ptok), data=b'password=Gartenpass-1', headers={'Content-Type': 'application/x-www-form-urlencoded', 'Origin': 'null', 'Sec-Fetch-Site': 'same-origin'})
+check('password form of the page itself (Origin null, same origin, as Chrome sends it): accepted', st == 303 and h.get('Location', '').endswith('/s/' + ptok), str(st))
 st, h, body = b.req(url(ptok), data=b'password=Gartenpass-1', headers={'Content-Type': 'application/x-www-form-urlencoded', 'Origin': NC})
 cookie = h.get('Set-Cookie', '')
 check('right password: redirect to the link', st == 303 and h.get('Location', '').endswith('/s/' + ptok), f'{st} {h.get("Location")}')
@@ -300,7 +307,7 @@ unthrottle()
 auth = 'Basic ' + base64.b64encode(f'{U1}:{os.environ["PASS_1"]}'.encode()).decode()
 s1, _, b1 = get(ntok)
 s2, _, b2 = get(ntok, headers={'Authorization': auth})
-check('Nextcloud login changes nothing on the page', s1 == s2 == 200 and b1 == b2)
+check('Nextcloud login changes nothing on the page', s1 == s2 == 200 and b1 == b2, f'{s1} {s2} same body: {b1 == b2}')
 
 # ---- notes address (F3): the link works there; the link the owner copies points there ----
 occ('config:app:set', 'note4all', 'test_insecure', '--value=yes')

@@ -4,7 +4,8 @@
 # synthetic sync folder of gen-share.py, switches sharing on for the group; removes all of it at the end. The test
 # containers are shared: takes the config lock /tmp/note4all-config-test.lock in the container (as the other checks
 # that change the app's config) and refuses to start while another check holds it.
-# Also the owner's API (check-share-api.py).
+# Also the owner's API (check-share-api.py) and, with PW and CHROME set, the browser checks (check-share-browser.js:
+# owner; check-share-public.js: recipient and XSS corpus; screenshots to SHOTS).
 # Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 [NOTES=http://notes.n4a.test:8183] tests/share/check-share.sh
 set -u
 cd "$(dirname "$0")/../.."
@@ -37,7 +38,7 @@ OLD_NOTES=$(occ config:app:get note4all notes_origin 2>/dev/null)
 OLD_INSECURE=$(occ config:app:get note4all test_insecure 2>/dev/null)
 DATA=$(occ config:system:get datadirectory)
 python3 tests/share/gen-share.py "$tmp/u1/Joplin"
-mkdir -p "$tmp/u2"
+python3 tests/share/gen-attack.py "$tmp/u2/Joplin" >/dev/null   # user 2: the XSS corpus as notes (browser check)
 occ group:add "$G" >/dev/null 2>&1
 for i in 1 2; do
 	u=$P$i
@@ -61,5 +62,15 @@ occ config:app:set note4all share_password_required --value=no >/dev/null
 export CONTAINER=$C NC NOTES HELPER=$H GROUP=$G GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")"
 # The owner's API (stage 2) first: check-share.py ends by deleting user 1.
 python3 tests/share/check-share-api.py; rc=$?
+# Browser checks (optional: PW = playwright-core folder, CHROME = Chromium binary): the owner's dialog, marks and
+# overview (user 1), the recipient's pages on desktop and phone, the XSS corpus through a link of user 2.
+# Screenshots (test data only) to SHOTS.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then
+	mkdir -p "$tmp/shots"
+	export SHOTS=${SHOTS:-$tmp/shots} ATTACK=$tmp/u2/attack-manifest.json
+	node tests/share/check-share-browser.js || rc=1
+	node tests/share/check-share-public.js || rc=1
+	sleep 61   # the recipient check opened about 45 public pages: let the rate limit's minute (120 per address) pass
+fi
 python3 tests/share/check-share.py || rc=1
 exit $rc

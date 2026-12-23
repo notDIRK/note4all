@@ -72,6 +72,9 @@
 	let showHiddenTags = false;
 	let layout = { ...prefs.layout };
 	const level = n => { root.dataset.level = String(n); };
+	// Share by link (0.3): the owner's links and the admin's settings (GET api/shares), the overview "Shared" open?
+	let SH = { allowed: false, settings: {}, shares: [] };
+	let sharedOpen = false;
 
 	// ---- Layout: widths, collapsed columns (Nextcloud user setting) ----
 	const p1 = $('p1'), p2 = $('p2');
@@ -198,7 +201,11 @@
 		const nav = $('tree');
 		nav.textContent = '';
 		const ul = el('ul');
-		const isSel = (k, v) => !query && !filter.inc.length && !filter.exc.length && view.kind === k && (view.id === v || view.view === v);
+		const isSel = (k, v) => !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === k && (view.id === v || view.view === v);
+		if (SH.allowed || SH.shares.length) {
+			ul.append(el('li', {}, node([icon('people'), el('span', { cls: 'name', text: L.shared }), el('span', { cls: 'cnt', text: String(activeShares()) })],
+				{ view: 'shared', sel: sharedOpen, go: showShared })));
+		}
 		ul.append(el('li', {}, node([el('span', { cls: 'ico', text: '🗂️' }), el('span', { cls: 'name', text: L.all }), el('span', { cls: 'cnt', text: String(T.all) })],
 			{ view: 'all', sel: isSel('view', 'all'), go: () => goView('all') })));
 		const branch = (pid, depth) => {
@@ -210,7 +217,7 @@
 					'aria-label': has ? fmt(L.expand, folderTitle(f)) : null, tabindex: has ? null : '-1' });
 				if (has) tw.addEventListener('click', () => { op ? open.delete(f.id) : open.add(f.id); renderTree(); });
 				const li = el('li', {}, node([folderMark(f), el('span', { cls: 'name', text: folderTitle(f) }), f.favorite ? el('span', { cls: 'fav', text: '★', title: '★' }) : null,
-					el('span', { cls: 'cnt', text: String(f.total) })], {
+					shareMark(shareFor('folder', f.id)), el('span', { cls: 'cnt', text: String(f.total) })], {
 					folder: f.id, depth, twisty: tw, sel: isSel('folder', f.id), go: () => goFolder(f.id), menu: e => folderMenu(f, e),
 				}));
 				const hide = el('button', { type: 'button', cls: 'hide', title: L.hideTitle, 'aria-label': L.hideTitle + ': ' + folderTitle(f), text: '🙈' });
@@ -232,7 +239,7 @@
 				const name = g.enc ? L.encrypted : g.title;
 				const state = filter.inc.includes(g.id) ? '✓' : filter.exc.includes(g.id) ? '−' : '';
 				tl.append(el('li', {}, node([el('span', { cls: 'st', text: state, 'aria-hidden': 'true' }), el('span', { cls: 'dot', vars: { '--c': tagColor(name) }, 'aria-hidden': 'true' }),
-					el('span', { cls: 'name', text: '#' + name }), el('span', { cls: 'cnt', text: String(g.count) })],
+					el('span', { cls: 'name', text: '#' + name }), shareMark(shareFor('tag', g.id)), el('span', { cls: 'cnt', text: String(g.count) })],
 				{ tag: g.id, sel: !!state, go: () => addTag(g.id), menu: e => tagMenu(g.id, e) })));
 			}
 			ul.append(el('li', {}, el('div', { cls: 'sec', text: L.tags }), tl));
@@ -292,19 +299,21 @@
 
 	// ---- Navigation ----
 	function goFolder(id) {
+		leaveShared();
 		view = { kind: 'folder', id };
 		query = ''; $('q').value = '';
 		// open the notebooks above it (a parent loop in broken data ends: each notebook once, at most 100 levels)
 		for (let p = F.get(id)?.parent, seen = new Set([id]); p && !seen.has(p) && seen.size < 100; p = F.get(p)?.parent) { seen.add(p); open.add(p); }
 		renderTree(); showList(); level(2);
 	}
-	function goView(v) { view = { kind: 'view', view: v }; query = ''; $('q').value = ''; renderTree(); showList(); level(2); }
+	function goView(v) { leaveShared(); view = { kind: 'view', view: v }; query = ''; $('q').value = ''; renderTree(); showList(); level(2); }
 	function addTag(id) {
+		leaveShared();
 		if (!filter.inc.includes(id)) filter.inc.push(id);
 		filter.exc = filter.exc.filter(x => x !== id);
 		renderTree(); showList(); level(2);
 	}
-	function setFilter(f) { filter = f; renderTree(); showList(); }
+	function setFilter(f) { leaveShared(); filter = f; renderTree(); showList(); }
 
 	// ---- Column 2: path, filter, sub-notebooks, notes ----
 	function crumb() {
@@ -372,7 +381,7 @@
 					box.append(el('div', { cls: 'sec', text: L.notebooks }));
 					for (const f of sub) {
 						const go = el('button', { type: 'button', cls: 'go', 'data-sub': f.id }, folderMark(f),
-							el('div', {}, el('div', { cls: 't', text: folderTitle(f) }), el('div', { cls: 'm', text: fmt(L.entries, f.total) })));
+							el('div', {}, el('div', { cls: 't' }, folderTitle(f), shareMark(shareFor('folder', f.id))), el('div', { cls: 'm', text: fmt(L.entries, f.total) })));
 						go.addEventListener('click', () => goFolder(f.id));
 						const row = el('div', { cls: 'row sub' }, go);
 						row.addEventListener('contextmenu', e => { e.preventDefault(); folderMenu(f, e); });
@@ -436,7 +445,7 @@
 		if (showFolder && f) meta.append(' · ', folderMark(f), ' ', folderTitle(f));
 		const go = el('button', { type: 'button', cls: 'go', 'data-id': n.id },
 			n.todo ? el('span', { cls: 'chk' + (n.done ? ' on' : ''), role: 'img', 'aria-label': n.done ? '☑' : '☐', text: n.done ? '✓' : '' }) : el('span', { cls: 'ico', text: '📄' }),
-			el('div', {}, el('div', { cls: 't' + (n.enc ? ' enc' : '') }, title,
+			el('div', {}, el('div', { cls: 't' + (n.enc ? ' enc' : '') }, title, shareMark(shareFor('note', n.id)),
 				n.attachments ? el('span', { title: L.attachments, 'aria-label': L.attachments, text: ' 📎' }) : null,
 				n.conflict ? el('span', { cls: 'conf', text: L.conflict }) : null), meta));
 		go.addEventListener('click', () => openNote(n));
@@ -452,6 +461,7 @@
 	let current = null;
 	function openNote(n) {
 		if (!ID.test(n.id)) return;
+		leaveShared();
 		selected = n.id;
 		current = n;
 		document.querySelectorAll('#list .row.sel').forEach(b => b.classList.remove('sel'));
@@ -467,6 +477,7 @@
 				el('h2', { text: (n.todo ? (n.done ? '☑ ' : '☐ ') : '') + (n.enc ? '🔒 ' + L.encrypted : (n.title || L.untitled)) }),
 				meta,
 				n.tags?.length ? el('div', { cls: 'tags' }, ...n.tags.map(id => tagChip(id)).filter(Boolean)) : null,
+				el('div', { cls: 'shbar', id: 'share-bar' }),
 				el('div', { cls: 'btns' },
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
 					el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }))),
@@ -474,6 +485,7 @@
 			// with the login (the document's own CSP forbids scripts as well); allow-modals only for printing.
 			el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals', src: base + 'note/' + n.id }),
 		);
+		shareBar();
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
 	}
@@ -529,6 +541,8 @@
 			f.isHidden ? { label: L.unhide, run: () => setHidden(hiddenIds.filter(id => id !== f.id)) } : { label: L.hide, run: () => setHidden([...hiddenIds, f.id]) },
 			{ label: L.unhideSub, disabled: !below.length, run: () => setHidden(hiddenIds.filter(id => !below.some(h => h.id === id))) },
 			{ label: L.unhideAll, disabled: !hiddenIds.length, run: () => setHidden([]) },
+			'-',
+			shareItem('folder', f.id, folderTitle(f), { enc: f.enc, hidden: f.isHidden }),
 		]);
 	}
 	function isBelow(id, ancestor) {
@@ -549,7 +563,7 @@
 				? { label: L.mUnhideNote, run: () => saveHidden('hiddenNotes', hiddenNoteIds.filter(id => id !== n.id)) }
 				: { label: L.mHideNote, run: () => saveHidden('hiddenNotes', [...hiddenNoteIds, n.id]) },
 			{ label: L.mMove, disabled: true }, // writing comes later, with its own approval
-			{ label: L.mShare, disabled: true }, // sharing comes later (0.3)
+			shareItem('note', n.id, n.title || L.untitled, { enc: n.enc, note: true, hidden: hiddenNoteIds.includes(n.id) }),
 		]);
 	}
 	function tagMenu(id, e) {
@@ -562,7 +576,7 @@
 			hiddenTagIds.includes(id)
 				? { label: L.mUnhideTag, run: () => saveHidden('hiddenTags', hiddenTagIds.filter(x => x !== id)) }
 				: { label: L.mHideTag, run: () => saveHidden('hiddenTags', [...hiddenTagIds, id]) },
-			{ label: L.mShare, disabled: true }, // sharing comes later (0.3)
+			shareItem('tag', id, tagsById.get(id)?.title || '', { enc: tagsById.get(id)?.enc, hidden: hiddenTagIds.includes(id) }),
 		]);
 	}
 	function printNote(n) {
@@ -573,12 +587,334 @@
 		else fr.addEventListener('load', go, { once: true });
 	}
 
+	// ---- Share by link (0.3): marks, menu items, dialog, overview "Shared" ----
+	// Only the owner's API (api/shares); every text from the server goes in through textContent/attributes.
+	const SVG = 'http://www.w3.org/2000/svg';
+	function icon(name, cls = '') {
+		const s = document.createElementNS(SVG, 'svg');
+		s.setAttribute('class', 'ic' + (cls ? ' ' + cls : ''));
+		s.setAttribute('aria-hidden', 'true');
+		const u = document.createElementNS(SVG, 'use');
+		u.setAttribute('href', '#i-' + name);
+		s.append(u);
+		return s;
+	}
+	const shareApi = async (sub = '', body) => {
+		const opt = { cache: 'no-store', credentials: 'same-origin', headers: { 'X-Note4ALL': '1' } };
+		if (body !== undefined) {
+			opt.method = 'POST'; opt.body = JSON.stringify(body);
+			Object.assign(opt.headers, { requesttoken: token, 'Content-Type': 'application/json' });
+		}
+		const r = await fetch(base + 'api/shares' + sub, opt);
+		const j = await r.json().catch(() => null);
+		if (!r.ok) { const e = new Error(j?.error || 'HTTP ' + r.status); e.code = j?.error || ''; throw e; }
+		return j;
+	};
+	const now = () => Date.now() / 1000;
+	const isExpired = s => s.expired || s.expires <= now();
+	const soon = s => s.expires - now() < 2 * 86400;
+	const activeShares = () => SH.shares.filter(s => s.active && !isExpired(s)).length;
+	async function loadShares() {
+		const r = await shareApi('');
+		SH = { allowed: !!r.allowed, settings: r.settings || {}, shares: Array.isArray(r.shares) ? r.shares : [] };
+	}
+	// The link of an item that has not expired (an active one first).
+	function shareFor(kind, id) {
+		const l = SH.shares.filter(s => s.kind === kind && s.item === id && !isExpired(s));
+		return l.find(s => s.active) || l[0] || null;
+	}
+	function shareMark(s) {
+		if (!s) return null;
+		const t = s.active ? fmt(L.markShared, day(s.expires * 1000)) : L.markOff;
+		return el('span', { cls: 'shm' + (!s.active ? ' off' : soon(s) ? ' soon' : ''), role: 'img', title: t, 'aria-label': t, 'data-share': String(s.id) }, icon('people'));
+	}
+	// Marks in the tree, the list and the note's head after a change (no new request for the notes).
+	function refreshMarks() {
+		if (F.size || T.all !== undefined) renderTree();
+		for (const r of document.querySelectorAll('#list .row[data-note]')) {
+			const t = r.querySelector('.t');
+			if (!t) continue;
+			t.querySelector('.shm')?.remove();
+			const m = shareMark(shareFor('note', r.dataset.note));
+			if (m) t.firstChild ? t.firstChild.after(m) : t.append(m);
+		}
+		for (const b of document.querySelectorAll('#list .row.sub button[data-sub]')) {
+			const t = b.querySelector('.t');
+			t?.querySelector('.shm')?.remove();
+			const m = shareMark(shareFor('folder', b.dataset.sub));
+			if (t && m) t.append(m);
+		}
+		shareBar();
+		if (sharedOpen) renderShared();
+	}
+	function shareBar() {
+		const bar = $('share-bar');
+		if (!bar || !current) return;
+		bar.textContent = '';
+		const s = shareFor('note', current.id);
+		if (!s) return;
+		const parts = [fmt(L.pill, day(s.expires * 1000))];
+		if (s.password) parts.push(L.pillPw);
+		parts.push(s.hits === 1 ? L.pillHit1 : fmt(L.pillHits, s.hits));
+		if (!s.active) parts.push(L.pillOff);
+		bar.append(el('span', { cls: 'pill' + (!s.active ? ' off' : soon(s) ? ' soon' : ''), id: 'share-pill' }, icon('people'), el('span', { text: parts.join(' · ') })),
+			el('button', { type: 'button', cls: 'btn', id: 'share-manage', on: () => shareDialog({ kind: 'note', item: current.id, name: current.title || L.untitled, share: s }) },
+				icon('share'), L.shManage));
+	}
+	function shareItem(kind, id, name, o) {
+		const s = shareFor(kind, id);
+		if (s) return { label: L.mManage, run: () => shareDialog({ kind, item: id, name, share: s }) };
+		const why = o.enc ? (o.note ? L.mShareEnc : L.mShareEncItem) : o.hidden ? L.mShareHidden : !SH.allowed ? L.mShareOff
+			: kind === 'folder' && !SH.settings.folders ? L.mShareNoFolders : kind === 'tag' && !SH.settings.tags ? L.mShareNoTags : null;
+		return why ? { label: why, disabled: true } : { label: L.mShare, run: () => shareDialog({ kind, item: id, name }) };
+	}
+	let toastTimer = null;
+	function toast(text) {
+		let t = $('toast');
+		if (!t) { t = el('div', { id: 'toast', role: 'status' }); document.body.append(t); }
+		t.textContent = text;
+		t.hidden = false;
+		clearTimeout(toastTimer);
+		toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
+	}
+	const errText = e => ({ days: fmt(L.errDays, SH.settings.maxDays ?? 90), password: L.errPassword, 'not-allowed': L.errNotAllowed, item: L.errItem,
+		limit: L.errLimit, renew: L.errRenew, 'not-found': L.errNotFound })[e.code] || fmt(L.error, e.message);
+	const kindName = k => ({ note: L.kNote, folder: L.kFolder, tag: L.kTag })[k];
+	async function writeClip(text, field) {
+		try { await navigator.clipboard.writeText(text); toast(L.copied); } catch { field?.focus(); field?.select(); toast(L.tCopyManual); }
+	}
+	// Copies a link (owner only, POST): the URL, or an error with code 'renew' when it cannot be decrypted any more.
+	const linkOf = async s => (await shareApi('/' + s.id + '/copy', {})).url;
+	async function afterChange() { await loadShares().catch(() => {}); refreshMarks(); }
+	function makePassword() {
+		const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', b = new Uint32Array(18);
+		crypto.getRandomValues(b);
+		return [...b].map(x => a[x % a.length]).join('');
+	}
+	// Two clicks for revoking: the first asks, the second (within 4 s) revokes.
+	function confirmButton(b, label, run) {
+		let armed = false, t = null;
+		b.addEventListener('click', () => {
+			if (!armed) {
+				armed = true; b.lastChild.textContent = L.shSure;
+				t = setTimeout(() => { armed = false; b.lastChild.textContent = label; }, 4000);
+				return;
+			}
+			clearTimeout(t); run();
+		});
+	}
+
+	let dlgEl = null;
+	function closeDialog() { dlgEl?.remove(); dlgEl = null; document.removeEventListener('keydown', dlgKey); }
+	function dlgKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeDialog(); } }
+	async function shareDialog(o) {
+		closeDialog();
+		closeMenu();
+		if (o.share) { await loadShares().catch(() => {}); o.share = SH.shares.find(s => s.id === o.share.id) || o.share; }
+		const st = SH.settings, max = st.maxDays || 90;
+		let s = o.share || null;
+		const err = el('div', { cls: 'err', id: 'sh-err', role: 'alert', hidden: 'hidden' });
+		const showErr = e => { err.textContent = errText(e); err.hidden = false; };
+		const title = el('h2', { id: 'sh-title' });
+		const bd = el('div', { cls: 'bd' });
+		const ft = el('div', { cls: 'ft' });
+		const box = el('div', { cls: 'dlg', id: 'share-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sh-title' }, title, bd, ft);
+		const ov = el('div', { cls: 'ov' }, box);
+		ov.addEventListener('click', e => { if (e.target === ov) closeDialog(); });
+		// sub-notebooks and the preview's counts (notebook); fixed once the link exists
+		let sub = null, preview = null;
+		const subCount = o.kind === 'folder' ? (kids.get(o.item) || []).length : 0;
+		const loadPreview = async () => {
+			if (!preview) return;
+			try {
+				const p = await shareApi('/preview?' + new URLSearchParams({ kind: o.kind, item: o.item, sub: sub?.checked ? '1' : '0' }));
+				preview.textContent = fmt(L.shPreview, p.notes, p.encrypted, p.hidden);
+			} catch (e) { preview.textContent = errText(e); }
+		};
+		if (o.kind === 'folder') {
+			sub = el('input', { type: 'checkbox', id: 'sh-sub' });
+			sub.addEventListener('change', loadPreview);
+			preview = el('div', { cls: 'info', id: 'sh-preview', role: 'status' });
+			bd.append(el('div', {}, el('div', {}, sub, ' ', el('label', { for: 'sh-sub', text: fmt(L.shSub, subCount) })), preview));
+		}
+		bd.append(el('div', { cls: 'info', id: 'sh-not' }, el('b', { text: L.shNotLabel }), ' ', L.shNot));
+		if (o.kind === 'tag') bd.append(el('div', { cls: 'warn', id: 'sh-tag', text: fmt(L.shTag, o.name) }));
+		// expiry
+		const daysIn = el('input', { type: 'number', id: 'sh-days', min: '1', max: String(max), step: '1', 'aria-label': L.shExpires });
+		const until = el('b', { id: 'sh-until' });
+		const upd = () => { const d = parseInt(daysIn.value, 10); until.textContent = d > 0 ? day(Date.now() + d * 86400e3) : ''; };
+		let daysDirty = false;
+		daysIn.addEventListener('input', () => { daysDirty = true; upd(); });
+		bd.append(el('div', {}, el('label', { cls: 'lbl', for: 'sh-days', text: L.shExpires }), daysIn, ' ', L.shDays, ' → ', until,
+			el('div', { cls: 'hint', text: fmt(L.shDaysHint, st.defaultDays ?? 14, max) })));
+		// password
+		const pw = el('input', { type: 'password', id: 'sh-pw', autocomplete: 'new-password', maxlength: '1024' });
+		const gen = el('button', { type: 'button', cls: 'btn', id: 'sh-gen', text: L.shGen, on: () => { pw.type = 'text'; pw.value = makePassword(); } });
+		const pwBox = el('div', {}, el('label', { cls: 'lbl', for: 'sh-pw', text: st.passwordRequired ? L.shPwReq : L.shPw }), pw, ' ', gen);
+		let pwRemove = null;
+		bd.append(pwBox);
+		// display name
+		const name = el('input', { type: 'checkbox', id: 'sh-name' });
+		bd.append(el('div', {}, el('label', {}, name, ' ', L.shName)));
+		// link, counter, active, new link (once it exists)
+		const link = el('input', { type: 'text', readonly: 'readonly', id: 'sh-link', 'aria-label': L.shLink });
+		const copy = el('button', { type: 'button', cls: 'btn pri', id: 'sh-copy', on: () => writeClip(link.value, link) }, icon('copy'), L.shCopy);
+		const hits = el('div', { cls: 'hint', id: 'sh-hits' });
+		const act = el('button', { type: 'button', cls: 'sw', id: 'sh-active', role: 'switch' });
+		const renew = el('button', { type: 'button', cls: 'btn', id: 'sh-renew' }, icon('refresh'), L.shRenew);
+		const linkBox = el('div', { id: 'sh-linkbox' }, el('label', { cls: 'lbl', for: 'sh-link', text: L.shLink }), el('div', { cls: 'link' }, link, copy), hits,
+			el('div', { cls: 'sw2' }, act, el('span', { cls: 'sp' }), renew), el('div', { cls: 'hint', text: L.shActHint }));
+		bd.append(linkBox, err);
+		const revoke = el('button', { type: 'button', cls: 'btn red', id: 'sh-revoke' }, icon('trash'), el('span', { text: L.shRevoke }));
+		const ok = el('button', { type: 'button', cls: 'btn pri', id: 'sh-ok' });
+		ft.append(revoke, el('span', { cls: 'sp' }), el('button', { type: 'button', cls: 'btn', id: 'sh-cancel', text: L.shCancel, on: closeDialog }), ok);
+		const setAct = on => { act.setAttribute('aria-checked', String(on)); act.textContent = on ? L.shActive : L.shInactive; };
+		// fills the dialog for a new or an existing link
+		const fill = async url => {
+			title.textContent = fmt(s ? L.shEdit : L.shNew, o.name, kindName(o.kind));
+			ok.textContent = s ? L.shSave : L.shCreate;
+			linkBox.hidden = !s; revoke.hidden = !s;
+			if (sub && s) { sub.checked = s.withSub; sub.disabled = true; }
+			daysIn.value = String(s ? Math.max(1, Math.ceil((s.expires - now()) / 86400)) : (st.defaultDays ?? 14));
+			daysDirty = false; upd();
+			name.checked = s ? s.showName : true;
+			pw.value = ''; pw.type = 'password';
+			pw.placeholder = s?.password ? L.shPwKeep : '';
+			pwRemove?.parentNode?.remove(); pwRemove = null;
+			if (s?.password && !st.passwordRequired) {
+				pwRemove = el('input', { type: 'checkbox', id: 'sh-pw-remove' });
+				pwBox.append(el('div', {}, el('label', {}, pwRemove, ' ', L.shPwRemove)));
+			}
+			if (!s) return;
+			setAct(s.active);
+			hits.textContent = !s.hits ? L.shHits0 : s.hits === 1 ? fmt(L.shHits1, date(s.lastAccess * 1000)) : fmt(L.shHits, s.hits, date(s.lastAccess * 1000));
+			if (url) link.value = url;
+			else { link.value = ''; try { link.value = await linkOf(s); } catch (e) { showErr(e); } }
+		};
+		act.addEventListener('click', async () => {
+			err.hidden = true;
+			try {
+				const on = act.getAttribute('aria-checked') !== 'true';
+				s = (await shareApi('/' + s.id, { active: on })).share;
+				setAct(s.active); toast(s.active ? L.tActive : L.tInactive); afterChange();
+			} catch (e) { showErr(e); }
+		});
+		renew.addEventListener('click', async () => {
+			err.hidden = true;
+			try { const r = await shareApi('/' + s.id + '/renew', {}); s = r.share; link.value = r.url; toast(L.tRenewed); afterChange(); } catch (e) { showErr(e); }
+		});
+		confirmButton(revoke, L.shRevoke, async () => {
+			try { await shareApi('/' + s.id + '/revoke', {}); closeDialog(); toast(L.tRevoked); afterChange(); } catch (e) { showErr(e); }
+		});
+		ok.addEventListener('click', async () => {
+			err.hidden = true;
+			const days = parseInt(daysIn.value, 10);
+			try {
+				if (!s) {
+					const body = { kind: o.kind, item: o.item, sub: !!sub?.checked, days: Number.isFinite(days) ? days : 0, showName: name.checked };
+					if (pw.value !== '') body.password = pw.value;
+					const r = await shareApi('', body);
+					s = r.share;
+					await fill(r.url);
+					toast(L.tCreated);
+					afterChange();
+					return;
+				}
+				const body = {};
+				if (daysDirty) body.days = Number.isFinite(days) ? days : 0;
+				if (pw.value !== '') body.password = pw.value;
+				else if (pwRemove?.checked) body.password = '';
+				if (name.checked !== s.showName) body.showName = name.checked;
+				if (Object.keys(body).length) s = (await shareApi('/' + s.id, body)).share;
+				closeDialog(); toast(L.tSaved); afterChange();
+			} catch (e) { showErr(e); }
+		});
+		document.body.append(ov);
+		dlgEl = ov;
+		document.addEventListener('keydown', dlgKey);
+		await fill();
+		loadPreview();
+		(s ? daysIn : (sub || daysIn)).focus();
+	}
+
+	// The overview "Shared": a table of the owner's links in place of columns 2 and 3.
+	let showExpired = false;
+	function leaveShared() {
+		if (!sharedOpen) return;
+		sharedOpen = false;
+		root.classList.remove('shared');
+		document.querySelector('#p3 .back').dataset.to = '2';
+		const r = $('reader');
+		r.textContent = '';
+		r.append(el('div', { cls: 'empty', text: L.select }));
+		current = null;
+	}
+	async function showShared() {
+		sharedOpen = true;
+		current = null;
+		root.classList.add('shared');
+		document.querySelector('#p3 .back').dataset.to = '1';
+		await loadShares().catch(fail);
+		renderTree();
+		renderShared();
+		level(3);
+	}
+	function renderShared() {
+		const r = $('reader');
+		r.textContent = '';
+		const cb = el('input', { type: 'checkbox', id: 'sh-expired', checked: showExpired ? 'checked' : null });
+		cb.addEventListener('change', () => { showExpired = cb.checked; renderShared(); });
+		const box = el('div', { id: 'shared' }, el('div', { cls: 'top' }, el('h2', { text: fmt(L.ovTitle, activeShares()) }), el('span', { cls: 'hint', text: L.ovHint }),
+			el('label', { cls: 'hint' }, cb, ' ', L.ovExpired)));
+		if (!SH.allowed) box.append(el('div', { cls: 'warn', text: L.ovOff }));
+		const list = SH.shares.filter(s => showExpired || !isExpired(s));
+		if (!list.length) box.append(el('div', { cls: 'empty', text: L.ovEmpty }));
+		else {
+			const tb = el('tbody');
+			for (const s of list) tb.append(shareRow(s));
+			box.append(el('table', { cls: 'sh' }, el('thead', {}, el('tr', {}, ...[L.ovObject, L.ovType, L.ovStatus, L.ovExpires, L.ovViews].map(t => el('th', { text: t })),
+				el('th', {}, el('span', { cls: 'sprite', text: L.ovActions })))), tb));
+		}
+		box.append(el('p', { cls: 'hint', text: L.ovExplain }));
+		r.append(box);
+	}
+	function shareRow(s) {
+		const exp = isExpired(s);
+		const name = s.available ? s.title : L.unavailable;
+		const hint = s.kind === 'note' ? s.folder : s.kind === 'tag' ? fmt(L.ovTagHint, s.count) : s.withSub ? fmt(L.ovSub, s.count) : fmt(L.entries, s.count);
+		const [stCls, stText] = exp ? ['', L.stExpired] : !s.available ? ['', L.stGone] : !s.active ? ['', L.stOff] : ['a', L.stActive];
+		const left = Math.ceil((s.expires - now()) / 86400);
+		const leftText = exp ? L.stExpired : left <= 0 ? L.ovToday : left === 1 ? L.ovTomorrow : fmt(L.ovDays, left);
+		const btn = (ic, text, run, extra = {}) => el('button', { type: 'button', cls: 'btn', ...extra, on: run }, icon(ic), el('span', { text }));
+		const run = f => async () => { try { await f(); } catch (e) { toast(errText(e)); } };
+		const nm = s.kind === 'tag' ? s.title : name;
+		const act = el('div', { cls: 'act' },
+			btn('clock', L.ovEdit, () => shareDialog({ kind: s.kind, item: s.item, name: nm || L.unavailable, share: s }), { title: L.ovEditTitle }),
+			btn('link', L.shCopy, run(async () => writeClip(await linkOf(s)))),
+			btn('pause', s.active ? L.ovDeactivate : L.ovActivate, run(async () => {
+				const r = await shareApi('/' + s.id, { active: !s.active });
+				toast(r.share.active ? L.tActive : L.tInactive); await afterChange();
+			})),
+			btn('refresh', L.shRenew, run(async () => { await shareApi('/' + s.id + '/renew', {}); toast(L.tRenewed); await afterChange(); })));
+		const rv = el('button', { type: 'button', cls: 'btn red' }, icon('trash'), el('span', { text: L.ovRevoke }));
+		confirmButton(rv, L.ovRevoke, run(async () => { await shareApi('/' + s.id + '/revoke', {}); toast(L.tRevoked); await afterChange(); }));
+		act.append(rv);
+		return el('tr', { 'data-share': String(s.id), cls: exp || !s.active || !s.available ? 'off' : null },
+			el('td', {}, icon(s.kind === 'note' ? 'note' : s.kind === 'tag' ? 'tag' : 'book'), ' ', el('b', { text: nm || L.unavailable }), hint ? el('div', { cls: 'hint', text: hint }) : null),
+			el('td', { text: kindName(s.kind) }),
+			el('td', {}, el('span', { cls: 'sts ' + stCls, text: stText })),
+			el('td', {}, day(s.expires * 1000), el('div', { cls: 'hint', text: leftText })),
+			el('td', { text: String(s.hits) }),
+			el('td', {}, act));
+	}
+
 	// ---- Search ----
 	let timer = null;
 	$('q').addEventListener('input', e => {
 		clearTimeout(timer);
-		timer = setTimeout(() => { query = e.target.value.trim(); renderTree(); showList(); if (query) level(2); }, 250);
+		timer = setTimeout(() => { leaveShared(); query = e.target.value.trim(); renderTree(); showList(); if (query) level(2); }, 250);
 	});
 	window.addEventListener('hashchange', fromHash);
 	loadTree().catch(fail);
+	loadShares().then(refreshMarks, () => {});
 })();
