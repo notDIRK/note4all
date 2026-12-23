@@ -36,6 +36,7 @@ class IndexStore {
 	/** @var array<string, string> token of the heartbeat of each lock this process holds */
 	private array $tokens = [];
 	private ?string $partKey = null;
+	private ?string $formatted = null; // lock path of claimFormatted()
 
 	public function __construct(
 		IAppDataFactory $appDataFactory,
@@ -146,6 +147,36 @@ class IndexStore {
 		$v = json_decode((string)$t, true);
 		return is_array($v) && is_string($v[0] ?? null) && preg_match(Index::NAME, $v[0]) && is_string($v[1] ?? null)
 			&& is_int($v[2] ?? null) ? [$v[0], $v[1], $v[2]] : null;
+	}
+
+	/**
+	 * One formatted render of a large note per user at a time ("Show formatted", D-bc4: a loop on the button must
+	 * not run many renders of up to 2 s and 100 MB at once). False if one is running. Released by releaseFormatted()
+	 * or, if the request dies, at its shutdown.
+	 */
+	public function claimFormatted(string $uid): bool {
+		$path = 'note4all/online/formatted/' . hash('sha256', $uid);
+		try {
+			$this->locks->acquireLock($path, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL formatted note');
+		} catch (LockedException $e) {
+			return false;
+		}
+		$this->formatted = $path;
+		register_shutdown_function(fn () => $this->releaseFormatted());
+		return true;
+	}
+
+	/** Releases the lock of claimFormatted() once (a second release could free another request's lock). */
+	public function releaseFormatted(): void {
+		if ($this->formatted === null) {
+			return;
+		}
+		$path = $this->formatted;
+		$this->formatted = null;
+		try {
+			$this->locks->releaseLock($path, ILockingProvider::LOCK_EXCLUSIVE);
+		} catch (\Throwable $e) {
+		}
 	}
 
 	/** Renews the heartbeat of a lock this process holds (long steps: not taken over as stale). */

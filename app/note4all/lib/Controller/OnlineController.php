@@ -7,6 +7,7 @@ namespace OCA\Note4All\Controller;
 use OCA\Note4All\BackgroundJob\BuildOnlineIndex;
 use OCA\Note4All\Http\OnlineResponse;
 use OCA\Note4All\Online\Index;
+use OCA\Note4All\Online\IndexStore;
 use OCA\Note4All\Online\Marks;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Sanitizer;
@@ -123,6 +124,7 @@ class OnlineController extends Controller {
 		string $appName,
 		IRequest $request,
 		private IUserSession $userSession,
+		private IndexStore $store,
 		private IURLGenerator $urlGenerator,
 		private Origins $origins,
 		private Index $index,
@@ -488,7 +490,7 @@ class OnlineController extends Controller {
 	/** One note as a document of its own, rendered and sanitized, for the page's sandboxed iframe. */
 	#[PublicPage]
 	#[NoCSRFRequired]
-	public function note(string $id): Response {
+	public function note(string $id, string $formatted = ''): Response {
 		$t0 = hrtime(true);
 		$user = $this->docUser();
 		if ($user instanceof Response) {
@@ -532,9 +534,26 @@ class OnlineController extends Controller {
 				'[' . $this->l->t('Image: %s', ['%s']) . ']',
 			);
 			$renderer = new Renderer($sanitizer);
-			$body = $renderer->body($item['body'], $item['markup']);
-			if ($renderer->plain) {
-				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is too large or too deeply nested to be formatted here; it is shown as plain text.')) . '</p>' . $body;
+			$size = strlen($item['body']);
+			// "Show formatted" (D-bc4): only for this request, only up to Renderer::MAX_FORMATTED, one at a time per user.
+			$askFormatted = $formatted === '1' && !$large && $size <= Renderer::MAX_FORMATTED;
+			$claimed = $askFormatted && $this->store->claimFormatted($uid);
+			try {
+				$body = $renderer->body($item['body'], $item['markup'], $claimed);
+			} finally {
+				if ($claimed) {
+					$this->store->releaseFormatted();
+				}
+			}
+			if ($askFormatted && !$claimed) {
+				$body = '<p class="n4a-notice n4a-busy">' . Sanitizer::e($this->l->t('Another note is being formatted right now; this one is shown as plain text. Try again in a moment.')) . '</p>' . $body;
+			} elseif ($renderer->plain && ($renderer->why === 'complex' || $askFormatted)) {
+				$body = '<p class="n4a-notice n4a-complex">' . Sanitizer::e($this->l->t('This note is too complex to be formatted here; it is shown as plain text.')) . '</p>' . $body;
+			} elseif ($renderer->plain) {
+				$button = !$large && $size <= Renderer::MAX_FORMATTED
+					// a link, not a script: the note document runs none (CSP script-src 'none'); GET, nothing stored
+					? ' <a class="n4a-fmt" href="?formatted=1">' . Sanitizer::e($this->l->t('Show formatted')) . '</a>' : '';
+				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is too large to be formatted automatically; it is shown as plain text.')) . $button . '</p>' . $body;
 			}
 			if ($large || strlen($item['body']) > Renderer::MAX_PLAIN) {
 				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is very large; only its beginning is shown.')) . '</p>' . $body;

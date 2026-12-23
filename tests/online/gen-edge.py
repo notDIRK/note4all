@@ -56,6 +56,9 @@ note('Riesig', 'ANFANG der großen Notiz <script>alert(1)</script>\n\n' + ('Zeil
 note('Tiefes Zitat', '>' * 50000, n)
 note('Aufgabenliste', '- [ ] eine Aufgabe mit etwas Text dazu\n' * 172000, n)
 note('Klein', '# Kleine Notiz\n\nNormaler **Text**.', n)
+note('Mittel', '# Mittlere Notiz\n\n' + ('Ein Absatz mit **fettem** Text und etwas mehr Inhalt dazu.\n\n' * 6000), n)  # 340 KB: button
+note('Bombe', '# Bombe\n\n' + '___' * 30000 + 'x' + '___' * 30000 + '\n\n' + 'Fuelltext ' * 10000, n)  # 280 KB, quadratic
+note('Gross formatiert', '# Gross\n\n' + ('Zeile mit Text dazu.\n' * 230000), n)  # 4.8 MB: over the button limit
 write(uid(), 'Kein Joplin-Element: eine Datei mit Notizenamen, aber ohne Eigenschaften.\n')  # counted as unreadable
 with open(os.path.join(os.path.dirname(out.rstrip('/')), 'edge-manifest.json'), 'w') as f:
     json.dump(ids, f)

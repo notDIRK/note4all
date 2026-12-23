@@ -24,6 +24,8 @@ class Renderer {
 	public const MAX_MARKDOWN = 262144;
 	public const MAX_HTML = 2097152;
 	public const MAX_PLAIN = 8388608; // = what the note view reads at most
+	/** Asked for explicitly ("Show formatted", D-bc4): notes up to this size are formatted, same brake and limits. */
+	public const MAX_FORMATTED = 4194304;
 	private const MAX_MARKERS = 20;
 	/** Budget of Parsedown (SafeParsedown): over it, plain text. */
 	private const BRAKE_SECONDS = 2.0;
@@ -31,15 +33,21 @@ class Renderer {
 
 	/** The last body() was shown as plain text (too large or too deeply nested to format). */
 	public bool $plain = false;
+	/** Why: 'large' (over the size limit only: "Show formatted" may help) or 'complex' (brake or a limit). */
+	public string $why = '';
 
 	public function __construct(
 		private Sanitizer $sanitizer,
 	) {
 	}
 
-	public function body(string $source, int $markup): string {
+	/** @param bool $formatted asked for explicitly: the size limit is MAX_FORMATTED (the brake and limits stay) */
+	public function body(string $source, int $markup, bool $formatted = false): string {
 		$this->plain = false;
-		if (strlen($source) > ($markup === 2 ? self::MAX_HTML : self::MAX_MARKDOWN)) {
+		$this->why = '';
+		$limit = $formatted ? self::MAX_FORMATTED : ($markup === 2 ? self::MAX_HTML : self::MAX_MARKDOWN);
+		if (strlen($source) > $limit) {
+			$this->why = 'large';
 			return $this->plainText($source);
 		}
 		if ($markup === 2) {
@@ -77,6 +85,7 @@ class Renderer {
 	/** The text escaped, at most MAX_PLAIN bytes (cut at a character boundary). */
 	private function plainText(string $source): string {
 		$this->plain = true;
+		$this->why = $this->why === '' ? 'complex' : $this->why;
 		if (strlen($source) > self::MAX_PLAIN) {
 			$source = mb_strcut($source, 0, self::MAX_PLAIN, 'UTF-8');
 		}

@@ -377,7 +377,7 @@ check('edge: loop members and a self parent shown at the top level, child of a l
       all(fe.get(t, {}).get('parent') == '' for t in ('Ring A', 'Ring B', 'Selbst', 'Normal')) and fe.get('Unter Ring', {}).get('parent') == E['Ring A'],
       str([(f['title'], f['parent'][:6]) for f in te.get('folders', [])]))
 check('edge: sums not multiplied by a loop', [(fe.get(t, {}).get('count'), fe.get(t, {}).get('total')) for t in ('Selbst', 'Ring A', 'Ring B', 'Unter Ring', 'Normal')]
-      == [(1, 1), (1, 2), (0, 0), (1, 1), (4, 4)] and te.get('all') == 7,
+      == [(1, 1), (1, 2), (0, 0), (1, 1), (7, 7)] and te.get('all') == 10,
       str([(t, fe.get(t, {}).get('count'), fe.get(t, {}).get('total')) for t in ('Selbst', 'Ring A', 'Ring B', 'Unter Ring', 'Normal')]) + f" all={te.get('all')}")
 (st, h, body), wall = timed(lambda: u3.get(APP + 'note/' + E['Riesig']))
 html = body.decode(errors='replace')
@@ -393,6 +393,41 @@ st, _, body = u3.get(APP + 'note/' + E['Aufgabenliste'])
 check('edge: 6.7 MB task list shown as plain text with the notice', 'n4a-notice' in body.decode() and '<pre' in body.decode() and '- [ ] eine Aufgabe' in body.decode())
 st, _, body = u3.get(APP + 'note/' + E['Klein'])
 check('edge: small note still formatted', '<h1>Kleine Notiz</h1>' in body.decode() and '<strong>Text</strong>' in body.decode(), body.decode()[-300:])
+# Show formatted (D-bc4): Markdown over 256 KB is plain text with a button (a link to ?formatted=1, the note document
+# runs no script); asked for, it is formatted with the same brake and limits; over 4 MB no button.
+FMT = '?formatted=1'
+st, _, body = u3.get(APP + 'note/' + E['Mittel'])
+b = body.decode()
+check('formatted: 340 KB note plain with the notice and the button (a link to ?formatted=1)',
+      st == 200 and '<pre' in b and f'href="{FMT}"' in b and 'n4a-fmt' in b and '<h1>' not in b, b[:400])
+(st, _, body), wall = timed(lambda: u3.get(APP + 'note/' + E['Mittel'] + FMT))
+b = body.decode()
+measure['formatted_340k'] = {'wall_ms': wall, 'bytes': len(body)}
+check('formatted: asked for, the same note is formatted (no notice, no button)',
+      st == 200 and '<h1>Mittlere Notiz</h1>' in b and '<strong>fettem</strong>' in b and 'n4a-notice' not in b.split('<article>', 1)[-1] and 'n4a-fmt' not in b, b[:300])
+(st, _, body), wall = timed(lambda: u3.get(APP + 'note/' + E['Bombe'] + FMT))
+b = body.decode()
+measure['formatted_bomb'] = {'wall_ms': wall, 'bytes': len(body)}
+check('formatted: emphasis bomb stays plain text with "too complex", within 10 s, no button',
+      st == 200 and '<pre' in b and 'n4a-complex' in b and 'n4a-fmt' not in b and wall < 10000, f'{st} {wall} ms ' + b[:300])
+st, _, body = u3.get(APP + 'note/' + E['Gross formatiert'])
+b = body.decode()
+check('formatted: 4.8 MB note plain without a button', st == 200 and '<pre' in b and 'n4a-fmt' not in b, b[:300])
+st, _, body = u3.get(APP + 'note/' + E['Gross formatiert'] + FMT)
+check('formatted: over 4 MB the parameter changes nothing', st == 200 and '<pre' in body.decode() and '<h1>' not in body.decode())
+st, _, body = u3.get(APP + 'note/' + E['Klein'] + FMT)
+check('formatted: small note unchanged with the parameter', '<h1>Kleine Notiz</h1>' in body.decode())
+st, _, _ = anon.get(APP + 'note/' + E['Mittel'] + FMT)
+check('formatted: without login refused like the note', st in (401, 403), str(st))
+st, _, _ = u3.req(APP + 'note/' + E['Mittel'] + FMT, data=b'x', method='POST')
+check('formatted: only GET', st in (404, 405), str(st))
+# Several at once (a loop on the button): one formatted render per user at a time, the others plain text.
+import concurrent.futures
+with concurrent.futures.ThreadPoolExecutor(6) as ex:
+    rs = list(ex.map(lambda _: timed(lambda: u3.get(APP + 'note/' + E['Bombe'] + FMT)), range(6)))
+measure['formatted_parallel6'] = {'wall_ms_max': max(w for _, w in rs)}
+check('formatted: 6 parallel requests all answer, within 15 s, plain text', all(r[0] == 200 and b'<pre' in r[2] for r, _ in rs) and max(w for _, w in rs) < 15000,
+      str([(r[0], w) for r, w in rs]))
 check('edge: READ ONLY: Rand-Joplin unchanged by the view', rand_before == rand_files())
 # Sync folder gone (moved away by the user): the view says so and the index with its note texts is removed.
 had = (index_file(U[2]), index_file(U[2], 'txt'))

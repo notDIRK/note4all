@@ -186,6 +186,17 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	const bigMs = Date.now() - tb;
 	check('big note shown to the end (plain text, notice)', await page.frameLocator('#reader iframe').locator('pre', { hasText: 'Anfang der Riesennotiz' }).count() === 1
 		&& await page.frameLocator('#reader iframe').locator('.n4a-notice').count() === 1);
+	// "Show formatted" (D-bc4): a 370 KB note is plain text with the button; a click formats it in the same frame.
+	await page.fill('#q', 'Formatierbar');
+	await page.locator(`#list button[data-id="${M.fmt_note}"]`).click({ timeout: 10000 });
+	const fmtFrame = page.frameLocator('#reader iframe');
+	await fmtFrame.locator('a.n4a-fmt').waitFor({ timeout: 20000 });
+	const plainBefore = await fmtFrame.locator('pre').count() === 1 && await fmtFrame.locator('h1').count() === 0;
+	await fmtFrame.locator('a.n4a-fmt').click();
+	await fmtFrame.locator('h1', { hasText: 'Formatierbar' }).waitFor({ timeout: 20000 }).catch(() => {});
+	check('show formatted: plain text with the button, after the click formatted (heading, bold, no notice)', plainBefore
+		&& await fmtFrame.locator('h1', { hasText: 'Formatierbar' }).count() === 1 && await fmtFrame.locator('strong').count() > 100
+		&& await fmtFrame.locator('.n4a-notice').count() === 0);
 	// Layers 2 and 3 without the sanitizer: markup that got through anyway (put into the note document from outside)
 	// must neither run nor load anything external.
 	const before = finished.length;

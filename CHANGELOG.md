@@ -41,6 +41,9 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
   of `<b x=i><!--</b>-->` needed 1.7 GB; 2 MB of `</p>` ran out of memory). Broken HTML may look different from
   Joplin. Worst of 123 hostile cases: about 2 s and
   104 MB. Notes over 8 MB open with their beginning (before: "Not found").
+- Online view: Markdown notes over 256 KB (shown as plain text) up to 4 MB have a button "Show formatted" (D-bc4): the
+  note is formatted for that request only, with the same brake and limits; too complex stays plain text with a
+  notice. One formatted render per user at a time (a loop on the button gets plain text).
 - Online view: notebook parent loops in broken data appear at the top level (before: hidden, counts multiplied, the
   page could hang); hiding a notebook hides what the tree shows below it. Subpage loops of notes (own parent,
   A <-> B) and chains deeper than 20 lose no note in the list.

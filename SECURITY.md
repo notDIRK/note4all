@@ -164,7 +164,9 @@ storage changed outside Nextcloud without update detection), the online view kee
 Resource limits against hostile notes (memory and time per request, `tests/online/unit.php` measures each case in a
 process with `memory_limit=512M`, also with the PHP 8.5 of the test containers): a note is read up to 8 MB (larger
 ones: the beginning, properties from the file's end); Markdown over 256 KB and HTML over 2 MB are shown as escaped
-plain text instead of being formatted; runs of more than 20 block markers at the start of a line (`>>>>`, `- - -`)
+plain text instead of being formatted (up to 4 MB the user can ask for the formatted view of one note: a GET
+parameter of that request only, nothing stored, same brake, normalizer, limits, sanitizer and CSP; at most one such
+render per user at a time, a lock released at the end of the request, others get plain text); runs of more than 20 block markers at the start of a line (`>>>>`, `- - -`)
 are cut to 20. Parsedown is quadratic in more constructs than limits on the input can catch (emphasis runs like
 `___…x___…`: 120 KB took 7 s and 420 MB), so it runs with a budget of 2 s and 100 MB, checked before every line,
 inline construct and element; over it the note is shown as plain text. The HTML parser never sees the note's HTML:

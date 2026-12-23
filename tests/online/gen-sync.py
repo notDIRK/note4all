@@ -126,6 +126,7 @@ A['svgres'] = note('Angriff SVG-Anhang', f'![svg](:/{svg})\n\n[html](:/{html_res
 A['notelink'] = note('Link auf Notiz', f'[zur ersten](:/{manifest["notes"][0]})\n\n![bild](:/{images[0]})', folders[0], i); i += 1
 manifest['attack'] = A
 manifest['big_note'] = note('Riesennotiz', 'Anfang der Riesennotiz\n\n' + ('Zeile mit Text für eine sehr große Notiz.\n' * 60000) + '\nEnde', folders[1], i); i += 1
+manifest['fmt_note'] = note('Formatierbar', '# Formatierbar\n\n' + ('Ein Absatz mit **fett** und Text.\n\n' * 10500), folders[1], i); i += 1  # 370 KB
 manifest['encrypted'] = [encrypted(1, folders[2], i + k) for k in range(20)]; i += 20
 manifest['encrypted_big'] = encrypted(1, folders[2], i, cipher_len=400000); i += 1
 manifest['encrypted_folder'] = encrypted(2, '', i); i += 1
@@ -152,6 +153,6 @@ for k in range(1000):
     write(rid, f"id: {rid}\nparent_id: \nitem_type: 1\nitem_id: {manifest['notes'][0]}\nitem_updated_time: 0\ntitle_diff: \n"
           f"body_diff: \nmetadata_diff: {{}}\nencryption_cipher_text: \nencryption_applied: 0\ncreated_time: {t}\nupdated_time: {t}\ntype_: 13")
 manifest['items'] = n_items
-manifest['notes_visible'] = NOTES + len(A) + 1 + 21 + 1 + 1  # + big note + encrypted notes + orphan + full-text note
+manifest['notes_visible'] = NOTES + len(A) + 1 + 1 + 21 + 1 + 1  # + big note + formattable note + encrypted notes + orphan + full-text note
 json.dump(manifest, open(f'{out}/../manifest.json', 'w'), indent=1)
 print(json.dumps({'items': n_items, 'notes_visible': manifest['notes_visible']}))

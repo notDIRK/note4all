@@ -192,6 +192,9 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   Joplins Ende-zu-Ende-Verschlüsselung zeigen einen Hinweis (der Schlüssel bleibt in deinen Joplin-Apps). Anhänge:
   Bilder in der Notiz; SVG, PDF und andere Dateien als Download. Von anderen Seiten verlinkte Bilder werden nicht
   geladen; sie werden zu Links.
+- **Große Notizen:** Markdown über 256 KB (HTML über 2 MB) wird als reiner Text gezeigt. Bis 4 MB hat der Hinweis
+  einen Knopf *Formatiert anzeigen*: Er formatiert die Notiz einmal, auf Wunsch, mit denselben Grenzen; bräuchte das
+  zu lange oder zu viel Speicher, bleibt es beim reinen Text („zu komplex“). Je Nutzer eine solche Anfrage zur Zeit.
 - **Nur lesen:** Die Online-Ansicht ändert nie eine Datei in deinem Sync-Ordner (geprüft: Dateien und Nextclouds
   Datei-Cache sind vorher und nachher gleich). Zum Bearbeiten die Web-App oder eine Joplin-App nehmen.
 - Sie läuft unter der Nextcloud-Adresse mit deiner Nextcloud-Anmeldung (auch mit Zwei-Faktor-Anmeldung), nie unter
@@ -406,7 +409,7 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 212 HTTP (+ 58 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
+                                     # 222 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre

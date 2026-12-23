@@ -184,6 +184,9 @@ the web app).
 - **Shown as text, not rendered:** math (KaTeX), Mermaid diagrams, plugin syntax. Notes with Joplin's end-to-end
   encryption show a notice (the key stays in your Joplin apps). Attachments: pictures inline; SVG, PDF and other
   files as downloads. Images linked from other sites are not loaded; they become links.
+- **Large notes:** Markdown over 256 KB (HTML over 2 MB) is shown as plain text. Up to 4 MB the notice has a button
+  *Show formatted*: it formats the note once, on request, with the same limits; if formatting would take too long or
+  too much memory, the note stays plain text ("too complex"). One such request per user at a time.
 - **Read only:** the online view never changes a file in your sync folder (tested: files and Nextcloud's file
   cache are identical before and after). To edit, use the web app or a Joplin app.
 - It runs on the Nextcloud address with your Nextcloud login (also with two-factor authentication), never on the
@@ -388,7 +391,7 @@ Online view (read only), per version and once on a throwaway container with Post
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 213 HTTP (+ 58 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # 222 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
