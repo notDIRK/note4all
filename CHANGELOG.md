@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.3] - 2026-12-17
+## [0.1.3] - 2026-12-23
 
 ### Fixed
 - Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
