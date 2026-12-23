@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.4] - not released yet
+## [0.1.4] - 2026-12-23
 
 ### Fixed
 - The first start of the web app after an app update could hang at "Loading" (update test 0.1.2 -> 0.2.0 on NC 34,
