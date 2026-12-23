@@ -669,9 +669,9 @@ $cases = [
 	'table-1m' => fn ($j) => $j['plain'],
 	'quotes-1m' => fn ($j) => $j['plain'],
 	'big-plain-script' => fn ($j) => $j['plain'] && $j['script'] === 0 && $j['has']['&lt;script'],
-	'brackets-250k' => fn ($j) => !$j['plain'],
+	'brackets-250k' => fn ($j) => !$j['plain'] || $j['ms'] >= 1900, // formatted (about 1 s here); on a slower machine (CI runner: 2 s+) the 2 s brake gives plain text, as designed
 	'table-250k' => fn ($j) => true, // 42 000 rows: over MAX_ELEMENTS, plain text since the second review
-	'lt-250k' => fn ($j) => !$j['plain'],
+	'lt-250k' => fn ($j) => !$j['plain'] || $j['ms'] >= 1900, // formatted (about 1 s here); on a slower machine (CI runner: 2 s+) the 2 s brake gives plain text, as designed
 	'html-nest-200k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
 	'md-html-nest-200k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
 	'html-b-200k' => fn ($j) => true, // limits only: formatted since the fourth review (normalizer: flattened at depth 100, formatting closed, attributes dropped)
