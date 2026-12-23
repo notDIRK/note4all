@@ -334,6 +334,18 @@ class Shares {
 		$this->db->getQueryBuilder()->delete(self::TABLE)->executeStatement();
 	}
 
+	/** Number of links: all stored, and active now (not deactivated, not ended; admin page). @return array{all: int, active: int} */
+	public function countAll(): array {
+		$q = $this->db->getQueryBuilder();
+		$all = (int)$q->select($q->func()->count('*'))->from(self::TABLE)->executeQuery()->fetchOne();
+		$q = $this->db->getQueryBuilder();
+		$active = (int)$q->select($q->func()->count('*'))->from(self::TABLE)
+			->where($q->expr()->eq('active', $q->createNamedParameter(1, IQueryBuilder::PARAM_INT)))
+			->andWhere($q->expr()->gt('expires', $q->createNamedParameter($this->time->getTime(), IQueryBuilder::PARAM_INT)))
+			->executeQuery()->fetchOne();
+		return ['all' => $all, 'active' => $active];
+	}
+
 	/** Links that ended more than PURGE_AFTER ago. */
 	public function purgeExpired(): void {
 		$q = $this->db->getQueryBuilder();

@@ -31,6 +31,10 @@ Share by link: notes, notebooks and tags on a public, read-only page.
   links" in the admin settings first. Settings for
   now per `occ` (`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`, `share_password_required`,
   `share_folders`, `share_tags`, `share_max_per_user`); off by default.
+- Admin settings of share by link in Administration settings > Note4ALL (also for a group the admin delegated the
+  setting to): on/off, allowed groups, password required, default and maximum expiry (1 to 90 days, default not
+  longer than the maximum, checked on the server), notebooks and tags allowed, most links per user, the number of
+  active links, and "Delete all links" (only with a ticked confirmation).
 - Background job (daily): links that ended more than 30 days ago are deleted.
 - Share by link (stage 2): the owner's API in the online view (`online/api/shares`: list, preview, create, change,
   new link, copy, revoke; own header, same origin, Nextcloud CSRF token; only the owner's own links).

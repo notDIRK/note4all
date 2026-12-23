@@ -18,7 +18,7 @@ LOCK=/tmp/note4all-config-test.lock; locked=
 H=/tmp/n4a-share-helper-$$.php
 cleanup() {
 	if [[ -n $locked ]]; then
-		for i in 1 2; do occ user:delete "$P$i" >/dev/null 2>&1; done
+		for i in 1 2 adm; do occ user:delete "$P$i" >/dev/null 2>&1; done
 		occ group:delete "$G" >/dev/null 2>&1
 		for k in share_enabled share_groups share_password_required share_max_days share_tags share_folders notes_origin test_insecure; do
 			occ config:app:delete note4all "$k" >/dev/null 2>&1
@@ -52,6 +52,12 @@ for i in 1 2; do
 	docker exec "$C" chown -R www-data:www-data "$DATA/$u"
 	occ files:scan "$u" >/dev/null 2>&1; occ files:scan "$u" >/dev/null 2>&1
 done
+# An admin account of its own (check-share-admin.py: the admin settings page).
+occ user:delete "${P}adm" >/dev/null 2>&1
+ADMIN_PW="N4a-$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
+docker exec -u www-data -e OC_PASS="$ADMIN_PW" "$C" php occ user:add --password-from-env --group=admin "${P}adm" >/dev/null \
+	|| { echo "FAIL setup: admin account" >&2; exit 1; }
+export ADMIN_USER="${P}adm" ADMIN_PW
 occ group:adduser "$G" "$USER_1" >/dev/null
 occ group:adduser "$G" "$USER_2" >/dev/null
 docker cp -q tests/share/helper.php "$C:$H"
@@ -73,6 +79,7 @@ fi
 python3 tests/share/check-share-strict.py; rc=$?
 python3 tests/share/check-share-api.py || rc=1
 python3 tests/share/check-share-purge.py || rc=1
+python3 tests/share/check-share-admin.py || rc=1
 # Browser checks (optional: PW = playwright-core folder, CHROME = Chromium binary): the owner's dialog, marks and
 # overview (user 1), the recipient's pages on desktop and phone, the XSS corpus through a link of user 2.
 # Screenshots (test data only) to SHOTS.
@@ -81,6 +88,7 @@ if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then
 	export SHOTS=${SHOTS:-$tmp/shots} ATTACK=$tmp/u2/attack-manifest.json
 	node tests/share/check-share-browser.js || rc=1
 	node tests/share/check-share-public.js || rc=1
+	node tests/share/check-share-admin.js || rc=1
 	sleep 61   # the recipient check opened about 45 public pages: let the rate limit's minute (120 per address) pass
 fi
 python3 tests/share/check-share.py || rc=1

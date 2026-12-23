@@ -11,13 +11,18 @@ $msg = [
 	'untrusted' => $l->t('Not saved: Nextcloud does not answer to this name yet. Add it to trusted_domains first (see below).'),
 	'notes' => $l->t('Not saved: change these settings at the Nextcloud address, not at the notes address.'),
 ][$_['result']] ?? '';
+$sh = $_['share'];
+$shareMsg = [
+	'saved' => $l->t('Saved.'),
+	'deleted' => $l->t('All shared links were deleted.'),
+][$_['shareResult']] ?? '';
 $modes = [
 	'notes' => $l->t('notes address'),
 	'shared' => $l->t('shared origin (opt-in, weaker isolation)'),
 	'off' => $l->t('not set up: the notes app does not start'),
 ];
 ?>
-<style>#note4all-admin .n4a-error{color:#b91c1c}#note4all-admin .n4a-warn{color:#92400e}#note4all-admin .n4a-ok{color:#15803d}#note4all-admin p,#note4all-admin li{max-width:52em}</style>
+<style>#note4all-admin .n4a-error{color:#b91c1c}#note4all-admin .n4a-warn{color:#92400e}#note4all-admin .n4a-ok{color:#15803d}#note4all-admin p,#note4all-admin li{max-width:52em}#note4all-admin select[multiple]{height:auto;padding:4px}</style>
 <div id="note4all-admin" class="section">
 	<h2>Note4ALL</h2>
 	<?php if ($msg !== '') { ?><p class="<?php p($_['result'] === 'saved' ? 'n4a-ok' : 'n4a-error'); ?>" id="n4a-result"><strong><?php p($msg); ?></strong></p><?php } ?>
@@ -46,6 +51,44 @@ $modes = [
 		<em><?php p($l->t('Weaker isolation: a flaw in the notes app (for example a malicious note or plugin) could then act with the user\'s whole Nextcloud login. Users see a warning in the app. See SECURITY.md of the app.')); ?></em></p>
 		<p><button type="submit" class="primary"><?php p($l->t('Save')); ?></button></p>
 	</form>
+
+	<section id="n4a-share">
+	<h3><?php p($l->t('Share by link')); ?></h3>
+	<?php if ($shareMsg !== '') { ?><p class="<?php p($_['shareResult'] === 'saved' || $_['shareResult'] === 'deleted' ? 'n4a-ok' : 'n4a-error'); ?>" id="n4a-share-result"><strong><?php p($shareMsg); ?></strong></p><?php } ?>
+	<p><?php p($l->t('Users of the allowed groups can share notes, notebooks and tags of their online view with a link: a public page, read only, without login. Every link ends after the number of days its owner chose, at most the maximum below.')); ?></p>
+	<form method="post" action="<?php p($_['shareAction']); ?>">
+		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
+		<p><input id="n4a-share-enabled" type="checkbox" class="checkbox" name="share_enabled" value="yes" <?php if ($sh['enabled']) { p('checked'); } ?>>
+		<label for="n4a-share-enabled"><?php p($l->t('Allow sharing by link')); ?></label></p>
+		<p><label for="n4a-share-groups"><?php p($l->t('Groups whose members may share (none selected: nobody)')); ?></label><br>
+		<select id="n4a-share-groups" name="share_groups[]" multiple size="<?php p((string)max(3, min(8, count($_['allGroups'])))); ?>" style="min-width:20em">
+		<?php foreach ($_['allGroups'] as $gid => $gname) { ?><option value="<?php p($gid); ?>"<?php if (in_array($gid, $sh['groups'], true)) { p(' selected'); } ?>><?php p($gname); ?></option><?php } ?>
+		</select><br><em><?php p($l->t('Hold Ctrl (Cmd on a Mac) to select several groups.')); ?></em></p>
+		<p><label for="n4a-share-default"><?php p($l->t('Default expiry in days')); ?></label>
+		<input id="n4a-share-default" type="number" name="share_default_days" min="1" max="<?php p((string)$_['hardMaxDays']); ?>" required value="<?php p((string)$sh['defaultDays']); ?>" style="width:6em">
+		<label for="n4a-share-max"><?php p($l->t('Maximum expiry in days')); ?></label>
+		<input id="n4a-share-max" type="number" name="share_max_days" min="1" max="<?php p((string)$_['hardMaxDays']); ?>" required value="<?php p((string)$sh['maxDays']); ?>" style="width:6em"><br>
+		<em><?php p($l->t('1 to 90 days; the default cannot be longer than the maximum. Every link has an end, there is no "never".')); ?></em></p>
+		<p><input id="n4a-share-password" type="checkbox" class="checkbox" name="share_password_required" value="yes" <?php if ($sh['password']) { p('checked'); } ?>>
+		<label for="n4a-share-password"><?php p($l->t('Every link needs a password')); ?></label></p>
+		<p><input id="n4a-share-folders" type="checkbox" class="checkbox" name="share_folders" value="yes" <?php if ($sh['folders']) { p('checked'); } ?>>
+		<label for="n4a-share-folders"><?php p($l->t('Notebooks may be shared')); ?></label><br>
+		<input id="n4a-share-tags" type="checkbox" class="checkbox" name="share_tags" value="yes" <?php if ($sh['tags']) { p('checked'); } ?>>
+		<label for="n4a-share-tags"><?php p($l->t('Tags may be shared')); ?></label></p>
+		<p><label for="n4a-share-peruser"><?php p($l->t('Most active links per user')); ?></label>
+		<input id="n4a-share-peruser" type="number" name="share_max_per_user" min="1" max="<?php p((string)$_['maxPerUserLimit']); ?>" required value="<?php p((string)$sh['maxPerUser']); ?>" style="width:7em"></p>
+		<p><button type="submit" class="primary" id="n4a-share-save"><?php p($l->t('Save')); ?></button></p>
+	</form>
+	<p><?php p($l->t('Active links:')); ?> <strong id="n4a-share-count"><?php p((string)$_['shareCount']['active']); ?></strong>
+	<br><?php p($l->t('Stored, including deactivated and ended ones:')); ?> <span id="n4a-share-stored"><?php p((string)$_['shareCount']['all']); ?></span></p>
+	<form method="post" action="<?php p($_['shareDeleteAction']); ?>">
+		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
+		<p><input id="n4a-share-confirm" type="checkbox" class="checkbox" name="confirm" value="yes" required>
+		<label for="n4a-share-confirm"><?php p($l->t('Yes, delete all shared links of all users. They stop working at once; this cannot be undone.')); ?></label></p>
+		<p><button type="submit" id="n4a-share-delete"><?php p($l->t('Delete all links')); ?></button></p>
+	</form>
+	<p><em><?php p($l->t('Disabling the app keeps the links (they work again when it is enabled). Before removing the app, delete all links here.')); ?></em></p>
+	</section>
 
 	<h3><?php p($l->t('Setting up a notes address')); ?></h3>
 	<ol>

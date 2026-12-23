@@ -9,7 +9,8 @@ use OCP\IGroupManager;
 use OCP\IUserManager;
 
 /**
- * Admin settings of "share by link" (0.3, entwurf §4). Until the admin page has them (stage 3), set by occ:
+ * Admin settings of "share by link" (0.3, entwurf §4): Administration settings > Note4ALL (SettingsController::saveShare),
+ * or by occ:
  *   occ config:app:set note4all share_enabled --value=yes            (default: off)
  *   occ config:app:set note4all share_groups --value='["family"]'    (groups whose members may share; empty: nobody)
  *   share_default_days (14), share_max_days (90, never more), share_password_required (yes), share_folders (yes),
@@ -77,6 +78,47 @@ class ShareSettings {
 
 	public function maxPerUser(): int {
 		return max(1, $this->int(self::MAX_PER_USER, 100));
+	}
+
+	public const MAX_PER_USER_LIMIT = 10000;
+
+	/**
+	 * The admin page's form (posted values) as config values, or null if a value is invalid: days and the number per
+	 * user digits only, maximum 1 .. 90, default 1 .. maximum, number per user 1 .. MAX_PER_USER_LIMIT, every group
+	 * known ($groupExists). Unchecked boxes (not posted) mean "no".
+	 * @param array<string, mixed> $in
+	 * @return array<string, string>|null
+	 */
+	public static function fromForm(array $in, callable $groupExists): ?array {
+		$num = function (string $k, int $min, int $max) use ($in): ?int {
+			$v = $in[$k] ?? null;
+			return is_string($v) && preg_match('/^[0-9]{1,6}\z/', $v) && (int)$v >= $min && (int)$v <= $max ? (int)$v : null;
+		};
+		$max = $num(self::MAX_DAYS, 1, Shares::HARD_MAX_DAYS);
+		$default = $max === null ? null : $num(self::DEFAULT_DAYS, 1, $max);
+		$perUser = $num(self::MAX_PER_USER, 1, self::MAX_PER_USER_LIMIT);
+		$groups = $in[self::GROUPS] ?? [];
+		if ($max === null || $default === null || $perUser === null || !is_array($groups)) {
+			return null;
+		}
+		$list = [];
+		foreach ($groups as $g) {
+			if (!is_string($g) || $g === '' || !$groupExists($g)) {
+				return null;
+			}
+			$list[$g] = true;
+		}
+		$yes = fn (string $k): string => ($in[$k] ?? '') === 'yes' ? 'yes' : 'no';
+		return [self::ENABLED => $yes(self::ENABLED), self::GROUPS => json_encode(array_keys($list)),
+			self::DEFAULT_DAYS => (string)$default, self::MAX_DAYS => (string)$max, self::PASSWORD => $yes(self::PASSWORD),
+			self::FOLDERS => $yes(self::FOLDERS), self::TAGS => $yes(self::TAGS), self::MAX_PER_USER => (string)$perUser];
+	}
+
+	/** @param array<string, string> $values from fromForm() */
+	public function store(array $values): void {
+		foreach ($values as $k => $v) {
+			$this->config->setValueString(self::APP, $k, $v);
+		}
 	}
 
 	/** Sharing is on, the user exists, is enabled and is in one of the allowed groups. */

@@ -95,6 +95,25 @@ post ADM -o /dev/null --data-urlencode "notes_origin=" --data-urlencode "shared_
 [[ $(get_cfg shared_origin) == yes ]] && ok "admin: can switch the opt-in on" || no "admin: opt-in not saved"
 set_cfg shared_origin ''; sleep 4
 
+# 3c Share by link (0.3): the delegated account sees and saves the share settings and can delete all links; the
+#    plain account can do neither. The share settings are restored.
+SKEYS=(share_enabled share_groups share_default_days share_max_days share_password_required share_folders share_tags share_max_per_user)
+declare -A sold; for k in "${SKEYS[@]}"; do sold[$k]=$(get_cfg "$k"); done
+grep -q 'name="share_max_days"' <<<"$(c "${DEL[@]}" "$NC/index.php/settings/admin/note4all")" \
+	&& ok "delegated: share settings shown" || no "delegated: share settings missing"
+loc=$(post DEL -o /dev/null -D - --data-urlencode share_enabled=no --data-urlencode share_default_days=3 \
+	--data-urlencode share_max_days=33 --data-urlencode share_max_per_user=7 "$NC/$A/settings/share" | tr -d '\r' | grep -i '^location:')
+sleep 4
+[[ $loc == *n4a-share=saved* && $(get_cfg share_max_days) == 33 ]] && ok "delegated: can save the share settings" || no "delegated: share settings not saved (${loc:-no redirect})"
+s=$(post AUTH -o /dev/null -w '%{http_code}' --data-urlencode share_default_days=4 --data-urlencode share_max_days=44 \
+	--data-urlencode share_max_per_user=7 "$NC/$A/settings/share"); sleep 4
+[[ $s == 403 && $(get_cfg share_max_days) == 33 ]] && ok "plain account: cannot save the share settings ($s)" || no "plain account: share settings ($s)"
+s=$(post AUTH -o /dev/null -w '%{http_code}' --data-urlencode confirm=yes "$NC/$A/settings/share/delete")
+[[ $s == 403 ]] && ok "plain account: cannot delete all links ($s)" || no "plain account: delete all links ($s)"
+s=$(post DEL -o /dev/null -w '%{http_code}' --data-urlencode confirm=yes "$NC/$A/settings/share/delete")
+[[ $s == 303 ]] && ok "delegated: can delete all links ($s)" || no "delegated: cannot delete all links ($s)"
+for k in "${SKEYS[@]}"; do set_cfg "$k" "${sold[$k]}"; done
+
 # 4 The right is exactly this setting: delegation of another admin setting does not count.
 occ admin-delegation:remove "$SETTING" "$G"
 occ admin-delegation:add 'OCA\Settings\Settings\Admin\Server' "$G"; sleep 1

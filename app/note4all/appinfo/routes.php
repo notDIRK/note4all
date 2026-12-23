@@ -18,6 +18,8 @@ $routes = [
 		['name' => 'handover#redeem', 'url' => '/handover', 'verb' => 'POST'],
 		['name' => 'handover#revoke', 'url' => '/revoke', 'verb' => 'POST'],
 		['name' => 'settings#save', 'url' => '/settings', 'verb' => 'POST'],
+		['name' => 'settings#saveShare', 'url' => '/settings/share', 'verb' => 'POST'],
+		['name' => 'settings#deleteShares', 'url' => '/settings/share/delete', 'verb' => 'POST'],
 		['name' => 'settings#saveOnline', 'url' => '/settings/online', 'verb' => 'POST'],
 		// Online view: read only (the one POST stores the page's settings as user settings, no file).
 		['name' => 'online#page', 'url' => '/online/', 'verb' => 'GET'],

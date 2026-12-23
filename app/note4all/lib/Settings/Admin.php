@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OCA\Note4All\Settings;
 
 use OCA\Note4All\Service\Origins;
+use OCA\Note4All\Service\Shares;
+use OCA\Note4All\Service\ShareSettings;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IConfig;
 use OCP\IGroupManager;
@@ -19,7 +21,8 @@ use OCP\Settings\IDelegatedSettings;
  * (trusted_domains, same site or not, overwritehost, cookie_domain) and the addresses Nextcloud already answers to.
  * Delegable (D-bb0): an admin can grant this setting to a group (Administration privileges); that group then opens
  * and saves exactly this page (SettingsController::save) and sees the admin hint of the setup notice, nothing more;
- * the shared-origin opt-in stays with the admins.
+ * the shared-origin opt-in stays with the admins. Also the settings of "share by link" (0.3, SettingsController::saveShare,
+ * deleteShares), for the delegated group too.
  */
 class Admin implements IDelegatedSettings {
 	public function __construct(
@@ -30,6 +33,8 @@ class Admin implements IDelegatedSettings {
 		private ITrustedDomainHelper $trusted,
 		private IUserSession $userSession,
 		private IGroupManager $groupManager,
+		private ShareSettings $shareSettings,
+		private Shares $shares,
 	) {
 	}
 
@@ -61,7 +66,30 @@ class Admin implements IDelegatedSettings {
 			'overwritehost' => (string)$this->config->getSystemValue('overwritehost', ''),
 			'cookieDomain' => (string)$this->config->getSystemValue('cookie_domain', ''),
 			'result' => (string)$this->request->getParam('n4a', ''),
+			'shareAction' => $this->urls->linkToRoute('note4all.settings.saveShare'),
+			'shareDeleteAction' => $this->urls->linkToRoute('note4all.settings.deleteShares'),
+			'shareResult' => (string)$this->request->getParam('n4a-share', ''),
+			'share' => [
+				'enabled' => $this->shareSettings->enabled(), 'groups' => $this->shareSettings->groups(),
+				'defaultDays' => $this->shareSettings->defaultDays(), 'maxDays' => $this->shareSettings->maxDays(),
+				'password' => $this->shareSettings->passwordRequired(), 'folders' => $this->shareSettings->foldersAllowed(),
+				'tags' => $this->shareSettings->tagsAllowed(), 'maxPerUser' => $this->shareSettings->maxPerUser(),
+			],
+			'hardMaxDays' => Shares::HARD_MAX_DAYS,
+			'maxPerUserLimit' => ShareSettings::MAX_PER_USER_LIMIT,
+			'allGroups' => $this->groupList(),
+			'shareCount' => $this->shares->countAll(),
 		], '');
+	}
+
+	/** @return array<string, string> group id => display name, sorted by name */
+	private function groupList(): array {
+		$list = [];
+		foreach ($this->groupManager->search('') as $g) {
+			$list[$g->getGID()] = $g->getDisplayName();
+		}
+		asort($list, SORT_NATURAL | SORT_FLAG_CASE);
+		return $list;
 	}
 
 	public function getSection(): string {

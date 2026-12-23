@@ -7,16 +7,21 @@ namespace OCA\Note4All\Controller;
 use OCA\Note4All\Online\IndexStore;
 use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
+use OCA\Note4All\Service\Shares;
+use OCA\Note4All\Service\ShareSettings;
 use OCA\Note4All\Service\Tokens;
 use OCA\Note4All\Settings\Admin;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\RedirectResponse;
+use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IAppConfig;
 use OCP\IGroupManager;
 use OCP\IRequest;
 use OCP\IURLGenerator;
+use Psr\Log\LoggerInterface;
 use OCP\IUserSession;
 use OCP\Security\ITrustedDomainHelper;
 
@@ -34,6 +39,9 @@ class SettingsController extends Controller {
 		private IGroupManager $groupManager,
 		private OnlineSettings $onlineSettings,
 		private IndexStore $indexStore,
+		private ShareSettings $shareSettings,
+		private Shares $shares,
+		private LoggerInterface $logger,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -76,6 +84,49 @@ class SettingsController extends Controller {
 			}
 		}
 		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a=' . $result);
+	}
+
+	/**
+	 * Share by link (0.3): the admin's settings, from the form of the admin page (admins and the delegated group, with
+	 * Nextcloud's CSRF token). Invalid values (the form's limits checked here again): 400, nothing stored.
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	public function saveShare(): RedirectResponse|TemplateResponse {
+		if ($this->origins->onNotes()) {
+			return $this->invalid('notes');
+		}
+		$values = ShareSettings::fromForm($this->request->getParams(), fn (string $g): bool => $this->groupManager->groupExists($g));
+		if ($values === null) {
+			return $this->invalid('share-invalid');
+		}
+		$this->shareSettings->store($values);
+		return $this->toAdmin('saved');
+	}
+
+	/** "Delete all links" of the admin page: only with the posted confirmation (the form's checkbox). */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	public function deleteShares(string $confirm = ''): RedirectResponse|TemplateResponse {
+		if ($confirm !== 'yes' || $this->origins->onNotes()) {
+			return $this->invalid($confirm !== 'yes' ? 'share-confirm' : 'notes');
+		}
+		$n = $this->shares->countAll()['all'];
+		$this->shares->deleteAll();
+		$this->logger->warning('Note4ALL: all ' . $n . ' share links deleted by ' . ($this->userSession->getUser()?->getUID() ?? '?'));
+		return $this->toAdmin('deleted');
+	}
+
+	private function toAdmin(string $result): RedirectResponse {
+		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a-share=' . $result . '#n4a-share');
+	}
+
+	/** 400 with the reason and a link back to the admin page. */
+	private function invalid(string $reason): TemplateResponse {
+		$r = new TemplateResponse('note4all', 'share-invalid', [
+			'reason' => $reason,
+			'back' => $this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '#n4a-share',
+		], 'user');
+		$r->setStatus(Http::STATUS_BAD_REQUEST);
+		return $r;
 	}
 
 	/**
