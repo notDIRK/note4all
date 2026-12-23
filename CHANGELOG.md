@@ -73,6 +73,8 @@ The online view (read only).
   races of 8 claims), `tests/online/check-folder-gone.sh` (external storage offline), `tests/online/check-bad-files.sh`
   (unreadable and memory-killing sync files), `tests/online/check-bigtext.sh` (20 000 notes of 20 KB: memory and time
   per step and per search, every note found; not in `run.sh`, takes several minutes).
+- `tests/online/unit-locks.php`: every lock key of the online view fits `oc_file_locks.key` (varchar(64)); the lock of
+  "Show formatted" had 90 characters (PostgreSQL: error 500; MySQL: cut off).
 
 ## [0.1.4] - 2026-12-23
 

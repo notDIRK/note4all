@@ -13,3 +13,4 @@ docker cp -q app/note4all/lib "$C:$D/app/note4all/"
 docker cp -q tests/online "$C:$D/tests/"
 docker exec "$C" php -r 'echo "unit.php with PHP ", PHP_VERSION, "\n";'
 docker exec "$C" php "$D/tests/online/unit.php"
+docker exec "$C" php "$D/tests/online/unit-locks.php"

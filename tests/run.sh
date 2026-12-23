@@ -26,6 +26,7 @@ tests/check-infoxml.sh
 tests/check-private.sh
 # Online view: parser/sanitizer/renderer units (XSS corpus), read-only code, vendored licences.
 php tests/online/unit.php >/dev/null
+php tests/online/unit-locks.php >/dev/null
 python3 tests/online/check-readonly-code.py >/dev/null
 python3 tests/online/check-vendor.py >/dev/null
 # Source patches of the web app build on the upstream source (optional: JOPLIN_SRC = clone of the build's tag).

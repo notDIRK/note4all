@@ -388,6 +388,7 @@ Online view (read only), per version and once on a throwaway container with Post
     php tests/online/unit.php                    # 812: parser (real Joplin CLI files), sanitizer + XSS corpus, HTML normalizer
                                                  # (with a differential fuzz against \Dom\HTMLDocument on PHP 8.4+), renderer,
                                                  # folder setting, renderer limits (each hostile case in its own process, memory_limit=512M)
+    php tests/online/unit-locks.php              # every lock key fits oc_file_locks.key (varchar(64))
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh

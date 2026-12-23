@@ -155,7 +155,7 @@ class IndexStore {
 	 * or, if the request dies, at its shutdown.
 	 */
 	public function claimFormatted(string $uid): bool {
-		$path = 'note4all/online/formatted/' . hash('sha256', $uid);
+		$path = self::lockKey($uid, 'n4a-fmt/');
 		try {
 			$this->locks->acquireLock($path, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL formatted note');
 		} catch (LockedException $e) {
