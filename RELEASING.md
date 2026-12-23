@@ -51,8 +51,10 @@ it fail (calibration).
 
 ## 3. CI green, then the tag
 
-- Push `main`. The CI run of this commit (`.github/workflows/ci.yml`: HTTP checks on Nextcloud 33, 34, 35, secret
-  scan, `info.xml` schema) must be green.
+- Push `main`. The CI run of this commit (`.github/workflows/ci.yml`: HTTP checks and online view checks on
+  Nextcloud 33, 34, 35, web app source patches, secret scan, `info.xml` schema) must be green. The runner's PHP has
+  Xdebug and PCRE2 10.42 (Ubuntu 24.04) and is slower than a desktop machine: a check that passes locally can fail
+  there on timing or on Xdebug's nesting limit, so a release waits for this run.
 - notDIRK approves the release (skill `veroeffentlichen`); then `git tag vX.Y.Z <commit> && git push origin vX.Y.Z`.
 - The release job checks again before it builds anything: `release/check-tag.sh` (tag = info.xml = CHANGELOG,
   commit on `origin/main`) and `release/check-ci.sh` (every job of `release/ci-required.txt` passed for exactly the

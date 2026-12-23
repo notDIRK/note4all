@@ -181,8 +181,12 @@ not written) and 120 000 elements (more: plain text). So the parser has nothing 
 (`tests/online/unit.php`, 4000 random inputs with the constructs below) checks that `\Dom\HTMLDocument` builds exactly
 the elements written and that after the Sanitizer no event attribute or `javascript:` URL is left. The earlier
 approach, a scan that predicted the parser's work, was bypassed by tokenizing differently (an end tag inside a
-comment, quotes, stray `</p>`): 128 KB of `<b x=i><!--</b>-->` needed 1.7 GB. Worst of 123 hostile cases now:
+comment, quotes, stray `</p>`): 128 KB of `<b x=i><!--</b>-->` needed 1.7 GB. Worst of 121 hostile cases now:
 about 2 s and 104 MB (PHP 8.5; the slowest are Parsedown's, the normalizer's worst 0.3 s).
+Parsedown and the Sanitizer recurse once per nesting level. On a server with Xdebug in develop mode
+(`xdebug.max_nesting_level`, 256 in Ubuntu's package) a deeply nested note would end the whole request with a fatal
+error; near Xdebug's limit the note is shown as plain text with the notice instead (`lib/Online/StackGuard.php`,
+checked in `tests/online/unit.php` where Xdebug is installed). Without Xdebug nothing changes.
 
 Index of large collections: the note texts for the search are stored in 256 parts by an HMAC of the note id (key
 derived from the instance secret, so ids cannot be chosen to fill one part), at most 16 MB of text per part (more:

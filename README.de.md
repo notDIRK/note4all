@@ -8,7 +8,8 @@
 
 <p align="center"><img src="screenshots/00-store-hero-de.png" alt="Note4ALL: Deine Joplin-Notizen – von deiner eigenen Nextcloud" width="860"></p>
 
-> **Version 0.1.x im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. Die Web-App ist aus dem
+> **Version 0.2.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. Neu in 0.2.0: die
+> [Online-Ansicht](#online-ansicht-nur-lesen) *Note4ALL Online* (nur lesen). Die Web-App ist aus dem
 > Joplin-Quelltext gebaut (`webapp-build/`); `fetch-webapp.sh` lädt diesen Build, prüft seine SHA-256 und patcht ihn.
 
 | | |
@@ -17,6 +18,7 @@
 | **Für Benutzer ohne Einrichtung:** Die Synchronisation ist vorkonfiguriert. Die App synchronisiert mit dem Ordner `Joplin/` in deinen Nextcloud-Dateien; geöffnet wird sie aus dem Nextcloud-Menü. Keine Serveradresse, kein zweites Passwort, kein Sync-Assistent. | <img src="screenshots/21-usp-no-setup-de.png" alt="Synchronisation vorkonfiguriert" width="400"> |
 | **Getrennt von deiner Nextcloud-Anmeldung:** Der Admin gibt der Notiz-App einen zweiten Namen derselben Nextcloud (eine *Notizadresse*, z. B. `notes.example.com`). Dort läuft sie mit einer eigenen Anmeldung, die nur den Sync-Ordner öffnet, nie mit der Nextcloud-Sitzung (siehe [Sicherheit](#sicherheit) und [SECURITY.md](SECURITY.md)). Kein zusätzlicher Server; Notizen und Sync-Daten bleiben auf deinem Server (Bilder, die in Notizen von fremden Seiten verlinkt sind, werden weiterhin von dort geladen). | <img src="screenshots/22-usp-isolated-de.png" alt="Die Notizadresse in den Administrationseinstellungen" width="400"> |
 | **Deine Nextcloud, deine Regeln:** Nur angemeldete Nextcloud-Benutzer können sie öffnen; jeder sieht nur seine eigenen Notizen. | <img src="screenshots/23-usp-your-server-de.png" alt="Der Sync-Ordner Joplin/ in Nextcloud Dateien" width="400"> |
+| **Online-Ansicht, nur lesen:** *Note4ALL Online* zeigt Notizbücher, Notizen, Schlagwörter und Anhänge, auf dem Server dargestellt direkt aus deinem Sync-Ordner, mit Suche und Schlagwort-Filter. Nichts wird in den Browser kopiert; das passt für gemeinsam genutzte Geräte und sehr große Sammlungen. Siehe [Online-Ansicht](#online-ansicht-nur-lesen). | <img src="screenshots/30-online-view-de.png" alt="Die Online-Ansicht: Notizbücher, Notizen und die Notiz" width="400"> |
 
 <details>
 <summary><strong>Weitere Bilder</strong></summary>
@@ -143,6 +145,9 @@ Web-App in einem Browser; änderbar unter Konfiguration > Synchronisation, erwei
 
 Die Web-App kann nur in einem Browser-Tab zugleich offen sein (Grenze der Upstream-App).
 
+Um deine Notizen ohne Kopie im Browser zu lesen, öffne stattdessen **Note4ALL Online** aus dem Nextcloud-Menü (nur
+lesen, siehe [Online-Ansicht](#online-ansicht-nur-lesen)).
+
 ## Lokale Daten
 
 Die Web-App behält eine Kopie deiner Notizen im Browser jedes Geräts, auf dem du sie öffnest (ihre Datenbank und
@@ -207,7 +212,9 @@ Nextclouds Datei-API (Dateisperren, Speicher-Wrapper, das Lese-Ereignis des Audi
 Datenbank (ohne Redis) dauert der erste Index einer großen Sammlung einige Minuten (siehe Prüfen, Messwerte);
 `memcache.locking` mit Redis, wie von Nextcloud empfohlen, macht ihn deutlich schneller.
 `occ config:app:set note4all online_index_step --value=<n>` begrenzt, wie viele Dateien eine Anfrage liest
-(Standard 1000; das Zeitbudget je Anfrage ist 1,5 s).
+(Standard 1000; das Zeitbudget je Anfrage ist 1,5 s). Auf einem Server mit Xdebug im Entwicklungsmodus
+(`xdebug.max_nesting_level`) wird eine tief verschachtelte Notiz mit dem Hinweis als reiner Text gezeigt statt
+formatiert; ohne Xdebug kommt das nicht vor.
 
 ## Aufbau
 
@@ -265,6 +272,14 @@ Datenbank (ohne Redis) dauert der erste Index einer großen Sammlung einige Minu
   Sync-Assistenten zeichnet (D-b95)
 - `patches/rename-app.sh` — Note4ALL als App-Name im Browser und als installierte App (Manifest, Seitentitel,
   Name auf dem Startbildschirm); Namensnennung, Lizenzen und übersetzte Texte bleiben
+- Online-Ansicht: `lib/Controller/OnlineController.php` (Routen `/online/`, `/online/api/tree`, `/online/api/notes`,
+  `/online/note/{id}`, `/online/res/{id}`, `/online/api/prefs`), `online/online.js` (das eigene Skript der Seite),
+  `lib/Http/OnlineResponse.php` (ihre Richtlinie, nie gespeichert), `lib/Online/` (`SyncItem` liest Joplins
+  Sync-Dateien, `Index` + `IndexStore` den Index in den App-Daten, `Search`, `Marks`, `Renderer` mit `SafeParsedown`
+  (mitgeliefertes Parsedown 1.7.4 mit Zeit- und Speicherbudget), `HtmlNormalizer` + `Sanitizer`),
+  `lib/BackgroundJob/BuildOnlineIndex.php`, `lib/Service/OnlineSettings.php` + `lib/Settings/OnlinePersonal.php`
+  (die Ordner-Einstellung), `lib/Listener/OnlineCleanupListener.php` und `lib/Migration/RemoveOnlineData.php` (Index
+  wird mit dem Benutzer und mit der App entfernt)
 - `deploy-test.sh` — `CONTAINER=<name>` (Pflicht): kopiert die App in einen Wegwerf-Testcontainer, aktiviert
   sie (mit ihren Datenbank-Migrationen) und leert den PHP-Opcache
 
@@ -292,7 +307,11 @@ Nextcloud, mit deiner Nextcloud-Sitzung, und Benutzer sehen einen Warnhinweis (�
 der App, z. B. eines Plugins, kann ihn nicht ausblenden). Ein Skript darin ist dort nicht eingedämmt (siehe
 Bekannte Grenzen).
 
-In beiden Fällen verhindert Note4ALL, dass ein eingeschleustes Skript läuft, und begrenzt, was es erreichen
+**Online-Ansicht (Nextcloud-Adresse, nur lesen):** Sie führt keinen Joplin-Code aus und zeigt Notizinhalte in einem
+Dokument mit `script-src 'none'`, in einem Rahmen mit Sandbox ohne `allow-scripts`, nach einem Allowlist-Sanitizer auf
+dem Server; sie liest den Sync-Ordner nur (Einzelheiten: SECURITY.md, „Online view“).
+
+Für die Web-App verhindert Note4ALL in beiden Fällen, dass ein eingeschleustes Skript läuft, und begrenzt, was es erreichen
 könnte, falls doch:
 
 - **Skripte:** Wie die Seiten von Nextcloud selbst erlaubt das Dokument der Web-App Skripte nur aus den Dateien der
@@ -405,7 +424,8 @@ Je Version (`v` = 33/34/35):
 
 Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mit PostgreSQL:
 
-    php tests/online/unit.php                    # 732: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, Renderer, Ordner-Einstellung,
+    php tests/online/unit.php                    # 812: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, HTML-Normalisierer
+                                                 # (mit Differential-Fuzz gegen \Dom\HTMLDocument ab PHP 8.4), Renderer, Ordner-Einstellung,
                                                  # Renderer-Grenzen (jeder feindliche Fall im eigenen Prozess, memory_limit=512M)
     php tests/online/unit-locks.php              # jeder Sperrschlüssel passt in oc_file_locks.key (varchar(64))
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
@@ -419,7 +439,8 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
                                                  # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert
     CONTAINER=nc-v$v tests/online/check-folder-gone.sh  # 4: externer Speicher offline behält den Index, fehlender Ordner entfernt ihn
     CONTAINER=nc-v$v tests/online/unit-in-container.sh  # unit.php mit dem PHP 8.5 des Containers (\Dom\HTMLDocument)
-    CONTAINER=nc-v$v tests/online/check-bad-files.sh    # 6: unlesbare Sync-Dateien; ein Schritt ohne Speicher wird nicht wiederholt
+    CONTAINER=nc-v$v tests/online/check-bad-files.sh    # 12: unlesbare Sync-Dateien gezählt; eine große Datei wird übersprungen, nachdem zwei
+                                                        # Schritte an ihr gestorben sind; Anfang großer Notizen durchsuchbar; Grenze der Textteile
     CONTAINER=<eigener Container> NC=.. tests/online/check-bigtext.sh  # 5: 20 000 Notizen à 20 KB (etwa 400 MB Text), nicht in run.sh:
                                      # jeder Schritt unter 150 MB (gemessen: 3,2 s, 82 MB), die Suche findet jede Notiz (5,7 s)
     THROWAWAY=yes CONTAINER=<eigener Container> NC=.. python3 tests/online/check-online-extra.py
@@ -456,8 +477,12 @@ rot; ohne Brücke → Konfig/Sync rot; mit den Upstream-Logodateien → Logo-Pr�
 Policies (unbeschränkt, oder je Benutzer ohne Durchgang) → Isolationsprüfung rot (26 Prüfungen bei letzterer) und
 36 HTTP-Prüfungen rot; mit kaputtem Durchgang → Browser- und Schreibprüfung rot (Sync-Fehler).
 
-**CI** (`.github/workflows/ci.yml`) führt bei jedem Push und Pull Request die HTTP-Prüfungen gegen Nextcloud
-33, 34 und 35 aus, dazu einen Secret-Scan und eine Schema-Prüfung von `info.xml`. Der Browser-Test läuft nicht
+**CI** (`.github/workflows/ci.yml`) führt bei jedem Push und Pull Request die HTTP-Prüfungen und die Prüfungen der
+Online-Ansicht (`unit.php`, `unit-locks.php`, `unit-in-container.sh`, `check-readonly-code.py`, `check-online.sh`)
+gegen Nextcloud 33, 34 und 35 aus, dazu einen Secret-Scan, eine Schema-Prüfung von `info.xml` und die
+Quell-Patches der Web-App. Das PHP des Runners hat Xdebug und PCRE2 10.42 (Ubuntu 24.04) und ist langsamer als ein
+Arbeitsplatzrechner (die beiden 250-KB-Zeitfälle akzeptieren dort den reinen Text der Bremse): `unit.php` stellt die
+Robustheitsfälle mit abgeschaltetem Xdebug dar und noch einmal mit Xdebug im Entwicklungsmodus. Der Browser-Test läuft nicht
 in CI: Er braucht ein festgelegtes Chromium mit playwright-core und einen vorbereiteten Joplin-Sync-Ordner mit
 Notizen und dauert Minuten je Version; er läuft vor jedem Release lokal.
 

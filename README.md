@@ -8,7 +8,8 @@
 
 <p align="center"><img src="screenshots/00-store-hero-en.png" alt="Note4ALL: your Joplin notes, served by your own Nextcloud" width="860"></p>
 
-> **Version 0.1.x in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. The web app is built
+> **Version 0.2.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. New in 0.2.0: the
+> [online view](#online-view-read-only) *Note4ALL Online* (read only). The web app is built
 > from the Joplin source (`webapp-build/`); `fetch-webapp.sh` downloads that build, checks its SHA-256 and patches it.
 
 | | |
@@ -17,6 +18,7 @@
 | **No setup for users:** sync is pre-configured. The app syncs with the folder `Joplin/` in your Nextcloud files; users open it from the Nextcloud menu. No server address, no second password, no sync wizard. | <img src="screenshots/21-usp-no-setup-en.png" alt="Sync pre-configured" width="400"> |
 | **Isolated from your Nextcloud login:** the admin gives the notes app a second name of the same Nextcloud (a *notes address*, e.g. `notes.example.com`). There it runs with its own login that opens only the sync folder, never with the Nextcloud session (see [Security](#security) and [SECURITY.md](SECURITY.md)). No extra server; notes and sync data stay on your server (images linked in notes from other sites are still loaded from there). | <img src="screenshots/22-usp-isolated-en.png" alt="The notes address in the admin settings" width="400"> |
 | **Your Nextcloud, your rules:** only logged-in Nextcloud users can open it; each user sees their own notes. | <img src="screenshots/23-usp-your-server-en.png" alt="The sync folder Joplin/ in Nextcloud Files" width="400"> |
+| **Online view, read only:** *Note4ALL Online* shows notebooks, notes, tags and attachments rendered on the server straight from your sync folder, with search and a tag filter. Nothing is copied into the browser, so it suits shared devices and very large collections. See [Online view](#online-view-read-only). | <img src="screenshots/30-online-view-en.png" alt="The online view: notebooks, notes and the note" width="400"> |
 
 <details>
 <summary><strong>More screenshots</strong></summary>
@@ -139,6 +141,9 @@ of the web app in a browser; it can be changed under Configuration > Synchronisa
 
 The web app can be open in one browser tab at a time (an upstream limit).
 
+To read your notes without a copy in the browser, open **Note4ALL Online** from the Nextcloud menu instead (read
+only, see [Online view](#online-view-read-only)).
+
 ## Local data
 
 The web app keeps a copy of your notes in the browser of each device you open it on (its database and cache under
@@ -198,7 +203,9 @@ encrypted) and is removed when the user is deleted or changes the sync folder. R
 file API (file locks, storage wrappers, the read event of the audit log). With file locking in the database (no
 Redis) the first index of a large collection takes some minutes (see Testing, measurements); `memcache.locking`
 with Redis, as Nextcloud recommends, makes it much faster. `occ config:app:set note4all online_index_step
---value=<n>` limits how many files one request reads (default 1000; the time budget per request is 1.5 s).
+--value=<n>` limits how many files one request reads (default 1000; the time budget per request is 1.5 s). On a
+server with Xdebug in develop mode (`xdebug.max_nesting_level`), a deeply nested note is shown as plain text with the
+notice instead of formatted; without Xdebug this does not happen.
 
 ## How it works
 
@@ -253,6 +260,14 @@ with Redis, as Nextcloud recommends, makes it much faster. `occ config:app:set n
   the sync wizard (D-b95)
 - `patches/rename-app.sh` — Note4ALL as the app name in the browser and as an installed app (manifest, page
   titles, home screen name); attribution, licences and translated texts stay
+- Online view: `lib/Controller/OnlineController.php` (routes `/online/`, `/online/api/tree`, `/online/api/notes`,
+  `/online/note/{id}`, `/online/res/{id}`, `/online/api/prefs`), `online/online.js` (the page's own script),
+  `lib/Http/OnlineResponse.php` (its policy, never stored), `lib/Online/` (`SyncItem` reads Joplin's sync files,
+  `Index` + `IndexStore` the index in the app data, `Search`, `Marks`, `Renderer` with `SafeParsedown` (vendored
+  Parsedown 1.7.4 with a time and memory budget), `HtmlNormalizer` + `Sanitizer`), `lib/BackgroundJob/BuildOnlineIndex.php`,
+  `lib/Service/OnlineSettings.php` + `lib/Settings/OnlinePersonal.php` (the folder setting),
+  `lib/Listener/OnlineCleanupListener.php` and `lib/Migration/RemoveOnlineData.php` (index removed with the user and
+  with the app)
 - `deploy-test.sh` — `CONTAINER=<name>` (required): copies the app into a throwaway test container, enables
   it (running its database migrations) and clears the PHP opcache
 
@@ -278,7 +293,11 @@ app's own are removed from the notes address when it starts.
 origin, with your Nextcloud session, and users see a warning (above the app, in its own frame: the app's CSS,
 e.g. a plugin's, cannot hide it). A script in it is not contained there (see Known limits).
 
-In both cases Note4ALL keeps an injected script from running and limits what it could reach if it ran anyway:
+**Online view (Nextcloud address, read only):** it runs no Joplin code and shows note content in a document with
+`script-src 'none'`, in a frame sandboxed without `allow-scripts`, after an allowlist sanitizer on the server; it only
+reads the sync folder (details: SECURITY.md, "Online view").
+
+For the web app, in both cases Note4ALL keeps an injected script from running and limits what it could reach if it ran anyway:
 
 - **Scripts:** like Nextcloud's own pages, the web app's document allows scripts only from the web app's files:
   no inline script, no event handler attributes, no `eval`/`new Function`, no `blob:`/`data:` scripts
@@ -438,8 +457,12 @@ fail; without the bridge the config/sync checks fail; with the upstream logo fil
 the earlier policies (unrestricted, or per-user without passthrough) the isolation check fails (26 checks on the
 latter) and 36 HTTP checks fail; with a broken passthrough the browser and write checks fail (sync error).
 
-**CI** (`.github/workflows/ci.yml`) runs the HTTP checks against Nextcloud 33, 34 and 35 on every push and pull
-request, plus a secret scan and an `info.xml` schema check. The browser test is not run in CI: it needs a
+**CI** (`.github/workflows/ci.yml`) runs the HTTP checks and the online view checks (`unit.php`, `unit-locks.php`,
+`unit-in-container.sh`, `check-readonly-code.py`, `check-online.sh`) against Nextcloud 33, 34 and 35 on every push and
+pull request, plus a secret scan, an `info.xml` schema check and the web app source patches. The runner's PHP has
+Xdebug and PCRE2 10.42 (Ubuntu 24.04) and is slower than a desktop machine (the two 250 KB timing cases accept the brake's plain
+text there): `unit.php` renders the robustness cases with Xdebug
+off and once more with Xdebug in develop mode. The browser test is not run in CI: it needs a
 pinned Chromium plus playwright-core and a prepared Joplin sync folder with notes, and takes minutes per
 version; it is run locally before every release.
 
