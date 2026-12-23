@@ -115,7 +115,7 @@ class OnlineController extends Controller {
 		// Share by link (0.3): icons, marks, pill, dialog, toast, overview "Shared" (mockup D-c36, icons D-c37)
 		. '.sprite{position:absolute;width:0;height:0;overflow:hidden}'
 		. '.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}'
-		. '.shm{display:inline-flex;color:var(--acc);flex:none}.shm.soon{color:#f76b15}.shm.off{color:var(--muted)}'
+		. '.shm{display:inline-flex;color:var(--acc);flex:none}.t .shm{margin-left:4px;vertical-align:-2px}.shm.soon{color:#f76b15}.shm.off{color:var(--muted)}'
 		. '.shbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}'
 		. '.pill{display:inline-flex;gap:4px;align-items:center;font-size:11px;padding:1px 8px;border-radius:9px;background:var(--sel);color:#00747b;border:1px solid #b5e3e6}'
 		. '.pill.soon{background:#fff1e7;color:#b34a00;border-color:#f8c9a6}.pill.off{background:var(--chip);color:var(--muted);border-color:var(--line)}'

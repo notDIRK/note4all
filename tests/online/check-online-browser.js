@@ -117,8 +117,8 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await firstNote.click({ button: 'right' });
 	const menuItems = async () => page.locator('.cmenu button').allInnerTexts();
 	const items = await menuItems();
-	check('note context menu: open, Joplin, link, notebook, tags, print, hide, move', ['Öffnen', 'In Joplin öffnen', 'Link kopieren', 'Im Notizbuch zeigen', 'Nach Tags dieser Notiz filtern', 'Drucken / als PDF', 'Notiz ausblenden', 'Verschieben … (bald)', 'Teilen … (bald)'].every(t => items.includes(t)), JSON.stringify(items));
-	check('"Move" and "Share" are disabled (no writing, no sharing in 0.2)', await page.locator('.cmenu button', { hasText: 'Verschieben' }).isDisabled() && await page.locator('.cmenu button', { hasText: 'Teilen' }).isDisabled());
+	check('note context menu: open, Joplin, link, notebook, tags, print, hide, move, share (off: admin)', ['Öffnen', 'In Joplin öffnen', 'Link kopieren', 'Im Notizbuch zeigen', 'Nach Tags dieser Notiz filtern', 'Drucken / als PDF', 'Notiz ausblenden', 'Verschieben … (bald)', 'Teilen – vom Admin nicht freigegeben'].every(t => items.includes(t)), JSON.stringify(items));
+	check('"Move" and "Share" are disabled (no writing; sharing not allowed for this user)', await page.locator('.cmenu button', { hasText: 'Verschieben' }).isDisabled() && await page.locator('.cmenu button', { hasText: 'Teilen' }).isDisabled());
 	const mb = await page.locator('.cmenu').boundingBox();
 	check('menu inside the window', mb.x >= 0 && mb.y >= 0 && mb.x + mb.width <= 1400 && mb.y + mb.height <= 850, JSON.stringify(mb));
 	await page.keyboard.press('ArrowDown');
@@ -130,7 +130,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.keyboard.press('Escape');
 	await tag1.click({ button: 'right' });
 	const titems = await menuItems();
-	check('tag context menu', ['Nach diesem Tag filtern', 'Notizen mit diesem Tag ausschließen', 'Nur diesen Tag', 'Tag ausblenden', 'Teilen … (bald)'].every(t => titems.includes(t)), JSON.stringify(titems));
+	check('tag context menu', ['Nach diesem Tag filtern', 'Notizen mit diesem Tag ausschließen', 'Nur diesen Tag', 'Tag ausblenden', 'Teilen – vom Admin nicht freigegeben'].every(t => titems.includes(t)), JSON.stringify(titems));
 	await page.keyboard.press('Escape');
 	// Hide a notebook (user setting): gone, a double line marks the place, a click shows it again.
 	await folderBtn('Buch 01').click({ button: 'right' });
