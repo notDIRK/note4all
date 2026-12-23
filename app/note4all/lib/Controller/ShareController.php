@@ -146,10 +146,12 @@ class ShareController extends Controller {
 			|| in_array($site, ['cross-site', 'same-site'], true)) {
 			return OnlineResponse::text(Http::STATUS_FORBIDDEN, 'Cross-site request');
 		}
-		$row = $this->valid($token);
-		if ($row === null) {
-			return $this->invalid();
+		// As GET: a link that shows nothing (its item gone or hidden) is the same 404, also for its password form.
+		$open = $this->open($token);
+		if ($open instanceof Response) {
+			return $open;
 		}
+		$row = $open[0];
 		$link = $this->origins->app('s/' . $token);
 		if ($row['pw_hash'] === '') {
 			return $this->redirect($link);
@@ -158,6 +160,10 @@ class ShareController extends Controller {
 			return $this->passwordPage($row, $token, 'locked');
 		}
 		$password = $this->request->getParam('password');
+		// The lock read again just before the check: parallel wrong passwords may have set it meanwhile.
+		if ($this->shares->lockedNow($row['id'])) {
+			return $this->passwordPage($row, $token, 'locked');
+		}
 		if (!is_string($password) || $password === '' || strlen($password) > 1024 || !$this->shares->passwordMatches($row, $password)) {
 			$this->shares->passwordFailed($row);
 			$r = $this->passwordPage($row, $token, 'wrong');

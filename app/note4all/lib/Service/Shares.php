@@ -23,7 +23,8 @@ use Psr\Log\LoggerInterface;
  * - Expiry: every link has one (no "never"), 1 day up to the admin's maximum, which is itself capped at 90 days (F7);
  *   enforced here, not only in the dialog. Extending is possible at any time (again up to the maximum from now).
  * - Password: only IHasher's hash; after the right password the page sets a cookie bound to the link (cookieValue).
- *   After MAX_FAILS wrong passwords the link is locked for LOCK_SECONDS (logged with the share id, no IP).
+ *   After MAX_FAILS wrong passwords the link is locked for LOCK_SECONDS (shown in the owner's list). Nothing is logged
+ *   while a link is visited: Nextcloud adds the request's URL, and so the token, to every log entry.
  * - Deactivate / activate, new link (old token invalid at once; expiry, password and counter stay), revoke (row
  *   deleted). Counter and last access per link, no IP address (F8).
  */
@@ -254,19 +255,42 @@ class Shares {
 		return $row['locked_until'] > $this->time->getTime();
 	}
 
+	/** Whether the link is locked now, read fresh from the table (wrong passwords may arrive at the same time). */
+	public function lockedNow(int $id): bool {
+		$q = $this->db->getQueryBuilder();
+		$until = $q->select('locked_until')->from(self::TABLE)
+			->where($q->expr()->eq('id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeQuery()->fetchOne();
+		return $until !== false && (int)$until > $this->time->getTime();
+	}
+
 	public function passwordMatches(array $row, #[\SensitiveParameter] string $password): bool {
 		return $row['pw_hash'] !== '' && $this->hasher->verify($password, $row['pw_hash']);
 	}
 
-	/** A wrong password: counted; the MAX_FAILS-th locks the link for LOCK_SECONDS (logged). */
+	/**
+	 * A wrong password: counted in the table itself (fail_count + 1, so parallel attempts are all counted); the
+	 * MAX_FAILS-th locks the link for LOCK_SECONDS and starts the count again (one conditional update: only one of
+	 * parallel attempts sets the lock).
+	 */
 	public function passwordFailed(array $row): void {
-		$fails = $row['fail_count'] + 1;
-		$set = ['fail_count' => $fails >= self::MAX_FAILS ? 0 : $fails];
-		if ($fails >= self::MAX_FAILS) {
-			$set['locked_until'] = $this->time->getTime() + self::LOCK_SECONDS;
-			$this->logger->warning('Note4ALL: share link ' . $row['id'] . ' locked for ' . (self::LOCK_SECONDS / 60) . ' minutes after ' . self::MAX_FAILS . ' wrong passwords');
+		$id = $row['id'];
+		$q = $this->db->getQueryBuilder();
+		$q->update(self::TABLE)->set('fail_count', $q->createFunction($q->getColumnName('fail_count') . ' + 1'))
+			->where($q->expr()->eq('id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeStatement();
+		$q = $this->db->getQueryBuilder();
+		$fails = (int)$q->select('fail_count')->from(self::TABLE)
+			->where($q->expr()->eq('id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))->executeQuery()->fetchOne();
+		if ($fails < self::MAX_FAILS) {
+			return;
 		}
-		$this->set($row['id'], $set);
+		$q = $this->db->getQueryBuilder();
+		// No log entry here: Nextcloud adds the request's URL (with the token) to every entry, at any level. The owner's
+		// list shows the lock.
+		$q->update(self::TABLE)
+			->set('locked_until', $q->createNamedParameter($this->time->getTime() + self::LOCK_SECONDS, IQueryBuilder::PARAM_INT))
+			->set('fail_count', $q->createNamedParameter(0, IQueryBuilder::PARAM_INT))
+			->where($q->expr()->eq('id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
+			->andWhere($q->expr()->gte('fail_count', $q->createNamedParameter(self::MAX_FAILS, IQueryBuilder::PARAM_INT)))->executeStatement();
 	}
 
 	public function passwordAccepted(array $row): void {

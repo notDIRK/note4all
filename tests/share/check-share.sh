@@ -60,8 +60,10 @@ occ config:app:set note4all share_enabled --value=yes >/dev/null
 occ config:app:set note4all share_groups --value="[\"$G\"]" >/dev/null
 occ config:app:set note4all share_password_required --value=no >/dev/null
 export CONTAINER=$C NC NOTES HELPER=$H GROUP=$G GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")"
-# The owner's API (stage 2) first: check-share.py ends by deleting user 1.
-python3 tests/share/check-share-api.py; rc=$?
+# The stricter rules (parallel wrong passwords, no token in the log, admin settings made stricter later) and the
+# owner's API (stage 2) first: check-share.py ends by deleting user 1.
+python3 tests/share/check-share-strict.py; rc=$?
+python3 tests/share/check-share-api.py || rc=1
 # Browser checks (optional: PW = playwright-core folder, CHROME = Chromium binary): the owner's dialog, marks and
 # overview (user 1), the recipient's pages on desktop and phone, the XSS corpus through a link of user 2.
 # Screenshots (test data only) to SHOTS.

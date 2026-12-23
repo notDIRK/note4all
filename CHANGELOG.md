@@ -45,6 +45,9 @@ Share by link: notes, notebooks and tags on a public, read-only page.
 - Own line icons for sharing (no third-party graphics).
 
 ### Fixed
+- Public page: wrong passwords sent at the same time are all counted (the lock after 10 holds against parallel
+  attempts); nothing is written to nextcloud.log while a link is visited (Nextcloud adds the URL with the token).
+- Public page: a password post to a link that shows nothing (its item gone or hidden) answers the same 404 page.
 - Public page: the password form failed in browsers with "Cross-site request" (the page's no-referrer policy makes
   the browser send `Origin: null`); now accepted when `Sec-Fetch-Site` says same origin.
 
