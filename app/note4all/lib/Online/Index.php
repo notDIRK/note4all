@@ -317,8 +317,12 @@ class Index {
 				continue;
 			} finally {
 				if ($large) {
-					$this->store->setReading($uid, null);
-					$this->reading = null;
+					// This file is read: its crash record goes. A record of another file (a step died on that one)
+					// is put back until that file is reached (other large files come first in this step).
+					if ($this->reading !== null && $this->reading[0] === $name) {
+						$this->reading = null;
+					}
+					$this->store->setReading($uid, $this->reading);
 				}
 			}
 			$this->stats['parsed']++;
