@@ -46,12 +46,15 @@ class Sanitizer {
 	 * @param \Closure(string): string $noteUrl URL of a note in the online view
 	 * @param \Closure(string): ?array $lookup what an id is: ['kind' => 'note'|'resource', 'mime' => …] or null
 	 * @param string $imageLabel text of the link that replaces an external image (%s = alt text or URL)
+	 * @param string|null $unsharedLink shared links (0.3): a link to a note or attachment that $lookup does not know is
+	 *                                  replaced as a whole by this text (its link text may be the other note's title)
 	 */
 	public function __construct(
 		private \Closure $resourceUrl,
 		private \Closure $noteUrl,
 		private \Closure $lookup,
 		private string $imageLabel = '[Image: %s]',
+		private ?string $unsharedLink = null,
 	) {
 	}
 
@@ -125,6 +128,10 @@ class Sanitizer {
 		switch ($name) {
 			case 'a':
 				$link = $this->inLink > 0 ? null : $this->href($attrs['href'] ?? '');
+				if ($link === null && $this->inLink === 0 && $this->unsharedLink !== null
+					&& preg_match('#^:/[0-9a-f]{32}(\#[A-Za-z0-9_-]*)?\z#', self::url($attrs['href'] ?? ''))) {
+					return '<span class="n4a-unshared">' . self::e($this->unsharedLink) . '</span>';
+				}
 				if ($link === null) {
 					return $this->children($node, $depth + 1);
 				}
