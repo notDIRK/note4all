@@ -60,6 +60,14 @@ occ config:app:set note4all share_enabled --value=yes >/dev/null
 occ config:app:set note4all share_groups --value="[\"$G\"]" >/dev/null
 occ config:app:set note4all share_password_required --value=no >/dev/null
 export CONTAINER=$C NC NOTES HELPER=$H GROUP=$G GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")"
+# SHARE_ONLY="check-share.py check-share-admin.py": only these checks of tests/share (while working on them).
+if [[ -n ${SHARE_ONLY:-} ]]; then
+	rc=0
+	for t in $SHARE_ONLY; do
+		case $t in *.py) python3 "tests/share/$t" ;; *.js) node "tests/share/$t" ;; *) false ;; esac || rc=1
+	done
+	exit $rc
+fi
 # The stricter rules (parallel wrong passwords, no token in the log, admin settings made stricter later) and the
 # owner's API (stage 2) first: check-share.py ends by deleting user 1.
 python3 tests/share/check-share-strict.py; rc=$?

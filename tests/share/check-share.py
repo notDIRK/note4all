@@ -321,12 +321,21 @@ check('copied link points to the notes address', helper(op='url', token=gtok)['o
 occ('config:app:delete', 'note4all', 'notes_origin')
 occ('config:app:delete', 'note4all', 'test_insecure')
 
-# ---- app disabled (= uninstall steps): links gone, link dead; enabled again: table usable ----
+# ---- app disabled (Nextcloud runs the uninstall steps): links kept (D-c53), dead while disabled; enabled again: work ----
 lid, ltok = create('note', TOMATEN, days=1)
+before = helper(op='count')['ok']
 occ('app:disable', 'note4all')
-check('app disabled: all links deleted', helper(op='count')['ok'] == 0)
+check('app disabled: links kept', helper(op='count')['ok'] == before > 0, f'{before} -> {helper(op="count")["ok"]}')
+gone = False
+for _ in range(40):  # Nextcloud's web processes keep the list of enabled apps in APCu for a few seconds
+    gone = get(ltok)[0] != 200
+    unthrottle()
+    if gone:
+        break
+    time.sleep(0.5)
+check('app disabled: link does not answer', gone)
 occ('app:enable', 'note4all')
-invalid('link of before the app was disabled', ltok)
+check('app enabled again: link of before works', settle(ltok, 200))
 lid, ltok = create('note', TOMATEN, days=1)
 check('app enabled again: new links work', get(ltok)[0] == 200)
 

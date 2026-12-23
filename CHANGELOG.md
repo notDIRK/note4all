@@ -26,7 +26,9 @@ Share by link: notes, notebooks and tags on a public, read-only page.
   Nextcloud's brute-force protection and a rate limit per address. Unknown, expired, deactivated, revoked links and
   links of users who may not share any more: one and the same "not valid" page (404). Served on the notes address
   when there is one (own origin, no Nextcloud cookies).
-- Life cycle: a user's links are removed when the user is deleted, the table when the app is removed. Settings for
+- Life cycle: a user's links are removed when the user is deleted. Disabling the app keeps the links (they work again
+  when it is enabled); Nextcloud cannot tell disabling from removing, so removing keeps them too: use "Delete all
+  links" in the admin settings first. Settings for
   now per `occ` (`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`, `share_password_required`,
   `share_folders`, `share_tags`, `share_max_per_user`); off by default.
 - Share by link (stage 2): the owner's API in the online view (`online/api/shares`: list, preview, create, change,

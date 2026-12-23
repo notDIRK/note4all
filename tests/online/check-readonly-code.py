@@ -71,7 +71,7 @@ if re.findall(r"IAppDataFactory\s*->\s*get\(|->get\(\s*'[^']*'\s*\)", store) != 
 share = code(os.path.join(A, 'lib/Controller/ShareController.php'))
 if re.search(r'IUserSession|getUser\s*\(|\\OC\\|ISession\b', share):
     fail.append('ShareController uses the Nextcloud session')
-for rel in ('lib/Service/Shares.php', 'lib/Service/ShareSettings.php', 'lib/Listener/ShareCleanupListener.php', 'lib/Migration/RemoveShares.php'):
+for rel in ('lib/Service/Shares.php', 'lib/Service/ShareSettings.php', 'lib/Listener/ShareCleanupListener.php'):
     f = os.path.join(A, rel)
     if not os.path.isfile(f):
         fail.append(f'missing {rel}')

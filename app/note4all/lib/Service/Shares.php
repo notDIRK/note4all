@@ -326,7 +326,10 @@ class Shares {
 		$q->delete(self::TABLE)->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->executeStatement();
 	}
 
-	/** All links (app removed, or the admin's "delete all links"). */
+	/**
+	 * All links (the admin's "Delete all links"). Not on disabling or removing the app: Nextcloud runs an app's uninstall
+	 * steps on both and cannot tell them apart, and links survive disabling (D-c53).
+	 */
 	public function deleteAll(): void {
 		$this->db->getQueryBuilder()->delete(self::TABLE)->executeStatement();
 	}
