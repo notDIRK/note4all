@@ -306,6 +306,8 @@ const NOT_SHARED = 'Nicht mitgeteilt: Tags und Multitool-Marken, ausgeblendete N
 		}
 	});
 	occ('user:setting', '--delete', process.env.USER_1, 'note4all', 'online_hidden_notes');
+	// The login in a de-DE browser stored the user's language; later checks compare pages with and without login.
+	for (const k of ['lang', 'locale']) { try { occ('user:setting', '--delete', process.env.USER_1, 'core', k); } catch { /* not set */ } }
 	await browser.close();
 	await anon.dispose();
 	console.log(`share browser checks (owner): ${n} checks, ${fails} failed`);

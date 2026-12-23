@@ -158,6 +158,12 @@ const PASSWORD = 'Empf-' + Math.random().toString(36).slice(2) + '-Test';
 	await a.ctx.close();
 	await u2.revokeAll();
 	reset();
+	// The logins in a de-DE browser stored the users' language; later checks compare pages with and without login.
+	for (const u of [process.env.USER_1, process.env.USER_2]) {
+		for (const k of ['lang', 'locale']) {
+			try { execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', 'user:setting', '--delete', u, 'core', k], { stdio: 'ignore' }); } catch { /* not set */ }
+		}
+	}
 	await browser.close();
 	console.log(`share browser checks (recipient): ${n} checks, ${fails} failed`);
 	process.exit(fails ? 1 : 0);
