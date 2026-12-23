@@ -1,0 +1,61 @@
+#!/bin/bash
+# HTTP checks of "share by link" (0.3, tests/share/check-share.py) against a running test container with the app
+# deployed. Creates two test users of its own (random passwords, never printed) and a group, gives user 1 the
+# synthetic sync folder of gen-share.py, switches sharing on for the group; removes all of it at the end. The test
+# containers are shared: takes the config lock /tmp/note4all-config-test.lock in the container (as the other checks
+# that change the app's config) and refuses to start while another check holds it.
+# Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 [NOTES=http://notes.n4a.test:8183] tests/share/check-share.sh
+set -u
+cd "$(dirname "$0")/../.."
+C=${CONTAINER:?CONTAINER missing}; NC=${NC:?NC missing}
+NOTES=${NOTES:-http://notes.n4a.test:${NC##*:}}
+P=n4a-sh; G=n4a-share
+tmp=$(mktemp -d)
+occ() { docker exec -u www-data "$C" php occ "$@"; }
+LOCK=/tmp/note4all-config-test.lock; locked=
+H=/tmp/n4a-share-helper-$$.php
+cleanup() {
+	if [[ -n $locked ]]; then
+		for i in 1 2; do occ user:delete "$P$i" >/dev/null 2>&1; done
+		occ group:delete "$G" >/dev/null 2>&1
+		for k in share_enabled share_groups share_password_required share_max_days share_tags share_folders notes_origin test_insecure; do
+			occ config:app:delete note4all "$k" >/dev/null 2>&1
+		done
+		[[ -n ${OLD_NOTES:-} ]] && occ config:app:set note4all notes_origin --value="$OLD_NOTES" >/dev/null
+		[[ -n ${OLD_INSECURE:-} ]] && occ config:app:set note4all test_insecure --value="$OLD_INSECURE" >/dev/null
+		occ security:bruteforce:reset "$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")" >/dev/null 2>&1
+		docker exec "$C" rm -f "$H"
+		docker exec "$C" rmdir "$LOCK" 2>/dev/null
+	fi
+	rm -rf "$tmp"
+}
+trap cleanup EXIT
+docker exec "$C" mkdir "$LOCK" 2>/dev/null && locked=1 \
+	|| { echo "refused: another Note4ALL check is changing the app config in $C (lock $LOCK)" >&2; exit 3; }
+OLD_NOTES=$(occ config:app:get note4all notes_origin 2>/dev/null)
+OLD_INSECURE=$(occ config:app:get note4all test_insecure 2>/dev/null)
+DATA=$(occ config:system:get datadirectory)
+python3 tests/share/gen-share.py "$tmp/u1/Joplin"
+mkdir -p "$tmp/u2"
+occ group:add "$G" >/dev/null 2>&1
+for i in 1 2; do
+	u=$P$i
+	occ user:delete "$u" >/dev/null 2>&1   # leftovers of an interrupted run
+	pw="N4a-$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
+	docker exec -u www-data -e OC_PASS="$pw" "$C" php occ user:add --password-from-env --display-name "Anna Beispiel $i" "$u" >/dev/null \
+		|| { echo "FAIL setup: user $u" >&2; exit 1; }
+	export "USER_$i=$u" "PASS_$i=$pw"
+	docker exec "$C" mkdir -p "$DATA/$u/files"
+	for d in "$tmp/u$i"/*/; do [[ -d $d ]] && docker cp -q "${d%/}" "$C:$DATA/$u/files/"; done
+	docker exec "$C" chown -R www-data:www-data "$DATA/$u"
+	occ files:scan "$u" >/dev/null 2>&1; occ files:scan "$u" >/dev/null 2>&1
+done
+occ group:adduser "$G" "$USER_1" >/dev/null
+occ group:adduser "$G" "$USER_2" >/dev/null
+docker cp -q tests/share/helper.php "$C:$H"
+docker exec "$C" chown www-data "$H"
+occ config:app:set note4all share_enabled --value=yes >/dev/null
+occ config:app:set note4all share_groups --value="[\"$G\"]" >/dev/null
+occ config:app:set note4all share_password_required --value=no >/dev/null
+CONTAINER=$C NC=$NC NOTES=$NOTES HELPER=$H GROUP=$G GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")" \
+	python3 tests/share/check-share.py

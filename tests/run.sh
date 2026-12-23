@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 C=${CONTAINER:?CONTAINER missing (running Nextcloud 33-35 test container, see README)}
 : "${NC:?NC missing, e.g. http://127.0.0.1:8183}" "${ENVFILE:?ENVFILE missing}" "${ADMINENV:?ADMINENV missing}"
 NOTES=${NOTES:-http://notes.n4a.test:${NC##*:}}
-tests/check-syntax.sh tests/*.sh tests/online/*.sh fetch-webapp.sh deploy-test.sh patches/*.sh
+tests/check-syntax.sh tests/*.sh tests/online/*.sh tests/share/*.sh fetch-webapp.sh deploy-test.sh patches/*.sh
 tests/test-checks.sh >/dev/null
 tests/check-syntax.sh release/*.sh webapp-build/*.sh
 tests/test-release.sh >/dev/null
@@ -24,9 +24,10 @@ python3 tests/check-store.py >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done
 tests/check-infoxml.sh
 tests/check-private.sh
-# Online view: parser/sanitizer/renderer units (XSS corpus), read-only code, vendored licences.
+# Online view: parser/sanitizer/renderer units (XSS corpus), read-only code, vendored licences; shared links: units.
 php tests/online/unit.php >/dev/null
 php tests/online/unit-locks.php >/dev/null
+php tests/share/unit.php >/dev/null
 python3 tests/online/check-readonly-code.py >/dev/null
 python3 tests/online/check-vendor.py >/dev/null
 # Source patches of the web app build on the upstream source (optional: JOPLIN_SRC = clone of the build's tag).
@@ -45,4 +46,5 @@ CONTAINER=$C NC=$NC tests/online/check-online.sh
 CONTAINER=$C tests/online/check-lock.sh
 CONTAINER=$C tests/online/check-folder-gone.sh
 CONTAINER=$C tests/online/check-bad-files.sh
+CONTAINER=$C NC=$NC NOTES=$NOTES tests/share/check-share.sh
 tests/check-static.sh

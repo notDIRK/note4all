@@ -140,6 +140,15 @@ class Origins {
 		return ($origin !== null ? $origin . $this->webroot() : $this->base()) . '/index.php/apps/note4all/' . ltrim($path, '/');
 	}
 
+	/**
+	 * Public URL of a shared link (0.3): on the notes address if there is one (F3: an origin without Nextcloud
+	 * cookies), else on the Nextcloud address users come from, else on this request's address.
+	 */
+	public function share(string $token): string {
+		$origin = $this->mode() === 'notes' ? $this->notes() : $this->main();
+		return $this->app('s/' . $token, $origin);
+	}
+
 	/** Same site (scheme + registrable domain, approximated by the last two labels), for the admin page's hint. */
 	public static function sameSite(string $a, string $b): bool {
 		$site = function (string $o): string {

@@ -26,7 +26,8 @@ def code(f):
 
 READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Sanitizer.php', 'lib/Online/Renderer.php',
            'lib/Online/Marks.php', 'lib/Online/Search.php',
-           'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php']
+           'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php',
+           'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script read from the app's own folder (OnlineController::script).
@@ -61,7 +62,22 @@ if re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserF
 if re.findall(r"IAppDataFactory\s*->\s*get\(|->get\(\s*'[^']*'\s*\)", store) != ["->get('note4all')"] \
         or re.search(r'\buse\s+OCP\\Files\\(?!AppData\\IAppDataFactory|IAppData|NotFoundException|NotPermittedException|SimpleFS\\ISimpleFolder)', store):
     fail.append("IndexStore uses more than this app's app data")
-for rel in ('lib/Controller/OnlineController.php', 'lib/BackgroundJob/BuildOnlineIndex.php', 'lib/Listener/OnlineCleanupListener.php'):
+# Shared links (0.3): the public controller never uses the Nextcloud session; the share service and its settings
+# reach no files (they write only the app's table).
+share = code(os.path.join(A, 'lib/Controller/ShareController.php'))
+if re.search(r'IUserSession|getUser\s*\(|\\OC\\|ISession\b', share):
+    fail.append('ShareController uses the Nextcloud session')
+for rel in ('lib/Service/Shares.php', 'lib/Service/ShareSettings.php', 'lib/Listener/ShareCleanupListener.php', 'lib/Migration/RemoveShares.php'):
+    f = os.path.join(A, rel)
+    if not os.path.isfile(f):
+        fail.append(f'missing {rel}')
+    elif re.search(r'IRootFolder|ILazyRootFolder|getUserFolder|IStorage|Filesystem|\bView\b|IMountManager|OCP\\Files|\\OC\\', code(f)):
+        fail.append(f"{rel} can reach users' files")
+shroutes = [l for l in open(os.path.join(A, 'appinfo/routes.php')).read().splitlines() if "'share#" in l]
+if len(shroutes) != 4 or [l for l in shroutes if "'verb' => 'GET'" not in l and "'share#unlock'" not in l]:
+    fail.append(f'share routes not as expected: {shroutes}')
+for rel in ('lib/Controller/OnlineController.php', 'lib/BackgroundJob/BuildOnlineIndex.php', 'lib/Listener/OnlineCleanupListener.php',
+            'lib/Controller/ShareController.php'):
     f = os.path.join(A, rel)
     if os.path.isfile(f) and re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\', code(f)):
         fail.append(f'{rel} reaches users\' files directly (only through Index)')

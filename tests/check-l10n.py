@@ -29,6 +29,9 @@ for f in sorted(list(APP.glob('templates/*.php')) + list(APP.glob('lib/**/*.php'
     for m in T_CALL.finditer(f.read_text()):
         k = m.group(1).replace("\\'", "'") if m.group(1) is not None else m.group(2).replace('\\"', '"')
         strings.setdefault(k, f.name)
+    # Plurals: $l->n('one', 'many', $count) is stored as "_one_::_many_" with a list of forms.
+    for m in re.finditer(r"->n\(\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'", f.read_text()):
+        strings.setdefault('_' + m.group(1) + '_::_' + m.group(2) + '_', f.name)
 check('the app passes texts to t()', len(strings) > 10, str(len(strings)))
 
 for tpl in sorted(APP.glob('templates/*.php')):
@@ -39,8 +42,9 @@ for tpl in sorted(APP.glob('templates/*.php')):
     left = [w for w in text.split() if w not in ('Note4ALL',)]
     check(f'{tpl.name}: no text outside t()', not left, ' '.join(left)[:120])
 
-placeholders = lambda s: sorted(re.findall(r'%(?:\d+\$)?s', s))
-tags = lambda s: sorted(re.findall(r'<[^>]*>', s))
+flat = lambda s: ' '.join(s) if isinstance(s, list) else s  # plural forms: checked together
+placeholders = lambda s: sorted(re.findall(r'%(?:\d+\$)?s', flat(s)))
+tags = lambda s: sorted(re.findall(r'<[^>]*>', flat(s)))
 INFORMAL = re.compile(r'\b(du|dein\w*|dir|dich)\b', re.I)
 for lang in ('de', 'de_DE'):
     f = APP / 'l10n' / f'{lang}.json'
@@ -59,7 +63,7 @@ for lang in ('de', 'de_DE'):
     bad = [s for s in strings if tr.get(s) and tags(tr[s]) != tags(s)]
     check(f'{lang}.json keeps the HTML tags of the English text', not bad, '; '.join(bad)[:200])
     if lang == 'de_DE':
-        bad = [tr[s] for s in strings if tr.get(s) and INFORMAL.search(tr[s])]
+        bad = [tr[s] for s in strings if tr.get(s) and INFORMAL.search(flat(tr[s]))]
         check('de_DE.json is formal (no du/dein/dir/dich)', not bad, '; '.join(bad)[:200])
     unused = [s for s in tr if s not in strings]
     check(f'{lang}.json has no stale entries', not unused, '; '.join(unused)[:200])

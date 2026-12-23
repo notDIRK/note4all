@@ -37,7 +37,9 @@ CONTAINER=$C NC=http://127.0.0.1:$P NOTES=http://notes.n4a.test:$P ENVFILE=$T/nc
 CONTAINER=$C NC=http://127.0.0.1:$P ENVFILE=$T/nc.env ADMINENV=$T/admin.env tests/check-delegation.sh
 php tests/online/unit.php
 php tests/online/unit-locks.php
+php tests/share/unit.php
 CONTAINER=$C tests/online/unit-in-container.sh # PHP 8.5 (\Dom\HTMLDocument): renderer limits as on the server
 python3 tests/online/check-readonly-code.py
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-online.sh
+CONTAINER=$C NC=http://127.0.0.1:$P NOTES=http://notes.n4a.test:$P tests/share/check-share.sh
 tests/check-static.sh

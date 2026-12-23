@@ -120,7 +120,27 @@
         "Width of column %s": "Breite von Spalte %s",
         "Content": "Inhalt",
         "Show all columns": "Alle Spalten",
-        "Share … (soon)": "Teilen … (bald)"
+        "Share … (soon)": "Teilen … (bald)",
+        "Shared notes": "Geteilte Notizen",
+        "These notes are being prepared. Please try again in a moment.": "Diese Notizen werden gerade vorbereitet. Bitte versuche es gleich noch einmal.",
+        "Shared by %s": "Geteilt von %s",
+        "read only": "nur lesen",
+        "Link valid until %s": "Link gültig bis %s",
+        "Note4ALL · no login · not indexed by search engines · no scripts on this page": "Note4ALL · ohne Login · nicht von Suchmaschinen erfasst · keine Skripte auf dieser Seite",
+        "This note cannot be shown right now.": "Diese Notiz kann gerade nicht angezeigt werden.",
+        "(note not shared)": "(nicht geteilte Notiz)",
+        "This note is too large or too complex to be formatted here; it is shown as plain text.": "Diese Notiz ist zu groß oder zu komplex, um hier formatiert zu werden; sie wird als reiner Text gezeigt.",
+        "Wrong password.": "Falsches Passwort.",
+        "Too many attempts. Please try again in 15 minutes.": "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.",
+        "This share is protected": "Diese Freigabe ist geschützt",
+        "Enter the password you received with the link.": "Gib das Passwort ein, das du mit dem Link bekommen hast.",
+        "Password": "Passwort",
+        "This link is not valid (any more)": "Dieser Link ist nicht (mehr) gültig",
+        "It may have expired or been withdrawn. Please ask the person who sent it to you.": "Er ist vielleicht abgelaufen oder wurde zurückgezogen. Bitte frag die Person, die ihn dir geschickt hat.",
+        "_%n encrypted note is not shown._::_%n encrypted notes are not shown._": [
+            "%n verschlüsselte Notiz wird nicht angezeigt.",
+            "%n verschlüsselte Notizen werden nicht angezeigt."
+        ]
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -27,6 +27,11 @@ $routes = [
 		['name' => 'online#note', 'url' => '/online/note/{id}', 'verb' => 'GET'],
 		['name' => 'online#resource', 'url' => '/online/res/{id}', 'verb' => 'GET'],
 		['name' => 'online#savePrefs', 'url' => '/online/api/prefs', 'verb' => 'POST'],
+		// Shared links (0.3): public, read only, no login (the password form posts to the link itself).
+		['name' => 'share#show', 'url' => '/s/{token}', 'verb' => 'GET'],
+		['name' => 'share#unlock', 'url' => '/s/{token}', 'verb' => 'POST'],
+		['name' => 'share#note', 'url' => '/s/{token}/n/{ref}', 'verb' => 'GET'],
+		['name' => 'share#resource', 'url' => '/s/{token}/r/{ref}', 'verb' => 'GET'],
 		// Any other path of the app: not found, with the app's policy.
 		['name' => 'page#notFound', 'url' => '/{path}', 'verb' => 'GET', 'requirements' => ['path' => '.+']],
 	],

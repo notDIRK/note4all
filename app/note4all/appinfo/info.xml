@@ -56,6 +56,7 @@ Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine
 	<repair-steps>
 		<uninstall>
 			<step>OCA\Note4All\Migration\RemoveOnlineData</step>
+			<step>OCA\Note4All\Migration\RemoveShares</step>
 		</uninstall>
 	</repair-steps>
 	<settings>

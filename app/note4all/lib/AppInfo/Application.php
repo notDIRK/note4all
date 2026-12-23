@@ -7,6 +7,7 @@ namespace OCA\Note4All\AppInfo;
 use OCA\Note4All\Listener\LoginListener;
 use OCA\Note4All\Listener\OnlineCleanupListener;
 use OCA\Note4All\Listener\RevokeListener;
+use OCA\Note4All\Listener\ShareCleanupListener;
 use OCP\Authentication\Events\TokenInvalidatedEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
@@ -32,6 +33,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(UserDeletedEvent::class, RevokeListener::class);
 		// The online view's index of a deleted user goes with the user.
 		$context->registerEventListener(UserDeletedEvent::class, OnlineCleanupListener::class);
+		// ... and so do the user's shared links.
+		$context->registerEventListener(UserDeletedEvent::class, ShareCleanupListener::class);
 		$context->registerEventListener(UserChangedEvent::class, RevokeListener::class);
 		// ... and with the Nextcloud login they were opened from (logout, session or device revoked).
 		$context->registerEventListener(TokenInvalidatedEvent::class, RevokeListener::class);
