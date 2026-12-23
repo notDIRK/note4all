@@ -270,7 +270,7 @@ class PageController extends Controller {
 			$list['nd/bridge.js'] = [base64_encode(hash_file('sha256', self::bridge(), true)), 'text/javascript; charset=utf-8'];
 			$sw = 'self.N4A_CSP = ' . json_encode($csp, JSON_UNESCAPED_SLASHES) . ";\n"
 				. 'self.N4A_CSP_PAGES = ' . json_encode((object)$pages, JSON_UNESCAPED_SLASHES) . ";\n"
-				. 'self.N4A_FILES = ' . json_encode($list, JSON_UNESCAPED_SLASHES) . ";\n" . self::read($rel);
+				. 'self.N4A_FILES = ' . json_encode($list, JSON_UNESCAPED_SLASHES) . ";\n" . self::KEEP_RUNNING . self::read($rel);
 			return new WebAppFileResponse(null, $mime, false, $sw, $csp, 200, true);
 		}
 		// Files with a content hash in their name never change.
@@ -282,6 +282,21 @@ class PageController extends Controller {
 		}
 		return (new WebAppFileResponse(null, $mime, $immutable, null, $csp, 200, $worker))->withStream($stream, (int)$size);
 	}
+
+	/**
+	 * Page side of the service worker script (the page loads the same file): the web app reloads itself as soon as
+	 * a new service worker is found ("updatefound"), which after every app update happened while the app was
+	 * starting or syncing; the reload then hung (navigation never committed, or the app stayed at "Loading" with its
+	 * database still held by the page before; update test on NC 33/34, 0.1.2 and 0.1.3). A page that already runs
+	 * cross-origin isolated under a service worker does not need that reload (the new worker takes over by itself,
+	 * skipWaiting and clients.claim): it keeps running, the next start uses the new version. Pages without a
+	 * controlling worker or isolation still reload as before.
+	 */
+	private const KEEP_RUNNING = "if (typeof window !== 'undefined' && window.ServiceWorkerRegistration && navigator.serviceWorker.controller"
+		. " && window.crossOriginIsolated) { const add = ServiceWorkerRegistration.prototype.addEventListener;"
+		. " ServiceWorkerRegistration.prototype.addEventListener = function (type, ...rest) {"
+		. " if (type === 'updatefound') { console.log('Note4ALL: new service worker found, the running app keeps running'); return; }"
+		. " return add.call(this, type, ...rest); }; }\n";
 
 	/** Any other path or method of the app: not found / not allowed, with the app's policy (not Nextcloud's error page). */
 	#[PublicPage]

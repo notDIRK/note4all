@@ -57,7 +57,7 @@ install_app() { # <app dir> [version]: like an admin's update: files replaced, t
 }
 installed() { occ config:app:get note4all installed_version 2>/dev/null; }
 browser() { # <name>: one browser run with the kept profile
-	PW=$PW CHROME=$CHROME NC=$NC NOTES=$NOTES NC_USER=$U NC_PASS=$P PROFILE=$tmp/profile OUT=$tmp/$1.json SHOTS=$tmp \
+	TRACE=${TRACE:-} PW=$PW CHROME=$CHROME NC=$NC NOTES=$NOTES NC_USER=$U NC_PASS=$P PROFILE=$tmp/profile OUT=$tmp/$1.json SHOTS=$tmp \
 		node "$REPO/tests/check-update-browser.js" >"$tmp/$1.log" 2>&1
 }
 B="$NC/remote.php/dav/files/$U/Joplin"

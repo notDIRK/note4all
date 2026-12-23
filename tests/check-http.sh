@@ -105,6 +105,8 @@ done
 sw=$(curl -s "${AUTH[@]}" "$BASE/web/serviceWorker.bundle.js")
 [[ $(head -1 <<<"$sw") == "self.N4A_CSP = \"$want\";" ]] && ok "service worker carries the app policy" || no "service worker: $(head -c 80 <<<"$sw")"
 grep -q 'e.respondWith(n4aStamp(' <<<"$sw" && ok "service worker is patched (policy on every answer)" || no "service worker not patched"
+# After an app update a running, isolated page keeps running (no reload on "updatefound"; the reload hung, update test).
+[[ $(sed -n 4p <<<"$sw") == *"if (type === 'updatefound')"*"keeps running"* ]] && ok "service worker script: a running page does not reload for a new worker" || no "service worker script: no update guard"
 # Pages with their own policy: the service worker stamps them with that one, not with the app policy (which would
 # block the info page's script and the frame document's inline scripts).
 pages=$(sed -n 2p <<<"$sw")

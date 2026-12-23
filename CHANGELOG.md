@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - not released yet
+
+### Fixed
+- The first start of the web app after an app update could hang at "Loading" (update test 0.1.2 -> 0.2.0 on NC 34,
+  0.1.3 on NC 33): the web app reloaded itself as soon as the new service worker was found, while it was starting or
+  syncing, and that reload hung. A page that already runs under the service worker now keeps running; the next
+  start uses the new version.
+
 ## [0.1.3] - 2026-12-23
 
 ### Fixed
