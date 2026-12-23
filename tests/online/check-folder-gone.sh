@@ -21,7 +21,8 @@ state() { # index stored for the user? and what load() answers
 		$s = \OCP\Server::get(\OCA\Note4All\Online\IndexStore::class);
 		try { $r = $i->load($argv[1], 30.0); $l = $r === null ? "null" : ($r["complete"] ? "complete" : "partial"); }
 		catch (\Throwable $e) { $l = "error"; }
-		echo $l, " ", $s->read($argv[1], 3) === null ? "no-index" : "index";' "$U" 2>/dev/null | tail -1
+		$v = (new \ReflectionClassConstant(\OCA\Note4All\Online\Index::class, "VERSION"))->getValue(); // the current index version
+		echo $l, " ", $s->read($argv[1], $v) === null ? "no-index" : "index";' "$U" 2>/dev/null | tail -1
 }
 LOCK=/tmp/note4all-config-test.lock; locked=; ext_was=; mount=
 cleanup() {
