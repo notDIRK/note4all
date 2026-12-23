@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0] - not released yet
+## [0.2.0] - 2026-12-23
 
 The online view (read only).
 
@@ -37,9 +37,9 @@ The online view (read only).
   raw text (`script`, `style`, `textarea`, ...) dropped, tables complete, at most 100 levels deep and 120 000
   elements (more: plain text). Formatting bombs, stray end tags and deep nesting no longer reach the parser (128 KB
   of `<b x=i><!--</b>-->` needed 1.7 GB; 2 MB of `</p>` ran out of memory). Broken HTML may look different from
-  Joplin. Worst of 123 hostile cases: about 2 s and
+  Joplin. Worst of 121 hostile cases: about 2 s and
   104 MB. Notes over 8 MB open with their beginning (before: "Not found").
-- Online view: Markdown notes over 256 KB (shown as plain text) up to 4 MB have a button "Show formatted" (D-bc4): the
+- Online view: notes shown as plain text for their size (Markdown over 256 KB, HTML over 2 MB) up to 4 MB have a button "Show formatted" (D-bc4): the
   note is formatted for that request only, with the same brake and limits; too complex stays plain text with a
   notice. One formatted render per user at a time (a loop on the button gets plain text).
 - Online view: notebook parent loops in broken data appear at the top level (before: hidden, counts multiplied, the
@@ -67,7 +67,7 @@ The online view (read only).
   traversal, other users, notes address, user deletion; optional browser checks),
   `tests/online/check-online-extra.sh` (throwaway container only: audit log, two-factor login, group folder,
   external storage).
-- Online view robustness: `tests/online/render-case.php` (93 hostile notes, each in its own process with
+- Online view robustness: `tests/online/render-case.php` (121 hostile notes, each in its own process with
   `memory_limit=512M`; limits 3 s and 150 MB in `unit.php`), `tests/online/unit-in-container.sh` (`unit.php` with the
   container's PHP 8.5, in `tests/run.sh` and CI), `tests/online/check-lock.sh` (lock after a fatal error and SIGKILL,
   races of 8 claims), `tests/online/check-folder-gone.sh` (external storage offline), `tests/online/check-bad-files.sh`
