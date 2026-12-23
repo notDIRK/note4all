@@ -163,6 +163,9 @@
 		for (const g of t.tags || []) tagsById.set(g.id, g);
 		for (const g of t.hiddenTags || []) tagsById.set(g.id, { ...g, hidden: true });
 		renderTree();
+		// Files the index could not read, notes over the full-text limit: said, not hidden.
+		if (t.unreadable) nav.append(el('div', { cls: 'empty', id: 'unreadable', text: fmt(L.unreadable, t.unreadable) }));
+		if (t.noText) nav.append(el('div', { cls: 'empty', id: 'no-text', text: fmt(L.noText, t.noText) }));
 		if (t.updating) { // changes since the last visit are still being read
 			nav.append(el('div', { cls: 'empty', role: 'status', text: fmt(L.updating, t.updating.done, t.updating.total) }));
 			setTimeout(() => loadTree().catch(fail), 2000);

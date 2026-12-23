@@ -46,6 +46,8 @@
         "Changed %s": "Geändert %s",
         "Reading your notes for the first time: %1$s of %2$s files.": "Ihre Notizen werden zum ersten Mal gelesen: %1$s von %2$s Dateien.",
         "Updating: %1$s of %2$s changed files.": "Aktualisierung: %1$s von %2$s geänderten Dateien.",
+        "%s files of the sync folder could not be read (not Joplin items, or too large).": "%s Dateien des Sync-Ordners konnten nicht gelesen werden (keine Joplin-Elemente oder zu groß).",
+        "%s notes are not in the full-text search (too much text).": "%s Notizen sind nicht in der Volltextsuche (zu viel Text).",
         "Error: %s": "Fehler: %s",
         "Open in Joplin": "In Joplin öffnen",
         "Opens this note in the Joplin app on this device (the note must have been synced there).": "Öffnet diese Notiz in der Joplin-App auf diesem Gerät (die Notiz muss dort schon synchronisiert sein).",

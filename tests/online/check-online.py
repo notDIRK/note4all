@@ -371,6 +371,8 @@ rand_before = rand_files()
 st, loc = u3.set_folder('Rand-Joplin')
 st, _, te = u3.built_tree()
 fe = {f['title']: f for f in te.get('folders', [])}
+check('edge: the file without properties counted as unreadable, every note text in the search', te.get('unreadable') == 1 and te.get('noText') == 0,
+      str((te.get('unreadable'), te.get('noText'))))
 check('edge: loop members and a self parent shown at the top level, child of a loop member kept',
       all(fe.get(t, {}).get('parent') == '' for t in ('Ring A', 'Ring B', 'Selbst', 'Normal')) and fe.get('Unter Ring', {}).get('parent') == E['Ring A'],
       str([(f['title'], f['parent'][:6]) for f in te.get('folders', [])]))

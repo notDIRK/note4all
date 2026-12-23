@@ -38,19 +38,20 @@ use Psr\Log\LoggerInterface;
  * shows the progress. Only one process works on a user's index at a time (IndexStore lock).
  */
 class Index {
-	private const VERSION = 3; // 3: marks (notebook icon, plugin data, todo due, links)
+	private const VERSION = 4; // 3: marks (notebook icon, plugin data, todo due, links); 4: text parts by keyed hash
 	private const FULL_READ = 262144; // files up to this size are read whole
 	private const MAX_WHOLE = 16777216; // larger files whose props are not in the tail are not read (memory)
+	private const MAX_TRIES = 2; // steps that may die on one large file before it is skipped
+	private const HEAD_TEXT = 81920; // first bytes of a large note: its title and the beginning of its text
 	private const TEXT_MAX = 20000; // characters of a note's text kept for the full-text search
-	private const HEAD = 4096;
 	private const TAIL = 65536;
 	private const INDEXED = [SyncItem::NOTE, SyncItem::FOLDER, SyncItem::RESOURCE, SyncItem::TAG, SyncItem::NOTE_TAG];
 	public const NAME = '/^([0-9a-f]{32})\.md\z/';
 
 	/** @var array<string, array> per request */
 	private array $memo = [];
-	/** Sync file a previous step died on (IndexStore::reading), skipped by this step */
-	private ?string $skip = null;
+	/** @var array{0: string, 1: string, 2: int}|null large file a previous step was about to read: name, signature, tries */
+	private ?array $reading = null;
 	/** Unix time of the last heartbeat of the lock this process holds */
 	private int $beatAt = 0;
 	/** @var array<string, ?string> text changes of the current step (null = remove) */
@@ -147,27 +148,39 @@ class Index {
 				$index['built'] = true;
 			}
 			$t3 = hrtime(true);
-			$this->store->write($uid, $index);
-			// Note texts: only the parts the changed notes are in, one at a time.
+			// Note texts first, then the index: if the step ends in between, the index still lists those files as
+			// to be read, and the next step writes their texts again.
 			$byPart = [];
 			foreach ($this->texts as $id => $text) {
-				$byPart[IndexStore::textPart((string)$id)][(string)$id] = $text;
+				$byPart[$this->store->textPart((string)$id)][(string)$id] = $text;
 			}
 			$this->texts = [];
 			ksort($byPart);
 			foreach ($byPart as $part => $changes) {
 				$texts = $this->store->readTextPart($uid, self::VERSION, $fid, (string)$part);
+				$max = $this->settings->textPartMax(); // beyond: not searchable, counted
+				$bytes = 0;
+				foreach ($texts as $t) {
+					$bytes += strlen($t);
+				}
 				foreach ($changes as $id => $text) {
+					$bytes -= strlen($texts[$id] ?? '');
+					unset($texts[$id], $index['noText'][$id]);
 					if ($text === null || $text === '') {
-						unset($texts[$id]);
-					} else {
-						$texts[$id] = $text;
+						continue;
 					}
+					if ($bytes + strlen($text) > $max) {
+						$index['noText'][$id] = true; // the part is full: this note is not in the full-text search
+						continue;
+					}
+					$texts[$id] = $text;
+					$bytes += strlen($text);
 				}
 				$this->store->writeTextPart($uid, self::VERSION, $fid, (string)$part, $texts);
 				unset($texts);
 				$this->keepAlive($uid);
 			}
+			$this->store->write($uid, $index);
 			$this->stats['write_ms'] = self::ms($t3);
 		} finally {
 			$this->store->release($uid);
@@ -208,15 +221,9 @@ class Index {
 		return $out;
 	}
 
-	/**
-	 * A previous step died while reading a file (out of memory, killed): readPending takes that file as unreadable
-	 * with its current signature, so the index goes on (it is read again when it changes).
-	 */
+	/** The marker of a large file a step was about to read (IndexStore::setReading); kept until that file is reached. */
 	private function skipCrashed(string $uid): void {
-		$this->skip = $this->store->reading($uid);
-		if ($this->skip !== null) {
-			$this->store->setReading($uid, null);
-		}
+		$this->reading = $this->store->reading($uid);
 	}
 
 	/** Renews the lock's heartbeat every 30 s of a long step. */
@@ -252,13 +259,13 @@ class Index {
 		}
 		foreach (array_keys($index['files']) as $name) {
 			if (!isset($seen[$name])) {
-				unset($index['files'][$name], $index['items'][substr($name, 0, 32)]);
+				unset($index['files'][$name], $index['items'][substr($name, 0, 32)], $index['bad'][$name]);
 				$this->texts[substr($name, 0, 32)] = null;
 				$this->stats['removed']++;
 			}
 		}
 		// By text part, then name: consecutive files share text parts, so a step writes few of them.
-		$key = fn ($p) => IndexStore::textPart(substr($p[0], 0, 32)) . $p[0];
+		$key = fn ($p) => $this->store->textPart(substr($p[0], 0, 32)) . $p[0];
 		usort($pending, fn ($a, $b) => strcmp($key($a), $key($b)));
 		$index['pending'] = $pending;
 		$index['total'] = count($pending);
@@ -279,22 +286,28 @@ class Index {
 			$done++;
 			$id = substr($name, 0, 32);
 			$this->keepAlive($uid);
-			if ($name === $this->skip) {
-				$this->logger->warning('Note4ALL online: sync item ' . $name . ' skipped, a step died while reading it');
+			$sigKey = implode('/', $sig);
+			$tries = $this->reading !== null && $this->reading[0] === $name && $this->reading[1] === $sigKey ? $this->reading[2] : 0;
+			if ($tries >= self::MAX_TRIES) {
+				// Steps died on this file (same signature) MAX_TRIES times: unreadable until it changes.
+				$this->logger->warning('Note4ALL online: sync item ' . $name . ' skipped, ' . $tries . ' steps died while reading it');
 				$index['files'][$name] = $sig;
+				$index['bad'][$name] = true;
 				unset($index['items'][$id]);
 				$this->texts[$id] = null;
+				$this->store->setReading($uid, null);
+				$this->reading = null;
 				continue;
 			}
 			$large = $sig[1] > self::FULL_READ;
 			if ($large) {
-				$this->store->setReading($uid, $name); // skipped by the next step if this one dies on it
+				$this->store->setReading($uid, [$name, $sigKey, $tries + 1]); // counted if this step dies on it
 			}
 			try {
 				$node = $folder->get($name);
 				$item = $node instanceof File ? $this->readItem($node, $sig[1]) : null;
 			} catch (NotFoundException $e) {
-				unset($index['files'][$name], $index['items'][$id]);
+				unset($index['files'][$name], $index['items'][$id], $index['bad'][$name]);
 				$this->texts[$id] = null;
 				continue;
 			} catch (LockedException $e) {
@@ -305,13 +318,16 @@ class Index {
 			} finally {
 				if ($large) {
 					$this->store->setReading($uid, null);
+					$this->reading = null;
 				}
 			}
 			$this->stats['parsed']++;
 			$index['files'][$name] = $sig;
-			unset($index['items'][$id]);
+			unset($index['items'][$id], $index['bad'][$name]);
 			$this->texts[$id] = null;
-			if ($item !== null && $item['id'] === $id && in_array($item['type'], self::INDEXED, true)) {
+			if ($item === null || $item['id'] !== $id) {
+				$index['bad'][$name] = true; // not a sync item (or not readable): counted, shown on the page
+			} elseif (in_array($item['type'], self::INDEXED, true)) {
 				$index['items'][$id] = self::row($item, $sig[1]);
 				if ($item['type'] === SyncItem::NOTE && !$item['encrypted']) {
 					$this->texts[$id] = self::text($item['body']);
@@ -407,7 +423,7 @@ class Index {
 				$r['due'] = $marks['due'];
 			}
 			if ($marks['links']) {
-				$r['l'] = $marks['links']; // large notes (read by head and tail): none
+				$r['l'] = $marks['links']; // large notes (read by head and tail): those in their first 80 KB
 			}
 		} elseif ($item['type'] === SyncItem::FOLDER) {
 			$marks = Marks::folder($item['props']);
@@ -435,10 +451,11 @@ class Index {
 				$this->stats['full']++;
 				return SyncItem::parse((string)stream_get_contents($h));
 			}
-			$head = (string)fread($h, self::HEAD);
+			// Title and the beginning of the text from the head (for the full-text search), props from the tail.
+			$head = (string)stream_get_contents($h, self::HEAD_TEXT);
 			$meta = null;
 			if (fseek($h, -self::TAIL, SEEK_END) === 0) {
-				$meta = SyncItem::parseMeta($head, (string)stream_get_contents($h), false);
+				$meta = SyncItem::parseLarge(mb_strcut($head, 0, self::HEAD_TEXT, 'UTF-8'), (string)stream_get_contents($h));
 			}
 			if ($meta === null) { // props longer than the tail (e.g. a large encrypted note), or no seeking: whole file
 				if ($size > self::MAX_WHOLE) {

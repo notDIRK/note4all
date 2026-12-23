@@ -35,6 +35,7 @@ class IndexStore {
 	private IAppData $appData;
 	/** @var array<string, string> token of the heartbeat of each lock this process holds */
 	private array $tokens = [];
+	private ?string $partKey = null;
 
 	public function __construct(
 		IAppDataFactory $appDataFactory,
@@ -95,11 +96,13 @@ class IndexStore {
 	}
 
 	/**
-	 * The part a note's text is stored in: from a hash of its id (ids need not be random: Joplin's are, but a sync
-	 * folder may hold any `<32 hex>.md`; by hash the parts stay about equal in size).
+	 * The part a note's text is stored in: from a keyed hash of its id (HMAC with a key derived from the instance's
+	 * secret: ids need not be random, a sync folder may hold any `<32 hex>.md`, and without the key nobody can pick
+	 * ids that all land in one part). Each part holds at most MAX_PART bytes of text (Index).
 	 */
-	public static function textPart(string $id): string {
-		return sprintf('%02x', crc32($id) & 0xff);
+	public function textPart(string $id): string {
+		$this->partKey ??= $this->settings->textPartKey();
+		return bin2hex(hash_hmac('sha256', $id, $this->partKey, true)[0]);
 	}
 
 	/** @return list<string> all part names, 00 … ff */
@@ -115,12 +118,13 @@ class IndexStore {
 	}
 
 	/**
-	 * Remembers the sync file a step is reading right now (a large one), so that the next step skips it if this
-	 * process dies on it (out of memory, killed): null clears it.
+	 * Remembers the sync file a step is about to read (a large one): name, signature and how many steps have tried
+	 * it so far, so that the next step knows if this one died on it (out of memory, killed). Null clears it.
+	 * @param array{0: string, 1: string, 2: int}|null $what [name, signature, tries]
 	 */
-	public function setReading(string $uid, ?string $name): void {
-		if ($name !== null) {
-			$this->put(self::file($uid, 'cur'), $name);
+	public function setReading(string $uid, ?array $what): void {
+		if ($what !== null) {
+			$this->put(self::file($uid, 'cur'), json_encode([$what[0], $what[1], $what[2]]));
 			return;
 		}
 		try {
@@ -129,14 +133,19 @@ class IndexStore {
 		}
 	}
 
-	/** The file a previous step was reading when it died (see setReading), or null. */
-	public function reading(string $uid): ?string {
+	/**
+	 * The file a step was about to read when it ended without clearing the marker (see setReading), or null.
+	 * @return array{0: string, 1: string, 2: int}|null
+	 */
+	public function reading(string $uid): ?array {
 		try {
 			$t = $this->dir()->getFile(self::file($uid, 'cur'))->getContent();
 		} catch (NotFoundException|NotPermittedException $e) {
 			return null;
 		}
-		return is_string($t) && preg_match(Index::NAME, $t) ? $t : null;
+		$v = json_decode((string)$t, true);
+		return is_array($v) && is_string($v[0] ?? null) && preg_match(Index::NAME, $v[0]) && is_string($v[1] ?? null)
+			&& is_int($v[2] ?? null) ? [$v[0], $v[1], $v[2]] : null;
 	}
 
 	/** Renews the heartbeat of a lock this process holds (long steps: not taken over as stale). */

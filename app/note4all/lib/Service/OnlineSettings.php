@@ -40,6 +40,22 @@ class OnlineSettings {
 	) {
 	}
 
+	public const TEXT_PART_KEY = 'online_text_part_max';
+
+	/** Bytes of note text per text part of the index (IndexStore); default 16 MB, at least 1 KB (for tests). */
+	public function textPartMax(): int {
+		return max(1024, (int)$this->appConfig->getValueString(self::APP, self::TEXT_PART_KEY, '16777216'));
+	}
+
+	/**
+	 * Key of the hash that spreads the note texts over the index's text parts (IndexStore::textPart): derived from
+	 * the instance's secret, so that nobody can choose note ids that all land in one part.
+	 */
+	public function textPartKey(): string {
+		$secret = $this->config->getSystemValueString('secret', '');
+		return hash('sha256', 'note4all-text-part|' . ($secret !== '' ? $secret : $this->config->getSystemValueString('instanceid', '')), true);
+	}
+
 	/**
 	 * The folder as a clean relative path (`a/b`, without leading or trailing slash), or null if it is not one.
 	 */

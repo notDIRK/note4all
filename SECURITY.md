@@ -167,18 +167,27 @@ ones: the beginning, properties from the file's end); Markdown over 256 KB and H
 plain text instead of being formatted; runs of more than 20 block markers at the start of a line (`>>>>`, `- - -`)
 are cut to 20. Parsedown is quadratic in more constructs than limits on the input can catch (emphasis runs like
 `___…x___…`: 120 KB took 7 s and 420 MB), so it runs with a budget of 2 s and 100 MB, checked before every line,
-inline construct and element; over it the note is shown as plain text. Before every HTML parse (HTML notes, raw
-HTML in Markdown, Parsedown's output) a linear scan (`HtmlLimits`) checks length (4 MB), elements (120 000;
-formatting elements the parser rebuilds after a block are counted again), attributes (64 per element, 200 000 in
-all), depth of open elements (300; an end tag counts only if it matches an open element) and active formatting
-elements (20); over any, plain text. Measured before: 20 KB of unclosed `<b>` followed by blocks needed 161 MB,
-60 KB ran out of memory; 100 000 attributes on one element took 34 s. Worst of 93 hostile cases after the limits:
-about 2 s and 134 MB (PHP 8.5).
+inline construct and element; over it the note is shown as plain text. The HTML parser never sees the note's HTML:
+for every parse (HTML notes, raw HTML in Markdown, Parsedown's output) `HtmlNormalizer` reads the input once with its
+own linear tokenizer and writes canonical HTML: only the elements and attributes the Sanitizer allows (values
+escaped and quoted), comments, doctype and processing instructions dropped, raw text elements (`script`, `style`,
+`textarea`, `title`, `xmp`, `iframe`, `noembed`, `noframes`, `noscript`; `plaintext` to the end) dropped with their
+content, every element closed explicitly and strictly nested (formatting elements are closed with their block, not
+rebuilt), end tags without an open element dropped, the end tags the parser would imply written first, tables
+written complete with content outside cells dropped (no foster parenting), at most 100 levels (deeper start tags are
+not written) and 120 000 elements (more: plain text). So the parser has nothing to repair: a differential fuzz test
+(`tests/online/unit.php`, 4000 random inputs with the constructs below) checks that `\Dom\HTMLDocument` builds exactly
+the elements written and that after the Sanitizer no event attribute or `javascript:` URL is left. The earlier
+approach, a scan that predicted the parser's work, was bypassed by tokenizing differently (an end tag inside a
+comment, quotes, stray `</p>`): 128 KB of `<b x=i><!--</b>-->` needed 1.7 GB. Worst of 123 hostile cases now:
+about 2 s and 104 MB (PHP 8.5; the slowest are Parsedown's, the normalizer's worst 0.3 s).
 
-Index of large collections: the note texts for the search are stored in 256 parts by a hash of the note id; a step and a search
-hold one part at a time (20 000 notes of 20 KB: see README, Testing). Sync files are parsed without splitting them
+Index of large collections: the note texts for the search are stored in 256 parts by an HMAC of the note id (key
+derived from the instance secret, so ids cannot be chosen to fill one part), at most 16 MB of text per part (more:
+not searchable, counted on the page); a step and a search hold one part at a time (20 000 notes of 20 KB: see README, Testing). Sync files are parsed without splitting them
 into lines; a file over 16 MB whose properties are not in its last 64 KB is not read, and a step that dies on a large
-file (out of memory, killed) leaves a marker so that the next step skips that file. Plugin data (`user_data`) over
+file (out of memory, killed) leaves a marker with the file's signature; after two such steps the file is skipped
+until it changes. Unreadable files are counted on the page. Plugin data (`user_data`) over
 256 KB is not decoded.
 
 Notebook parent loops in broken data are shown at the top level. The index lock of a process killed while building

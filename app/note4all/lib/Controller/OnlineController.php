@@ -159,6 +159,8 @@ class OnlineController extends Controller {
 			'missing' => $this->l->t('There is no folder %s in your files. The sync folder can be changed in Personal settings > Note4ALL.', [$folder]),
 			'building' => $this->l->t('Reading your notes for the first time: %1$s of %2$s files.', ['%1$s', '%2$s']),
 			'updating' => $this->l->t('Updating: %1$s of %2$s changed files.', ['%1$s', '%2$s']),
+			'unreadable' => $this->l->t('%s files of the sync folder could not be read (not Joplin items, or too large).', ['%s']),
+			'noText' => $this->l->t('%s notes are not in the full-text search (too much text).', ['%s']),
 			'error' => $this->l->t('Error: %s', ['%s']),
 			'open' => $this->l->t('Open in Joplin'),
 			'openTitle' => $this->l->t('Opens this note in the Joplin app on this device (the note must have been synced there).'),
@@ -372,7 +374,8 @@ class OnlineController extends Controller {
 		usort($tagList, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
 		usort($hiddenTagList, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
 		$out = ['folders' => $list, 'hidden' => $hiddenList, 'tags' => $tagList, 'hiddenTags' => $hiddenTagList, 'all' => $all, 'conflicts' => $conflicts, 'orphans' => $orphans,
-			'encrypted' => $encrypted, 'items' => count($idx['items']), 'index' => $stats];
+			'encrypted' => $encrypted, 'items' => count($idx['items']), 'index' => $stats,
+			'unreadable' => count($idx['bad'] ?? []), 'noText' => count($idx['noText'] ?? [])];
 		if (!$idx['complete']) {
 			$out['updating'] = $progress;
 		}

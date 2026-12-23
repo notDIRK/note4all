@@ -33,21 +33,25 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
 - Online view limits against hostile or huge notes (each measured on PHP 8.5, `tests/online/render-case.php`):
   Markdown over 256 KB and HTML over 2 MB are shown as plain text with a notice; runs of more than 20 block markers
   (`>>>>`, `- - -`) are cut to 20; Markdown formatting has a budget of 2 s and 100 MB (Parsedown 1.7.4 is quadratic
-  in tables, lists, quotes and emphasis runs: a 1 MB table took 79 s, 120 KB of `___…x___…` 7 s and 420 MB). Before
-  every HTML parse (HTML notes, raw HTML in Markdown, Parsedown's output) a linear scan checks length (4 MB),
-  elements (120 000, formatting elements the parser rebuilds after a block counted again), attributes (64 per
-  element, 200 000 in all), depth (300) and active formatting elements (20); over any, plain text (the parser needed
-  161 MB for 20 KB of unclosed `<b>` and 34 s for 100 000 attributes). Worst of 93 hostile cases: about 2 s and
-  134 MB. Notes over 8 MB open with their beginning (before: "Not found").
+  in tables, lists, quotes and emphasis runs: a 1 MB table took 79 s, 120 KB of `___…x___…` 7 s and 420 MB). The
+  HTML parser only gets HTML the app wrote itself (HTML notes, raw HTML in Markdown, Parsedown's output): a linear
+  tokenizer writes the allowed elements and attributes, every element closed and strictly nested, comments and
+  raw text (`script`, `style`, `textarea`, ...) dropped, tables complete, at most 100 levels deep and 120 000
+  elements (more: plain text). Formatting bombs, stray end tags and deep nesting no longer reach the parser (128 KB
+  of `<b x=i><!--</b>-->` needed 1.7 GB; 2 MB of `</p>` ran out of memory). Broken HTML may look different from
+  Joplin. Worst of 123 hostile cases: about 2 s and
+  104 MB. Notes over 8 MB open with their beginning (before: "Not found").
 - Online view: notebook parent loops in broken data appear at the top level (before: hidden, counts multiplied, the
   page could hang); hiding a notebook hides what the tree shows below it. Subpage loops of notes (own parent,
   A <-> B) and chains deeper than 20 lose no note in the list.
-- Online view index of large collections: the note texts for the search are kept in 256 parts by a hash of the note id; a step
+- Online view index of large collections: the note texts for the search are kept in 256 parts by a keyed hash of the
+  note id (key from the instance secret), at most 16 MB of text per part (`online_text_part_max`; notes over it are
+  not in the full-text search and are counted on the page); a step
   reads and writes only the parts of its notes, a search reads one part at a time (one block of 150 MB text made
   every step fail with out of memory: 20 000 notes of 20 KB never finished, search found nothing). A sync file the
   index cannot read (over 16 MB with its properties not in the last 64 KB, or not a sync item) is left out until it
-  changes; a step that dies on a large file (out of memory, killed) is not repeated: the next step skips that file.
-  Sync files are parsed without splitting them into lines (that took about 65 times the file size).
+  changes and counted on the page; a large file on which two steps died (out of memory, killed) is skipped until it
+  changes. Notes over 256 KB have the beginning of their text (80 KB) in the search. Sync files are parsed without splitting them into lines (that took about 65 times the file size).
 - Online view data (indexes, note texts) of all users is removed when the app is disabled or removed, and a user's
   when the sync folder no longer exists (not while it cannot be read, e.g. external storage offline). A stale index
   lock of a killed process is taken over after 5 minutes, by one process only; a long step renews its heartbeat; the
