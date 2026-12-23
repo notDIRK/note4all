@@ -194,7 +194,7 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   geladen; sie werden zu Links.
 - **Große Notizen:** Markdown über 256 KB (HTML über 2 MB) wird als reiner Text gezeigt. Bis 4 MB hat der Hinweis
   einen Knopf *Formatiert anzeigen*: Er formatiert die Notiz einmal, auf Wunsch, mit denselben Grenzen; bräuchte das
-  zu lange oder zu viel Speicher, bleibt es beim reinen Text („zu komplex“). Je Nutzer eine solche Anfrage zur Zeit.
+  zu lange oder zu viel Speicher, bleibt es beim reinen Text („zu komplex“). Je Benutzer eine solche Anfrage zur Zeit.
 - **Nur lesen:** Die Online-Ansicht ändert nie eine Datei in deinem Sync-Ordner (geprüft: Dateien und Nextclouds
   Datei-Cache sind vorher und nachher gleich). Zum Bearbeiten die Web-App oder eine Joplin-App nehmen.
 - Sie läuft unter der Nextcloud-Adresse mit deiner Nextcloud-Anmeldung (auch mit Zwei-Faktor-Anmeldung), nie unter
