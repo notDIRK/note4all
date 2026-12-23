@@ -7,9 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.0] - not released yet
 
-The online view, and the changes planned for 0.1.3 (delegated admins, web app without welcome notes, fixed sync
-progress). If 0.1.3 is released first, those entries move to its section. The web app changes need a new web app build (`webapp-v3.7.24-nd2`, source
-patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-webapp-build.sh` fails on purpose.
+The online view (read only).
 
 ### Added
 - Online view (read only): "Note4ALL Online" in the Nextcloud menu shows the Joplin notes like a file explorer in
@@ -61,29 +59,6 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
   background job stays within PHP's `max_execution_time`. A partial layout update keeps the other stored values.
   Plugin data (`user_data`) over 256 KB is not read.
 
-### Fixed
-- The first start of the web app after an app update could hang at "Loading" (update test 0.1.2 -> 0.2.0 on NC 34,
-  0.1.3 on NC 33): the web app reloaded itself as soon as the new service worker was found, while it was starting or
-  syncing, and that reload hung. A page that already runs under the service worker now keeps running; the next
-  start uses the new version.
-- Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
-  privileges) were told "Please ask your admin" and could not open the setting. The setting can now be delegated;
-  such accounts get the link, can open and save the page. Only this setting counts, not other delegated ones.
-  The opt-in to the Nextcloud address itself (weaker isolation) stays with the admins: delegated accounts see it
-  disabled and their save leaves it as it is.
-
-### Changed
-- Web app: no "Welcome!" notebook and welcome notes on the first start in a browser (they were synced into the
-  user's existing notes, again from every new browser). Welcome items that exist already are left as they are.
-- Web app: the sync progress "Fetched items: x/y" shows the number of items to fetch in all from the start, instead
-  of a total that grew by 50 with every page. Display only; what is synced is unchanged.
-- README (English and German), Usage: the first sync of a large collection (notebooks appear once all notes are
-  loaded, progress with a fixed total), no welcome notes, attachments downloaded when a note is opened (upstream's
-  first-start setting of the web app, unchanged).
-- README (English and German): new section "Local data": the web app keeps an unencrypted copy of the notes in the
-  browser (also with Joplin's end-to-end encryption), logging out of Nextcloud does not remove it, what to do on
-  shared and on own devices.
-
 ### Tests
 - Online view: `tests/online/unit.php` (parser with real Joplin CLI files, sanitizer with an XSS corpus of 136
   inputs, renderer, folder setting; PHP 8.1 and 8.5), `tests/online/check-readonly-code.py` (static: reads only
@@ -98,6 +73,40 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
   races of 8 claims), `tests/online/check-folder-gone.sh` (external storage offline), `tests/online/check-bad-files.sh`
   (unreadable and memory-killing sync files), `tests/online/check-bigtext.sh` (20 000 notes of 20 KB: memory and time
   per step and per search, every note found; not in `run.sh`, takes several minutes).
+
+## [0.1.4] - 2026-12-23
+
+### Fixed
+- The first start of the web app after an app update could hang at "Loading" (update test 0.1.2 -> 0.2.0 on NC 34,
+  0.1.3 on NC 33): the web app reloaded itself as soon as the new service worker was found, while it was starting or
+  syncing, and that reload hung. A page that already runs under the service worker now keeps running; the next
+  start uses the new version.
+
+## [0.1.3] - 2026-12-23
+
+### Fixed
+- Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
+  privileges) were told "Please ask your admin" and could not open the setting. The setting can now be delegated;
+  such accounts get the link, can open and save the page. Only this setting counts, not other delegated ones.
+  The opt-in to the Nextcloud address itself (weaker isolation) stays with the admins: delegated accounts see it
+  disabled and their save leaves it as it is.
+
+### Changed
+- Web app: no "Welcome!" notebook and welcome notes on the first start in a browser (they were synced into the
+  user's existing notes, again from every new browser). Welcome items that exist already are left as they are.
+- Web app: the sync progress "Fetched items: x/y" shows the number of items to fetch in all from the start, instead
+  of a total that grew by 50 with every page. Display only; what is synced is unchanged.
+- Web app build `webapp-v3.7.24-nd2` (Joplin v3.7.24, upstream commit 20301fd, source patches 0001-0003; asset
+  SHA-256 `b502668159c235e53e88649833b0b6ccdaef47041ed6a426c9ba7009131fd49b`, 11 388 696 bytes) instead of
+  `webapp-v3.7.24-nd1` (source patch 0001 only). Its release carries the three source patches (10 files).
+- README (English and German), Usage: the first sync of a large collection (notebooks appear once all notes are
+  loaded, progress with a fixed total), no welcome notes, attachments downloaded when a note is opened (upstream's
+  first-start setting of the web app, unchanged).
+- README (English and German): new section "Local data": the web app keeps an unencrypted copy of the notes in the
+  browser (also with Joplin's end-to-end encryption), logging out of Nextcloud does not remove it, what to do on
+  shared and on own devices.
+
+### Tests
 - `tests/check-delegation.sh` (in `tests/run.sh` and CI): delegated admins on Nextcloud 33, 34, 35.
 - `tests/check-source-patches.sh` / `.mjs`: the source patches 0002 and 0003 on the upstream source (anchors,
   idempotence, only additions; the basic delta returns the same items and context as upstream; fixed progress total;
