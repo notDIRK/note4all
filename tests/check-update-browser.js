@@ -13,17 +13,32 @@ const path = require('path');
 const { chromium } = require(process.env.PW);
 const { NC, WEB, ENTRY, args } = require('./browser-env');
 const SHOTS = process.env.SHOTS || '';
+const t0 = Date.now();
+const step = s => console.error(`${((Date.now() - t0) / 1000).toFixed(1)} s: ${s}`); // progress (the log of check-update.sh)
 
+// A run that hangs (a page whose navigation never commits blocks Playwright's calls without a timeout) ends after
+// 6 minutes with a report instead of running until the caller's timeout.
+setTimeout(() => { console.error('ERR no result after 6 min (page hangs)'); process.exit(3); }, 360000).unref();
 (async () => {
 	const ctx = await chromium.launchPersistentContext(process.env.PROFILE, {
-		executablePath: process.env.CHROME, headless: true, args, locale: 'de-DE', viewport: { width: 1280, height: 900 },
+		executablePath: process.env.CHROME, headless: true, args: [...args, ...(process.env.DEBUG_PORT ? ['--remote-debugging-port=' + process.env.DEBUG_PORT] : [])], locale: 'de-DE', viewport: { width: 1280, height: 900 },
 	});
 	const page = ctx.pages()[0] || await ctx.newPage();
 	const errs = []; page.on('pageerror', e => errs.push(e.message.slice(0, 200)));
+	if (process.env.TRACE) { // diagnosis of a hang: what the page does, every 10 s a sign of life
+		page.on('crash', () => step('PAGE CRASHED'));
+		page.on('close', () => step('page closed'));
+		page.on('dialog', d => step('dialog ' + d.type() + ': ' + d.message().slice(0, 100)));
+		page.on('framenavigated', f => { if (f === page.mainFrame()) step('navigated ' + f.url()); });
+		page.on('console', m => step('console ' + m.type() + ': ' + m.text().slice(0, 160)));
+		ctx.on('page', p => step('new page ' + p.url()));
+		ctx.on('serviceworker', w => step('service worker ' + w.url()));
+		setInterval(() => step('alive, pages: ' + ctx.pages().length), 10000).unref();
+	}
 	const txt = async () => (await page.evaluate(() => document.body.innerText).catch(() => '')).replace(/\n+/g, ' | ');
 	const shot = async n => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${n}.png`) }).catch(() => {}); };
 
-	await page.goto(`${NC}/index.php/login`);
+	step('login'); await page.goto(`${NC}/index.php/login`);
 	if (await page.locator('#user').count()) {
 		await page.fill('#user', process.env.NC_USER);
 		await page.fill('#password', process.env.NC_PASS);
@@ -39,10 +54,10 @@ const SHOTS = process.env.SHOTS || '';
 			await new Promise(r => setTimeout(r, 500));
 		}
 	})();
-	await page.goto(ENTRY);
+	step('open ' + ENTRY); await page.goto(ENTRY);
 	await page.waitForTimeout(30000); // service worker, database
-	await page.goto(WEB); await page.waitForTimeout(20000); // the reload a user does after the update
-	await shot('u1-open');
+	step('reload ' + WEB); await page.goto(WEB); await page.waitForTimeout(20000); // the reload a user does after the update
+	await shot('u1-open'); step('opened');
 	const syncButton = page.getByText('Synchronisieren', { exact: true });
 	let clicked = false;
 	for (let i = 0; i < 4 && !clicked; i++) {
@@ -51,7 +66,7 @@ const SHOTS = process.env.SHOTS || '';
 	}
 	let t = '';
 	for (let i = 0; i < 300; i++) { await page.waitForTimeout(1000); t = await txt(); if (/Abgeschlossen/.test(t) && i >= 15) break; }
-	await shot('u2-synced');
+	await shot('u2-synced'); step('synced');
 	collecting = false; await collector;
 	const report = [...seenLines];
 	const syncErr = (t.match(/(Letzte Fehlermeldung|Last error)[^|]*/i) || [''])[0];

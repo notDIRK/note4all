@@ -59,6 +59,10 @@ patches 0002 and 0003); until `webapp-build/webapp.conf` pins it, `tests/check-w
   Plugin data (`user_data`) over 256 KB is not read.
 
 ### Fixed
+- The first start of the web app after an app update could hang at "Loading" (update test 0.1.2 -> 0.2.0 on NC 34,
+  0.1.3 on NC 33): the web app reloaded itself as soon as the new service worker was found, while it was starting or
+  syncing, and that reload hung. A page that already runs under the service worker now keeps running; the next
+  start uses the new version.
 - Accounts of a group the admin delegated the Note4ALL admin setting to (Administration settings > Administration
   privileges) were told "Please ask your admin" and could not open the setting. The setting can now be delegated;
   such accounts get the link, can open and save the page. Only this setting counts, not other delegated ones.
