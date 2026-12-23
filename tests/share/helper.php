@@ -38,6 +38,9 @@ try {
 		// test only: the token encrypted with another key, as after a change of the instance secret
 		'otherSecret' => $db->executeStatement('UPDATE `*PREFIX*note4all_shares` SET `token_enc` = ? WHERE `id` = ?',
 			[\OCP\Server::get(ICrypto::class)->encrypt('x', 'another-secret'), (int)$a['id']]),
+		// test only: created and last changed $days days ago (the expiry stays), as if time had passed
+		'age' => $db->executeStatement('UPDATE `*PREFIX*note4all_shares` SET `created` = `created` - ?, `changed` = `changed` - ? WHERE `id` = ?',
+			[(int)$a['days'] * 86400, (int)$a['days'] * 86400, (int)$a['id']]),
 		'dump' => $raw('SELECT * FROM `*PREFIX*note4all_shares`'),
 		'count' => (int)$raw('SELECT COUNT(*) AS `n` FROM `*PREFIX*note4all_shares`')[0]['n'],
 		default => throw new \RuntimeException('unknown op'),

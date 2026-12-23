@@ -5,7 +5,10 @@
   password is refused too). They are sent from inside the container (address 127.0.0.1), so Nextcloud's rate limit
   and brute-force throttle of the test's own address stay untouched;
 - no token in nextcloud.log after wrong passwords and a lock (Nextcloud adds the request's URL to every entry);
-- a password post to a link that shows nothing (its item is gone) answers the same 404 as an unknown token.
+- a password post to a link that shows nothing (its item is gone) answers the same 404 as an unknown token;
+- stricter admin settings apply at once to existing links: password required -> a link without password is the same
+  404 until its owner sets one; a smaller maximum expiry -> a link ends at its last change + the new maximum, and the
+  owner can extend it again; the owner's list (online/api/shares) tells the reason.
 Exit code 0 = all pass."""
 import http.cookiejar, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -138,6 +141,46 @@ same404('POST to a link whose note is gone (no password)', post(gtok, 'x'))
 pgid, pgtok = create('note', '9' * 32, days=3, password='Garten' + 'pass-1')
 same404('POST to a link whose note is gone (password)', post(pgtok, 'falsch'))
 same404('POST with the right password to a link whose note is gone', post(pgtok, 'Garten' + 'pass-1'))
+
+# ---- password required later by the admin ----
+nid, ntok = create('note', AUSSAAT, days=3)
+check('link without password: 200 before', get(ntok)[0] == 200)
+occ('config:app:set', 'note4all', 'share_password_required', '--value=yes')
+check('password required: the link without password settles to 404', settle(lambda: get(ntok)[0] == 404))
+same404('password required, link without password (GET)', get(ntok))
+same404('password required, link without password (POST)', post(ntok, 'x'))
+check('password required: a link with password still asks for it', get(rtok)[0] in (401, 429))
+s = owner.shares().get(nid, {})
+check('owner list: reason "password required by the admin"', s.get('reason') == 'password', str(s))
+check('owner list: the link with password has no reason', owner.shares().get(rid, {}).get('reason') == '', str(owner.shares().get(rid)))
+check('owner sets a password', helper(op='password', uid=U1, id=nid, password='Neu-Pass-3')['ok'] is True)
+st, _, body = get(ntok)
+check('password set: the link works again (asks for the password)', st == 401 and 'n4a-password' in body, str(st))
+check('owner list: reason gone after the password is set', owner.shares().get(nid, {}).get('reason') == '')
+occ('config:app:set', 'note4all', 'share_password_required', '--value=no')
+settle(lambda: owner.req(API, headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'})[2].find('"passwordRequired":false') > 0)
+
+# ---- smaller maximum expiry later by the admin ----
+oid, otok = create('note', AUSSAAT, days=60)
+yid, ytok = create('note', TOMATEN, days=60)
+helper(op='age', id=oid, days=40)   # created and last changed 40 days ago, still 20 days to go
+helper(op='age', id=yid, days=10)   # created and last changed 10 days ago
+check('aged link: 200 under the maximum of 90 days', get(otok)[0] == 200)
+occ('config:app:set', 'note4all', 'share_max_days', '--value=30')
+check('maximum 30 days: the link changed 40 days ago settles to 404', settle(lambda: get(otok)[0] == 404))
+same404('maximum 30 days, link changed 40 days ago', get(otok))
+st, _, body = get(ytok)
+check('maximum 30 days: the link changed 10 days ago still works', st == 200, str(st))
+s = owner.shares()
+o, y = s.get(oid, {}), s.get(yid, {})
+check('owner list: expired with reason "admin maximum"', o.get('expired') is True and o.get('reason') == 'max-days', str(o))
+check('owner list: the other link ends at its change + 30 days', y.get('expired') is False and y.get('reason') == ''
+      and abs(y.get('expires', 0) - (time.time() + 20 * 86400)) < 120, str(y))
+check('owner extends within the maximum', helper(op='expiry', uid=U1, id=oid, days=30)['ok'] is True)
+check('extended: the link works again', get(otok)[0] == 200)
+o = owner.shares().get(oid, {})
+check('owner list: extended link not expired, no reason', o.get('expired') is False and o.get('reason') == '', str(o))
+occ('config:app:delete', 'note4all', 'share_max_days')
 
 # ---- no token in nextcloud.log (wrong passwords and a lock happened above) ----
 log = occ('config:system:get', 'logfile').strip() or occ('config:system:get', 'datadirectory').strip() + '/nextcloud.log'

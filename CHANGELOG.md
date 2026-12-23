@@ -43,6 +43,9 @@ Share by link: notes, notebooks and tags on a public, read-only page.
 - Online view: filter "Shared" at the top of column 1 with the overview of the user's links (object, kind, status,
   expiry, views; edit, copy, deactivate/activate, new link, revoke; expired ones on request); usable on phones.
 - Own line icons for sharing (no third-party graphics).
+- Stricter admin settings apply at once to existing links: a link without password stops (same "not valid" page)
+  while a password is required, until its owner sets one; a lowered maximum expiry ends a link at its last change +
+  the new maximum (the owner can extend it again); the overview and the dialog tell the owner why.
 
 ### Fixed
 - Public page: wrong passwords sent at the same time are all counted (the lock after 10 holds against parallel

@@ -7,7 +7,7 @@
 // the tag warning, expiry with the admin's default and maximum, password, display name); creating a link; copying
 // it (clipboard; /s/ + 43 characters); marks in the tree, the list and the note's head (orange when it ends in under
 // 2 days); the filter "Shared" with the overview table and the view counter; deactivate/activate, new link (old link
-// 404), expiry over the maximum refused and shown, revoke (link 404, mark gone); narrow screen; no JS error; nothing
+// 404), expiry over the maximum refused and shown, a password required later by the admin (status and reason), revoke (link 404, mark gone); narrow screen; no JS error; nothing
 // kept in the browser; the page script builds the page with DOM APIs only (no innerHTML and the like).
 const fs = require('fs');
 const path = require('path');
@@ -258,7 +258,33 @@ const NOT_SHARED = 'Nicht mitgeteilt: Tags und Multitool-Marken, ausgeblendete N
 	await tr('familie').locator('button', { hasText: 'Ändern' }).click();
 	await dlg.waitFor({ timeout: 10000 });
 	check('overview: "Ändern" opens the dialog', await dlg.locator('h2').innerText() === 'Freigabe: familie (Tag)');
+	check('dialog: no admin reason while nothing stricter applies', !(await dlg.locator('#sh-reason').isVisible()));
 	await dlg.locator('#sh-cancel').click();
+
+	// ---- a password required later by the admin: the owner sees why the links without one stopped ----
+	const reopen = async want => {   // Nextcloud keeps app config in APCu for a few seconds: reload until it shows
+		for (let i = 0; i < 20; i++) {
+			await page.reload();
+			await page.locator('#tree button.go[data-folder]').first().waitFor({ timeout: 120000 });
+			await sharedFilter.click();
+			await table.waitFor({ timeout: 10000 });
+			if ((await cells('familie'))[2] === want) return true;
+			await page.waitForTimeout(500);
+		}
+		return false;
+	};
+	occ('config:app:set', 'note4all', 'share_password_required', '--value=yes');
+	check('password required later: status "Passwort nötig (Admin-Vorgabe)" for the tag link without password', await reopen('Passwort nötig (Admin-Vorgabe)'),
+		JSON.stringify(await cells('familie')));
+	check('password required later: the notebook link with password stays active', (await cells('Garten'))[2] === 'aktiv', JSON.stringify(await cells('Garten')));
+	await shot('05b-filter-geteilt-passwort-noetig.png');
+	await tr('familie').locator('button', { hasText: 'Ändern' }).click();
+	await dlg.waitFor({ timeout: 10000 });
+	const why = await dlg.locator('#sh-reason').innerText().catch(() => '');
+	check('dialog: tells why (admin requires a password now)', await dlg.locator('#sh-reason').isVisible() && why.startsWith('Der Admin schreibt jetzt ein Passwort vor'), why);
+	await dlg.locator('#sh-cancel').click();
+	occ('config:app:set', 'note4all', 'share_password_required', '--value=no');
+	check('password no longer required: status "aktiv" again', await reopen('aktiv'), JSON.stringify(await cells('familie')));
 
 	// ---- revoke ----
 	await folder('Garten').click({ button: 'right' });

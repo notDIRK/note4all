@@ -21,7 +21,8 @@ use Psr\Log\LoggerInterface;
  *   secret of config.php; the app keeps no key). If the secret changed, copying fails ("new link needed") while the
  *   link itself stays valid. A database dump alone reveals no link.
  * - Expiry: every link has one (no "never"), 1 day up to the admin's maximum, which is itself capped at 90 days (F7);
- *   enforced here, not only in the dialog. Extending is possible at any time (again up to the maximum from now).
+ *   enforced here, not only in the dialog. Extending is possible at any time (again up to the maximum from now). A
+ *   maximum lowered later ends a link at its last change + the new maximum (effectiveExpiry, D-c54).
  * - Password: only IHasher's hash; after the right password the page sets a cookie bound to the link (cookieValue).
  *   After MAX_FAILS wrong passwords the link is locked for LOCK_SECONDS (shown in the owner's list). Nothing is logged
  *   while a link is visited: Nextcloud adds the request's URL, and so the token, to every log entry.
@@ -75,6 +76,15 @@ class Shares {
 	/** End of a link valid $days from $now, or null if $days is not within 1 .. maxDays($maxDays). */
 	public static function expiry(int $now, int $days, int $maxDays): ?int {
 		return $days >= 1 && $days <= self::maxDays($maxDays) ? $now + $days * 86400 : null;
+	}
+
+	/**
+	 * End of a link under the admin's current maximum: its own end, but at most the maximum after its last change
+	 * (creation, or a change by its owner). A maximum lowered later so ends existing links early (D-c54); setting the
+	 * expiry again (within the maximum) brings the link back.
+	 */
+	public static function effectiveExpiry(int $expires, int $created, int $changed, int $maxDays): int {
+		return min($expires, max($created, $changed) + self::maxDays($maxDays) * 86400);
 	}
 
 	/** Cookie after the right password: "<end>.<HMAC>" over the share, its token, its password hash and the end. */
@@ -233,11 +243,15 @@ class Shares {
 		$row = $q->select(...self::COLUMNS)->from(self::TABLE)
 			->where($q->expr()->eq('token_hash', $q->createNamedParameter(self::hashToken($token))))
 			->executeQuery()->fetch();
-		if ($row === false || (int)$row['active'] !== 1 || (int)$row['expires'] <= $this->time->getTime()) {
+		if ($row === false) {
 			return null;
 		}
 		foreach (['id', 'with_sub', 'active', 'show_name', 'created', 'changed', 'expires', 'last_access', 'hits', 'fail_count', 'locked_until'] as $k) {
 			$row[$k] = (int)$row[$k];
+		}
+		$row['expires'] = self::effectiveExpiry($row['expires'], $row['created'], $row['changed'], $this->settings->maxDays());
+		if ($row['active'] !== 1 || $row['expires'] <= $this->time->getTime()) {
+			return null;
 		}
 		$row['pw_hash'] = (string)($row['pw_hash'] ?? '');
 		return $row;
@@ -340,11 +354,21 @@ class Shares {
 		return $row === false ? null : $row;
 	}
 
+	/**
+	 * A link for its owner. `expires`: its end under the admin's current maximum (effectiveExpiry). `reason`: why an
+	 * admin setting made stricter later stops it: 'password' (password now required, the link has none), 'max-days'
+	 * (ended by a lowered maximum), else ''.
+	 */
 	private function public(array $row): array {
+		$now = $this->time->getTime();
+		$password = (string)($row['pw_hash'] ?? '') !== '';
+		$expires = self::effectiveExpiry((int)$row['expires'], (int)$row['created'], (int)$row['changed'], $this->settings->maxDays());
+		$reason = !$password && $this->settings->passwordRequired() ? 'password'
+			: ($expires < (int)$row['expires'] && $expires <= $now ? 'max-days' : '');
 		return ['id' => (int)$row['id'], 'kind' => (string)$row['kind'], 'item' => (string)$row['item_id'], 'withSub' => (int)$row['with_sub'] === 1,
-			'active' => (int)$row['active'] === 1, 'showName' => (int)$row['show_name'] === 1, 'password' => (string)($row['pw_hash'] ?? '') !== '',
-			'created' => (int)$row['created'], 'changed' => (int)$row['changed'], 'expires' => (int)$row['expires'],
-			'lastAccess' => (int)$row['last_access'], 'hits' => (int)$row['hits'], 'locked' => (int)$row['locked_until'] > $this->time->getTime()];
+			'active' => (int)$row['active'] === 1, 'showName' => (int)$row['show_name'] === 1, 'password' => $password,
+			'created' => (int)$row['created'], 'changed' => (int)$row['changed'], 'expires' => $expires, 'reason' => $reason,
+			'lastAccess' => (int)$row['last_access'], 'hits' => (int)$row['hits'], 'locked' => (int)$row['locked_until'] > $now];
 	}
 
 	/** Changes columns of the owner's link (and its time of change); false if there is no such link. */

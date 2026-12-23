@@ -625,8 +625,8 @@
 	}
 	function shareMark(s) {
 		if (!s) return null;
-		const t = s.active ? fmt(L.markShared, day(s.expires * 1000)) : L.markOff;
-		return el('span', { cls: 'shm' + (!s.active ? ' off' : soon(s) ? ' soon' : ''), role: 'img', title: t, 'aria-label': t, 'data-share': String(s.id) }, icon('people'));
+		const t = s.reason === 'password' ? L.stPw : s.active ? fmt(L.markShared, day(s.expires * 1000)) : L.markOff;
+		return el('span', { cls: 'shm' + (!s.active || s.reason ? ' off' : soon(s) ? ' soon' : ''), role: 'img', title: t, 'aria-label': t, 'data-share': String(s.id) }, icon('people'));
 	}
 	// Marks in the tree, the list and the note's head after a change (no new request for the notes).
 	function refreshMarks() {
@@ -657,7 +657,8 @@
 		if (s.password) parts.push(L.pillPw);
 		parts.push(s.hits === 1 ? L.pillHit1 : fmt(L.pillHits, s.hits));
 		if (!s.active) parts.push(L.pillOff);
-		bar.append(el('span', { cls: 'pill' + (!s.active ? ' off' : soon(s) ? ' soon' : ''), id: 'share-pill' }, icon('people'), el('span', { text: parts.join(' · ') })),
+		if (s.reason === 'password') parts.push(L.stPw);
+		bar.append(el('span', { cls: 'pill' + (!s.active || s.reason ? ' off' : soon(s) ? ' soon' : ''), id: 'share-pill' }, icon('people'), el('span', { text: parts.join(' · ') })),
 			el('button', { type: 'button', cls: 'btn', id: 'share-manage', on: () => shareDialog({ kind: 'note', item: current.id, name: current.title || L.untitled, share: s }) },
 				icon('share'), L.shManage));
 	}
@@ -768,6 +769,8 @@
 		const revoke = el('button', { type: 'button', cls: 'btn red', id: 'sh-revoke' }, icon('trash'), el('span', { text: L.shRevoke }));
 		const ok = el('button', { type: 'button', cls: 'btn pri', id: 'sh-ok' });
 		ft.append(revoke, el('span', { cls: 'sp' }), el('button', { type: 'button', cls: 'btn', id: 'sh-cancel', text: L.shCancel, on: closeDialog }), ok);
+		const reason = el('div', { cls: 'warn', id: 'sh-reason', role: 'status', hidden: true });
+		bd.prepend(reason);
 		const setAct = on => { act.setAttribute('aria-checked', String(on)); act.textContent = on ? L.shActive : L.shInactive; };
 		// fills the dialog for a new or an existing link
 		const fill = async url => {
@@ -785,6 +788,8 @@
 				pwRemove = el('input', { type: 'checkbox', id: 'sh-pw-remove' });
 				pwBox.append(el('div', {}, el('label', {}, pwRemove, ' ', L.shPwRemove)));
 			}
+			reason.hidden = !s?.reason;
+			reason.textContent = s?.reason === 'password' ? L.shWhyPw : s?.reason === 'max-days' ? L.shWhyMax : '';
 			if (!s) return;
 			setAct(s.active);
 			hits.textContent = !s.hits ? L.shHits0 : s.hits === 1 ? fmt(L.shHits1, date(s.lastAccess * 1000)) : fmt(L.shHits, s.hits, date(s.lastAccess * 1000));
@@ -882,7 +887,9 @@
 		const exp = isExpired(s);
 		const name = s.available ? s.title : L.unavailable;
 		const hint = s.kind === 'note' ? s.folder : s.kind === 'tag' ? fmt(L.ovTagHint, s.count) : s.withSub ? fmt(L.ovSub, s.count) : fmt(L.entries, s.count);
-		const [stCls, stText] = exp ? ['', L.stExpired] : !s.available ? ['', L.stGone] : !s.active ? ['', L.stOff] : ['a', L.stActive];
+		// A stricter admin setting (password now required, lower maximum expiry) tells the owner why the link stopped.
+		const [stCls, stText] = exp ? ['', s.reason === 'max-days' ? L.stMax : L.stExpired] : s.reason === 'password' ? ['', L.stPw]
+			: !s.available ? ['', L.stGone] : !s.active ? ['', L.stOff] : ['a', L.stActive];
 		const left = Math.ceil((s.expires - now()) / 86400);
 		const leftText = exp ? L.stExpired : left <= 0 ? L.ovToday : left === 1 ? L.ovTomorrow : fmt(L.ovDays, left);
 		const btn = (ic, text, run, extra = {}) => el('button', { type: 'button', cls: 'btn', ...extra, on: run }, icon(ic), el('span', { text }));
@@ -899,7 +906,7 @@
 		const rv = el('button', { type: 'button', cls: 'btn red' }, icon('trash'), el('span', { text: L.ovRevoke }));
 		confirmButton(rv, L.ovRevoke, run(async () => { await shareApi('/' + s.id + '/revoke', {}); toast(L.tRevoked); await afterChange(); }));
 		act.append(rv);
-		return el('tr', { 'data-share': String(s.id), cls: exp || !s.active || !s.available ? 'off' : null },
+		return el('tr', { 'data-share': String(s.id), cls: exp || s.reason || !s.active || !s.available ? 'off' : null },
 			el('td', {}, icon(s.kind === 'note' ? 'note' : s.kind === 'tag' ? 'tag' : 'book'), ' ', el('b', { text: nm || L.unavailable }), hint ? el('div', { cls: 'hint', text: hint }) : null),
 			el('td', { text: kindName(s.kind) }),
 			el('td', {}, el('span', { cls: 'sts ' + stCls, text: stText })),

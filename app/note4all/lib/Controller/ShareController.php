@@ -181,10 +181,14 @@ class ShareController extends Controller {
 		return $r;
 	}
 
-	/** The link if it is valid in every respect (exists, active, not expired, owner may share, kind allowed), else null. */
+	/**
+	 * The link if it is valid in every respect (exists, active, not expired also under the admin's current maximum,
+	 * has a password if the admin requires one, owner may share, kind allowed), else null.
+	 */
 	private function valid(string $token): ?array {
 		$row = $this->shares->find($token);
-		if ($row === null || !$this->shareSettings->mayShare($row['uid'])
+		// A password required later by the admin applies at once: a link without one is invalid until its owner sets one.
+		if ($row === null || ($row['pw_hash'] === '' && $this->shareSettings->passwordRequired()) || !$this->shareSettings->mayShare($row['uid'])
 			|| ($row['kind'] === 'folder' && !$this->shareSettings->foldersAllowed())
 			|| ($row['kind'] === 'tag' && !$this->shareSettings->tagsAllowed())) {
 			return null;

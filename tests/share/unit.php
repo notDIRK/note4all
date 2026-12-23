@@ -94,6 +94,13 @@ namespace {
 	eq('max days: clamp 365 -> 90', 90, Shares::maxDays(365));
 	eq('max days: clamp 0 -> 1', 1, Shares::maxDays(0));
 	eq('max days: 30 stays', 30, Shares::maxDays(30));
+	// A smaller maximum set later by the admin applies to existing links: end = min(own end, last change + maximum).
+	$d = 86400;
+	eq('effective end: own end within the maximum stays', $now + 20 * $d, Shares::effectiveExpiry($now + 20 * $d, $now - 40 * $d, $now - 40 * $d, 90));
+	eq('effective end: maximum lowered to 30, changed 40 days ago -> ended 10 days ago', $now - 10 * $d, Shares::effectiveExpiry($now + 20 * $d, $now - 40 * $d, $now - 40 * $d, 30));
+	eq('effective end: counts from the last change', $now + 20 * $d, Shares::effectiveExpiry($now + 50 * $d, $now - 40 * $d, $now - 10 * $d, 30));
+	eq('effective end: change older than creation counts from creation', $now - 10 * $d, Shares::effectiveExpiry($now + 50 * $d, $now - 40 * $d, 0, 30));
+	eq('effective end: admin maximum over 90 is capped', $now + 50 * $d, Shares::effectiveExpiry($now + 90 * $d, $now - 40 * $d, $now - 40 * $d, 365));
 
 	// ---- Password cookie: HMAC over share, token, password hash and its own end; bound to one share ----
 	$key = str_repeat("k", 64);
