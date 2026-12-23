@@ -58,6 +58,12 @@ The online view (read only).
   lock of a killed process is taken over after 5 minutes, by one process only; a long step renews its heartbeat; the
   background job stays within PHP's `max_execution_time`. A partial layout update keeps the other stored values.
   Plugin data (`user_data`) over 256 KB is not read.
+- Online view on servers with Xdebug in develop mode (`xdebug.max_nesting_level`, 256 in Ubuntu's package): a deeply
+  nested note (lists, quotes, emphasis runs, HTML) ended the whole request with a fatal error, because Parsedown and the
+  sanitizer recurse once per level. Near Xdebug's limit the note is now shown as plain text with the notice; without
+  Xdebug nothing changes.
+- Notebook icons: with PCRE2 10.42 (Ubuntu 24.04) `\X` keeps two pictographs in one character, so `📁📁` was taken
+  as one icon. How `\X` segments emoji is now probed once; where it is wrong the app counts itself.
 
 ### Tests
 - Online view: `tests/online/unit.php` (parser with real Joplin CLI files, sanitizer with an XSS corpus of 136
@@ -75,6 +81,9 @@ The online view (read only).
   per step and per search, every note found; not in `run.sh`, takes several minutes).
 - `tests/online/unit-locks.php`: every lock key of the online view fits `oc_file_locks.key` (varchar(64)); the lock of
   "Show formatted" had 90 characters (PostgreSQL: error 500; MySQL: cut off).
+- `tests/online/unit.php` renders the robustness cases with Xdebug off (time and formatting as on a production server;
+  the CI runner's PHP has Xdebug, which made two cases miss the 2 s budget) and, where Xdebug is installed (CI), once
+  more with Xdebug in develop mode from 120 frames deep: no fatal error in any case.
 
 ## [0.1.4] - 2026-12-23
 

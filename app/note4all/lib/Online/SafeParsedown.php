@@ -11,7 +11,8 @@ use OCA\Note4All\Vendor\Parsedown;
  * writes, the time and memory used since the start are checked; over the budget it stops with an \OverflowException
  * (the Renderer then shows the note as plain text). Parsedown 1.7.4 is quadratic in many constructs (it copies the open
  * block per line and the rest of the text per inline marker; emphasis like `___…x___…` nests a copy per level), so
- * limits on the input alone cannot bound it; the brake does, whatever the construct. The vendored file stays as it is.
+ * limits on the input alone cannot bound it; the brake does, whatever the construct. The brake also stops near Xdebug's
+ * nesting limit (StackGuard): Parsedown recurses once per nesting level. The vendored file stays as it is.
  */
 class SafeParsedown extends Parsedown {
 	private int $deadline;
@@ -24,6 +25,7 @@ class SafeParsedown extends Parsedown {
 	}
 
 	private function brake(): void {
+		StackGuard::check();
 		if (hrtime(true) > $this->deadline || memory_get_usage() > $this->memoryLimit) {
 			throw new \OverflowException('Note4ALL: Markdown rendering over its budget');
 		}

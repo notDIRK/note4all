@@ -7,6 +7,7 @@ declare(strict_types=1);
 $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Vendor/Parsedown.php';
 require $lib . '/Online/SyncItem.php';
+require $lib . '/Online/StackGuard.php';
 require $lib . '/Online/HtmlNormalizer.php';
 require $lib . '/Online/Sanitizer.php';
 require $lib . '/Online/SafeParsedown.php';
@@ -780,7 +781,8 @@ $cases = [
 ];
 $worst = ['ms' => 0, 'peak_mb' => 0];
 foreach ($cases as $case => $want) {
-	$cmd = escapeshellarg(PHP_BINARY) . ' -d memory_limit=512M -d max_execution_time=20 ' . escapeshellarg(__DIR__ . '/render-case.php') . ' ' . escapeshellarg($case) . ' 2>&1';
+	// Xdebug off (a no-op without it): time and formatting as on a production server; Xdebug's own case below.
+	$cmd = escapeshellarg(PHP_BINARY) . ' -d memory_limit=512M -d max_execution_time=20 -d xdebug.mode=off ' . escapeshellarg(__DIR__ . '/render-case.php') . ' ' . escapeshellarg($case) . ' 2>&1';
 	$t = hrtime(true);
 	$raw = (string)shell_exec($cmd);
 	$wall = (hrtime(true) - $t) / 1e6;
@@ -795,6 +797,21 @@ foreach ($cases as $case => $want) {
 	check("render robustness $case: output as expected", $want($j), json_encode($j));
 }
 echo 'RENDER worst ' . json_encode($worst) . "\n";
+
+// A server with Xdebug in develop mode (CI runner, development servers): Xdebug ends a call deeper than
+// xdebug.max_nesting_level (default 256 in Ubuntu's package) with an \Error, Parsedown and the Sanitizer recurse once per
+// nesting level. Rendered from 120 frames deep (a request inside Nextcloud), every case must still give an answer (plain
+// text where too deep), never a fatal error.
+$xd = escapeshellarg(PHP_BINARY) . ' -d xdebug.mode=develop -d xdebug.max_nesting_level=256';
+if (trim((string)shell_exec($xd . ' -r ' . escapeshellarg('echo function_exists("xdebug_info") ? "y" : "n";'))) !== 'y') {
+	echo "SKIP render robustness with Xdebug: Xdebug not installed\n";
+} else {
+	foreach (array_keys($cases) as $case) {
+		$raw = (string)shell_exec($xd . ' -d memory_limit=512M -d max_execution_time=60 ' . escapeshellarg(__DIR__ . '/render-case.php') . ' ' . escapeshellarg($case) . ' 120 2>&1');
+		$j = json_decode(trim($raw), true);
+		check("render robustness with Xdebug, 120 frames deep, $case: no fatal error", is_array($j) && $j['script'] === 0 && $j['img'] === 0, substr(trim($raw), 0, 200));
+	}
+}
 
 echo "$n checks, $fail failed\n";
 exit($fail === 0 ? 0 : 1);

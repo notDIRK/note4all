@@ -102,13 +102,21 @@ class Marks {
 		return self::graphemes($v) === 1;
 	}
 
+	/** \X of this PCRE2 segments emoji sequences right (null = not probed yet). */
+	private static ?bool $xEmoji = null;
+
 	/**
-	 * Number of user-perceived characters. PCRE2 from 10.40 segments emoji sequences right (\X); older ones (no
-	 * Extended_Pictographic property) are counted here: modifiers, variation selectors, tags and keycaps extend, a
-	 * zero-width joiner joins, two regional indicators make one flag.
+	 * Number of user-perceived characters. \X is used where it segments emoji sequences right, probed once: PCRE2 10.42
+	 * (Ubuntu 24.04) knows Extended_Pictographic but keeps two pictographs in one \X ('📁📁' = 1), 10.44 does not.
+	 * Otherwise counted here: modifiers, variation selectors, tags and keycaps extend, a zero-width joiner joins, two
+	 * regional indicators make one flag.
 	 */
 	private static function graphemes(string $v): int {
-		if (@preg_match('/\p{Extended_Pictographic}/u', '') !== false) {
+		self::$xEmoji ??= preg_match_all('/\X/u', "\u{1F4C1}\u{1F4C1}") === 2
+			&& preg_match_all('/\X/u', "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}") === 1
+			&& preg_match_all('/\X/u', "\u{1F1E9}\u{1F1EA}\u{1F1E9}\u{1F1EA}") === 2
+			&& preg_match_all('/\X/u', "\u{1F44D}\u{1F3FD}") === 1;
+		if (self::$xEmoji) {
 			return (int)preg_match_all('/\X/u', $v);
 		}
 		$n = 0;

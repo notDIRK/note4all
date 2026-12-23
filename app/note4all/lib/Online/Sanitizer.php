@@ -60,6 +60,7 @@ class Sanitizer {
 	 * wrote); throws \OverflowException if that is over its limits (the caller shows plain text instead).
 	 */
 	public function clean(string $html): string {
+		$this->inLink = 0; // an earlier call may have ended inside a link (\OverflowException)
 		$html = HtmlNormalizer::normalize($html, self::KEEP, self::DROP);
 		if ($html === null) {
 			throw new \OverflowException('Note4ALL: HTML over the normalizer\'s limits');
@@ -104,6 +105,7 @@ class Sanitizer {
 		if ($depth >= self::MAX_DEPTH) {
 			return self::e((string)$node->textContent);
 		}
+		StackGuard::check(); // recursion per level: near Xdebug's nesting limit \OverflowException (plain text)
 		if (!in_array($name, self::KEEP, true)) {
 			return $this->children($node, $depth + 1);
 		}

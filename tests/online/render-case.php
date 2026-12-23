@@ -3,11 +3,14 @@
 // One robustness case of the note renderer (cases of both reviews; the second reviewer's probes plus own ones) in a process of its own (tests/online/unit.php runs it with PHP's
 // memory_limit of the server, 512M): a fatal error (memory, time) only ends this process, the caller sees it.
 // Prints JSON: ms, peak_mb, plain (shown as plain text instead of formatted), out (length), and a few counts.
-// Run: php -d memory_limit=512M tests/online/render-case.php <case>
+// Run: php -d memory_limit=512M tests/online/render-case.php <case> [stack depth]
+// The optional stack depth renders from that many nested calls (as a request does from inside Nextcloud): with Xdebug's
+// max_nesting_level the frames already used count.
 declare(strict_types=1);
 
 $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Vendor/Parsedown.php';
+require $lib . '/Online/StackGuard.php';
 require $lib . '/Online/HtmlNormalizer.php';
 require $lib . '/Online/Sanitizer.php';
 require $lib . '/Online/SafeParsedown.php';
@@ -175,8 +178,11 @@ if ($src === null) {
 }
 $s = new Sanitizer(fn (string $r) => '/res/' . $r, fn (string $n) => '/online/#note=' . $n, fn (string $i) => null);
 $r = new Renderer($s);
+$deep = function (int $d) use (&$deep, $r, $src, $markup): string {
+	return $d > 1 ? $deep($d - 1) : $r->body($src, $markup);
+};
 $t = hrtime(true);
-$out = $r->body($src, $markup);
+$out = $deep(max(1, (int)($argv[2] ?? 1)));
 echo json_encode([
 	'case' => $case,
 	'in' => strlen($src),
