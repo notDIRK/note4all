@@ -42,6 +42,21 @@ class OnlineSettings {
 	) {
 	}
 
+	/** The home screen hint of the online view (PWA stage 1, D-c6a): shown on phones until the user turns it off. */
+	public const PWA_HINT_KEY = 'online_pwa_hint';
+
+	public function pwaHint(string $uid): bool {
+		return $this->config->getUserValue($uid, self::APP, self::PWA_HINT_KEY, '') !== 'off';
+	}
+
+	public function setPwaHint(string $uid, bool $on): void {
+		if ($on) {
+			$this->config->deleteUserValue($uid, self::APP, self::PWA_HINT_KEY);
+		} else {
+			$this->config->setUserValue($uid, self::APP, self::PWA_HINT_KEY, 'off');
+		}
+	}
+
 	public const TEXT_PART_KEY = 'online_text_part_max';
 	public const EDIT_KEY = 'edit_enabled';
 

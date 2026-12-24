@@ -30,6 +30,9 @@ $routes = [
 		['name' => 'online#note', 'url' => '/online/note/{id}', 'verb' => 'GET'],
 		['name' => 'online#resource', 'url' => '/online/res/{id}', 'verb' => 'GET'],
 		['name' => 'online#savePrefs', 'url' => '/online/api/prefs', 'verb' => 'POST'],
+		// Home screen web app (PWA stage 1): manifest and its icons, the same for everyone, no service worker.
+		['name' => 'online#manifest', 'url' => '/online/manifest.webmanifest', 'verb' => 'GET'],
+		['name' => 'online#icon', 'url' => '/online/icon/{name}', 'verb' => 'GET', 'requirements' => ['name' => '(192|512|maskable-512|apple-180)\.png']],
 		// Edit a note (0.4): the owner's own note file only, logged in, CSRF token; NoteWriter is the only writer.
 		['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],

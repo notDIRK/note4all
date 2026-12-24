@@ -8,7 +8,7 @@
 #   4 Nextcloud admin (admin page: the switch "allow editing", D-c76)
 # Changes the app config of the whole instance for a moment (edit_enabled, notes address) and restores it; takes the
 # lock /tmp/note4all-config-test.lock in the container (as check-online.sh).
-# Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 tests/online/check-edit.sh
+# Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 [PW=<playwright-core> CHROME=<chrome> SHOTS=<dir>] tests/online/check-edit.sh
 set -u
 cd "$(dirname "$0")/../.."
 C=${CONTAINER:?CONTAINER missing}; NC=${NC:?NC missing}
@@ -49,4 +49,10 @@ for i in 1 2 3 4; do
 	occ files:scan "$u" >/dev/null 2>&1; occ files:scan "$u" >/dev/null 2>&1   # the first run may only create the home
 done
 occ group:adduser admin "${P}4" >/dev/null || { echo "FAIL setup: admin user" >&2; exit 1; }
-NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/manifest.json FX=$FX python3 tests/online/check-edit.py
+NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/manifest.json FX=$FX python3 tests/online/check-edit.py; rc=$?
+# Browser checks of the edit UI and the home screen web app (optional: PW = playwright-core folder, CHROME = Chromium).
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then
+	mkdir -p "$tmp/shots"
+	NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/manifest.json OUT=${SHOTS:-$tmp/shots} node tests/online/check-edit-browser.js || rc=1
+fi
+exit $rc

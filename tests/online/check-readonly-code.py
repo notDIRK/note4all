@@ -37,8 +37,9 @@ READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Saniti
            'lib/Online/JoplinFormat.php', 'lib/Controller/EditController.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
-# Allowed exceptions of FUNCS: the page script read from the app's own folder (OnlineController::script).
-APP_FILE = re.compile(r"file_get_contents\(\s*__DIR__\s*\.\s*'/\.\./\.\./online/online\.js'\s*\)")
+# Allowed exceptions of FUNCS: the page script and the web app icons (PWA, names from a fixed list), read from the
+# app's own folder (OnlineController::script, ::icon).
+APP_FILE = re.compile(r"file_get_contents\(\s*__DIR__\s*\.\s*'/\.\./\.\./(online/online\.js'|img/pwa/'\s*\.\s*\$name)\s*\)")
 # Calls on the IndexStore (app data only; checked below that it cannot reach users' files).
 STORE_CALL = re.compile(r'\$this->store->\w+\s*\(')
 # Calls on the share service (its table only; checked below that it cannot reach users' files).

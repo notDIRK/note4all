@@ -43,6 +43,8 @@ def gen(out, manifest):
     note('locked', 'Edit locked', 'x', {'is_locked': '1'})
     note('big', 'Edit big', 'x' * (1024 * 1024 + 10))
     note('empty', 'Edit empty', '')
+    for k in ('ui', 'uiconflict', 'uibusy', 'uiguard', 'uiphone'):  # browser checks (check-edit-browser.js)
+        note(k, f'Edit {k}', f'Text of {k}\n\nwith a blank line')
     open(f'{out}/info.json', 'w').write('{"version":3,"e2ee":{"value":false,"updatedTime":0},"activeMasterKeyId":{"value":"","updatedTime":0},"masterKeys":[],"ppk":{"value":null,"updatedTime":0},"appMinVersion":"3.0.0"}')
     os.makedirs(f'{out}/locks', exist_ok=True)
     os.makedirs(f'{out}/temp', exist_ok=True)
@@ -520,12 +522,27 @@ check('a normal user cannot switch it', st in (403, 412) or occ('config:app:get'
 check('a normal user changed nothing', occ('config:app:get', 'note4all', 'edit_enabled').strip() == 'yes')
 occ('config:app:delete', 'note4all', 'edit_enabled')
 
+# --- Home screen web app (PWA stage 1, D-c6a): manifest and icons without login, no user data ---
+st, h, b = S().req(ONLINE + 'manifest.webmanifest')
+check('manifest without login: 200, application/manifest+json, no-store', st == 200 and h.get('Content-Type', '').startswith('application/manifest+json')
+      and 'no-store' in h.get('Cache-Control', ''), f"{st} {h.get('Content-Type')}")
+check('manifest: no user name in it', U[0] not in b.decode('utf-8', 'replace'))
+for name in ('192.png', '512.png', 'maskable-512.png', 'apple-180.png'):
+    st, h, b = S().req(ONLINE + 'icon/' + name)
+    check(f'icon {name} without login: 200 image/png', st == 200 and h.get('Content-Type', '').startswith('image/png') and b[:4] == b'\x89PNG', f"{st} {h.get('Content-Type')}")
+st2, _, _ = S().req(ONLINE + 'icon/64.png')
+check('icon: only the four names', st2 == 404, str(st2))
+
 # --- Never on the notes address (§3): 404, also with the session cookie ---
 nid = M['share']
 occ('config:app:set', 'note4all', 'test_insecure', '--value=yes')
 occ('config:app:set', 'note4all', 'notes_origin', '--value=' + NC)
 try:
     check('notes address config active', settle(lambda: u1.source(nid)[0], 404))
+    st, _, _ = S().req(ONLINE + 'manifest.webmanifest')
+    check('web app manifest on the notes address: 404', st == 404, str(st))
+    st, _, _ = S().req(ONLINE + 'icon/192.png')
+    check('web app icon on the notes address: 404', st == 404, str(st))
     b = disk(U[0], nid)
     st, _, _ = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': 'a:' + sha(b)})
     check('save on the notes address refused (404, or CSRF 412)', st in (404, 412), str(st))

@@ -69,4 +69,6 @@ ro 'EditController reaches the Index' lib/Controller/EditController.php 's/^use 
 ro 'ShareController uses NoteWriter' lib/Controller/ShareController.php 's/^use OCP\\AppFramework\\Controller;/use OCP\\AppFramework\\Controller;\nuse OCA\\Note4All\\Online\\NoteWriter;/'
 ro 'edit route on a shared link' appinfo/routes.php "s|\['name' => 'share#note', 'url' => '/s/{token}/n/{ref}', 'verb' => 'GET'\],|['name' => 'share#note', 'url' => '/s/{token}/n/{ref}', 'verb' => 'GET'],\n\t\t['name' => 'edit#save', 'url' => '/s/{token}/n/{id}', 'verb' => 'POST'],|"
 ro 'edit route without the id rule' appinfo/routes.php "s|'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => \['id' => '\[0-9a-f\]{32}'\]\]|'url' => '/online/api/note/{id}', 'verb' => 'POST']|"
+# The web app icons (PWA) are read from img/pwa/ only: another path is a file read the check must catch.
+ro 'icon read from another path' lib/Controller/OnlineController.php "s|__DIR__ . '/../../img/pwa/' . \$name|__DIR__ . '/../../img/' . \$name|"
 exit $fails

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Logo A on a full square (no rounded corners): maskable web app icon and apple-touch-icon; the platform cuts the shape.
+       The mark is scaled to 85 % so that it stays inside the safe zone of maskable icons (circle of 80 % diameter). -->
+  <rect width="128" height="128" fill="#1a1a1a"/>
+  <g transform="translate(64 64) scale(.85) translate(-65 -64)">
+    <path d="M34 24 H78 L96 42 V104 H34 Z" fill="none" stroke="#00f2ff" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M78 24 V42 H96" fill="none" stroke="#00f2ff" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M70 92 V54 L46 80 H82" fill="none" stroke="#ff00d4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

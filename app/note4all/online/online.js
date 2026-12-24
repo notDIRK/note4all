@@ -1,5 +1,6 @@
-// Note4ALL online view: notebooks | content | note, like a file explorer. Read only; keeps nothing in the browser (no
-// storage, no cache: every request is fetched with cache 'no-store', the server answers no-store). Column widths,
+// Note4ALL online view: notebooks | content | note, like a file explorer. Reads; edits one note at a time on request
+// (0.4: title and Markdown text, written by the server into that note's file only); keeps nothing in the browser (no
+// storage, no cache, no service worker: every request is fetched with cache 'no-store', the server answers no-store). Column widths,
 // collapsed columns and hidden notebooks are Nextcloud user settings (POST api/prefs with Nextcloud's CSRF token).
 // All values from the server go into the page through DOM APIs (textContent, attributes), never as HTML; the note
 // itself is a separate, sandboxed document.
@@ -75,6 +76,9 @@
 	// Share by link (0.3): the owner's links and the admin's settings (GET api/shares), the overview "Shared" open?
 	let SH = { allowed: false, blocked: '', settings: {}, shares: [] };
 	let sharedOpen = false;
+	// Editing (0.4): allowed by the admin? The note being edited: {n, title, body, ver, saving} (only in memory).
+	const EDIT = root.dataset.edit === '1';
+	let ed = null;
 
 	// ---- Layout: widths, collapsed columns (Nextcloud user setting) ----
 	const p1 = $('p1'), p2 = $('p2');
@@ -115,7 +119,13 @@
 		layout['c' + b.dataset.col] = true; applyLayout(); saveLayout();
 	}));
 	document.querySelector('.showall').addEventListener('click', () => { layout.c1 = false; layout.c2 = false; applyLayout(); saveLayout(); });
-	document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => level(Number(b.dataset.to))));
+	document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => {
+		if (b.closest('#p3') && ed) { // leaving the note while editing (phone): ask if changed, then back to the view
+			if (!mayLeave()) return;
+			const n = ed.n; ed = null; openNote(n);
+		}
+		level(Number(b.dataset.to));
+	}));
 	applyLayout();
 
 	// ---- Marks ----
@@ -459,8 +469,12 @@
 
 	// ---- Column 3: the note ----
 	let current = null;
-	function openNote(n) {
+	function openNote(n, msg = null) {
 		if (!ID.test(n.id)) return;
+		if (ed) { // another note (list, link, hash) while editing: ask if changed
+			if (!mayLeave()) { history.replaceState(null, '', '#note=' + ed.n.id); return; }
+			ed = null;
+		}
 		leaveShared();
 		selected = n.id;
 		current = n;
@@ -479,8 +493,11 @@
 				n.tags?.length ? el('div', { cls: 'tags' }, ...n.tags.map(id => tagChip(id)).filter(Boolean)) : null,
 				el('div', { cls: 'shbar', id: 'share-bar' }),
 				el('div', { cls: 'btns' },
+					editButton(n),
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
-					el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }))),
+					el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
+					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
+			msg ?? '',
 			// No allow-scripts: nothing in the note can run. allow-same-origin only so that the note's images load
 			// with the login (the document's own CSP forbids scripts as well); allow-modals only for printing.
 			el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals', src: base + 'note/' + n.id }),
@@ -856,6 +873,7 @@
 		current = null;
 	}
 	async function showShared() {
+		if (ed) { if (!mayLeave()) return; ed = null; }
 		sharedOpen = true;
 		current = null;
 		root.classList.add('shared');
@@ -917,6 +935,177 @@
 			el('td', {}, act));
 	}
 
+	// ---- Editing a note (0.4, D-c69; mockup states a-g) ----
+	// Only here, in the owner's online view: shared pages (/s/...) are the server's own documents without this script.
+	// Nothing is loaded before "Edit"; the text lives only in this page's memory (no draft store, no storage). The
+	// server writes only that note's file and only if it is unchanged since it was opened; else it saves the text as
+	// a new note (conflict copy). Server values go into the page as text or input values, never as HTML.
+	const REASON = { encrypted: L.rEncrypted, e2ee: L.rE2ee, html: L.rHtml, locked: L.rLocked, trash: L.rTrash, readonly: L.rReadonly,
+		toolarge: L.rToolarge, format: L.rFormat, disabled: L.rDisabled };
+	const isDirty = () => !!ed && !!$('edit-body') && ($('edit-title').value !== ed.title || $('edit-body').value !== ed.body);
+	const mayLeave = () => !isDirty() || confirm(L.eDiscard);
+	window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+	const time = ms => new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+
+	function editButton(n) {
+		if (!EDIT) return null;
+		const b = el('button', { type: 'button', cls: 'btn', id: 'edit-note', title: L.editTitle, disabled: n.enc ? 'disabled' : null,
+			'aria-describedby': n.enc ? 'edit-why' : null }, icon(n.enc ? 'lock' : 'edit'), el('span', { text: L.edit }));
+		b.addEventListener('click', () => startEdit(n));
+		return b;
+	}
+	// Why this note cannot be edited (or why not now): one line next to the buttons.
+	function editWhy(text, off) {
+		const b = $('edit-note');
+		if (!b) return;
+		b.disabled = !!off;
+		if (off) { b.textContent = ''; b.append(icon('lock'), el('span', { text: L.edit })); }
+		let w = $('edit-why');
+		if (!w) { w = el('span', { id: 'edit-why' }); b.parentNode.append(w); }
+		w.textContent = text;
+		b.setAttribute('aria-describedby', 'edit-why');
+	}
+	function message(kind, ico, ...parts) {
+		const close = kind === 'okb' ? el('button', { type: 'button', cls: 'x', 'aria-label': L.eClose, title: L.eClose, text: '✕' }) : null;
+		const m = el('div', { id: 'edit-msg', cls: 'msg ' + kind, role: kind === 'okb' ? 'status' : 'alert' }, icon(ico), el('div', {}, ...parts), close);
+		close?.addEventListener('click', () => m.remove());
+		return m;
+	}
+	const bold = t => el('b', { text: t });
+
+	async function startEdit(n) {
+		const b = $('edit-note');
+		if (!b || b.disabled || ed) return;
+		b.disabled = true;
+		let r = null, j = {};
+		try {
+			r = await fetch(base + 'api/note/' + n.id + '/source', { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
+			j = await r.json().catch(() => ({}));
+		} catch { r = null; }
+		if (selected !== n.id || !$('edit-note')) return; // another note was opened meanwhile
+		if (r?.status === 200 && j.editable === true && typeof j.body === 'string' && typeof j.title === 'string' && typeof j.ver === 'string') return renderEdit(n, j);
+		if (r?.status === 403) return editWhy(REASON[j.reason] || fmt(L.error, 'HTTP 403'), true);
+		if (r?.status === 404) return editWhy(L.rGone, true);
+		if (r?.status === 423) return editWhy(L.eBusyB, false);
+		editWhy(fmt(L.error, r ? 'HTTP ' + r.status : L.eNet), false);
+	}
+
+	function renderEdit(n, j) {
+		ed = { n, title: j.title, body: j.body, ver: j.ver, saving: false };
+		const reader = $('reader');
+		reader.textContent = '';
+		const f = F.get(n.folder);
+		const head = [L.eHead];
+		if (f) head.push(fmt(L.inNotebook, folderTitle(f)));
+		head.push(fmt(L.eOpened, time(Date.now())));
+		const title = el('input', { type: 'text', cls: 'title', id: 'edit-title', autocomplete: 'off', spellcheck: 'true' });
+		title.value = j.title;
+		const body = el('textarea', { cls: 'md', id: 'edit-body', 'aria-label': L.eBody, spellcheck: 'true' });
+		body.value = j.body;
+		const dirty = el('span', { id: 'edit-dirty', cls: 'saved', role: 'status', text: L.eNoChanges });
+		const mark = () => { const d = isDirty(); dirty.className = d ? 'unsaved' : 'saved'; dirty.textContent = d ? L.eUnsaved : L.eNoChanges; };
+		title.addEventListener('input', mark);
+		body.addEventListener('input', mark);
+		const save = el('button', { type: 'button', cls: 'btn pri', id: 'edit-save' }, el('span', { text: L.eSave }));
+		save.addEventListener('click', saveEdit);
+		const cancel = el('button', { type: 'button', cls: 'btn', id: 'edit-cancel', text: L.eCancel });
+		cancel.addEventListener('click', () => { if (!mayLeave()) return; ed = null; openNote(n); });
+		const keys = e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveEdit(); } };
+		title.addEventListener('keydown', keys);
+		body.addEventListener('keydown', keys);
+		reader.append(
+			el('div', { cls: 'head' }, el('div', { cls: 'm', text: head.join(' · ') })),
+			el('div', { id: 'edit-slot' }),
+			el('div', { cls: 'edit' },
+				el('div', { cls: 'bar' }, save, cancel, dirty),
+				el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
+				body,
+				el('div', { cls: 'foot' }, el('span', { text: L.eFoot1 }), el('span', { text: L.eFoot2 })),
+				whyBox()));
+		body.focus();
+	}
+
+	function whyBox() {
+		const list = (...items) => el('ul', {}, ...items.map(t => el('li', { text: t })));
+		return el('details', { cls: 'why' }, el('summary', { text: L.whySum }), el('div', { cls: 'in' }, el('dl', {},
+			el('dt', { text: L.whyGoal }), el('dd', { text: L.whyGoalT }),
+			el('dt', { text: L.whyHow }), el('dd', { text: L.whyHowT }),
+			el('dt', { text: L.whyProt }), el('dd', {}, list(L.whyProt1, L.whyProt2, L.whyProt3)),
+			el('dt', { text: L.whyNot }), el('dd', {}, list(L.whyNot1, L.whyNot2, L.whyNot3, L.whyNot4)),
+			el('dt', { text: L.whyNo }), el('dd', { text: L.whyNoT }))));
+	}
+
+	function saving(on) {
+		const s = $('edit-save'), c = $('edit-cancel');
+		if (!s) return;
+		s.disabled = on; c.disabled = on;
+		s.textContent = '';
+		if (on) s.append(el('span', { cls: 'spin', 'aria-hidden': 'true' }), el('span', { text: L.eSaving }));
+		else s.append(el('span', { text: L.eSave }));
+	}
+	function editMessage(m) {
+		const slot = $('edit-slot');
+		if (!slot) return;
+		slot.textContent = '';
+		slot.append(m);
+	}
+
+	async function saveEdit() {
+		if (!ed || ed.saving || !$('edit-body')) return;
+		const cur = ed;
+		cur.saving = true;
+		saving(true);
+		const title = $('edit-title').value, body = $('edit-body').value;
+		let r = null, j = {};
+		try {
+			r = await fetch(base + 'api/note/' + cur.n.id, {
+				method: 'POST', cache: 'no-store', credentials: 'same-origin', body: JSON.stringify({ title, body, ver: cur.ver }),
+				headers: { 'X-Note4ALL': '1', requesttoken: token, 'Content-Type': 'application/json' },
+			});
+			j = await r.json().catch(() => ({}));
+		} catch { r = null; }
+		cur.saving = false;
+		if (ed !== cur) return;
+		if (r?.status === 200 && j.ok === true) { // written, read back and checked by the server: show it from the server
+			ed = null;
+			openNote({ ...cur.n, title: title.replace(/[\r\n]+/g, ' '), updated: Date.now() },
+				message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT));
+			showList();
+			return;
+		}
+		if (r?.status === 409 && j.conflict === true) { // nothing overwritten: the text is a new note; show the newer version
+			ed = null;
+			const copy = ID.test(j.copyId || '') ? el('a', { href: '#note=' + j.copyId, text: fmt(L.eQuote, String(j.copyTitle || '')) }) : null;
+			openNote({ ...cur.n, updated: Date.now() }, message('warn', 'warn', bold(L.eConfB), ' ', L.eConfCopy, ' ', copy, '.', el('br'), L.eConfT));
+			showList();
+			return;
+		}
+		saving(false);
+		if (r?.status === 423) {
+			const retry = el('button', { type: 'button', cls: 'lnk', text: L.eRetry });
+			retry.addEventListener('click', saveEdit);
+			editMessage(message('infob', 'refresh', bold(L.eBusyB), ' ', L.eBusyT, ' ', retry));
+		} else if (r?.status === 500 && j.reason === 'unconfirmed') {
+			editMessage(message('err', 'warn', bold(L.eUnconfB), ' ', L.eUnconfT));
+		} else if (r?.status === 403 && REASON[j.reason]) {
+			editMessage(message('err', 'lock', bold(L.eFailB), ' ', REASON[j.reason]));
+		} else {
+			editMessage(message('err', 'warn', bold(L.eFailB), ' ', fmt(L.eFailT, r ? 'HTTP ' + r.status : L.eNet)));
+		}
+	}
+
+	// ---- Home screen (PWA stage 1, D-c6a; mockup state h): a hint in narrow browser windows, not in the installed app ----
+	function pwaHint() {
+		if (!prefs.pwaHint || !matchMedia('(max-width:760px)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+		const how = el('ol', { hidden: 'hidden' }, el('li', { text: L.pwaAndroid }), el('li', { text: L.pwaIos }));
+		const show = el('button', { type: 'button', cls: 'btn pri', text: L.pwaHow, 'aria-expanded': 'false' });
+		const hide = el('button', { type: 'button', cls: 'btn', text: L.pwaHide });
+		const box = el('div', { id: 'pwa-hint', role: 'note' }, el('b', { text: L.pwaB }), el('span', { text: L.pwaT }), how, el('div', { cls: 'r' }, show, hide));
+		show.addEventListener('click', () => { how.hidden = !how.hidden; show.setAttribute('aria-expanded', String(!how.hidden)); });
+		hide.addEventListener('click', () => { box.remove(); save({ pwaHint: false }).catch(fail); }); // a Nextcloud user setting
+		document.body.append(box);
+	}
+
 	// ---- Search ----
 	let timer = null;
 	$('q').addEventListener('input', e => {
@@ -926,4 +1115,5 @@
 	window.addEventListener('hashchange', fromHash);
 	loadTree().catch(fail);
 	loadShares().then(refreshMarks, () => {});
+	pwaHint();
 })();

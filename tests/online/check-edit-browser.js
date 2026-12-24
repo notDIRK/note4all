@@ -1,0 +1,368 @@
+// Browser test of "edit a note in the online view" (0.4, mockup states a-g) and of the home screen web app (PWA stage 1,
+// state h), headless Chromium via playwright-core. Run by tests/online/check-edit.sh after its HTTP checks when PW and
+// CHROME are set (its users: 1 own sync target, 2 E2EE target, 3 read-only share of user 1; synthetic data only).
+// env: PW, CHROME, NC, CONTAINER, DATA, MANIFEST (ids of check-edit.py --gen), USER_1..3, PASS_1..3, OUT (screenshots)
+// Passwords come from the environment and are never printed.
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { chromium } = require(process.env.PW);
+const NC = process.env.NC;
+const C = process.env.CONTAINER;
+const DATA = process.env.DATA;
+const M = JSON.parse(fs.readFileSync(process.env.MANIFEST, 'utf8'));
+const OUT = process.env.OUT || '.';
+const U = [1, 2, 3].map(i => ({ user: process.env['USER_' + i], pass: process.env['PASS_' + i] }));
+const ONLINE = NC + '/index.php/apps/note4all/online/';
+const MD = '1c1d26a1379141268dd9ec9591f07bab'; // "Echte Notiz Markdown" of the Joplin CLI fixture
+const HTML = '7046729da5014577ad5b4b4a84c57571';
+const ENCRYPTED = '231c937440404f2a892776666640f571';
+let fails = 0, n = 0;
+const check = (name, ok, detail = '') => { n++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (!ok && detail ? ': ' + detail : '')); if (!ok) fails++; };
+
+const dexec = (...a) => execFileSync('docker', ['exec', C, ...a], { encoding: 'utf8' });
+const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a], { encoding: 'utf8' });
+const file = (uid, id) => `${DATA}/${uid}/files/Joplin/${id}.md`;
+const disk = (uid, id) => { try { return dexec('cat', file(uid, id)); } catch { return ''; } };
+const dav = (u, id, body) => fetch(`${NC}/remote.php/dav/files/${encodeURIComponent(u.user)}/Joplin/${id}.md`, {
+	method: 'PUT', body, headers: { Authorization: 'Basic ' + Buffer.from(u.user + ':' + u.pass).toString('base64') },
+}).then(r => r.status);
+const LOCKS = `${DATA}/${U[0].user}/files/Joplin/locks`;
+const scanLocks = () => occ('files:scan', '--path', `/${U[0].user}/files/Joplin/locks`);
+
+async function login(ctx, u) {
+	const page = await ctx.newPage();
+	await page.goto(NC + '/index.php/login');
+	await page.fill('#user', u.user);
+	await page.fill('#password', u.pass);
+	await Promise.all([page.waitForURL(x => !x.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
+	return page;
+}
+
+(async () => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
+	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
+	const page = await login(ctx, U[0]);
+	const dialogs = [];
+	const consoleMsgs = [];
+	const requests = [];
+	let accept = false; // dialogs are dismissed unless a check wants them accepted
+	page.on('dialog', d => { dialogs.push(d.type() + ' ' + d.message()); (accept ? d.accept() : d.dismiss()).catch(() => {}); });
+	page.on('console', m => consoleMsgs.push(m.type() + ' ' + m.text()));
+	page.on('request', r => requests.push(r.method() + ' ' + r.url()));
+	const openNote = async id => {
+		await page.goto(ONLINE + '#note=' + id);
+		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+	};
+	const frameText = () => page.frameLocator('#reader iframe').locator('body').innerText({ timeout: 10000 }).catch(() => '');
+
+	// ---- Header, manifest links ----
+	await page.goto(ONLINE);
+	await page.locator('#tree button.go').first().waitFor({ timeout: 60000 });
+	const pill = await page.locator('header .ro').innerText();
+	check('header pill: "Keine Kopie im Browser" (no "Nur lesen" any more)', pill.trim() === 'Keine Kopie im Browser', pill);
+	const links = await page.evaluate(() => ({
+		manifest: document.querySelector('link[rel=manifest]')?.href, theme: document.querySelector('meta[name=theme-color]')?.content,
+		apple: document.querySelector('link[rel=apple-touch-icon]')?.href,
+	}));
+	check('page links the web app manifest, theme colour, apple-touch-icon', links.manifest === ONLINE + 'manifest.webmanifest' && links.theme === '#1a1a1a'
+		&& /\/online\/icon\/apple-180\.png$/.test(links.apple || ''), JSON.stringify(links));
+
+	// ---- (a) View: "Bearbeiten" next to "In Joplin öffnen", nothing loaded before the click ----
+	await openNote(M.ui);
+	const edit = page.locator('#edit-note');
+	check('(a) "Bearbeiten" button on an editable note', await edit.isVisible() && (await edit.innerText()).trim() === 'Bearbeiten');
+	check('(a) "Bearbeiten" left of "In Joplin öffnen"', await page.evaluate(() => {
+		const e = document.getElementById('edit-note'), o = document.getElementById('open-joplin');
+		return !!e && !!o && e.compareDocumentPosition(o) === Node.DOCUMENT_POSITION_FOLLOWING;
+	}));
+	check('(a) nothing of the note loaded for editing before the click', !requests.some(r => r.includes('/source')));
+
+	// ---- (b) Edit mode ----
+	await edit.click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	check('(b) source fetched on the click', requests.filter(r => r.startsWith('GET ') && r.includes('/api/note/' + M.ui + '/source')).length === 1);
+	check('(b) title field and Markdown text field filled from the server', await page.locator('#edit-title').inputValue() === 'Edit ui'
+		&& await page.locator('#edit-body').inputValue() === 'Text of ui\n\nwith a blank line');
+	check('(b) Speichern / Abbrechen, no preview toggle (D-c74)', await page.locator('#edit-save').innerText() === 'Speichern'
+		&& await page.locator('#edit-cancel').innerText() === 'Abbrechen' && await page.locator('#reader', { hasText: 'Vorschau' }).count() === 0);
+	check('(b) no changes yet', (await page.locator('#edit-dirty').innerText()).includes('Keine Änderungen'));
+	const why = page.locator('details.why');
+	check('(b) info box closed by default', await why.count() === 1 && !(await why.evaluate(d => d.open)));
+	await why.locator('summary').click();
+	const whyText = await why.innerText();
+	check('(b) info box: Ziel / Schützt vor / Schützt nicht vor', (await why.locator('summary').innerText()).trim() === 'Was beim Bearbeiten passiert'
+		&& ['Ziel', 'Schützt vor', 'Schützt nicht vor'].every(t => whyText.includes(t)), whyText.slice(0, 200));
+	check('(b) info box names the honest limit (no atomic write, milliseconds, file versions)', /Millisekunden/.test(whyText) && /versionen/i.test(whyText) && /nicht atomar|kein atomares/i.test(whyText), whyText);
+	check('(b) info box: shared links stay read only', /Geteilte Links/.test(whyText));
+	await why.locator('summary').click();
+	await page.locator('#edit-body').fill('Text of ui\n\nwith a blank line\n- neu aus dem Browser');
+	check('(b) unsaved changes shown', (await page.locator('#edit-dirty').innerText()).includes('Ungespeicherte Änderungen'));
+	await page.screenshot({ path: path.join(OUT, 'edit-desktop.png') });
+	// Leaving with changes asks: cancel (dismissed: stays), reload (beforeunload, dismissed: stays).
+	dialogs.length = 0;
+	await page.locator('#edit-cancel').click();
+	await page.waitForTimeout(300);
+	check('(b) "Abbrechen" with changes asks first; dismissed = stays in edit mode', dialogs.some(d => d.startsWith('confirm')) && await page.locator('#edit-body').isVisible(), dialogs.join('|'));
+	dialogs.length = 0;
+	page.evaluate(() => location.reload()).catch(() => {});
+	await page.waitForTimeout(1500);
+	check('(b) leaving the page with changes: beforeunload asks', dialogs.some(d => d.startsWith('beforeunload')), dialogs.join('|'));
+	check('(b) dismissed: still editing, text kept', await page.locator('#edit-body').inputValue().catch(() => '') === 'Text of ui\n\nwith a blank line\n- neu aus dem Browser');
+	// Another note from the hash while editing asks too.
+	dialogs.length = 0;
+	await page.evaluate(id => { location.hash = '#note=' + id; }, M.uiguard);
+	await page.waitForTimeout(500);
+	check('(b) opening another note with changes asks first; dismissed = stays', dialogs.some(d => d.startsWith('confirm')) && await page.locator('#edit-body').isVisible(), dialogs.join('|'));
+
+	// ---- Saving state and (c) success ----
+	let posts = 0;
+	await page.route('**/online/api/note/*', async r => {
+		if (r.request().method() === 'POST') { posts++; await new Promise(x => setTimeout(x, 900)); }
+		await r.continue();
+	});
+	await page.locator('#edit-title').fill('Edit ui geändert');
+	await page.locator('#edit-save').click();
+	await page.locator('#edit-save').click({ timeout: 300, force: true }).catch(() => {}); // double click
+	const saving = page.locator('#edit-save');
+	check('saving: button shows "Speichert …" and is disabled, cancel too', (await saving.innerText()).includes('Speichert') && await saving.isDisabled() && await page.locator('#edit-cancel').isDisabled());
+	await page.locator('#edit-msg.okb').waitFor({ timeout: 15000 });
+	check('saving: a double click sends one save', posts === 1, String(posts));
+	await page.unroute('**/online/api/note/*');
+	const ok = await page.locator('#edit-msg').innerText();
+	check('(c) success: "Gespeichert – erscheint in Joplin nach dem nächsten Sync."', /Gespeichert/.test(ok) && /nächsten Sync/.test(ok), ok);
+	check('(c) back in the view, no edit fields', await page.locator('#edit-body').count() === 0 && await page.locator('#edit-note').isVisible());
+	check('(c) note reloaded from the server: new title and text', (await page.locator('#reader h2').innerText()).includes('Edit ui geändert') && (await frameText()).includes('neu aus dem Browser'));
+	const saved = disk(U[0].user, M.ui);
+	check('(c) file on the server: new title and text', saved.startsWith('Edit ui geändert\n\nText of ui\n\nwith a blank line\n- neu aus dem Browser\n\n'), saved.slice(0, 120));
+	dialogs.length = 0;
+	await page.reload();
+	await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+	check('(c) after saving, leaving asks nothing', dialogs.length === 0, dialogs.join('|'));
+
+	// ---- (d) Conflict: the file changed after opening -> own text as a copy, link to it, newer version shown ----
+	await openNote(M.uiconflict);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await page.locator('#edit-body').fill('Meine Fassung aus dem Browser');
+	const other = disk(U[0].user, M.uiconflict).replace(/^Edit uiconflict\n\nText of uiconflict/, 'Edit uiconflict\n\nAndere Fassung vom Laptop');
+	const putSt = await dav(U[0], M.uiconflict, other);
+	check('conflict setup: the file changed by WebDAV', [201, 204].includes(putSt), String(putSt));
+	await page.locator('#edit-save').click();
+	const warn = page.locator('#edit-msg.warn');
+	await warn.waitFor({ timeout: 15000 });
+	const wt = await warn.innerText();
+	check('(d) conflict message: changed elsewhere, own text saved as a copy, nothing overwritten', /woanders geändert/.test(wt) && /Kopie/.test(wt) && /überschrieben/.test(wt), wt);
+	const copyLink = warn.locator('a');
+	const href = await copyLink.getAttribute('href');
+	check('(d) link to the copy with its title', /^#note=[0-9a-f]{32}$/.test(href || '') && (await copyLink.innerText()).includes('Edit uiconflict (Kopie aus der Online-Ansicht)'), href);
+	check('(d) the newer version shown below', (await frameText()).includes('Andere Fassung vom Laptop'));
+	check('(d) the original file is the other version (not overwritten)', disk(U[0].user, M.uiconflict) === other);
+	await page.screenshot({ path: path.join(OUT, 'edit-conflict-desktop.png') });
+	await copyLink.click();
+	await page.waitForFunction(h => location.hash === h, href, { timeout: 10000 });
+	await page.waitForTimeout(800);
+	check('(d) the link opens the copy with the own text', (await frameText()).includes('Meine Fassung aus dem Browser'));
+
+	// ---- (e) Busy: a fresh lock file of an old Joplin client -> nothing written, text kept, retry ----
+	await openNote(M.uibusy);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await page.locator('#edit-body').fill('Busy-Text bleibt');
+	const before = disk(U[0].user, M.uibusy);
+	dexec('sh', '-c', `echo '{}' > ${LOCKS}/2_1_n4abrowser.json && chown www-data ${LOCKS}/2_1_n4abrowser.json`);
+	scanLocks();
+	await page.locator('#edit-save').click();
+	const busy = page.locator('#edit-msg.infob');
+	await busy.waitFor({ timeout: 15000 });
+	check('(e) busy: "Joplin synchronisiert gerade – bitte gleich noch einmal."', /synchronisiert gerade/.test(await busy.innerText()), await busy.innerText());
+	check('(e) busy: nothing written, text still in the field', disk(U[0].user, M.uibusy) === before && await page.locator('#edit-body').inputValue() === 'Busy-Text bleibt');
+	dexec('sh', '-c', `rm -f ${LOCKS}/*.json`);
+	scanLocks();
+	await busy.locator('button', { hasText: 'Noch einmal speichern' }).click();
+	await page.locator('#edit-msg.okb').waitFor({ timeout: 15000 });
+	check('(e) "Noch einmal speichern" saves', disk(U[0].user, M.uibusy).includes('Busy-Text bleibt'));
+
+	// ---- "Not confirmed" and network errors: never "saved", text kept ----
+	await openNote(M.uiguard);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await page.locator('#edit-body').fill('Unbestätigt');
+	await page.route('**/online/api/note/*', r => r.request().method() === 'POST'
+		? r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"unconfirmed"}' }) : r.continue());
+	await page.locator('#edit-save').click();
+	await page.locator('#edit-msg.err').waitFor({ timeout: 10000 });
+	const unc = await page.locator('#edit-msg').innerText();
+	check('"nicht bestätigt": own message, versions named, text kept, still editing', /nicht bestätigt/.test(unc) && /versionen/i.test(unc)
+		&& await page.locator('#edit-body').inputValue() === 'Unbestätigt' && !(await page.locator('#edit-save').isDisabled()), unc);
+	await page.unroute('**/online/api/note/*');
+	await page.route('**/online/api/note/*', r => r.request().method() === 'POST' ? r.abort('connectionreset') : r.continue());
+	await page.locator('#edit-save').click();
+	await page.waitForFunction(() => !/nicht bestätigt/.test(document.getElementById('edit-msg')?.textContent || ''), null, { timeout: 10000 });
+	const net = await page.locator('#edit-msg').innerText();
+	check('network error: error message, nothing reported as saved, text kept', /nicht gespeichert/i.test(net) && !/Gespeichert –/.test(net)
+		&& await page.locator('#edit-body').inputValue() === 'Unbestätigt', net);
+	await page.unroute('**/online/api/note/*');
+	accept = true;
+	dialogs.length = 0;
+	await page.locator('#edit-cancel').click();
+	await page.waitForTimeout(500);
+	accept = false;
+	check('"Abbrechen" accepted: back to the view, file untouched', await page.locator('#edit-body').count() === 0 && !disk(U[0].user, M.uiguard).includes('Unbestätigt'));
+
+	// ---- (f) Not editable: honest reason ----
+	await openNote(ENCRYPTED);
+	// Hash-opened notes do not know they are encrypted before the click: the server's reason decides.
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-why').waitFor({ timeout: 10000 });
+	check('(f) encrypted note: button disabled, reason "Verschlüsselt … Joplin-Apps … Schlüssel"', await page.locator('#edit-note').isDisabled()
+		&& /Verschlüsselt/.test(await page.locator('#edit-why').innerText()) && /Schlüssel/.test(await page.locator('#edit-why').innerText()), await page.locator('#edit-why').innerText());
+	await page.screenshot({ path: path.join(OUT, 'edit-encrypted-desktop.png') });
+	await openNote(HTML);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-why').waitFor({ timeout: 10000 });
+	check('(f) HTML note: disabled, reason HTML', await page.locator('#edit-note').isDisabled() && /HTML/.test(await page.locator('#edit-why').innerText()));
+	await openNote(M.locked);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-why').waitFor({ timeout: 10000 });
+	check('(f) locked note: disabled, reason locked', await page.locator('#edit-note').isDisabled() && /gesperrt/i.test(await page.locator('#edit-why').innerText()));
+	await openNote(M.big);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-why').waitFor({ timeout: 10000 });
+	check('(f) note over 1 MiB: disabled, reason too large', await page.locator('#edit-note').isDisabled() && /zu groß/i.test(await page.locator('#edit-why').innerText()));
+	// Encrypted note opened from the list: disabled at once, without asking the server.
+	requests.length = 0;
+	await page.goto(ONLINE);
+	await page.locator('#tree button.go').first().waitFor({ timeout: 60000 });
+	await page.locator('#tree button.go[data-view="all"]').click();
+	await page.locator('#list button[data-id]').first().waitFor({ timeout: 30000 });
+	const encRow = page.locator(`#list button[data-id="${ENCRYPTED}"]`);
+	if (await encRow.count()) {
+		await encRow.click();
+		await page.locator('#edit-why').waitFor({ timeout: 10000 });
+		check('(f) encrypted note from the list: disabled at once, no request', await page.locator('#edit-note').isDisabled() && !requests.some(r => r.includes('/source')));
+	} else check('(f) encrypted note found in the list of all notes', false);
+
+	// ---- Users 2 (E2EE target) and 3 (read-only share) ----
+	for (const [u, reason, name] of [[U[1], /Ende-zu-Ende/, 'E2EE sync target'], [U[2], /nur lesen/i, 'read-only share']]) {
+		const c2 = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
+		const p2 = await login(c2, u);
+		await p2.goto(ONLINE + '#note=' + MD);
+		await p2.locator('#reader iframe').waitFor({ timeout: 60000 });
+		await p2.locator('#edit-note').click();
+		await p2.locator('#edit-why').waitFor({ timeout: 10000 }).catch(() => {});
+		const t = await p2.locator('#edit-why').innerText().catch(() => '');
+		check(`(f) ${name}: disabled with its reason`, await p2.locator('#edit-note').isDisabled().catch(() => false) && reason.test(t), t);
+		await c2.close();
+	}
+
+	// ---- Admin switch off: no button at all ----
+	occ('config:app:set', 'note4all', 'edit_enabled', '--value=no');
+	let gone = false;
+	for (let i = 0; i < 20 && !gone; i++) {
+		await page.goto(ONLINE + '?reload=' + i + '#note=' + M.ui); // a real load each time (a hash change keeps the page)
+		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+		gone = await page.locator('#edit-note').count() === 0;
+		if (!gone) await page.waitForTimeout(500);
+	}
+	check('admin switch off: no "Bearbeiten" button', gone);
+	occ('config:app:delete', 'note4all', 'edit_enabled');
+	let back = false;
+	for (let i = 0; i < 40 && !back; i++) {
+		await page.goto(ONLINE + '?back=' + i + '#note=' + M.ui);
+		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+		back = await page.locator('#edit-note').count() === 1;
+		if (!back) await page.waitForTimeout(500);
+	}
+	check('admin switch on again: the button is back', back);
+
+	// ---- (g) Phone: one column, edit over the full width, buttons on top; (h) home screen hint ----
+	const mob = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, storageState: await ctx.storageState() });
+	const mp = await mob.newPage();
+	const mdialogs = [];
+	mp.on('dialog', d => { mdialogs.push(d.type()); d.dismiss().catch(() => {}); });
+	await mp.goto(ONLINE);
+	await mp.locator('#tree button.go').first().waitFor({ timeout: 60000 });
+	const hint = mp.locator('#pwa-hint');
+	await hint.waitFor({ timeout: 10000 }).catch(() => {});
+	check('(h) phone browser: hint "Zum Startbildschirm hinzufügen"', await hint.isVisible() && /Startbildschirm/.test(await hint.innerText()));
+	check('(h) hint is honest: nothing stored on the phone, no offline', /nichts gespeichert/i.test(await hint.innerText().catch(() => '')) && /Internet/.test(await hint.innerText().catch(() => '')));
+	await hint.locator('button', { hasText: "So geht's" }).click().catch(() => {});
+	const how = await hint.innerText().catch(() => '');
+	check('(h) "So geht\'s": Android and iPhone steps', /Android/.test(how) && /iPhone/.test(how), how);
+	await mp.screenshot({ path: path.join(OUT, 'pwa-hint-phone.png') });
+	await mp.goto(ONLINE + '#note=' + M.uiphone);
+	await mp.locator('#reader iframe').waitFor({ timeout: 30000 });
+	await mp.locator('#pwa-hint button', { hasText: 'Nicht mehr zeigen' }).click().catch(() => {});
+	await mp.locator('#edit-note').click();
+	await mp.locator('#edit-body').waitFor({ timeout: 10000 });
+	await mp.locator('#edit-body').fill('Vom Handy');
+	const bb = await mp.locator('#edit-body').boundingBox(), sb = await mp.locator('#edit-save').boundingBox();
+	check('(g) phone: only the note column, edit field over the full width', !(await mp.locator('#p1').isVisible()) && !(await mp.locator('#p2').isVisible()) && bb.width >= 340, JSON.stringify(bb));
+	check('(g) phone: Speichern above the text field', sb.y < bb.y, `${sb.y} ${bb.y}`);
+	await mp.screenshot({ path: path.join(OUT, 'edit-phone.png') });
+	await mp.locator('#p3 .back').click();
+	await mp.waitForTimeout(300);
+	check('(g) phone: back with changes asks first; dismissed = stays', mdialogs.includes('confirm') && await mp.locator('#edit-body').isVisible());
+	await mp.locator('#edit-save').click();
+	await mp.locator('#edit-msg.okb').waitFor({ timeout: 15000 });
+	await mp.screenshot({ path: path.join(OUT, 'edit-saved-phone.png') });
+	check('(g) phone: saved', disk(U[0].user, M.uiphone).includes('Vom Handy'));
+	await mp.reload();
+	await mp.locator('#reader iframe').waitFor({ timeout: 30000 });
+	await mp.waitForTimeout(800);
+	check('(h) "Nicht mehr zeigen" kept on the server: no hint after a reload', await mp.locator('#pwa-hint').count() === 0);
+	await mob.close();
+	const desk = await page.locator('#pwa-hint').count();
+	check('(h) no hint in a wide desktop window', desk === 0);
+
+	// ---- Manifest, icons, installability (Chrome), CSP ----
+	const mr = await fetch(ONLINE + 'manifest.webmanifest'); // no cookies: the browser fetches it without credentials
+	const mt = mr.headers.get('content-type') || '';
+	const man = await mr.json().catch(() => ({}));
+	check('manifest: 200 application/manifest+json without login', mr.status === 200 && mt.startsWith('application/manifest+json'), `${mr.status} ${mt}`);
+	check('manifest: name, short_name, start_url = scope = online view, standalone, colours', man.name === 'Note4ALL Online' && man.short_name === 'Note4ALL'
+		&& man.start_url === ONLINE && man.scope === ONLINE && man.display === 'standalone' && man.theme_color === '#1a1a1a' && !!man.background_color, JSON.stringify(man));
+	const icons = man.icons || [];
+	const has = (s, p) => icons.some(i => i.sizes === s && (i.purpose || 'any') === p && i.type === 'image/png');
+	check('manifest: icons 192 and 512 (any) and 512 maskable', has('192x192', 'any') && has('512x512', 'any') && has('512x512', 'maskable'), JSON.stringify(icons));
+	for (const i of [...icons, { src: links.apple, sizes: '180x180' }]) {
+		const r = await fetch(new URL(i.src, ONLINE));
+		const b = Buffer.from(await r.arrayBuffer());
+		const dim = b.length > 24 && b.readUInt32BE(0) === 0x89504e47 ? b.readUInt32BE(16) + 'x' + b.readUInt32BE(20) : '?';
+		check(`icon ${i.src.split('/').pop()}: PNG ${i.sizes}`, r.status === 200 && (r.headers.get('content-type') || '').startsWith('image/png') && dim === i.sizes, `${r.status} ${dim}`);
+	}
+	const cdp = await ctx.newCDPSession(page);
+	await page.goto(ONLINE);
+	await page.locator('#tree button.go').first().waitFor({ timeout: 60000 });
+	await page.waitForTimeout(1500);
+	const am = await cdp.send('Page.getAppManifest');
+	check('Chrome reads the manifest without errors (CSP manifest-src)', am.url === ONLINE + 'manifest.webmanifest' && (am.errors || []).length === 0 && /Note4ALL Online/.test(am.data || ''), JSON.stringify({ url: am.url, errors: am.errors }));
+	// Installability needs a normal (not incognito) profile: a persistent context with its own empty profile.
+	const prof = fs.mkdtempSync(path.join(require('os').tmpdir(), 'n4a-pwa-'));
+	const pc = await chromium.launchPersistentContext(prof, { executablePath: process.env.CHROME, headless: true, locale: 'de-DE', viewport: { width: 1400, height: 850 } });
+	const pp = pc.pages()[0] || await pc.newPage();
+	await pp.goto(NC + '/index.php/login');
+	await pp.fill('#user', U[0].user);
+	await pp.fill('#password', U[0].pass);
+	await Promise.all([pp.waitForURL(x => !x.toString().includes('/login'), { timeout: 30000 }), pp.locator('button[type=submit]').first().click()]);
+	await pp.goto(ONLINE);
+	await pp.locator('#tree button.go').first().waitFor({ timeout: 60000 });
+	await pp.waitForTimeout(1500);
+	const inst = await (await pc.newCDPSession(pp)).send('Page.getInstallabilityErrors');
+	const sw = await pp.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+	check('Chrome: installable (no installability errors), without a service worker', (inst.installabilityErrors || []).length === 0 && sw === 0, JSON.stringify({ errors: inst.installabilityErrors, sw }));
+	await pc.close();
+	fs.rmSync(prof, { recursive: true, force: true });
+	const csp = consoleMsgs.filter(m => /Content.Security.Policy|Refused/i.test(m));
+	check('no CSP violation on the online page while editing', csp.length === 0, csp.slice(0, 3).join(' | '));
+	const store = await page.evaluate(async () => ({
+		idb: (await indexedDB.databases()).map(d => d.name), caches: await caches.keys(), sw: (await navigator.serviceWorker.getRegistrations()).length,
+		local: Object.keys(localStorage).filter(k => !k.startsWith('nextcloud_')), session: sessionStorage.length,
+	}));
+	check('nothing kept in the browser after editing (no IndexedDB, Cache Storage, service worker, storage)', store.idb.length === 0 && store.caches.length === 0
+		&& store.sw === 0 && store.local.length === 0 && store.session === 0, JSON.stringify(store));
+	await browser.close();
+	console.log(`${n} checks, ${fails} failed`);
+	process.exit(fails ? 1 : 0);
+})().catch(e => { console.error('ERR', e.stack); process.exit(2); });

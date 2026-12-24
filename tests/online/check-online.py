@@ -166,8 +166,8 @@ st, h, body = u1.get(APP)
 page = body.decode()
 check('page 200 with its own script and translated texts', st == 200 and '/online/app.js"' in page and 'data-l10n="' in page, str(st))
 csp = h.get('Content-Security-Policy', '')
-check('page CSP: only its script, no inline script, images only data: (notebook icons), no forms, not framed', "script-src " + APP + "app.js;" in csp and "'unsafe" not in csp
-      and "img-src data:;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
+check('page CSP: only its script, no inline script, images only data: (notebook icons) and the web app icons, no forms, not framed', "script-src " + APP + "app.js;" in csp and "'unsafe" not in csp
+      and "img-src data: " + APP + "icon/;" in csp and "manifest-src " + APP + "manifest.webmanifest;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
 
 # --- First index in steps (D-bbb): each request reads a few files, the background job does the rest ---
 occ('config:app:set', 'note4all', 'online_index_step', '--value=50')
@@ -530,9 +530,15 @@ st, _, _ = prefs({'w1': 300}, header=False)
 check('prefs without X-Note4ALL refused', st == 412, str(st))
 st, _, _ = S().req(APP + 'api/prefs', data=b'{"w1":300}', headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method='POST')
 check('prefs without login refused', st in (401, 403, 412), str(st))
-for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, {}, {'other': 1}):
+for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, {}, {'other': 1}, {'pwaHint': 'no'}, {'pwaHint': 0}):
     st, _, _ = prefs(bad)
     check(f'prefs refuse {bad}', st == 400, str(st))
+page = u2.get(APP)[2].decode()
+check('page: home screen hint on by default', '&quot;pwaHint&quot;:true' in page)
+st, _, body = prefs({'pwaHint': False})
+check('prefs: home screen hint switched off (D-c6a)', st == 200 and json.loads(body).get('pwaHint') is False, body[:200])
+page = u2.get(APP)[2].decode()
+check('page carries the hint setting', '&quot;pwaHint&quot;:false' in page)
 st, _, body = prefs({'w1': 333, 'w2': 99999, 'c2': True})
 check('prefs: layout saved (clamped)', st == 200 and json.loads(body)['layout'] == {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, body[:200])
 page = u2.get(APP)[2].decode()
@@ -559,7 +565,7 @@ check('hidden note: out of search, tag counts', titles(q='aufgabe') == ['Aufgabe
 check('hidden tag: out of the tag list, listed apart, notes stay', [t['title'] for t in th['tags']] == ['wichtig'] and [t['id'] for t in th.get('hiddenTags', [])] == [xid] and 'Seite Kind' in [n['title'] for n in lst['notes']])
 check('hidden tag: no chip at notes, no search hit on its name', all(xid not in n['tags'] for n in lst['notes']) and titles(q='onerror') == [])
 st, _, body = prefs({'hidden': [], 'hiddenNotes': [], 'hiddenTags': []})
-check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
+check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
 st, loc = u2.set_folder('Joplin')
 
 # --- Incremental: unchanged etag = no parse; folder untouched by the view ---

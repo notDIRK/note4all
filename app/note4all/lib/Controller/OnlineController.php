@@ -51,6 +51,9 @@ use OCP\IUserSession;
  */
 class OnlineController extends Controller {
 	private const MAX_NOTE = 8 * 1024 * 1024;
+	/** Header colour, also the web app's theme colour (manifest, meta theme-color). */
+	private const THEME = '#1a1a1a';
+	private const PWA_ICONS = ['192.png', '512.png', 'maskable-512.png', 'apple-180.png'];
 	private const LIST_LIMIT = 500;
 	private const STEP_SECONDS = 1.5;
 	private const INLINE_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
@@ -140,7 +143,28 @@ class OnlineController extends Controller {
 		. 'table.sh td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}table.sh .act{display:flex;flex-wrap:wrap;gap:4px}tr.off td{opacity:.6}tr.off td:last-child{opacity:1}'
 		. '.sts{font-size:11px;padding:1px 8px;border-radius:9px;background:var(--chip);color:var(--muted);white-space:nowrap}.sts.a{background:#e6f6ec;color:#1f7a3f}'
 		. '@media (max-width:760px){#n4o.shared #p3{display:flex}table.sh thead{display:none}table.sh,table.sh tbody,table.sh tr,table.sh td{display:block;width:auto}'
-		. 'table.sh tr{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:4px}table.sh td{border:0;padding:4px 8px}}';
+		. 'table.sh tr{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:4px}table.sh td{border:0;padding:4px 8px}}'
+		// Editing a note (0.4, mockup D-c69 states a-g) and the home screen hint (PWA stage 1, state h)
+		. '.btns{flex-wrap:wrap;align-items:center}.btns .btn{display:inline-flex;align-items:center;gap:2px}#edit-why{font-size:12px;color:var(--muted);flex-basis:100%}'
+		. '.msg{margin:0 22px 10px;display:flex;gap:8px;align-items:flex-start;font-size:13px}.msg>div{flex:1;overflow-wrap:anywhere}.msg .ic{margin-top:1px}'
+		. '.msg a{color:inherit;font-weight:600}.msg .lnk{all:unset;cursor:pointer;font-weight:600;text-decoration:underline}.msg .lnk:focus-visible,.msg .x:focus-visible{outline:2px solid var(--acc)}'
+		. '.msg .x{all:unset;cursor:pointer;opacity:.7;padding:0 4px}.msg.err{display:flex}'
+		. '.okb{background:#e6f6ec;border:1px solid #b6e0c4;color:#1f7a3f;border-radius:6px;padding:8px 10px}'
+		. '.infob{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;color:var(--fg)}'
+		. '.edit{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 22px 14px}'
+		. '.edit .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}.edit .lbl{font-size:12px;color:var(--muted);display:block;margin:0 0 3px}'
+		. '.edit input.title{font:600 19px/1.3 system-ui,sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;width:100%;margin-bottom:10px}'
+		. 'textarea.md{flex:1;min-height:200px;width:100%;resize:none;font:13.5px/1.55 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}'
+		. 'textarea.md:focus,.edit input.title:focus{outline:2px solid var(--acc);outline-offset:-1px}'
+		. '.unsaved{font-size:12px;color:#b34a00;display:inline-flex;align-items:center;gap:5px}.unsaved::before{content:"";width:8px;height:8px;border-radius:50%;background:#f76b15}.saved{font-size:12px;color:var(--muted)}'
+		. '.edit .foot{font-size:12px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 14px}'
+		. '.spin{width:12px;height:12px;border:2px solid #fff8;border-top-color:#fff;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-2px;animation:n4spin .8s linear infinite}@keyframes n4spin{to{transform:rotate(360deg)}}'
+		. 'details.why{margin:8px 0 0;border:1px solid var(--line);border-radius:6px;background:var(--bg2);font-size:12.5px;flex:none;max-height:45vh;overflow:auto}'
+		. 'details.why summary{cursor:pointer;padding:6px 10px;font-weight:600}details.why .in{padding:0 12px 8px}details.why dt{font-weight:700;margin-top:6px}details.why dd{margin:2px 0 0}details.why ul{margin:2px 0;padding-left:18px}'
+		. '#pwa-hint{position:fixed;left:10px;right:10px;bottom:10px;z-index:15;background:#1d1f23;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 4px 18px #0005}'
+		. '#pwa-hint b{display:block;margin-bottom:2px}#pwa-hint .r{display:flex;gap:8px;margin-top:8px}#pwa-hint .btn{border-color:#555;background:#2b2e33;color:#fff}#pwa-hint .btn.pri{background:var(--acc);border-color:var(--acc)}#pwa-hint ol{margin:6px 0 0;padding-left:18px}'
+		. '@media (prefers-color-scheme:dark){.okb{background:#123222;border-color:#245c3c;color:#8fd6a8}.unsaved{color:#ff9b5c}}'
+		. '@media (max-width:760px){#reader .head{padding:12px 14px 0}.edit{padding:0 14px 12px}.msg{margin:0 14px 10px}textarea.md,.edit input.title{font-size:16px}.btns .btn{padding:7px 12px}}';
 
 	/**
 	 * Icons of "share by link" (0.3): own line icons in the Fluent style of the approved mockup (D-c37: own SVGs, no
@@ -157,6 +181,10 @@ class OnlineController extends Controller {
 		. '<symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9.5" height="9.5" rx="1.75"/><path d="M13 7V5.25A1.75 1.75 0 0 0 11.25 3.5h-6A1.75 1.75 0 0 0 3.5 5.25v6A1.75 1.75 0 0 0 5.25 13H7"/></symbol>'
 		. '<symbol id="i-pause" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.75"/><path d="M8.25 7.5v5M11.75 7.5v5"/></symbol>'
 		. '<symbol id="i-refresh" viewBox="0 0 20 20"><path d="M15.5 9.5a5.5 5.5 0 1 1-1.6-3.9"/><path d="M14.5 3v3.25h-3.25"/></symbol>'
+		. '<symbol id="i-edit" viewBox="0 0 20 20"><path d="M12.5 4.5l3 3L7 16H4v-3z"/><path d="M11 6l3 3"/></symbol>'
+		. '<symbol id="i-lock" viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></symbol>'
+		. '<symbol id="i-ok" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6"/></symbol>'
+		. '<symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 3.5l7 12.5H3z"/><path d="M10 8.5v3.5M10 14.3v.1"/></symbol>'
 		. '<symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 5.75h12M8.25 5.75V4.5h3.5v1.25M5.5 5.75l.7 9.6a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9.6"/></symbol>'
 		. '</svg>';
 
@@ -191,6 +219,7 @@ class OnlineController extends Controller {
 			return $user;
 		}
 		$script = $this->origins->app('online/app.js');
+		$manifest = $this->origins->app('online/manifest.webmanifest');
 		$e = [Sanitizer::class, 'e'];
 		$folder = $this->settings->folder($user->getUID());
 		// Texts with placeholders keep them (%s, %1$s): the page script fills them in.
@@ -358,23 +387,90 @@ class OnlineController extends Controller {
 			'mUnhideTag' => $this->l->t('Show tag again'),
 			'hiddenNotes' => $this->l->t('%s notes hidden · show', ['%s']),
 			'hiddenTags' => $this->l->t('%s tags hidden · show', ['%s']),
+
+			// Editing a note (0.4, D-c69) and the home screen hint (PWA stage 1, D-c6a)
+			'edit' => $this->l->t('Edit note'),
+			'editTitle' => $this->l->t('Change title and text of this note (only this note is written)'),
+			'eHead' => $this->l->t('Editing'),
+			'eOpened' => $this->l->t('opened at %s', ['%s']),
+			'eSave' => $this->l->t('Save'),
+			'eSaving' => $this->l->t('Saving …'),
+			'eCancel' => $this->l->t('Cancel'),
+			'eTitle' => $this->l->t('Title'),
+			'eBody' => $this->l->t('Text of the note (Markdown)'),
+			'eNoChanges' => $this->l->t('No changes'),
+			'eUnsaved' => $this->l->t('Unsaved changes'),
+			'eFoot1' => $this->l->t('Markdown · images stay as ![…](:/…)'),
+			'eFoot2' => $this->l->t('Saving writes only this one note'),
+			'eDiscard' => $this->l->t('Discard your changes?'),
+			'eClose' => $this->l->t('Close'),
+			'eSavedB' => $this->l->t('Saved'),
+			'eSavedT' => $this->l->t('– shows up in Joplin after the next sync.'),
+			'eConfB' => $this->l->t('The note was changed elsewhere in the meantime.'),
+			'eConfCopy' => $this->l->t('Your version was saved as a copy:'),
+			'eQuote' => $this->l->t('“%s”', ['%s']),
+			'eConfT' => $this->l->t('Below you see the other, newer version. Nothing was overwritten – merge the two by hand if needed, then delete the copy.'),
+			'eBusyB' => $this->l->t('Joplin is syncing right now – please try again in a moment.'),
+			'eBusyT' => $this->l->t('Nothing was saved; your text is still here.'),
+			'eRetry' => $this->l->t('Save again'),
+			'eUnconfB' => $this->l->t('Saving not confirmed.'),
+			'eUnconfT' => $this->l->t('The server wrote the note but could not read it back exactly as sent. Your text is still here. Please check the note in Joplin; the previous version is in the file versions of Nextcloud (if the app Versions is enabled).'),
+			'eFailB' => $this->l->t('Not saved.'),
+			'eFailT' => $this->l->t('The note could not be saved safely (%s). Your text is still here.', ['%s']),
+			'eNet' => $this->l->t('no connection to the server'),
+			'rEncrypted' => $this->l->t('Encrypted – editing works only in your Joplin apps, because only they have the key.'),
+			'rE2ee' => $this->l->t('End-to-end encryption is on for this sync target – editing works only in your Joplin apps, so that the server never writes plain text into it.'),
+			'rHtml' => $this->l->t('HTML note – please edit it in Joplin.'),
+			'rLocked' => $this->l->t('Locked note – unlock it in Joplin to edit it.'),
+			'rTrash' => $this->l->t('In the trash – restore it in Joplin to edit it.'),
+			'rReadonly' => $this->l->t('Read only: this folder is shared with you for reading only.'),
+			'rToolarge' => $this->l->t('Too large to edit here (over 1 MB) – please edit it in Joplin.'),
+			'rFormat' => $this->l->t('Unknown sync target format – editing is off so that nothing gets damaged.'),
+			'rDisabled' => $this->l->t('Editing is switched off by the administrator.'),
+			'rGone' => $this->l->t('This note no longer exists.'),
+			'whySum' => $this->l->t('What happens when you edit'),
+			'whyGoal' => $this->l->t('Goal'),
+			'whyGoalT' => $this->l->t('Change a note quickly in the browser, without a Joplin app and without anything being loaded beforehand.'),
+			'whyHow' => $this->l->t('How it works'),
+			'whyHowT' => $this->l->t('The server writes only the file of this one note into your Joplin folder in Nextcloud – and only if it is unchanged since you opened it (Nextcloud’s ETag and a checksum of the content). Then it reads it back and checks it. Your Joplin apps fetch the change at the next sync.'),
+			'whyProt' => $this->l->t('Protects against'),
+			'whyProt1' => $this->l->t('Overwriting: if the note was changed elsewhere in the meantime, nothing is overwritten – your version is saved as a new note in the same notebook (without tags).'),
+			'whyProt2' => $this->l->t('Writing while Nextcloud has the file locked or an older Joplin app holds a sync lock: then nothing is written.'),
+			'whyProt3' => $this->l->t('A copy of your notes in the browser: nothing is stored on the device.'),
+			'whyNot' => $this->l->t('Does not protect against'),
+			'whyNot1' => $this->l->t('Nextcloud has no atomic “write only if unchanged”: between the check and the write a window of milliseconds remains. If a Joplin app uploads the same note exactly then, your version wins; the other one stays in the file versions of Nextcloud (if the app Versions is enabled).'),
+			'whyNot2' => $this->l->t('While you type, the text is in the browser’s memory. Whoever uses your unlocked device can see it.'),
+			'whyNot3' => $this->l->t('Unsaved text is lost when you close the window or the connection breaks (on purpose there is no draft store).'),
+			'whyNot4' => $this->l->t('Two people change the same note: in the end there are two versions that you merge by hand. A Joplin app with its own unsynced change of the note creates a conflict note at its next sync (Joplin’s normal behaviour).'),
+			'whyNo' => $this->l->t('Not possible'),
+			'whyNoT' => $this->l->t('Encrypted notes and sync targets with end-to-end encryption, HTML notes, locked notes, notes in the trash, notes over 1 MB and notes in a folder you may only read. Shared links always stay read only.'),
+			'pwaB' => $this->l->t('Tip: add to home screen'),
+			'pwaT' => $this->l->t('Then you open your notes like an app. Nothing is stored on the phone; without internet it does not work.'),
+			'pwaHow' => $this->l->t('How to'),
+			'pwaAndroid' => $this->l->t('Android (Chrome): menu ⋮ → “Add to home screen” or “Install app”'),
+			'pwaIos' => $this->l->t('iPhone (Safari): Share □↑ → “Add to Home Screen”'),
+			'pwaHide' => $this->l->t('Don’t show again'),
 		];
 		$title = $this->l->t('Note4ALL Online');
 		$back = $e($this->l->t('Back'));
 		$collapse = $e($this->l->t('Collapse column'));
-		$prefs = ['layout' => $this->settings->layout($user->getUID())];
+		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID())];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
 		$html = '<!DOCTYPE html><html lang="' . $e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $e($title) . '</title>'
+			// Home screen web app (PWA stage 1, D-c6a): manifest and icons only, no service worker, nothing offline.
+			. '<link rel="manifest" href="' . $e($manifest) . '"><meta name="theme-color" content="' . self::THEME . '">'
+			. '<link rel="apple-touch-icon" href="' . $e($this->origins->app('online/icon/apple-180.png')) . '">'
 			. '<style>' . self::PAGE_CSS . '</style></head><body>' . self::ICONS . '<div id="n4o" data-level="1" data-base="' . $e($this->origins->app('online/')) . '"'
 			. ' data-token="' . $e((string)\OCP\Util::callRegister()) . '"'
+			. ' data-edit="' . ($this->settings->editEnabled() ? '1' : '0') . '"'
 			. ' data-prefs="' . $e((string)json_encode($prefs)) . '"'
 			. ' data-l10n="' . $e((string)json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '">'
 			. '<header><h1>Note4<b>ALL</b> Online</h1><input id="q" type="search" placeholder="' . $e($this->l->t('Search title, text and tags (#tag)'))
 			. '" aria-label="' . $e($this->l->t('Search title, text and tags (#tag)')) . '" autocomplete="off">'
-			. '<span class="ro">' . $e($this->l->t('Read only · no copy in the browser')) . '</span></header><main>'
+			. '<span class="ro">' . $e($this->l->t('No copy in the browser')) . '</span></header><main>'
 			. '<section class="pane" id="p1" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="ptitle"><span>' . $e($this->l->t('Notebooks'))
 			. '</span><button type="button" class="collapse" data-col="1" title="' . $collapse . '" aria-label="' . $collapse . '">«</button></div>'
 			. '<nav id="tree" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="empty">' . $e($this->l->t('Loading …')) . '</div></nav></section>'
@@ -390,8 +486,10 @@ class OnlineController extends Controller {
 		$note = $this->origins->app('online/note/');
 		$csp = "default-src 'none'; script-src " . $script . "; style-src 'sha256-" . base64_encode(hash('sha256', self::PAGE_CSS, true)) . "'; "
 			. 'connect-src ' . $this->origins->app('online/api/') . '; frame-src ' . $note . '; child-src ' . $note . '; '
-			// data: only for notebook icons: PNG/JPEG/GIF/WebP decoded, checked (type, size) and written as a new data URL by the server (Marks; the image is not re-encoded), never SVG
-			. "img-src data:; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
+			. 'manifest-src ' . $manifest . '; '
+			// data: only for notebook icons: PNG/JPEG/GIF/WebP decoded, checked (type, size) and written as a new data URL by the server (Marks; the image is not re-encoded), never SVG;
+			// online/icon/: the web app's own icons (Chrome checks the manifest icons and the apple-touch-icon against img-src)
+			. 'img-src data: ' . $this->origins->app('online/icon/') . "; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 		$r->addHeader('Cross-Origin-Opener-Policy', 'same-origin');
 		return $r;
@@ -406,6 +504,43 @@ class OnlineController extends Controller {
 		}
 		$js = (string)file_get_contents(__DIR__ . '/../../online/online.js');
 		return new OnlineResponse($js, 'text/javascript; charset=utf-8', "default-src 'none'; frame-ancestors 'none'");
+	}
+
+	/**
+	 * Web app manifest of the online view (PWA stage 1, D-c6a): "add to home screen" opens the online view in its own
+	 * window. Public (browsers fetch the manifest and its icons without credentials) and the same for everyone: no
+	 * user data. No service worker belongs to it (Chrome 108+ on Android, 112+ on desktop install from the menu without
+	 * one; Safari on iOS never needs one), so nothing of the notes is kept for offline use. Not on the notes address.
+	 */
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function manifest(): Response {
+		if ($this->origins->onNotes()) {
+			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
+		}
+		$page = $this->origins->app('online/');
+		$icon = fn (string $name, string $size, string $purpose) => ['src' => $this->origins->app('online/icon/' . $name . '.png'),
+			'sizes' => $size, 'type' => 'image/png', 'purpose' => $purpose];
+		$m = ['name' => 'Note4ALL Online', 'short_name' => 'Note4ALL', 'id' => $page, 'start_url' => $page, 'scope' => $page,
+			'display' => 'standalone', 'background_color' => '#ffffff', 'theme_color' => self::THEME,
+			'icons' => [$icon('192', '192x192', 'any'), $icon('512', '512x512', 'any'), $icon('maskable-512', '512x512', 'maskable')]];
+		return new OnlineResponse((string)json_encode($m, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'application/manifest+json; charset=utf-8',
+			"default-src 'none'; frame-ancestors 'none'; sandbox");
+	}
+
+	/**
+	 * Icons of the web app manifest and the apple-touch-icon, made from the app logo (images/logo.svg, logo-fullbleed.svg
+	 * for the maskable and the iOS icon; PNGs in img/pwa/). The route allows only these four names.
+	 */
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function icon(string $name): Response {
+		if ($this->origins->onNotes() || !in_array($name, self::PWA_ICONS, true)) {
+			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
+		}
+		$png = (string)@file_get_contents(__DIR__ . '/../../img/pwa/' . $name);
+		return $png === '' ? OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found')
+			: new OnlineResponse($png, 'image/png', "default-src 'none'; frame-ancestors 'none'; sandbox");
 	}
 
 	/**
@@ -814,7 +949,9 @@ class OnlineController extends Controller {
 		$params = $this->request->getParams();
 		$layout = array_intersect_key($params, OnlineSettings::LAYOUT_DEFAULT);
 		$lists = array_intersect_key($params, OnlineSettings::HIDDEN_PARAMS);
-		if (($layout === [] && $lists === []) || ($layout !== [] && OnlineSettings::normalizeLayout($layout) === null)) {
+		$pwa = array_key_exists('pwaHint', $params) ? $params['pwaHint'] : null;
+		if (($layout === [] && $lists === [] && $pwa === null) || ($pwa !== null && !is_bool($pwa))
+			|| ($layout !== [] && OnlineSettings::normalizeLayout($layout) === null)) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
 		foreach ($lists as $v) {
@@ -828,7 +965,10 @@ class OnlineController extends Controller {
 		foreach ($lists as $key => $v) {
 			$this->settings->setHidden($uid, $v, OnlineSettings::HIDDEN_PARAMS[$key]);
 		}
-		$out = ['layout' => $this->settings->layout($uid)];
+		if ($pwa !== null) {
+			$this->settings->setPwaHint($uid, $pwa);
+		}
+		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid)];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$out[$key] = $this->settings->hidden($uid, $kind);
 		}
