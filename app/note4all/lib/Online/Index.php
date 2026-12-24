@@ -20,7 +20,7 @@ use Psr\Log\LoggerInterface;
  * READ ONLY on that folder, and only through Nextcloud's file API.
  *
  * Calls on the user's files: IRootFolder::getUserFolder(), Folder::nodeExists() / get() / getDirectoryListing(), Node
- * getters (getId, getName, getEtag, getSize, getMTime) and File::fopen('r'). Reading through the Node API goes through
+ * getters (getId, getName, getEtag, getSize, getMTime, getPath, getParent, isReadable, isShareable) and File::fopen('r'). Reading through the Node API goes through
  * Nextcloud's view: it sees shares, group folders and external storages like the Files app, takes the shared read lock
  * of the file while reading, applies storage wrappers (server-side encryption, access control) and emits the read
  * event that e.g. the audit log records. No write, delete, rename, touch, lock, scan or create call. If the folder
@@ -84,6 +84,31 @@ class Index {
 			return null;
 		}
 		return $f instanceof Folder && $f->isReadable() ? $f : null;
+	}
+
+	/**
+	 * Whether the user may share the sync folder further (shared links, 0.3): false if it, or a folder above it in the
+	 * user's files, lacks Nextcloud's share permission, e.g. a folder shared with the user without the right to share
+	 * it again (also a group folder without it). True if there is no sync folder (then there is nothing to show).
+	 * Only permission getters of the nodes.
+	 */
+	public function syncFolderShareable(string $uid): bool {
+		$f = $this->syncFolder($uid);
+		if ($f === null) {
+			return true;
+		}
+		try {
+			$home = $this->rootFolder->getUserFolder($uid)->getPath();
+			for ($d = 0; $d < 100 && $f->getPath() !== $home; $d++) {
+				if (!$f->isShareable()) {
+					return false;
+				}
+				$f = $f->getParent();
+			}
+		} catch (NotFoundException|NotPermittedException|StorageNotAvailableException|StorageInvalidException $e) {
+			return false;
+		}
+		return true;
 	}
 
 	/**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Note4All\Service;
 
+use OCA\Note4All\Online\Index;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -13,7 +14,7 @@ use OCP\Security\ISecureRandom;
 use Psr\Log\LoggerInterface;
 
 /**
- * Share by link (0.3, D-c35): links to a note, a notebook (optionally with its sub-notebooks) or a tag of the owner's
+ * Share by link (0.3): links to a note, a notebook (optionally with its sub-notebooks) or a tag of the owner's
  * Joplin data, shown read only on a public page (ShareController). Only this table is written here; never a file.
  *
  * - Token: 43 characters [A-Za-z0-9] from ISecureRandom (256 bit). Found only by its SHA-256 (`token_hash`, unique).
@@ -50,8 +51,17 @@ class Shares {
 		private ICrypto $crypto,
 		private IHasher $hasher,
 		private ShareSettings $settings,
+		private Index $index,
 		private LoggerInterface $logger,
 	) {
+	}
+
+	/** @var array<string, bool> per request: may the user share the sync folder further (Index::syncFolderShareable) */
+	private array $shareable = [];
+
+	/** The user's sync folder may be shared further (not a folder shared with the user without that right). */
+	public function folderShareable(string $uid): bool {
+		return $this->shareable[$uid] ??= $this->index->syncFolderShareable($uid);
 	}
 
 	// ---- Rules (pure) ----
@@ -106,11 +116,14 @@ class Shares {
 	 * Whether the item exists and may be shown is decided on every visit (ShareScope); an id the owner does not have
 	 * simply shows "not valid".
 	 * @return array{id: int, token: string}
-	 * @throws \InvalidArgumentException with the reason: not-allowed, kind, item, days, password, limit
+	 * @throws \InvalidArgumentException with the reason: not-allowed, reshare, kind, item, days, password, limit
 	 */
 	public function create(string $uid, string $kind, string $itemId, bool $withSub, int $days, #[\SensitiveParameter] ?string $password, bool $showName): array {
 		if (!$this->settings->mayShare($uid)) {
 			throw new \InvalidArgumentException('not-allowed');
+		}
+		if (!$this->folderShareable($uid)) {
+			throw new \InvalidArgumentException('reshare');
 		}
 		if (!in_array($kind, self::KINDS, true) || ($kind === 'folder' && !$this->settings->foldersAllowed())
 			|| ($kind === 'tag' && !$this->settings->tagsAllowed())) {
@@ -125,7 +138,7 @@ class Shares {
 			throw new \InvalidArgumentException('days');
 		}
 		$password = (string)$password;
-		if ($password === '' && $this->settings->passwordRequired()) {
+		if ($password === '' && $this->settings->passwordRequired($uid)) {
 			throw new \InvalidArgumentException('password');
 		}
 		if ($this->countActive($uid) >= $this->settings->maxPerUser()) {
@@ -180,7 +193,7 @@ class Shares {
 	/** New password, or none ('' / null; refused if the admin requires one). Cookies of the old password end. */
 	public function setPassword(string $uid, int $id, #[\SensitiveParameter] ?string $password): bool {
 		$password = (string)$password;
-		if ($password === '' && $this->settings->passwordRequired()) {
+		if ($password === '' && $this->settings->passwordRequired($uid)) {
 			return false;
 		}
 		return $this->change($uid, $id, ['pw_hash' => $password === '' ? null : $this->hasher->hash($password), 'fail_count' => 0, 'locked_until' => 0], 'password changed');
@@ -398,16 +411,18 @@ class Shares {
 	}
 
 	/**
-	 * A link for its owner. `expires`: its end under the admin's current maximum (effectiveExpiry). `reason`: why an
-	 * admin setting made stricter later stops it: 'password' (password now required, the link has none), 'max-days'
-	 * (ended by a lowered maximum), else ''.
+	 * A link for its owner. `expires`: its end under the admin's current maximum (effectiveExpiry; also Nextcloud's
+	 * enforced expiry). `reason`: why a rule made stricter later stops it: 'reshare' (the sync folder is shared with
+	 * the owner without the right to share it again), 'password' (password now required by the app's or Nextcloud's
+	 * settings, the link has none), 'max-days' (ended by a lowered maximum), else ''.
 	 */
 	private function public(array $row): array {
 		$now = $this->time->getTime();
 		$password = (string)($row['pw_hash'] ?? '') !== '';
 		$expires = self::effectiveExpiry((int)$row['expires'], (int)$row['created'], (int)$row['changed'], $this->settings->maxDays());
-		$reason = !$password && $this->settings->passwordRequired() ? 'password'
-			: ($expires < (int)$row['expires'] && $expires <= $now ? 'max-days' : '');
+		$reason = !$this->folderShareable((string)$row['uid']) ? 'reshare'
+			: (!$password && $this->settings->passwordRequired((string)$row['uid']) ? 'password'
+			: ($expires < (int)$row['expires'] && $expires <= $now ? 'max-days' : ''));
 		return ['id' => (int)$row['id'], 'kind' => (string)$row['kind'], 'item' => (string)$row['item_id'], 'withSub' => (int)$row['with_sub'] === 1,
 			'active' => (int)$row['active'] === 1, 'showName' => (int)$row['show_name'] === 1, 'password' => $password,
 			'created' => (int)$row['created'], 'changed' => (int)$row['changed'], 'expires' => $expires, 'reason' => $reason,

@@ -71,10 +71,13 @@ class Admin implements IDelegatedSettings {
 			'shareResult' => (string)$this->request->getParam('n4a-share', ''),
 			'share' => [
 				'enabled' => $this->shareSettings->enabled(), 'groups' => $this->shareSettings->groups(),
-				'defaultDays' => $this->shareSettings->defaultDays(), 'maxDays' => $this->shareSettings->maxDays(),
-				'password' => $this->shareSettings->passwordRequired(), 'folders' => $this->shareSettings->foldersAllowed(),
+				'defaultDays' => $this->shareSettings->ownDefaultDays(), 'maxDays' => $this->shareSettings->ownMaxDays(),
+				'password' => $this->shareSettings->ownPasswordRequired(), 'folders' => $this->shareSettings->foldersAllowed(),
 				'tags' => $this->shareSettings->tagsAllowed(), 'maxPerUser' => $this->shareSettings->maxPerUser(),
 			],
+			// Nextcloud's own sharing rules that apply in addition (shown, not changed here)
+			'shareCore' => ['links' => $this->shareSettings->coreAllowsLinks(null), 'password' => $this->shareSettings->corePasswordRequired(),
+				'days' => $this->shareSettings->coreMaxDays()],
 			'hardMaxDays' => Shares::HARD_MAX_DAYS,
 			'maxPerUserLimit' => ShareSettings::MAX_PER_USER_LIMIT,
 			'allGroups' => $this->groupList(),

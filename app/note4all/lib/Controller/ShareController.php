@@ -37,7 +37,8 @@ use OCP\IRequest;
  *   placeholder without title or id, attachments only those linked from shared notes. Notes and attachments are
  *   addressed by per-link references (ShareScope::ref), never by Joplin ids.
  * - Every invalid state (unknown, expired, revoked, deactivated, owner disabled or deleted or without the right to
- *   share, sharing off, item gone or hidden) answers the same 404 page, and counts for Nextcloud's brute force
+ *   share, sharing off here or in Nextcloud, sync folder shared with the owner without the right to share it again,
+ *   item gone or hidden) answers the same 404 page, and counts for Nextcloud's brute force
  *   throttle (#[BruteForceProtection]); so do wrong passwords.
  * - Password: a form (no Nextcloud CSRF token, no session): refused from other origins; the right password sets an
  *   HttpOnly, SameSite=Strict cookie for the link's path only (Secure on https), valid 12 h at most and bound to the
@@ -182,13 +183,15 @@ class ShareController extends Controller {
 	}
 
 	/**
-	 * The link if it is valid in every respect (exists, active, not expired also under the admin's current maximum,
-	 * has a password if the admin requires one, owner may share, kind allowed), else null.
+	 * The link if it is valid in every respect (exists, active, not expired also under the current maximum, has a
+	 * password if the app's or Nextcloud's settings require one, owner may share also by Nextcloud's rules, the sync
+	 * folder may be shared further, kind allowed), else null.
 	 */
 	private function valid(string $token): ?array {
 		$row = $this->shares->find($token);
 		// A password required later by the admin applies at once: a link without one is invalid until its owner sets one.
-		if ($row === null || ($row['pw_hash'] === '' && $this->shareSettings->passwordRequired()) || !$this->shareSettings->mayShare($row['uid'])
+		if ($row === null || ($row['pw_hash'] === '' && $this->shareSettings->passwordRequired($row['uid'])) || !$this->shareSettings->mayShare($row['uid'])
+			|| !$this->shares->folderShareable($row['uid'])
 			|| ($row['kind'] === 'folder' && !$this->shareSettings->foldersAllowed())
 			|| ($row['kind'] === 'tag' && !$this->shareSettings->tagsAllowed())) {
 			return null;

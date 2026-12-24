@@ -251,7 +251,14 @@
         "Yes, delete all shared links of all users. They stop working at once; this cannot be undone.": "Ja, alle geteilten Links aller Benutzer löschen. Sie funktionieren sofort nicht mehr; das lässt sich nicht rückgängig machen.",
         "Disabling the app keeps the links (they work again when it is enabled). Before removing the app, delete all links here.": "Beim Deaktivieren der App bleiben die Links erhalten (nach dem Aktivieren funktionieren sie wieder). Vor dem Entfernen der App lösche hier alle Links.",
         "Not saved: the expiry must be 1 to 90 days with the default not longer than the maximum, the number of links per user at least 1, and every group must exist.": "Nicht gespeichert: Der Ablauf muss 1 bis 90 Tage betragen, der Standard darf nicht länger sein als der Höchstwert, die Zahl der Links je Benutzer muss mindestens 1 sein, und jede Gruppe muss existieren.",
-        "Nothing deleted: tick the confirmation first.": "Nichts gelöscht: Setze zuerst das Häkchen zur Bestätigung."
+        "Nothing deleted: tick the confirmation first.": "Nichts gelöscht: Setze zuerst das Häkchen zur Bestätigung.",
+        "Nextcloud's own sharing settings (Administration settings > Sharing) apply in addition; the stricter rule wins:": "Zusätzlich gelten die Freigabe-Einstellungen von Nextcloud selbst (Verwaltungseinstellungen > Teilen); die strengere Regel gewinnt:",
+        "Nextcloud does not allow sharing by public link: no link works and none can be made.": "Nextcloud erlaubt kein Teilen per öffentlichem Link: Kein Link funktioniert, und es kann keiner angelegt werden.",
+        "Nextcloud requires a password for public links (except for the groups it excludes from that rule).": "Nextcloud verlangt für öffentliche Links ein Passwort (außer für die Gruppen, die es von dieser Regel ausnimmt).",
+        "Nextcloud limits public links to %s days.": "Nextcloud begrenzt öffentliche Links auf %s Tage.",
+        "not valid: shared with you without the right to share it": "ungültig: mit dir ohne Recht zum Weiterteilen geteilt",
+        "Your sync folder lies in a folder shared with you without the right to share it again: your links show “not valid” and no new link can be made. Ask its owner for that right.": "Dein Sync-Ordner liegt in einem Ordner, der mit dir ohne Recht zum Weiterteilen geteilt wurde: Deine Links zeigen „ungültig“, und es kann kein neuer Link angelegt werden. Bitte die Person, der der Ordner gehört, um dieses Recht.",
+        "Sharing not possible: the folder was shared with you without the right to share it": "Teilen nicht möglich: Der Ordner wurde mit dir ohne Recht zum Weiterteilen geteilt"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

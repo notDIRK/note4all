@@ -71,7 +71,9 @@ class SharingController extends Controller {
 		foreach ($this->shares->listFor($uid) as $s) {
 			$out[] = $this->describe($s, $ctx);
 		}
-		return OnlineResponse::json(['allowed' => $this->shareSettings->mayShare($uid), 'settings' => $this->settingsOut(), 'shares' => $out]);
+		// blocked 'reshare': the sync folder is shared with the user without the right to share it again (no links).
+		return OnlineResponse::json(['allowed' => $this->shareSettings->mayShare($uid), 'blocked' => $this->shares->folderShareable($uid) ? '' : 'reshare',
+			'settings' => $this->settingsOut($uid), 'shares' => $out]);
 	}
 
 	/** What a link to this item would show: number of notes, encrypted and hidden notes left out, sub-notebooks. */
@@ -126,7 +128,10 @@ class SharingController extends Controller {
 			|| ($kind === 'tag' && !$this->shareSettings->tagsAllowed())) {
 			return self::error(Http::STATUS_FORBIDDEN, 'not-allowed');
 		}
-		$bad = $this->checkDays($days) ?? $this->checkPassword($password, true);
+		if (!$this->shares->folderShareable($uid)) {
+			return self::error(Http::STATUS_FORBIDDEN, 'reshare');
+		}
+		$bad = $this->checkDays($days) ?? $this->checkPassword($password, true, $uid);
 		if ($bad !== null) {
 			return $bad;
 		}
@@ -137,7 +142,7 @@ class SharingController extends Controller {
 		try {
 			$made = $this->shares->create($uid, $kind, $item, $sub, $days, $password, $showName);
 		} catch (\InvalidArgumentException $e) {
-			return self::error($e->getMessage() === 'not-allowed' || $e->getMessage() === 'kind' ? Http::STATUS_FORBIDDEN : Http::STATUS_BAD_REQUEST, $e->getMessage());
+			return self::error(in_array($e->getMessage(), ['not-allowed', 'reshare', 'kind'], true) ? Http::STATUS_FORBIDDEN : Http::STATUS_BAD_REQUEST, $e->getMessage());
 		}
 		return OnlineResponse::json(['share' => $this->describe($this->shares->get($uid, $made['id']), $ctx),
 			'url' => $this->origins->share($made['token'])]);
@@ -162,7 +167,7 @@ class SharingController extends Controller {
 			return self::error(Http::STATUS_FORBIDDEN, 'not-allowed');
 		}
 		$bad = (array_key_exists('days', $p) ? $this->checkDays($p['days']) : null)
-			?? (array_key_exists('password', $p) ? $this->checkPassword($p['password'], false) : null);
+			?? (array_key_exists('password', $p) ? $this->checkPassword($p['password'], false, $uid) : null);
 		if ($bad !== null) {
 			return $bad;
 		}
@@ -238,9 +243,9 @@ class SharingController extends Controller {
 			: self::error(Http::STATUS_NOT_FOUND, 'not-found');
 	}
 
-	private function settingsOut(): array {
+	private function settingsOut(string $uid): array {
 		return ['defaultDays' => $this->shareSettings->defaultDays(), 'maxDays' => $this->shareSettings->maxDays(),
-			'passwordRequired' => $this->shareSettings->passwordRequired(), 'folders' => $this->shareSettings->foldersAllowed(),
+			'passwordRequired' => $this->shareSettings->passwordRequired($uid), 'folders' => $this->shareSettings->foldersAllowed(),
 			'tags' => $this->shareSettings->tagsAllowed()];
 	}
 
@@ -249,11 +254,11 @@ class SharingController extends Controller {
 	}
 
 	/** null / '' = none (refused if the admin requires one); else a text of at most MAX_PASSWORD bytes. */
-	private function checkPassword(mixed $password, bool $create): ?Response {
+	private function checkPassword(mixed $password, bool $create, string $uid): ?Response {
 		if ($password !== null && (!is_string($password) || strlen($password) > self::MAX_PASSWORD)) {
 			return self::error(Http::STATUS_BAD_REQUEST, 'bad-request');
 		}
-		if (($password === null || $password === '') && $this->shareSettings->passwordRequired() && ($create || $password === '')) {
+		if (($password === null || $password === '') && $this->shareSettings->passwordRequired($uid) && ($create || $password === '')) {
 			return self::error(Http::STATUS_BAD_REQUEST, 'password');
 		}
 		return null;

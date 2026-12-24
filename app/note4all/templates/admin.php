@@ -56,6 +56,13 @@ $modes = [
 	<h3><?php p($l->t('Share by link')); ?></h3>
 	<?php if ($shareMsg !== '') { ?><p class="<?php p($_['shareResult'] === 'saved' || $_['shareResult'] === 'deleted' ? 'n4a-ok' : 'n4a-error'); ?>" id="n4a-share-result"><strong><?php p($shareMsg); ?></strong></p><?php } ?>
 	<p><?php p($l->t('Users of the allowed groups can share notes, notebooks and tags of their online view with a link: a public page, read only, without login. Every link ends after the number of days its owner chose, at most the maximum below.')); ?></p>
+	<?php $core = $_['shareCore']; if (!$core['links'] || $core['password'] || $core['days'] !== null) { ?>
+	<div id="n4a-share-core" class="n4a-warn"><p><?php p($l->t('Nextcloud\'s own sharing settings (Administration settings > Sharing) apply in addition; the stricter rule wins:')); ?></p><ul>
+		<?php if (!$core['links']) { ?><li id="n4a-share-core-links"><?php p($l->t('Nextcloud does not allow sharing by public link: no link works and none can be made.')); ?></li><?php } ?>
+		<?php if ($core['password']) { ?><li id="n4a-share-core-password"><?php p($l->t('Nextcloud requires a password for public links (except for the groups it excludes from that rule).')); ?></li><?php } ?>
+		<?php if ($core['days'] !== null) { ?><li id="n4a-share-core-days"><?php p($l->t('Nextcloud limits public links to %s days.', [(string)$core['days']])); ?></li><?php } ?>
+	</ul></div>
+	<?php } ?>
 	<form method="post" action="<?php p($_['shareAction']); ?>">
 		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
 		<p><input id="n4a-share-enabled" type="checkbox" class="checkbox" name="share_enabled" value="yes" <?php if ($sh['enabled']) { p('checked'); } ?>>

@@ -23,6 +23,11 @@ cleanup() {
 		for k in share_enabled share_groups share_password_required share_max_days share_max_per_user share_tags share_folders notes_origin test_insecure; do
 			occ config:app:delete note4all "$k" >/dev/null 2>&1
 		done
+		# Nextcloud's own sharing options a check may have changed (check-share-core.py): back to their earlier value.
+		for k in ${CORE_KEYS:-}; do
+			if [[ -f $tmp/core-$k ]]; then occ config:app:set core "$k" --value="$(cat "$tmp/core-$k")" >/dev/null
+			else occ config:app:delete core "$k" >/dev/null 2>&1; fi
+		done
 		[[ -n ${OLD_NOTES:-} ]] && occ config:app:set note4all notes_origin --value="$OLD_NOTES" >/dev/null
 		[[ -n ${OLD_INSECURE:-} ]] && occ config:app:set note4all test_insecure --value="$OLD_INSECURE" >/dev/null
 		occ security:bruteforce:reset "$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")" >/dev/null 2>&1
@@ -34,6 +39,8 @@ cleanup() {
 trap cleanup EXIT
 docker exec "$C" mkdir "$LOCK" 2>/dev/null && locked=1 \
 	|| { echo "refused: another Note4ALL check is changing the app config in $C (lock $LOCK)" >&2; exit 3; }
+CORE_KEYS="shareapi_allow_links shareapi_enabled shareapi_enforce_links_password shareapi_enforce_links_password_excluded_groups shareapi_default_expire_date shareapi_enforce_expire_date shareapi_expire_after_n_days"
+for k in $CORE_KEYS; do v=$(occ config:app:get core "$k" 2>/dev/null) && printf '%s' "$v" > "$tmp/core-$k"; done
 OLD_NOTES=$(occ config:app:get note4all notes_origin 2>/dev/null)
 OLD_INSECURE=$(occ config:app:get note4all test_insecure 2>/dev/null)
 DATA=$(occ config:system:get datadirectory)
@@ -80,6 +87,7 @@ python3 tests/share/check-share-strict.py; rc=$?
 python3 tests/share/check-share-api.py || rc=1
 python3 tests/share/check-share-purge.py || rc=1
 python3 tests/share/check-share-admin.py || rc=1
+python3 tests/share/check-share-core.py || rc=1
 # Browser checks (optional: PW = playwright-core folder, CHROME = Chromium binary): the owner's dialog, marks and
 # overview (user 1), the recipient's pages on desktop and phone, the XSS corpus through a link of user 2.
 # Screenshots (test data only) to SHOTS.

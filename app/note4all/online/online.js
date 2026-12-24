@@ -73,7 +73,7 @@
 	let layout = { ...prefs.layout };
 	const level = n => { root.dataset.level = String(n); };
 	// Share by link (0.3): the owner's links and the admin's settings (GET api/shares), the overview "Shared" open?
-	let SH = { allowed: false, settings: {}, shares: [] };
+	let SH = { allowed: false, blocked: '', settings: {}, shares: [] };
 	let sharedOpen = false;
 
 	// ---- Layout: widths, collapsed columns (Nextcloud user setting) ----
@@ -616,7 +616,7 @@
 	const activeShares = () => SH.shares.filter(s => s.active && !isExpired(s)).length;
 	async function loadShares() {
 		const r = await shareApi('');
-		SH = { allowed: !!r.allowed, settings: r.settings || {}, shares: Array.isArray(r.shares) ? r.shares : [] };
+		SH = { allowed: !!r.allowed, blocked: r.blocked || '', settings: r.settings || {}, shares: Array.isArray(r.shares) ? r.shares : [] };
 	}
 	// The link of an item that has not expired (an active one first).
 	function shareFor(kind, id) {
@@ -625,7 +625,7 @@
 	}
 	function shareMark(s) {
 		if (!s) return null;
-		const t = s.reason === 'password' ? L.stPw : s.active ? fmt(L.markShared, day(s.expires * 1000)) : L.markOff;
+		const t = s.reason === 'reshare' ? L.stReshare : s.reason === 'password' ? L.stPw : s.active ? fmt(L.markShared, day(s.expires * 1000)) : L.markOff;
 		return el('span', { cls: 'shm' + (!s.active || s.reason ? ' off' : soon(s) ? ' soon' : ''), role: 'img', title: t, 'aria-label': t, 'data-share': String(s.id) }, icon('people'));
 	}
 	// Marks in the tree, the list and the note's head after a change (no new request for the notes).
@@ -658,6 +658,7 @@
 		parts.push(s.hits === 1 ? L.pillHit1 : fmt(L.pillHits, s.hits));
 		if (!s.active) parts.push(L.pillOff);
 		if (s.reason === 'password') parts.push(L.stPw);
+		if (s.reason === 'reshare') parts.push(L.stReshare);
 		bar.append(el('span', { cls: 'pill' + (!s.active || s.reason ? ' off' : soon(s) ? ' soon' : ''), id: 'share-pill' }, icon('people'), el('span', { text: parts.join(' · ') })),
 			el('button', { type: 'button', cls: 'btn', id: 'share-manage', on: () => shareDialog({ kind: 'note', item: current.id, name: current.title || L.untitled, share: s }) },
 				icon('share'), L.shManage));
@@ -665,7 +666,7 @@
 	function shareItem(kind, id, name, o) {
 		const s = shareFor(kind, id);
 		if (s) return { label: L.mManage, run: () => shareDialog({ kind, item: id, name, share: s }) };
-		const why = o.enc ? (o.note ? L.mShareEnc : L.mShareEncItem) : o.hidden ? L.mShareHidden : !SH.allowed ? L.mShareOff
+		const why = o.enc ? (o.note ? L.mShareEnc : L.mShareEncItem) : o.hidden ? L.mShareHidden : !SH.allowed ? L.mShareOff : SH.blocked === 'reshare' ? L.mShareReshare
 			: kind === 'folder' && !SH.settings.folders ? L.mShareNoFolders : kind === 'tag' && !SH.settings.tags ? L.mShareNoTags : null;
 		return why ? { label: why, disabled: true } : { label: L.mShare, run: () => shareDialog({ kind, item: id, name }) };
 	}
@@ -678,7 +679,7 @@
 		clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
 	}
-	const errText = e => ({ days: fmt(L.errDays, SH.settings.maxDays ?? 90), password: L.errPassword, 'not-allowed': L.errNotAllowed, item: L.errItem,
+	const errText = e => ({ days: fmt(L.errDays, SH.settings.maxDays ?? 90), password: L.errPassword, 'not-allowed': L.errNotAllowed, reshare: L.shWhyReshare, item: L.errItem,
 		limit: L.errLimit, renew: L.errRenew, 'not-found': L.errNotFound })[e.code] || fmt(L.error, e.message);
 	const kindName = k => ({ note: L.kNote, folder: L.kFolder, tag: L.kTag })[k];
 	async function writeClip(text, field) {
@@ -789,7 +790,7 @@
 				pwBox.append(el('div', {}, el('label', {}, pwRemove, ' ', L.shPwRemove)));
 			}
 			reason.hidden = !s?.reason;
-			reason.textContent = s?.reason === 'password' ? L.shWhyPw : s?.reason === 'max-days' ? L.shWhyMax : '';
+			reason.textContent = s?.reason === 'reshare' ? L.shWhyReshare : s?.reason === 'password' ? L.shWhyPw : s?.reason === 'max-days' ? L.shWhyMax : '';
 			if (!s) return;
 			setAct(s.active);
 			hits.textContent = !s.hits ? L.shHits0 : s.hits === 1 ? fmt(L.shHits1, date(s.lastAccess * 1000)) : fmt(L.shHits, s.hits, date(s.lastAccess * 1000));
@@ -872,6 +873,7 @@
 		const box = el('div', { id: 'shared' }, el('div', { cls: 'top' }, el('h2', { text: fmt(L.ovTitle, activeShares()) }), el('span', { cls: 'hint', text: L.ovHint }),
 			el('label', { cls: 'hint' }, cb, ' ', L.ovExpired)));
 		if (!SH.allowed) box.append(el('div', { cls: 'warn', text: L.ovOff }));
+		else if (SH.blocked === 'reshare') box.append(el('div', { cls: 'warn', id: 'sh-reshare', text: L.shWhyReshare }));
 		const list = SH.shares.filter(s => showExpired || !isExpired(s));
 		if (!list.length) box.append(el('div', { cls: 'empty', text: L.ovEmpty }));
 		else {
@@ -888,7 +890,7 @@
 		const name = s.available ? s.title : L.unavailable;
 		const hint = s.kind === 'note' ? s.folder : s.kind === 'tag' ? fmt(L.ovTagHint, s.count) : s.withSub ? fmt(L.ovSub, s.count) : fmt(L.entries, s.count);
 		// A stricter admin setting (password now required, lower maximum expiry) tells the owner why the link stopped.
-		const [stCls, stText] = exp ? ['', s.reason === 'max-days' ? L.stMax : L.stExpired] : s.reason === 'password' ? ['', L.stPw]
+		const [stCls, stText] = exp ? ['', s.reason === 'max-days' ? L.stMax : L.stExpired] : s.reason === 'reshare' ? ['', L.stReshare] : s.reason === 'password' ? ['', L.stPw]
 			: !s.available ? ['', L.stGone] : !s.active ? ['', L.stOff] : ['a', L.stActive];
 		const left = Math.ceil((s.expires - now()) / 86400);
 		const leftText = exp ? L.stExpired : left <= 0 ? L.ovToday : left === 1 ? L.ovTomorrow : fmt(L.ovDays, left);
