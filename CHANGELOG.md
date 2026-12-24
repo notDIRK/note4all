@@ -26,16 +26,18 @@ Share by link: notes, notebooks and tags on a public, read-only page.
   Nextcloud's brute-force protection and a rate limit per address. Unknown, expired, deactivated, revoked links and
   links of users who may not share any more: one and the same "not valid" page (404). Served on the notes address
   when there is one (own origin, no Nextcloud cookies).
-- Life cycle: a user's links are removed when the user is deleted. Disabling the app keeps the links (they work again
-  when it is enabled); Nextcloud cannot tell disabling from removing, so removing keeps them too: use "Delete all
-  links" in the admin settings first. Settings for
-  now per `occ` (`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`, `share_password_required`,
-  `share_folders`, `share_tags`, `share_max_per_user`); off by default.
+- Life cycle: a user's links are deleted with the user. Disabling the app keeps the links: while it is disabled
+  they do not answer, enabled again they work as before. Nextcloud runs an app's clean-up steps on disabling as well
+  as on removing and cannot tell the two apart, so removing the app keeps the links too: before removing it for good,
+  press "Delete all links" in the admin settings; afterwards at most the empty table is left.
 - Admin settings of share by link in Administration settings > Note4ALL (also for a group the admin delegated the
-  setting to): on/off, allowed groups, password required, default and maximum expiry (1 to 90 days, default not
-  longer than the maximum, checked on the server), notebooks and tags allowed, most links per user, the number of
-  active links, and "Delete all links" (only with a ticked confirmation).
-- Background job (daily): links that ended more than 30 days ago are deleted.
+  setting to): on/off (off by default), allowed groups, password required (on by default), default and maximum
+  expiry (14 and 90 days by default; 1 to 90 days, default not longer than the maximum, checked on the server),
+  notebooks and tags allowed, most active links per user (100), the number of active links, and "Delete all links"
+  (only with a ticked confirmation). The same values as `occ config:app:set note4all share_*` keys
+  (`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`, `share_password_required`,
+  `share_folders`, `share_tags`, `share_max_per_user`).
+- Background job (daily): links are deleted 30 days after they ended (expired).
 - Share by link (stage 2): the owner's API in the online view (`online/api/shares`: list, preview, create, change,
   new link, copy, revoke; own header, same origin, Nextcloud CSRF token; only the owner's own links).
 - Online view: "Share …" / "Manage share …" in the context menus of notes, notebooks (also sub-notebook rows) and
@@ -50,9 +52,11 @@ Share by link: notes, notebooks and tags on a public, read-only page.
 - Online view: filter "Shared" at the top of column 1 with the overview of the user's links (object, kind, status,
   expiry, views; edit, copy, deactivate/activate, new link, revoke; expired ones on request); usable on phones.
 - Own line icons for sharing (no third-party graphics).
-- Stricter admin settings apply at once to existing links: a link without password stops (same "not valid" page)
-  while a password is required, until its owner sets one; a lowered maximum expiry ends a link at its last change +
-  the new maximum (the owner can extend it again); the overview and the dialog tell the owner why.
+- Stricter admin settings apply at once to existing links: while a password is required, a link without one is not
+  available (the same "not valid" page) until its owner sets a password; a lowered maximum expiry ends a link at its
+  last change + the new maximum (the owner can extend it again within the maximum); the overview and the dialog tell
+  the owner why.
+- Documentation of share by link (README, SECURITY.md); the store texts mention it.
 
 ### Fixed
 - Public page: wrong passwords sent at the same time are all counted (the lock after 10 holds against parallel
@@ -63,8 +67,10 @@ Share by link: notes, notebooks and tags on a public, read-only page.
 
 ### Tests
 - Units of the share rules, HTTP checks of the public page and of the owner's API (2 users, a group), browser checks
-  of the dialog, marks and overview (owner) and of the public page on desktop and phone, the XSS corpus as Markdown
-  and HTML notes through a link (nothing runs, nothing loads from outside, no script in any answer).
+  of the dialog, marks and overview (owner) and of the public page on desktop and phone (also a note the owner hides
+  after sharing: gone from the list and its page), the XSS corpus as Markdown and HTML notes through a link (nothing
+  runs, nothing loads from outside, no script in any answer); admin page (HTTP, browser, delegation), background job,
+  stricter settings, parallel wrong passwords, no token in nextcloud.log.
 
 ## [0.2.0] - 2026-12-23
 

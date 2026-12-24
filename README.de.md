@@ -216,6 +216,51 @@ Datenbank (ohne Redis) dauert der erste Index einer großen Sammlung einige Minu
 (`xdebug.max_nesting_level`) wird eine tief verschachtelte Notiz mit dem Hinweis als reiner Text gezeigt statt
 formatiert; ohne Xdebug kommt das nicht vor.
 
+## Teilen per Link
+
+Aus der Online-Ansicht teilst du eine **Notiz**, ein **Notizbuch** (wahlweise mit seinen Unter-Notizbüchern) oder
+einen **Tag** (alle Notizen mit diesem Tag, auch solche, die du später damit versiehst) als öffentlichen Link **nur
+zum Lesen**. Rechtsklick auf den Eintrag (oder Kontextmenü-Taste) und *Teilen …*; der Dialog zeigt, wie viele
+Notizen sichtbar werden.
+
+- **Empfänger** brauchen weder Konto noch App: Der Link öffnet eine schlichte Seite mit der Liste der geteilten
+  Notizen und der Notiz, auf dem Handy eins nach dem anderen. Die Seite enthält überhaupt kein JavaScript und wird auf
+  dem Server mit dem Sanitizer der Online-Ansicht aufbereitet; Anhänge (Bilder eingebettet) zeigt sie nur von
+  geteilten Notizen. Ein Link in einer Notiz auf eine nicht geteilte Notiz erscheint als „(nicht geteilte Notiz)“,
+  ohne deren Titel. Ist eine Notizadresse eingerichtet, laufen die Links über sie.
+- **Passwort:** freiwillig oder vom Admin vorgeschrieben (Voreinstellung). Der Empfänger gibt es einmal je Browser
+  ein; es gilt bis zu 12 Stunden. Nach 10 falschen Passwörtern ist der Link 15 Minuten gesperrt.
+- **Ablauf:** Jeder Link endet, nach einer Zahl von Tagen, die du wählst (Vorgabe und Höchstwert setzt der Admin).
+  Du kannst ihn verlängern, das Passwort ändern, deinen Anzeigenamen zeigen oder verbergen, den Link deaktivieren und
+  wieder aktivieren, einen neuen Link erzeugen (der alte gilt dann nicht mehr) oder ihn endgültig widerrufen. Ein
+  Zähler zeigt, wie oft er geöffnet wurde (keine IP-Adressen). Deine Links: Filter *Geteilt* oben in der ersten
+  Spalte; geteilte Einträge tragen ein Personen-Symbol.
+- **Nie geteilt:** Tags und Notebook-Multitool-Marken der Notizen, Notizen und Notizbücher, die du in der
+  Online-Ansicht ausgeblendet hast (auch wenn du sie erst später ausblendest), Notizen mit Joplins
+  Ende-zu-Ende-Verschlüsselung, Konfliktkopien, der Papierkorb. Ein ungültiger Link (unbekannt, abgelaufen,
+  deaktiviert, widerrufen, Eintrag weg) zeigt immer dieselbe Seite „nicht gültig“.
+
+**Für Admins:** *Verwaltungseinstellungen → Note4ALL*, Abschnitt *Teilen per Link* (auch für eine Gruppe, der du die
+Note4ALL-Einstellung delegiert hast): an/aus (Voreinstellung **aus**), die Gruppen, die teilen dürfen (anfangs
+keine), Passwort Pflicht (an), Standard- und Höchst-Ablauf (14 und 90 Tage; höchstens 90), ob Notizbücher und Tags
+geteilt werden dürfen (ja), die Höchstzahl aktiver Links je Benutzer (100), die Zahl der Links und *Alle Links
+löschen* (mit Bestätigung). Strengere Werte gelten sofort für bestehende Links: Solange ein Passwort Pflicht ist, ist
+ein Link ohne Passwort nicht verfügbar, bis sein Besitzer eines setzt; ein kleinerer Höchst-Ablauf beendet Links zum
+Zeitpunkt ihrer letzten Änderung plus neuem Höchstwert (der Besitzer kann sie wieder verlängern); die Übersicht des
+Besitzers nennt den Grund. Beendete Links löscht ein täglicher Hintergrundjob 30 Tage nach ihrem Ende; die Links eines
+Benutzers werden mit dem Benutzer gelöscht. Dieselben Werte gibt es als Schlüssel für
+`occ config:app:set note4all share_*` (`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`,
+`share_password_required`, `share_folders`, `share_tags`, `share_max_per_user`).
+
+Grenzen:
+
+- Nur öffentliche Links; kein Teilen an andere Nextcloud-Benutzer oder -Gruppen, und Empfänger können nur lesen.
+- Notizen mit Ende-zu-Ende-Verschlüsselung lassen sich nicht teilen (der Server kann sie nicht lesen).
+- **App entfernen:** Deaktivieren behält die Links (solange die App deaktiviert ist, antworten sie nicht; nach dem
+  Aktivieren gelten sie wieder). Nextcloud führt beim Deaktivieren und beim Entfernen dieselben Aufräumschritte aus
+  und unterscheidet beides nicht, deshalb bleiben die Links auch beim Entfernen: **Vor dem endgültigen Entfernen
+  *Alle Links löschen* drücken**; danach bleibt höchstens die leere Tabelle.
+
 ## Aufbau
 
 - `app/note4all/appinfo/` — `info.xml` (Navigationseintrag, Einstellungen), `routes.php` (`/` Einstieg,
@@ -310,6 +355,11 @@ Bekannte Grenzen).
 **Online-Ansicht (Nextcloud-Adresse, nur lesen):** Sie führt keinen Joplin-Code aus und zeigt Notizinhalte in einem
 Dokument mit `script-src 'none'`, in einem Rahmen mit Sandbox ohne `allow-scripts`, nach einem Allowlist-Sanitizer auf
 dem Server; sie liest den Sync-Ordner nur (Einzelheiten: SECURITY.md, „Online view“).
+
+**Teilen per Link (öffentliche Seite):** kein JavaScript, `script-src 'none'` und Sandbox ohne Skripte, `noindex`,
+kein Referrer, kein Caching; das Link-Token hat 256 Bit und wird nur als Hash gespeichert (dazu eine verschlüsselte
+Kopie für „Link kopieren“ durch den Besitzer); falsche Tokens und Passwörter zählen für Nextclouds
+Brute-Force-Schutz (Einzelheiten: SECURITY.md, „Share by link“).
 
 Für die Web-App verhindert Note4ALL in beiden Fällen, dass ein eingeschleustes Skript läuft, und begrenzt, was es erreichen
 könnte, falls doch:

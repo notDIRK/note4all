@@ -207,6 +207,46 @@ with Redis, as Nextcloud recommends, makes it much faster. `occ config:app:set n
 server with Xdebug in develop mode (`xdebug.max_nesting_level`), a deeply nested note is shown as plain text with the
 notice instead of formatted; without Xdebug this does not happen.
 
+## Share by link
+
+From the online view you can share a **note**, a **notebook** (optionally with its sub-notebooks) or a **tag** (all
+notes with that tag, also ones you tag later) as a public, **read-only** link. Right-click the item (or use the
+context menu key) and choose *Share …*; the dialog shows how many notes become visible.
+
+- **Recipients** need no account and no app: the link opens a plain page with the list of the shared notes and the
+  note, on phones one at a time. The page has no JavaScript at all and is rendered on the server with the online
+  view's sanitizer; it shows attachments (pictures inline) only of shared notes. A link inside a note to a note that
+  is not shared is shown as "(note not shared)", without its title. With a notes address configured, links use it.
+- **Password:** optional, or required by the admin (the default). The recipient enters it once per browser; it
+  holds for up to 12 hours. After 10 wrong passwords the link is locked for 15 minutes.
+- **Expiry:** every link ends, after a number of days you choose (the admin sets the default and the maximum). You
+  can extend it, change the password, show or hide your display name, deactivate and activate the link, make a new
+  link (the old one stops) or revoke it for good. A view counter shows how often it was opened (no IP addresses).
+  Your links: filter *Shared* at the top of the first column; shared items carry a people icon.
+- **Never shared:** tags and Notebook Multitool marks of the notes, notes and notebooks you hid in the online view
+  (also when you hide them later), notes with Joplin's end-to-end encryption, conflict copies, the trash. A link
+  that is not valid (unknown, expired, deactivated, revoked, its item gone) shows the same "not valid" page.
+
+**For admins:** *Administration settings → Note4ALL*, section *Share by link* (also for a group you delegated the
+Note4ALL setting to): on/off (**off** by default), the groups that may share (none by default), password required
+(on), default and maximum expiry (14 and 90 days; at most 90), whether notebooks and tags may be shared (yes), the
+most active links per user (100), the number of links, and *Delete all links* (with a confirmation). Stricter values
+apply at once to existing links: while a password is required, a link without one is not available until its owner
+sets one; a lower maximum expiry ends links at their last change plus the new maximum (the owner can extend them
+again); the owner's overview says why. Links that ended are deleted 30 days later by a daily background job; a
+user's links are deleted with the user. The same values as `occ config:app:set note4all share_*` keys
+(`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`, `share_password_required`,
+`share_folders`, `share_tags`, `share_max_per_user`).
+
+Limits:
+
+- Only public links; no sharing with other Nextcloud users or groups, and recipients can only read.
+- Notes with end-to-end encryption cannot be shared (the server cannot read them).
+- **Removing the app:** disabling it keeps the links (they do not answer while it is disabled and work again when it
+  is enabled). Nextcloud runs the same clean-up on disabling and removing and cannot tell them apart, so removing
+  the app keeps the links too: **press *Delete all links* before you remove the app for good**; afterwards at most
+  the empty table is left.
+
 ## How it works
 
 - `app/note4all/appinfo/` — `info.xml` (navigation entry, settings), `routes.php` (`/` entry, `/web/{path}`,
@@ -296,6 +336,11 @@ e.g. a plugin's, cannot hide it). A script in it is not contained there (see Kno
 **Online view (Nextcloud address, read only):** it runs no Joplin code and shows note content in a document with
 `script-src 'none'`, in a frame sandboxed without `allow-scripts`, after an allowlist sanitizer on the server; it only
 reads the sync folder (details: SECURITY.md, "Online view").
+
+**Share by link (public page):** no JavaScript, `script-src 'none'` and a sandbox without scripts, `noindex`, no
+referrer, no caching; the link token has 256 bits and is stored only as a hash (plus an encrypted copy for "Copy
+link" by its owner); wrong tokens and passwords count for Nextcloud's brute-force protection (details: SECURITY.md,
+"Share by link").
 
 For the web app, in both cases Note4ALL keeps an injected script from running and limits what it could reach if it ran anyway:
 

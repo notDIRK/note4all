@@ -201,9 +201,53 @@ Notebook parent loops in broken data are shown at the top level. The index lock 
 one process only (second lock, heartbeat with a random token checked again); a long step renews its heartbeat. An
 index is removed only when the sync folder does not exist, not while it cannot be read (external storage offline).
 
+### Share by link (public page, 0.3)
+
+Off by default; the admin chooses the groups that may share. A link shows a note, a notebook (optionally with
+sub-notebooks) or the notes with a tag at `…/apps/note4all/s/<token>`, without login, read only; on the notes address
+when one is configured (own origin, no Nextcloud cookies there), else on the Nextcloud address.
+
+- **Page:** rendered on the server, no JavaScript at all. Note content goes through the online view's Sanitizer and
+  normalizer (above). CSP `default-src 'none'; script-src 'none'`, styles only by hash, images only from the link's own
+  attachment path and `data:`, `form-action 'none'` (the password page: only its own address), `base-uri 'none'`,
+  `frame-ancestors 'none'`, and `sandbox` without `allow-scripts` (forms only on the password page). Attachments: only those linked from shared notes, by per-link
+  references (never Joplin ids), raster images inline and everything else as a download, `nosniff`, with
+  `default-src 'none'; sandbox`. Every answer: `X-Robots-Tag: noindex, nofollow, noarchive`,
+  `Referrer-Policy: no-referrer` (the token is in the path), `Cache-Control: no-store`. The public controller never
+  uses the Nextcloud session (checked statically) and never writes a file.
+- **Scope:** exactly the shared item, checked on every request (also attachments and the password cookie). Never
+  shown: encrypted (E2EE) notes, conflicts, the trash, notes and notebooks the owner hides in the online view (also
+  when hidden later), tags and Notebook Multitool marks; links to notes outside the share become plain text without
+  title or id.
+- **Token:** 256 bits from Nextcloud's secure random source (43 characters). The table stores only its SHA-256 hash
+  (looked up on every visit) and a copy encrypted with Nextcloud's `ICrypto` (instance secret), used only for
+  "Copy link" by the logged-in owner through the owner's API (own header, same origin, Nextcloud CSRF token, only the
+  owner's own links). "New link" replaces the token; the old one stops at once.
+- **Password:** optional or required by the admin (default: required); stored as an `IHasher` hash. The right
+  password sets a cookie of its own (HttpOnly, SameSite=Strict, Secure on https, only the link's path, at most 12 h,
+  bound to the link, its token and its password: a new password or a new link ends it), never a Nextcloud session.
+  The password form is refused from other origins. After 10 wrong passwords the link is locked for 15 minutes; the
+  counter is updated atomically, so parallel attempts all count.
+- **Guessing:** unknown tokens and wrong passwords count for Nextcloud's brute-force protection; a rate limit of 120
+  requests per minute per address. Unknown, expired, deactivated, revoked links, links whose item is gone or hidden,
+  links of users who are disabled or may no longer share, and sharing switched off all answer the same 404 page (also
+  for a password post), so the page does not tell whether a link existed.
+- **Admin rules apply at once:** sharing off or a group removed stops the links on the next request; a required
+  password stops links without one until their owner sets one; a lower maximum expiry ends links earlier. Links are
+  deleted with their user and by a daily job 30 days after they ended. Disabling the app keeps the links (its routes
+  are gone, links do not answer); Nextcloud cannot tell disabling from removing, so "Delete all links" in the admin
+  settings is the way to remove them before removing the app.
+- **Logs:** the app never writes the token to a log (its own messages name the link's number); while a link is
+  visited, nothing is written to `nextcloud.log` by the app. But **Nextcloud's own error and exception logs** record
+  the request URL with an entry, so an error of Nextcloud itself during a public visit can put the URL with the token
+  into `nextcloud.log`; **web server access logs** (and proxies) normally record every URL. Treat those logs as
+  containing live links, or keep them short. No IP addresses are stored by the app (the owner sees a view counter).
+
 ## Limits
 
 - Checked in Chromium (desktop) only; Firefox and Safari behaviour of the policies is not verified.
+- Share by link: anyone who has the link (and the password, if set) can read what it shows until it ends or is
+  revoked; links cannot be limited to Nextcloud users. A recipient can copy what they read.
 - **Recommended setup: the web server or proxy of the notes address passes only `/index.php/apps/note4all/`**
   (README "Notes address", an Apache block checked by `tests/check-vhost.sh`; a plain `Require all denied` is not
   enough with Apache, Nextcloud's `.htaccess` turns it into a call of `index.php` that serves the page anyway). Without it Nextcloud serves all its pages at that name too: its login
