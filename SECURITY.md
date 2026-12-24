@@ -107,7 +107,7 @@ app's CSS, e.g. a plugin's, cannot hide; it cannot be closed), and:
   they do not contain a script in the web app.
 - Use it only where all users and all notes and plugins are trusted, or as a short transition.
 
-### Online view (read only, Nextcloud address)
+### Online view (Nextcloud address)
 
 The online view (`/index.php/apps/note4all/online/`, "Note4ALL Online" in the menu) renders notes **on the server**
 and shows them on the **Nextcloud address with the Nextcloud session**. No Joplin code runs there; the page is the
@@ -129,7 +129,8 @@ the session, each tested on its own (`tests/online/`):
    external image and CSS into the shown note document: nothing runs, nothing loads.
 
 The page itself: CSP `default-src 'none'`, its own script file only, style by hash, images only `data:` (notebook
-icons), `connect-src` only the online API. Every value from the notes (titles, tag and notebook names, icons) goes
+icons) and the app's own web app icons (`online/icon/`, PNG files of the app), `manifest-src` only the app's manifest,
+`connect-src` only the online API. Every value from the notes (titles, tag and notebook names, icons) goes
 into the page through DOM APIs as text or attribute, never as HTML (browser test with markup in a tag name).
 Notebook icons: an emoji, or a picture only as a small PNG/JPEG/GIF/WebP whose bytes the server decodes, checks
 (image type, at most 1024 px) and writes as a new data URL (the image itself is not re-encoded; no SVG); FontAwesome
@@ -230,7 +231,13 @@ permissions, group folders, external storages, server-side encryption, versions 
   off for the whole target. Encrypted, HTML, locked and trashed notes are not editable.
 - *Writing during a sync of old Joplin clients:* active lock files in `locks/` (sync or exclusive, younger than 3
   minutes) and Nextcloud's file lock answer 423, nothing written. (Joplin 3.7 writes no lock files.)
-- *Admins who do not want it:* switch "Allow editing notes in the online view" (admin page, default on).
+- *Admins who do not want it:* switch "Allow editing notes in the online view" (admin page, default on); the page
+  then shows no *Edit* button.
+- *The page (online.js):* nothing is fetched before *Edit*; title and text go into the input fields as values and all
+  messages (also the conflict copy's title) as text, never as HTML; the copy link is built only from a 32-hex id. The
+  text is kept only in the page's memory (no storage, no draft); leaving with unsaved changes asks (`beforeunload`,
+  *Cancel*, *Back*, another note). "Saved" is shown only on the server's `ok` (after its read-back); a busy, refused,
+  unconfirmed or failed save keeps the text in the field. Browser test `tests/online/check-edit-browser.js`.
 
 **Does not protect against:**
 - *The window between check and write:* Nextcloud's public API has no atomic conditional write (its own WebDAV
@@ -241,6 +248,17 @@ permissions, group folders, external storages, server-side encryption, versions 
   (as they could with the Files app).
 - *Content:* the saved text is shown through the same Sanitizer, CSP and sandbox as any note; editing adds no new way
   to run script in the page.
+
+### Home screen web app (0.4, PWA stage 1)
+
+`online/manifest.webmanifest` and four icons (`online/icon/{192,512,maskable-512,apple-180}.png`, files of the app)
+are public: browsers fetch a manifest without credentials. They contain no user data (the same for everyone) and are
+404 on the notes address. There is **no service worker** and no offline storage: the installed icon opens the online
+view with the normal login and network, so nothing of the notes is kept on the device. Chrome installs from its menu
+without a service worker (since 108 on Android, 112 on desktop; tested headless: no installability errors); its
+automatic install banner would want one and does not appear. iOS (Safari) uses the manifest and the apple-touch-icon;
+not tested on a device. The "add to home screen" hint can be turned off; that is a Nextcloud user setting
+(`api/prefs`, CSRF token), not browser storage.
 
 ### Share by link (public page, 0.3)
 

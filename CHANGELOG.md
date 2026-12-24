@@ -8,7 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Online view, edit a note (0.4, stage 1: server part, the page's button follows): `GET online/api/note/{id}/source`
+- Online view, edit a note (0.4, D-c69; mockup states a–g): button *Edit* next to *Open in Joplin*; title field and
+  Markdown text field, *Save* / *Cancel* on top, "unsaved changes" mark, a question before leaving with unsaved changes
+  (also `beforeunload`), "Saving …" (no double save), "Saved – shows up in Joplin after the next sync" only after the
+  server's read-back, then the note is shown again from the server; a conflict shows the newer version and a link to
+  the copy with the own text; "Joplin is syncing right now" with *Save again*; "Saving not confirmed" and errors keep
+  the text. Not editable notes: the button is disabled with the reason in one line (encrypted, end-to-end encrypted
+  sync target, HTML, locked, in the trash, over 1 MB, shared read only, switched off by the admin). Collapsible box
+  "What happens when you edit" (goal, protects against, does not protect against: no atomic write in Nextcloud, a
+  window of milliseconds, file versions as the safety net). Phone layout: full width, buttons above the keyboard. No
+  preview yet (D-c74: 0.4.1). Never on shared links.
+- Online view on the home screen (PWA stage 1, D-c6a): web app manifest `online/manifest.webmanifest` (*Note4ALL
+  Online*, standalone, start URL = the online view) with icons from the app logo (192, 512, maskable 512,
+  apple-touch-icon 180); a one-time hint "Add to home screen" on phones (*Don't show again* is a Nextcloud user
+  setting). No service worker, nothing offline. Page CSP: `manifest-src` the manifest, `img-src` also `online/icon/`.
+- Tests: `tests/online/check-edit-browser.js` (66 browser checks, run by `check-edit.sh` with PW/CHROME: states a–h,
+  real conflict by WebDAV, real lock file, read-only share and E2EE users, admin switch, phone, manifest and icons,
+  Chrome installability via DevTools, no CSP violation, nothing stored); HTTP checks for the manifest/icons (also 404
+  on the notes address) and the hint setting.
+- Online view, edit a note (0.4, stage 1: server part): `GET online/api/note/{id}/source`
   (title, text, version token = Nextcloud ETag ":" SHA-256) and `POST online/api/note/{id}` (save). Owner only,
   logged in, header `X-Note4ALL`, same origin, Nextcloud's CSRF token; never on the notes address or on shared links.
 - NoteWriter, the only class that writes users' files: Joplin 3.7 format as `BaseItem.serialize` (all property lines
@@ -28,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   search. The note files are not changed.
 
 ### Changed
+- Online view: header pill "Read only · no copy in the browser" is now "No copy in the browser".
 - Release: a tag push no longer starts a second CI run. The release gate takes the green CI run of the tagged commit
   on `main` (the commit must be on `main` anyway), so the release starts right after the approval instead of waiting
   for the same checks again.

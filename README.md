@@ -9,7 +9,7 @@
 <p align="center"><img src="screenshots/00-store-hero-en.png" alt="Note4ALL: your Joplin notes, served by your own Nextcloud" width="860"></p>
 
 > **Version 0.2.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. New in 0.2.0: the
-> [online view](#online-view-read-only) *Note4ALL Online* (read only). The web app is built
+> [online view](#online-view) *Note4ALL Online* (read only). The web app is built
 > from the Joplin source (`webapp-build/`); `fetch-webapp.sh` downloads that build, checks its SHA-256 and patches it.
 
 | | |
@@ -18,7 +18,7 @@
 | **No setup for users:** sync is pre-configured. The app syncs with the folder `Joplin/` in your Nextcloud files; users open it from the Nextcloud menu. No server address, no second password, no sync wizard. | <img src="screenshots/21-usp-no-setup-en.png" alt="Sync pre-configured" width="400"> |
 | **Isolated from your Nextcloud login:** the admin gives the notes app a second name of the same Nextcloud (a *notes address*, e.g. `notes.example.com`). There it runs with its own login that opens only the sync folder, never with the Nextcloud session (see [Security](#security) and [SECURITY.md](SECURITY.md)). No extra server; notes and sync data stay on your server (images linked in notes from other sites are still loaded from there). | <img src="screenshots/22-usp-isolated-en.png" alt="The notes address in the admin settings" width="400"> |
 | **Your Nextcloud, your rules:** only logged-in Nextcloud users can open it; each user sees their own notes. | <img src="screenshots/23-usp-your-server-en.png" alt="The sync folder Joplin/ in Nextcloud Files" width="400"> |
-| **Online view, read only:** *Note4ALL Online* shows notebooks, notes, tags and attachments rendered on the server straight from your sync folder, with search and a tag filter. Nothing is copied into the browser, so it suits shared devices and very large collections. See [Online view](#online-view-read-only). | <img src="screenshots/30-online-view-en.png" alt="The online view: notebooks, notes and the note" width="400"> |
+| **Online view:** *Note4ALL Online* shows notebooks, notes, tags and attachments rendered on the server straight from your sync folder, with search and a tag filter, and lets you edit the title and text of a single note. Nothing is copied into the browser, so it suits shared devices and very large collections. See [Online view](#online-view). | <img src="screenshots/30-online-view-en.png" alt="The online view: notebooks, notes and the note" width="400"> |
 
 <details>
 <summary><strong>More screenshots</strong></summary>
@@ -141,8 +141,8 @@ of the web app in a browser; it can be changed under Configuration > Synchronisa
 
 The web app can be open in one browser tab at a time (an upstream limit).
 
-To read your notes without a copy in the browser, open **Note4ALL Online** from the Nextcloud menu instead (read
-only, see [Online view](#online-view-read-only)).
+To read (or quickly edit) your notes without a copy in the browser, open **Note4ALL Online** from the Nextcloud menu
+instead (see [Online view](#online-view)).
 
 ## Local data
 
@@ -155,11 +155,11 @@ ends, but the copy in the browser stays.
   address in the browser's settings (cookies and site data).
 - On your own devices, the copy is protected by disk encryption and the device lock, like other files there.
 
-## Online view (read only)
+## Online view
 
-**Note4ALL Online** (its own entry in the Nextcloud menu) shows your Joplin notes like a file explorer, **read
-only**, rendered on the server straight from your sync folder: notebooks | the chosen notebook's sub-notebooks and
-notes | the note. Nothing is copied into the browser (no database, no cache, no service worker), so it suits shared
+**Note4ALL Online** (its own entry in the Nextcloud menu) shows your Joplin notes like a file explorer, rendered on
+the server straight from your sync folder: notebooks | the chosen notebook's sub-notebooks and notes | the note. It
+reads; a single note can be edited on request (title and Markdown text, see [Editing](#editing-in-the-online-view)). Nothing is copied into the browser (no database, no cache, no service worker), so it suits shared
 devices and very large collections. It works with any Joplin client that syncs to your Nextcloud (desktop, mobile,
 the web app).
 
@@ -194,8 +194,10 @@ the web app).
   too much memory, the note stays plain text ("too complex"). One such request per user at a time.
 - **Reading changes nothing:** showing, searching and filtering never change a file in your sync folder (tested:
   files and Nextcloud's file cache are identical before and after).
-- **Edit a note (0.4, server part; the button in the page follows):** title and Markdown text of one note can be
-  changed and saved. See [Editing](#editing-in-the-online-view) below.
+- **Edit a note (0.4):** the button *Edit* next to *Open in Joplin* changes title and Markdown text of that note. See
+  [Editing](#editing-in-the-online-view) below.
+- **On the home screen (0.4):** on a phone, *Add to home screen* (Android: Chrome menu; iPhone: Safari's share menu)
+  opens the online view in its own window like an app. See [Home screen](#home-screen-web-app).
 - It runs on the Nextcloud address with your Nextcloud login (also with two-factor authentication), never on the
   notes address. Security: see [Security](#security) and [SECURITY.md](SECURITY.md).
 
@@ -215,6 +217,20 @@ notice instead of formatted; without Xdebug this does not happen.
 of your notes in the browser. The server writes only that note's file (`<id>.md`) in your own sync folder; your
 Joplin apps take the change at their next sync like a change from another device (the note gets a newer
 `updated_time`; all its other properties stay byte for byte).
+
+**In the page:** *Edit* loads title and text of that one note from the server (nothing is loaded before). A title
+field and a Markdown text field, *Save* and *Cancel* on top (on a phone too, above the keyboard), a mark "Unsaved
+changes", and a box *What happens when you edit* with goal, protection and limits. Leaving with unsaved changes
+(*Cancel*, *Back*, another note, closing the tab) asks first. After *Save*:
+- *Saved – shows up in Joplin after the next sync.* Only after the server has written, read back and checked the
+  file; the note is then shown again from the server.
+- *Changed elsewhere:* your text was saved as a copy (link to it), the newer version is shown, nothing overwritten.
+- *Joplin is syncing right now:* nothing written, the text stays in the field, *Save again*.
+- *Saving not confirmed* or an error: the text stays in the field, nothing is reported as saved.
+- Not editable (encrypted note or end-to-end encrypted sync target, HTML note, locked note, in the trash, over 1 MB,
+  folder shared read only, switched off by the admin): the button is disabled with the reason in one line.
+The text exists only in the page's memory while you edit (no draft store: unsaved text is lost when the tab closes).
+On shared links there is no *Edit*.
 
 **Protects against:**
 - *Overwriting someone else's change:* right before writing, the server compares the file with the version you
@@ -243,6 +259,24 @@ Joplin apps take the change at their next sync like a change from another device
   sync (Joplin's normal behaviour).
 - Checked with the Joplin file format of version 3.7 and the app's own parser; a sync of a real Joplin client after an
   online edit is **not verified yet** (planned for the next stage).
+
+### Home screen (web app)
+
+The online view has a web app manifest (`online/manifest.webmanifest`: name *Note4ALL Online*, opens the online view
+in its own window, icons from the app logo in 192 and 512 px, also maskable, and an apple-touch-icon). On a phone the
+page shows a small hint *Add to home screen* once; *Don't show again* is kept as your Nextcloud user setting, not in
+the browser.
+
+- **No service worker, nothing offline:** without a network the phone shows its normal error page. Nothing of your
+  notes is stored on the phone, also not by the home screen icon.
+- **Chrome / Android:** installs from the menu without a service worker since Chrome 108 (Android) and 112 (desktop)
+  ([Chrome's criteria](https://developer.chrome.com/blog/update-install-criteria)); tested in headless Chromium: no
+  installability errors. Chrome's own automatic install banner still wants a service worker, so it does not appear;
+  the page's hint explains the menu way instead. HTTPS is required (as for Nextcloud anyway).
+- **iPhone / iPad (Safari):** *Share → Add to Home Screen* works for any page; the manifest gives the name and the
+  window mode, the apple-touch-icon the icon. **Not tested on a real device.** An app on the home screen may have its
+  own cookies, so you may have to log in to Nextcloud there once (unverified).
+- A session that has expired shows the Nextcloud login in that window.
 
 ## Share by link
 
@@ -378,9 +412,10 @@ app's own are removed from the notes address when it starts.
 origin, with your Nextcloud session, and users see a warning (above the app, in its own frame: the app's CSS,
 e.g. a plugin's, cannot hide it). A script in it is not contained there (see Known limits).
 
-**Online view (Nextcloud address, read only):** it runs no Joplin code and shows note content in a document with
-`script-src 'none'`, in a frame sandboxed without `allow-scripts`, after an allowlist sanitizer on the server; it only
-reads the sync folder (details: SECURITY.md, "Online view").
+**Online view (Nextcloud address):** it runs no Joplin code and shows note content in a document with
+`script-src 'none'`, in a frame sandboxed without `allow-scripts`, after an allowlist sanitizer on the server; it
+reads the sync folder, and editing writes only the opened note's file, never over a newer version (details:
+SECURITY.md, "Online view" and "Editing in the online view").
 
 **Share by link (public page):** no JavaScript, `script-src 'none'` and a sandbox without scripts, `noindex`, no
 referrer, no caching; the link token has 256 bits and is stored only as a hash (plus an encrypted copy for "Copy
@@ -505,12 +540,13 @@ Online view (read only), per version and once on a throwaway container with Post
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 222 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # 227 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
-    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-edit.sh
-                                     # 135 HTTP: editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
+                                     # 144 HTTP (+ 66 browser with PW/CHROME: edit UI states, phone, home screen
+                                     # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 18: index lock after a fatal error and after SIGKILL (stale take-over),

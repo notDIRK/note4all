@@ -9,7 +9,7 @@
 <p align="center"><img src="screenshots/00-store-hero-de.png" alt="Note4ALL: Deine Joplin-Notizen – von deiner eigenen Nextcloud" width="860"></p>
 
 > **Version 0.2.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. Neu in 0.2.0: die
-> [Online-Ansicht](#online-ansicht-nur-lesen) *Note4ALL Online* (nur lesen). Die Web-App ist aus dem
+> [Online-Ansicht](#online-ansicht) *Note4ALL Online* (nur lesen). Die Web-App ist aus dem
 > Joplin-Quelltext gebaut (`webapp-build/`); `fetch-webapp.sh` lädt diesen Build, prüft seine SHA-256 und patcht ihn.
 
 | | |
@@ -18,7 +18,7 @@
 | **Für Benutzer ohne Einrichtung:** Die Synchronisation ist vorkonfiguriert. Die App synchronisiert mit dem Ordner `Joplin/` in deinen Nextcloud-Dateien; geöffnet wird sie aus dem Nextcloud-Menü. Keine Serveradresse, kein zweites Passwort, kein Sync-Assistent. | <img src="screenshots/21-usp-no-setup-de.png" alt="Synchronisation vorkonfiguriert" width="400"> |
 | **Getrennt von deiner Nextcloud-Anmeldung:** Der Admin gibt der Notiz-App einen zweiten Namen derselben Nextcloud (eine *Notizadresse*, z. B. `notes.example.com`). Dort läuft sie mit einer eigenen Anmeldung, die nur den Sync-Ordner öffnet, nie mit der Nextcloud-Sitzung (siehe [Sicherheit](#sicherheit) und [SECURITY.md](SECURITY.md)). Kein zusätzlicher Server; Notizen und Sync-Daten bleiben auf deinem Server (Bilder, die in Notizen von fremden Seiten verlinkt sind, werden weiterhin von dort geladen). | <img src="screenshots/22-usp-isolated-de.png" alt="Die Notizadresse in den Administrationseinstellungen" width="400"> |
 | **Deine Nextcloud, deine Regeln:** Nur angemeldete Nextcloud-Benutzer können sie öffnen; jeder sieht nur seine eigenen Notizen. | <img src="screenshots/23-usp-your-server-de.png" alt="Der Sync-Ordner Joplin/ in Nextcloud Dateien" width="400"> |
-| **Online-Ansicht, nur lesen:** *Note4ALL Online* zeigt Notizbücher, Notizen, Schlagwörter und Anhänge, auf dem Server dargestellt direkt aus deinem Sync-Ordner, mit Suche und Schlagwort-Filter. Nichts wird in den Browser kopiert; das passt für gemeinsam genutzte Geräte und sehr große Sammlungen. Siehe [Online-Ansicht](#online-ansicht-nur-lesen). | <img src="screenshots/30-online-view-de.png" alt="Die Online-Ansicht: Notizbücher, Notizen und die Notiz" width="400"> |
+| **Online-Ansicht:** *Note4ALL Online* zeigt Notizbücher, Notizen, Schlagwörter und Anhänge, auf dem Server dargestellt direkt aus deinem Sync-Ordner, mit Suche und Schlagwort-Filter; Titel und Text einer einzelnen Notiz lassen sich dort bearbeiten. Nichts wird in den Browser kopiert; das passt für gemeinsam genutzte Geräte und sehr große Sammlungen. Siehe [Online-Ansicht](#online-ansicht). | <img src="screenshots/30-online-view-de.png" alt="Die Online-Ansicht: Notizbücher, Notizen und die Notiz" width="400"> |
 
 <details>
 <summary><strong>Weitere Bilder</strong></summary>
@@ -145,8 +145,8 @@ Web-App in einem Browser; änderbar unter Konfiguration > Synchronisation, erwei
 
 Die Web-App kann nur in einem Browser-Tab zugleich offen sein (Grenze der Upstream-App).
 
-Um deine Notizen ohne Kopie im Browser zu lesen, öffne stattdessen **Note4ALL Online** aus dem Nextcloud-Menü (nur
-lesen, siehe [Online-Ansicht](#online-ansicht-nur-lesen)).
+Um deine Notizen ohne Kopie im Browser zu lesen (oder schnell zu ändern), öffne stattdessen **Note4ALL Online** aus
+dem Nextcloud-Menü (siehe [Online-Ansicht](#online-ansicht)).
 
 ## Lokale Daten
 
@@ -159,11 +159,12 @@ Nextcloud beendet die Anmeldung der Notiz-App, die Kopie im Browser bleibt aber.
   den Browser-Einstellungen löschen (Cookies und Website-Daten).
 - Auf eigenen Geräten schützen Festplattenverschlüsselung und Gerätesperre die Kopie, wie andere Dateien dort.
 
-## Online-Ansicht (nur lesen)
+## Online-Ansicht
 
-**Note4ALL Online** (eigener Eintrag im Nextcloud-Menü) zeigt deine Joplin-Notizen wie ein Datei-Explorer, **nur
-zum Lesen**, auf dem Server direkt aus deinem Sync-Ordner aufbereitet: Notizbücher | Unter-Notizbücher und Notizen des
-gewählten Notizbuchs | die Notiz. Im Browser bleibt nichts liegen (keine Datenbank, kein Cache, kein Service
+**Note4ALL Online** (eigener Eintrag im Nextcloud-Menü) zeigt deine Joplin-Notizen wie ein Datei-Explorer, auf dem
+Server direkt aus deinem Sync-Ordner aufbereitet: Notizbücher | Unter-Notizbücher und Notizen des gewählten
+Notizbuchs | die Notiz. Sie liest; eine einzelne Notiz lässt sich auf Wunsch bearbeiten (Titel und Markdown-Text,
+siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht)). Im Browser bleibt nichts liegen (keine Datenbank, kein Cache, kein Service
 Worker); das passt für fremde Geräte und sehr große Sammlungen. Es funktioniert mit jedem Joplin, das mit deiner
 Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
 
@@ -202,8 +203,11 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   zu lange oder zu viel Speicher, bleibt es beim reinen Text („zu komplex“). Je Benutzer eine solche Anfrage zur Zeit.
 - **Lesen ändert nichts:** Anzeigen, Suchen und Filtern ändern nie eine Datei in deinem Sync-Ordner (geprüft:
   Dateien und Nextclouds Datei-Cache sind vorher und nachher gleich).
-- **Notiz bearbeiten (0.4, Server-Teil; der Knopf in der Seite folgt):** Titel und Markdown-Text einer Notiz lassen
-  sich ändern und speichern. Siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht) unten.
+- **Notiz bearbeiten (0.4):** Der Knopf *Bearbeiten* neben *In Joplin öffnen* ändert Titel und Markdown-Text dieser
+  Notiz. Siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht) unten.
+- **Auf dem Startbildschirm (0.4):** Auf dem Handy öffnet *Zum Startbildschirm hinzufügen* (Android: Chrome-Menü;
+  iPhone: Teilen-Menü von Safari) die Online-Ansicht in einem eigenen Fenster wie eine App. Siehe
+  [Startbildschirm](#startbildschirm-web-app).
 - Sie läuft unter der Nextcloud-Adresse mit deiner Nextcloud-Anmeldung (auch mit Zwei-Faktor-Anmeldung), nie unter
   der Notizadresse. Sicherheit: siehe [Sicherheit](#sicherheit) und [SECURITY.md](SECURITY.md).
 
@@ -224,6 +228,23 @@ formatiert; ohne Xdebug kommt das nicht vor.
 Notizen im Browser. Der Server schreibt nur die Datei dieser Notiz (`<id>.md`) in deinem eigenen Sync-Ordner; deine
 Joplin-Apps übernehmen die Änderung beim nächsten Sync wie eine Änderung von einem anderen Gerät (die Notiz bekommt
 eine neuere `updated_time`; alle anderen Eigenschaften bleiben Byte für Byte gleich).
+
+**In der Seite:** *Bearbeiten* lädt Titel und Text genau dieser Notiz vom Server (vorher wird nichts geladen). Ein
+Titelfeld und ein Markdown-Textfeld, *Speichern* und *Abbrechen* oben (auch auf dem Handy, über der Tastatur), ein
+Hinweis „Ungespeicherte Änderungen“ und ein Kasten *Was beim Bearbeiten passiert* mit Ziel, Schutz und Grenzen. Wer
+mit ungespeicherten Änderungen weggeht (*Abbrechen*, *Zurück*, andere Notiz, Tab schließen), wird vorher gefragt.
+Nach *Speichern*:
+- *Gespeichert – erscheint in Joplin nach dem nächsten Sync.* Erst nachdem der Server die Datei geschrieben,
+  zurückgelesen und geprüft hat; die Notiz wird danach neu vom Server gezeigt.
+- *Woanders geändert:* Dein Text wurde als Kopie gespeichert (Link dorthin), die neuere Fassung wird gezeigt, nichts
+  überschrieben.
+- *Joplin synchronisiert gerade:* nichts geschrieben, der Text bleibt im Feld, *Noch einmal speichern*.
+- *Speichern nicht bestätigt* oder ein Fehler: Der Text bleibt im Feld, nichts wird als gespeichert gemeldet.
+- Nicht bearbeitbar (verschlüsselte Notiz oder Ende-zu-Ende-verschlüsseltes Sync-Ziel, HTML-Notiz, gesperrte Notiz,
+  im Papierkorb, über 1 MB, nur lesbar freigegebener Ordner, vom Admin abgeschaltet): Der Knopf ist aus, der Grund
+  steht in einer Zeile daneben.
+Der Text steht beim Bearbeiten nur im Arbeitsspeicher der Seite (kein Entwurfsspeicher: ungespeicherter Text ist weg,
+wenn der Tab zugeht). Auf geteilten Links gibt es kein *Bearbeiten*.
 
 **Schützt vor:**
 - *Überschreiben fremder Änderungen:* Direkt vor dem Schreiben vergleicht der Server die Datei mit der geöffneten
@@ -255,6 +276,25 @@ eine neuere `updated_time`; alle anderen Eigenschaften bleiben Byte für Byte gl
   selbst eine Konfliktnotiz an (Joplins normales Verhalten).
 - Geprüft mit Joplins Dateiformat der Version 3.7 und dem eigenen Parser der App; ein Sync eines echten Joplin-Clients
   nach einer Online-Änderung ist **noch ungeprüft** (für die nächste Stufe geplant).
+
+### Startbildschirm (Web-App)
+
+Die Online-Ansicht hat ein Web-App-Manifest (`online/manifest.webmanifest`: Name *Note4ALL Online*, öffnet die
+Online-Ansicht in einem eigenen Fenster, Symbole aus dem App-Logo in 192 und 512 px, auch maskierbar, dazu ein
+apple-touch-icon). Auf dem Handy zeigt die Seite einmal einen kleinen Hinweis *Zum Startbildschirm hinzufügen*;
+*Nicht mehr zeigen* wird als deine Nextcloud-Benutzereinstellung gespeichert, nicht im Browser.
+
+- **Kein Service Worker, nichts offline:** Ohne Netz zeigt das Handy seine normale Fehlerseite. Von deinen Notizen
+  wird nichts auf dem Handy gespeichert, auch nicht durch das Symbol auf dem Startbildschirm.
+- **Chrome / Android:** installiert aus dem Menü ohne Service Worker seit Chrome 108 (Android) und 112 (Desktop)
+  ([Kriterien von Chrome](https://developer.chrome.com/blog/update-install-criteria)); geprüft in Headless-Chromium:
+  keine Installierbarkeits-Fehler. Chromes eigenes automatisches Installations-Banner verlangt weiter einen Service
+  Worker und erscheint deshalb nicht; der Hinweis der Seite erklärt stattdessen den Weg über das Menü. HTTPS ist
+  nötig (wie für Nextcloud ohnehin).
+- **iPhone / iPad (Safari):** *Teilen → Zum Home-Bildschirm* geht mit jeder Seite; das Manifest liefert Name und
+  Fenstermodus, das apple-touch-icon das Symbol. **Nicht auf einem echten Gerät getestet.** Eine App auf dem
+  Startbildschirm hat unter Umständen eigene Cookies; dann musst du dich dort einmal bei Nextcloud anmelden (ungeprüft).
+- Eine abgelaufene Sitzung zeigt in diesem Fenster die Nextcloud-Anmeldung.
 
 ## Teilen per Link
 
@@ -402,9 +442,10 @@ Nextcloud, mit deiner Nextcloud-Sitzung, und Benutzer sehen einen Warnhinweis (�
 der App, z. B. eines Plugins, kann ihn nicht ausblenden). Ein Skript darin ist dort nicht eingedämmt (siehe
 Bekannte Grenzen).
 
-**Online-Ansicht (Nextcloud-Adresse, nur lesen):** Sie führt keinen Joplin-Code aus und zeigt Notizinhalte in einem
+**Online-Ansicht (Nextcloud-Adresse):** Sie führt keinen Joplin-Code aus und zeigt Notizinhalte in einem
 Dokument mit `script-src 'none'`, in einem Rahmen mit Sandbox ohne `allow-scripts`, nach einem Allowlist-Sanitizer auf
-dem Server; sie liest den Sync-Ordner nur (Einzelheiten: SECURITY.md, „Online view“).
+dem Server; sie liest den Sync-Ordner, und Bearbeiten schreibt nur die Datei der geöffneten Notiz, nie über eine
+neuere Fassung (Einzelheiten: SECURITY.md, „Online view“ und „Editing in the online view“).
 
 **Teilen per Link (öffentliche Seite):** kein JavaScript, `script-src 'none'` und Sandbox ohne Skripte, `noindex`,
 kein Referrer, kein Caching; das Link-Token hat 256 Bit und wird nur als Hash gespeichert (dazu eine verschlüsselte
@@ -536,12 +577,14 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 222 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
+                                     # 227 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-edit.sh
-                                     # 135 HTTP: Bearbeiten (0.4): Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
+                                     # 144 HTTP (+ 66 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Handy,
+                                     # Startbildschirm-Manifest/-Symbole, Installierbarkeit in Chrome); Bearbeiten (0.4):
+                                     # Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
                                      # (WebDAV, Platte, Papierkorb, gelöscht), Sperrdateien, Nextcloud-Dateisperre, 4 Sitzungen
                                      # gleichzeitig, E2EE-Ziel, nur lesbare Freigabe, geteilte Links, Admin-Schalter
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 18: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
