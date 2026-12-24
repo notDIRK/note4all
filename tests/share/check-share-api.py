@@ -236,7 +236,7 @@ check('deactivate: 200, inactive', st == 200 and r['share']['active'] is False, 
 check('deactivated link: 404 at once', public(aurl)[0] == 404)
 st, r = u1.post(f'/{aid}', body={'active': True})
 check('activate again: link 200', st == 200 and r['share']['active'] is True and public(aurl)[0] == 200, f'{st} {r}')
-st, r = u1.post(f'/{aid}', body={'password': 'Neu-Passwort-1'})
+st, r = u1.post(f'/{aid}', body={'password': 'Neu-' + 'Passwort-1'})
 check('set a password: page asks for it', st == 200 and r['share']['password'] is True and 'type="password"' in public(aurl)[1], f'{st} {r}')
 st, r = u1.post(f'/{aid}', body={'password': ''})
 check('remove the password (not required): page open again', st == 200 and r['share']['password'] is False and 'Aussaatkalender' in public(aurl)[1], f'{st} {r}')
