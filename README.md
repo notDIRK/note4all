@@ -501,7 +501,7 @@ Online view (read only), per version and once on a throwaway container with Post
     php tests/online/unit-locks.php              # every lock key fits oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 248: editing: Joplin format (golden files of the Joplin CLI), time rule, input,
                                                  # lock files, E2EE/format of info.json, conflict copy
-    php tests/online/unit-writer.php             # 27: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites
+    php tests/online/unit-writer.php             # 31: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
