@@ -16,6 +16,8 @@ use OCP\IConfig;
  * - Per instance (occ, tests and very large collections): `online_index_step` = how many sync files one request reads
  *   at most while the index is built or updated (default 1000; 0 = no limit, only the time budget);
  *   `online_lock_stale` = seconds after which the index lock of a killed process is taken over (default 300).
+ * - Per instance, admin page (D-c76): `edit_enabled` = whether users may edit notes in the online view (default yes;
+ *   `occ config:app:set note4all edit_enabled --value=no` switches it off).
  */
 class OnlineSettings {
 	public const APP = 'note4all';
@@ -41,6 +43,16 @@ class OnlineSettings {
 	}
 
 	public const TEXT_PART_KEY = 'online_text_part_max';
+	public const EDIT_KEY = 'edit_enabled';
+
+	/** Editing notes in the online view is allowed (admin switch, D-c76; on unless set to no). */
+	public function editEnabled(): bool {
+		return !in_array(strtolower($this->appConfig->getValueString(self::APP, self::EDIT_KEY, 'yes')), ['no', '0', 'false'], true);
+	}
+
+	public function setEditEnabled(bool $on): void {
+		$this->appConfig->setValueString(self::APP, self::EDIT_KEY, $on ? 'yes' : 'no');
+	}
 
 	/** Bytes of note text per text part of the index (IndexStore); default 16 MB, at least 1 KB (for tests). */
 	public function textPartMax(): int {

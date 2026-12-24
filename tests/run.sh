@@ -24,10 +24,11 @@ python3 tests/check-store.py >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done
 tests/check-infoxml.sh
 tests/check-private.sh
-# Online view: parser/sanitizer/renderer units (XSS corpus), read-only code, vendored licences; shared links: units.
+# Online view: parser/sanitizer/renderer units (XSS corpus), editing (JoplinFormat, NoteWriter), read-only code, vendored licences; shared links: units.
 php tests/online/unit.php >/dev/null
 php tests/online/unit-locks.php >/dev/null
 php tests/online/unit-edit.php >/dev/null
+php tests/online/unit-writer.php >/dev/null
 php tests/share/unit.php >/dev/null
 python3 tests/online/check-readonly-code.py >/dev/null
 python3 tests/online/check-vendor.py >/dev/null
@@ -44,6 +45,7 @@ CONTAINER=$C NC=$NC NOTES=$NOTES ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-delegation.sh
 CONTAINER=$C tests/online/unit-in-container.sh >/dev/null
 CONTAINER=$C NC=$NC tests/online/check-online.sh
+CONTAINER=$C NC=$NC tests/online/check-edit.sh
 CONTAINER=$C tests/online/check-lock.sh
 CONTAINER=$C tests/online/check-folder-gone.sh
 CONTAINER=$C tests/online/check-bad-files.sh

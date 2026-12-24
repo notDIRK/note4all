@@ -1,0 +1,539 @@
+#!/usr/bin/env python3
+"""HTTP checks of "edit a note in the online view" (0.4, .planning BEARBEITEN-0.4.md §3, §4, §11.3), run by
+tests/online/check-edit.sh (test users, synthetic data, config lock). Also the round trip: every written file is read
+back from the container's disk and parsed with the app's own SyncItem (PHP in the container) and with a port of
+Joplin's BaseItem.unserialize().
+
+check-edit.py --gen DIR MANIFEST   writes the extra synthetic notes into DIR (sync target of user 1) and their ids
+env: NC, CONTAINER, DATA, MANIFEST, FX, USER_1..4, PASS_1..4. Exit 0 = all checks pass.
+"""
+import hashlib, http.cookiejar, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+
+FOLDER = '0f2f6882e0d64b558494df9cfa58cac8'   # "Echt Unter" of the Joplin CLI fixture
+MD = '1c1d26a1379141268dd9ec9591f07bab'       # "Echte Notiz Markdown"
+TRASHED = '25a6bbd640b94205b54082735bc62ce4'
+HTML = '7046729da5014577ad5b4b4a84c57571'
+ENCRYPTED = '231c937440404f2a892776666640f571'  # from the E2EE fixture
+TAG = 'e7091df7fb784a7b9d1d2758b5716886'
+
+
+def gen(out, manifest):
+    """Notes for the single checks (one note per check, so that they do not depend on each other)."""
+    import random
+    random.seed(4712)
+    ids = {}
+
+    def note(key, title, body, extra=None, t='2026-12-16T23:12:12.194Z'):
+        nid = '%032x' % random.getrandbits(128)
+        p = {'id': nid, 'parent_id': FOLDER, 'created_time': '2026-12-16T23:12:10.924Z', 'updated_time': t, 'is_conflict': '0',
+             'latitude': '0.00000000', 'longitude': '0.00000000', 'altitude': '0.0000', 'author': '', 'source_url': '',
+             'is_todo': '0', 'todo_due': '0', 'todo_completed': '0', 'source': 'joplin', 'source_application': 'net.cozic.joplin-cli',
+             'application_data': '', 'order': '1797462730924', 'user_created_time': '2026-12-16T23:12:10.924Z', 'user_updated_time': t,
+             'encryption_cipher_text': '', 'encryption_applied': '0', 'markup_language': '1', 'is_shared': '0', 'share_id': '',
+             'conflict_original_id': '', 'master_key_id': '', 'user_data': '', 'deleted_time': '0', 'is_locked': '0',
+             'extracted_resource_ids': '', 'type_': '1'}
+        p.update(extra or {})
+        parts = [title] + ([body] if body else []) + ['\n'.join(f'{k}: {v}' for k, v in p.items())]
+        open(f'{out}/{nid}.md', 'w', encoding='utf-8').write('\n\n'.join(parts))
+        ids[key] = nid
+    for k in ('save', 'conflict', 'dav', 'disk', 'lock', 'nclock', 'race', 'input', 'off', 'share', 'notes', 'gone'):
+        note(k, f'Edit {k}', f'Text of {k}\n\nwith a blank line')
+    note('future', 'Edit future', 'clock', t='2030-01-01T00:00:00.000Z')
+    note('conflictnote', 'Edit conflict note', 'x', {'is_conflict': '1', 'conflict_original_id': MD})
+    note('locked', 'Edit locked', 'x', {'is_locked': '1'})
+    note('big', 'Edit big', 'x' * (1024 * 1024 + 10))
+    note('empty', 'Edit empty', '')
+    open(f'{out}/info.json', 'w').write('{"version":3,"e2ee":{"value":false,"updatedTime":0},"activeMasterKeyId":{"value":"","updatedTime":0},"masterKeys":[],"ppk":{"value":null,"updatedTime":0},"appMinVersion":"3.0.0"}')
+    os.makedirs(f'{out}/locks', exist_ok=True)
+    os.makedirs(f'{out}/temp', exist_ok=True)
+    json.dump(ids, open(manifest, 'w'))
+
+
+if len(sys.argv) > 1 and sys.argv[1] == '--gen':
+    gen(sys.argv[2], sys.argv[3])
+    sys.exit(0)
+
+NC = os.environ['NC']
+C = os.environ['CONTAINER']
+DATA = os.environ['DATA']
+M = json.load(open(os.environ['MANIFEST']))
+FX = os.environ['FX']
+APP = NC + '/index.php/apps/note4all/'
+ONLINE = APP + 'online/'
+U = [os.environ[f'USER_{i}'] for i in (1, 2, 3, 4)]
+PW = {U[i]: os.environ[f'PASS_{i + 1}'] for i in range(4)}
+fails = 0
+checks = 0
+
+
+def check(name, ok, detail=''):
+    global fails, checks
+    checks += 1
+    print(('PASS ' if ok else 'FAIL ') + name + ('' if ok or not detail else f': {detail}'))
+    if not ok:
+        fails += 1
+
+
+def dexec(*cmd, user=None, check_=True, input_=None):
+    return subprocess.run(['docker', 'exec'] + (['-i'] if input_ is not None else []) + (['-u', user] if user else []) + [C] + list(cmd),
+                          capture_output=True, text=True, check=check_, input=input_).stdout
+
+
+def occ(*args):
+    return dexec('php', 'occ', *args, user='www-data', check_=False)
+
+
+def path(uid, nid, folder='Joplin'):
+    return f'{DATA}/{uid}/files/{folder}/{nid}.md'
+
+
+def disk(uid, nid, folder='Joplin'):
+    """The file's bytes on the container's disk ('' if missing)."""
+    r = subprocess.run(['docker', 'exec', C, 'cat', path(uid, nid, folder)], capture_output=True)
+    return r.stdout.decode('utf-8') if r.returncode == 0 else ''
+
+
+def sha(s):
+    return hashlib.sha256(s.encode('utf-8')).hexdigest()
+
+
+SYNCITEM = r'''require "/var/www/html/custom_apps/note4all/lib/Online/SyncItem.php";
+echo json_encode(\OCA\Note4All\Online\SyncItem::parse(file_get_contents($argv[1])));'''
+
+
+def syncitem(uid, nid, folder='Joplin'):
+    """The file parsed by the app's SyncItem, in the container (round trip)."""
+    return json.loads(dexec('php', '-r', SYNCITEM, path(uid, nid, folder)) or 'null')
+
+
+def joplin_read(content):
+    """Port of Joplin's BaseItem.unserialize() (title, body, props)."""
+    lines = content.split('\n')
+    out, body = {}, []
+    for i in range(len(lines) - 1, -1, -1):
+        line = lines[i].strip()
+        if line == '':
+            body = lines[:i]
+            break
+        p = line.index(':')
+        out[line[:p].strip()] = line[p + 1:].strip()
+    title = body[0] if body else None
+    return {'title': title, 'body': '\n'.join(body[2:]), 'props': out}
+
+
+def iso_ms(s):
+    m = re.fullmatch(r'(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)\.(\d{3})Z', s or '')
+    if not m:
+        return 0
+    import calendar
+    return calendar.timegm(tuple(int(x) for x in m.groups()[:6])) * 1000 + int(m.group(7))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k): return None
+
+
+class S:
+    """A browser-like session of one user (form login, cookies)."""
+    def __init__(self, user=None):
+        self.jar = http.cookiejar.CookieJar()
+        self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar), NoRedirect())
+        if user:
+            page = self.req(NC + '/index.php/login')[2].decode()
+            tok = re.search(r'data-requesttoken="([^"]+)"', page).group(1)
+            st, h, _ = self.req(NC + '/index.php/login', data=urllib.parse.urlencode({'user': user, 'password': PW[user], 'requesttoken': tok}).encode(), headers={'Origin': NC})
+            assert st == 303 and 'login' not in h.get('Location', ''), (user, st, h.get('Location'))
+
+    def req(self, url, data=None, headers=None, method=None):
+        r = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+        try:
+            with self.op.open(r, timeout=120) as resp:
+                return resp.status, resp.headers, resp.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, e.read()
+
+    def token(self):
+        return json.loads(self.req(NC + '/index.php/csrftoken')[2])['token']
+
+    def source(self, nid, headers=None):
+        h = {'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'} if headers is None else headers
+        st, hd, body = self.req(ONLINE + f'api/note/{nid}/source', headers=h)
+        try:
+            j = json.loads(body)
+        except ValueError:
+            j = {}
+        return st, hd, j
+
+    def save(self, nid, data, token=True, header=True, raw=None, extra=None):
+        h = {'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin'}
+        if header: h['X-Note4ALL'] = '1'
+        if token: h['requesttoken'] = self.token()
+        h.update(extra or {})
+        st, hd, body = self.req(ONLINE + f'api/note/{nid}', data=raw if raw is not None else json.dumps(data).encode(), headers=h, method='POST')
+        try:
+            j = json.loads(body)
+        except ValueError:
+            j = {}
+        return st, hd, j
+
+
+def settle(fn, want, tries=40):
+    """Nextcloud keeps app config in APCu for a few seconds (occ runs in another process)."""
+    for _ in range(tries):
+        got = fn()
+        if got == want:
+            return True
+        time.sleep(0.5)
+    return False
+
+
+u1, u2, u3 = S(U[0]), S(U[1]), None
+
+# --- Guards (§3, §11.3.1): login, own header, same origin, CSRF ---
+st, _, _ = S().source(MD)
+check('source without login: 401', st == 401, str(st))
+st, _, _ = u1.source(MD, headers={'Sec-Fetch-Site': 'same-origin'})
+check('source without X-Note4ALL: 412', st == 412, str(st))
+st, _, _ = u1.source(MD, headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'cross-site'})
+check('source cross-site: 403', st == 403, str(st))
+st, _, _ = u1.source(MD, headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-site'})
+check('source same-site (sibling subdomain): 403', st == 403, str(st))
+before = disk(U[0], MD)
+st, h, j = u1.source(MD)
+check('source: 200 for the owner', st == 200, f'{st} {j}')
+check('source: no-store', 'no-store' in h.get('Cache-Control', ''), h.get('Cache-Control', ''))
+it = joplin_read(before)
+check('source: title and text as in the file', j.get('title') == it['title'] and j.get('body') == it['body'], str(j)[:200])
+check('source: editable', j.get('editable') is True, str(j)[:200])
+ver = j.get('ver', '')
+check('source: version = ETag ":" SHA-256 of the bytes', re.fullmatch(r'[^:]+:[0-9a-f]{64}', ver or '') is not None and ver.endswith(':' + sha(before)), ver)
+st, _, _ = u1.save(MD, {'title': 'x', 'body': 'y', 'ver': ver}, token=False)
+check('save without CSRF token refused', st in (403, 412), str(st))
+st, _, _ = u1.save(MD, {'title': 'x', 'body': 'y', 'ver': ver}, header=False)
+check('save without X-Note4ALL: 412', st == 412, str(st))
+st, _, _ = u1.save(MD, {'title': 'x', 'body': 'y', 'ver': ver}, extra={'Sec-Fetch-Site': 'cross-site'})
+check('save cross-site: 403', st == 403, str(st))
+st, _, _ = S().save(MD, {'title': 'x', 'body': 'y', 'ver': ver}, token=False)
+check('save without login refused', st in (401, 403, 412), str(st))
+check('refused saves changed nothing', disk(U[0], MD) == before)
+
+# --- Wrong ids: other ids, not a note, path tricks (§11.3.3) ---
+WELL = 'abc:' + '0' * 64  # a well-formed version token
+for name, nid in (('unknown id', 'f' * 32), ('folder', FOLDER), ('tag', TAG)):
+    b = disk(U[0], nid)
+    st, _, _ = u1.source(nid)
+    check(f'source {name}: 404', st == 404, str(st))
+    st, _, j = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': 'a:b'})
+    check(f'save {name} with a malformed version: 400', st == 400, f'{st} {j}')
+    if name != 'unknown id':
+        st, _, j = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': WELL})
+        check(f'save {name}: 404, no copy', st == 404, f'{st} {j}')
+        check(f'save {name}: file unchanged', disk(U[0], nid) == b)
+for nid in ('..%2F..%2Fx', 'ABCDEF' + '0' * 26, '0' * 31, '0' * 33):
+    st, _, _ = u1.source(nid)
+    check(f'source id {nid!r}: 404', st == 404, str(st))
+    st, _, _ = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': 'a:b'})
+    check(f'save id {nid!r}: not found / not allowed', st in (404, 405), str(st))
+# Another user's note: user 2 asks for a note that is only in user 1's target (user 2's target has E2EE: 403 first).
+st, _, _ = u2.source(M['save'])
+check("source of another user's note: 403 (E2EE target of user 2)", st == 403, str(st))
+st, _, _ = u2.save(M['save'], {'title': 'x', 'body': 'y', 'ver': WELL})
+check("save of another user's note: 403 (E2EE target of user 2)", st == 403, str(st))
+
+AUTH1 = 'Basic ' + __import__('base64').b64encode(f'{U[0]}:{PW[U[0]]}'.encode()).decode()
+
+
+def real_ver(uid_auth, uid, nid, folder='Joplin'):
+    """The version token the server would give: the ETag from WebDAV (Nextcloud's file cache) and the bytes' hash."""
+    st, _, b = S().req(NC + f'/remote.php/dav/files/{uid}/{folder}/{nid}.md', headers={'Authorization': uid_auth, 'Depth': '0'}, method='PROPFIND')
+    m = re.search(r'<d:getetag>&quot;([^&<]+)&quot;</d:getetag>|<d:getetag>"([^"<]+)"</d:getetag>', b.decode())
+    return ((m.group(1) or m.group(2)) if m else 'none') + ':' + sha(disk(uid, nid, folder))
+
+
+# --- Notes that cannot be edited (§8) ---
+for name, nid, reason in (('encrypted note', ENCRYPTED, 'encrypted'), ('HTML note', HTML, 'html'), ('note in the trash', TRASHED, 'trash'),
+                          ('locked note', M['locked'], 'locked'), ('note over 1 MiB', M['big'], 'toolarge')):
+    b = disk(U[0], nid)
+    st, _, j = u1.source(nid)
+    check(f'source {name}: 403 {reason}', st == 403 and j.get('editable') is False and j.get('reason') == reason, f'{st} {j}')
+    st, _, j = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': real_ver(AUTH1, U[0], nid)})
+    if reason == 'toolarge':  # no version is ever handed out for it: a save means it grew after opening -> copy
+        check(f'save {name}: 409, the text kept as a copy', st == 409 and j.get('conflict') is True, f'{st} {j}')
+    else:
+        check(f'save {name} with its current version: 403 {reason}', st == 403 and j.get('reason') == reason, f'{st} {j}')
+    check(f'save {name}: file unchanged', disk(U[0], nid) == b)
+st, _, j = u1.source(M['conflictnote'])
+check('source of a conflict note: editable', st == 200 and j.get('editable') is True, f'{st} {j}')
+
+# --- Success (§4.2, §11.3.4): bytes as expected, round trip with SyncItem and Joplin's reader, version, index ---
+nid = M['save']
+old = disk(U[0], nid)
+st, _, j = u1.source(nid)
+ver0 = j.get('ver', '')
+etag0 = ver0.split(':')[0]
+title, body = 'Neu bearbeitet: Grüße 😀', '# Neu\n\n- [ ] Aufgabe\n\nZeile mit key: value\n\n'
+t0 = int(time.time() * 1000)
+st, _, j = u1.save(nid, {'title': title + '\n', 'body': body.replace('\n', '\r\n'), 'ver': ver0})
+t1 = int(time.time() * 1000)
+check('save: 200 ok', st == 200 and j.get('ok') is True, f'{st} {j}')
+new = disk(U[0], nid)
+p = syncitem(U[0], nid) or {}
+check('round trip (SyncItem in the container): title, line breaks as spaces', p.get('title') == title + ' ', repr(p.get('title')))
+check('round trip (SyncItem): text with CRLF as LF', p.get('body') == body, repr(p.get('body'))[:200])
+jr = joplin_read(new)
+check("round trip (Joplin's unserialize): title and text", jr['title'] == title + ' ' and jr['body'] == body, repr(jr)[:200])
+op = joplin_read(old)['props']
+changed = {k for k in set(op) | set(jr['props']) if op.get(k) != jr['props'].get(k)}
+check('only updated_time and user_updated_time changed in the props', changed == {'updated_time', 'user_updated_time'}, str(changed))
+check('props block byte-equal but the two times', re.sub(r'(?m)^(user_)?updated_time: .*$', '', old.split('\n\n')[-1]) == re.sub(r'(?m)^(user_)?updated_time: .*$', '', new.split('\n\n')[-1]))
+nt = iso_ms(jr['props'].get('updated_time'))
+check('updated_time = user_updated_time', jr['props'].get('updated_time') == jr['props'].get('user_updated_time'))
+check('updated_time is the server time of the save', t0 - 5000 <= nt <= t1 + 5000 and nt > iso_ms(op['updated_time']), f'{nt} not in [{t0}, {t1}]')
+check('answer: new version = new ETag ":" hash of the written bytes', j.get('ver', '').endswith(':' + sha(new)) and j.get('ver', '').split(':')[0] != etag0, str(j))
+st, _, j2 = u1.source(nid)
+check('source after save: new text, the version the save answered', st == 200 and j2.get('body') == body and j2.get('ver') == j.get('ver'), f'{st} {j2}'[:200])
+ver_ok = []
+for _ in range(20):
+    st, _, b = u1.req(ONLINE + 'api/notes?' + urllib.parse.urlencode({'folder': FOLDER}), headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'})
+    if st == 200 and title + ' ' in [n.get('title') for n in json.loads(b).get('notes', [])]:
+        ver_ok.append(1)
+        break
+    time.sleep(0.5)
+check('the index shows the new title', bool(ver_ok))
+check("Nextcloud kept the old version (files_versions)", dexec('sh', '-c', f'ls {DATA}/{U[0]}/files_versions/Joplin/ 2>/dev/null | grep -c "^{nid}.md.v" || true').strip() not in ('', '0'))
+# A second save with the version of the answer works (no reload needed).
+st, _, j3 = u1.save(nid, {'title': 'Zweite Fassung', 'body': '', 'ver': j.get('ver', '')})
+check('second save with the answered version: 200', st == 200 and j3.get('ok') is True, f'{st} {j3}')
+check('empty text: file is title, blank line, props', disk(U[0], nid).startswith('Zweite Fassung\n\nid: '))
+# Server clock behind the file: old + 1 ms.
+st, _, j = u1.source(M['future'])
+st, _, j = u1.save(M['future'], {'title': 'Zukunft', 'body': 'b', 'ver': j.get('ver', '')})
+check('file time in the future: updated_time = old + 1 ms', st == 200 and joplin_read(disk(U[0], M['future']))['props'].get('updated_time') == '2030-01-01T00:00:00.001Z', f'{st} {j}')
+# An empty note can be filled.
+st, _, j = u1.source(M['empty'])
+st, _, j = u1.save(M['empty'], {'title': 'Edit empty', 'body': 'jetzt mit Text', 'ver': j.get('ver', '')})
+check('empty note filled', st == 200 and (syncitem(U[0], M['empty']) or {}).get('body') == 'jetzt mit Text', f'{st} {j}')
+
+
+def copy_checks(name, orig_id, j, want_body, want_title_start):
+    cid = j.get('copyId', '')
+    check(f'{name}: 409 with the copy', j.get('conflict') is True and re.fullmatch(r'[0-9a-f]{32}', cid or '') is not None, str(j))
+    if not cid:
+        return
+    c = syncitem(U[0], cid) or {}
+    check(f'{name}: copy is a normal note in the same notebook', c.get('type') == 1 and c.get('parent_id') == FOLDER and c.get('props', {}).get('is_conflict') == '0', str(c)[:300])
+    check(f'{name}: copy has the user\'s text and the title suffix', c.get('body') == want_body and c.get('title', '').startswith(want_title_start) and c.get('title') != want_title_start and c.get('title') == j.get('copyTitle'), str(c)[:300])
+    check(f'{name}: copy names the original, not shared', c.get('props', {}).get('conflict_original_id') == orig_id and c.get('props', {}).get('is_shared') == '0', str(c)[:300])
+
+
+# --- Conflict (§4.3, §11.3.5, D-c71): never overwrite, the user's version as a new note ---
+nid = M['conflict']
+st, _, j = u1.source(nid)
+v = j.get('ver', '')
+st, _, j = u1.save(nid, {'title': 'Erste', 'body': 'erste Fassung', 'ver': v})
+check('conflict setup: first save 200', st == 200, f'{st} {j}')
+cur = disk(U[0], nid)
+st, _, j = u1.save(nid, {'title': 'Zweite', 'body': 'meine Fassung', 'ver': v})
+check('save with an old version: 409', st == 409, f'{st} {j}')
+check('conflict: original unchanged', disk(U[0], nid) == cur)
+copy_checks('conflict', nid, j, 'meine Fassung', 'Zweite')
+# Changed by another client through WebDAV between opening and saving.
+nid = M['dav']
+st, _, j = u1.source(nid)
+v = j.get('ver', '')
+other = disk(U[0], nid).replace('Text of dav', 'Text from another client')
+auth = 'Basic ' + __import__('base64').b64encode(f'{U[0]}:{PW[U[0]]}'.encode()).decode()
+st, _, _ = S().req(NC + f'/remote.php/dav/files/{U[0]}/Joplin/{nid}.md', data=other.encode(), headers={'Authorization': auth}, method='PUT')
+check('dav setup: changed by WebDAV', st in (201, 204), str(st))
+st, _, j = u1.save(nid, {'title': 'Online', 'body': 'online Fassung', 'ver': v})
+check('changed by WebDAV meanwhile: 409', st == 409, f'{st} {j}')
+check('changed by WebDAV: the other client\'s version stays', disk(U[0], nid) == other)
+copy_checks('changed by WebDAV', nid, j, 'online Fassung', 'Online')
+# Changed on the disk without Nextcloud knowing (ETag unchanged): the content hash catches it (§4.2 step 3).
+nid = M['disk']
+st, _, j = u1.source(nid)
+v = j.get('ver', '')
+dexec('sed', '-i', 's/Text of disk/Text changed on disk/', path(U[0], nid))
+changed_disk = disk(U[0], nid)
+st, _, j = u1.save(nid, {'title': 'Online', 'body': 'online', 'ver': v})
+check('changed on disk, ETag unchanged: 409 by the content hash', st == 409, f'{st} {j}')
+check('changed on disk: not overwritten', disk(U[0], nid) == changed_disk)
+# The note went to the trash meanwhile: copy (not in the trash).
+st, _, j = u1.source(M['notes'])
+v = j.get('ver', '')
+dexec('sed', '-i', 's/^deleted_time: 0$/deleted_time: 1797462744549/', path(U[0], M['notes']))
+st, _, j = u1.save(M['notes'], {'title': 'Papierkorb', 'body': 'b', 'ver': v})
+check('note moved to the trash meanwhile: 409 with a copy not in the trash', st == 409 and (syncitem(U[0], j.get('copyId', '0' * 32)) or {}).get('deleted') is False, f'{st} {j}')
+
+# The note file was deleted meanwhile (Joplin emptied its trash): the text is kept as a new note; the notebook is not
+# known any more (top level).
+st, _, j = u1.source(M['gone'])
+v = j.get('ver', '')
+st, _, _ = S().req(NC + f'/remote.php/dav/files/{U[0]}/Joplin/{M["gone"]}.md', headers={'Authorization': auth}, method='DELETE')
+check('gone setup: deleted by WebDAV', st == 204, str(st))
+st, _, j = u1.save(M['gone'], {'title': 'Weg', 'body': 'gerettet', 'ver': v})
+c = syncitem(U[0], j.get('copyId', '0' * 32)) or {}
+check('note deleted meanwhile: 409, the text saved as a new note', st == 409 and c.get('body') == 'gerettet' and c.get('type') == 1, f'{st} {j} {c}'[:300])
+check('note deleted meanwhile: the original is not created again', disk(U[0], M['gone']) == '')
+
+# --- Joplin's lock files of old clients (§5, D-c72) and Nextcloud's file lock (§11.3.7) ---
+nid = M['lock']
+locks = f'{DATA}/{U[0]}/files/Joplin/locks'
+
+
+def scan_locks():
+    occ('files:scan', '--path', f'/{U[0]}/files/Joplin/locks')
+
+
+for name in ('2_1_abc123.json', '1_2_def456.json'):
+    dexec('sh', '-c', f'echo "{{}}" > {locks}/{name} && chown www-data {locks}/{name}')
+    scan_locks()
+    st, _, j = u1.source(nid)
+    b = disk(U[0], nid)
+    st, _, j = u1.save(nid, {'title': 'gesperrt', 'body': 'b', 'ver': j.get('ver', '')})
+    check(f'active lock {name}: 423 busy', st == 423 and j.get('busy') is True, f'{st} {j}')
+    check(f'active lock {name}: file unchanged', disk(U[0], nid) == b)
+    dexec('touch', '-d', '-4 minutes', f'{locks}/{name}')
+    scan_locks()
+st, _, j = u1.source(nid)
+st, _, j = u1.save(nid, {'title': 'nach Sperre', 'body': 'b', 'ver': j.get('ver', '')})
+check('locks 4 minutes old: saved', st == 200, f'{st} {j}')
+dexec('sh', '-c', f'rm -f {locks}/*.json')
+scan_locks()
+# Nextcloud holds an exclusive lock on the file (another upload running): 423, nothing written.
+nid = M['nclock']
+st, _, j = u1.source(nid)
+b = disk(U[0], nid)
+HOLD = r'''require "/var/www/html/lib/base.php";
+$v = new \OC\Files\View("/" . $argv[1] . "/files");
+$v->lockFile("Joplin/" . $argv[2] . ".md", \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
+echo "locked\n"; fflush(STDOUT); sleep(6);
+$v->unlockFile("Joplin/" . $argv[2] . ".md", \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);'''
+holder = subprocess.Popen(['docker', 'exec', '-u', 'www-data', C, 'php', '-r', HOLD, U[0], nid], stdout=subprocess.PIPE, text=True)
+check('Nextcloud lock setup: held', holder.stdout.readline().strip() == 'locked')
+st, _, j2 = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': j.get('ver', '')})
+check('file locked by Nextcloud: 423 busy', st == 423 and j2.get('busy') is True, f'{st} {j2}')
+holder.wait()
+check('file locked by Nextcloud: file unchanged', disk(U[0], nid) == b)
+
+# --- Saves at once of the same version from separate sessions (laptop and phone): exactly one writes (§11.3.9) ---
+# (One session alone is serialized by PHP's session lock; separate sessions reach NoteWriter's own lock n4a-edit/.)
+nid = M['race']
+sessions = [S(U[0]) for _ in range(4)]
+rounds = []
+for rnd in range(4):
+    st, _, j = u1.source(nid)
+    v = j.get('ver', '')
+    res = []
+    gate = threading.Barrier(len(sessions))
+    pre = [(s0, s0.token()) for s0 in sessions]
+
+    def one(i, s0, tok):
+        h = {'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Note4ALL': '1', 'requesttoken': tok}
+        data = json.dumps({'title': f'Runde {rnd} Gerät {i}', 'body': f'Fassung {i}', 'ver': v}).encode()
+        gate.wait()
+        res.append(s0.req(ONLINE + f'api/note/{nid}', data=data, headers=h, method='POST')[0])
+
+    ts = [threading.Thread(target=one, args=(i, s0, tok)) for i, (s0, tok) in enumerate(pre)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    rounds.append(sorted(res))
+check('saves at once from 4 sessions, 4 rounds: exactly one 200 each, the others 409 or 423',
+      all(r.count(200) == 1 and all(x in (200, 409, 423) for x in r) for r in rounds), str(rounds))
+
+# --- Input (§4.2 step 1) ---
+nid = M['input']
+st, _, j = u1.source(nid)
+v = j.get('ver', '')
+b = disk(U[0], nid)
+for name, data in (('no version', {'title': 'x', 'body': 'y'}), ('title not a string', {'title': 5, 'body': 'y', 'ver': v}),
+                   ('text not a string', {'title': 'x', 'body': ['y'], 'ver': v}), ('no text', {'title': 'x', 'ver': v}),
+                   ('text over 1 MiB', {'title': 'x', 'body': 'y' * (1024 * 1024 + 1), 'ver': v}),
+                   ('title over 64 KiB', {'title': 'x' * 65537, 'body': 'y', 'ver': v}), ('version too long', {'title': 'x', 'body': 'y', 'ver': 'v' * 300})):
+    st, _, _ = u1.save(nid, data)
+    check(f'input {name}: 400', st == 400, str(st))
+st, _, _ = u1.save(nid, None, raw=b'{"title": "x", "body": "\xff", "ver": "' + v.encode() + b'"}')
+check('input invalid UTF-8 / JSON: 400', st == 400, str(st))
+check('refused input changed nothing', disk(U[0], nid) == b)
+
+# --- Sync target with end-to-end encryption (D-c73): no editing at all ---
+st, _, j = u2.source(MD)
+check('E2EE target: source 403 e2ee', st == 403 and j.get('reason') == 'e2ee', f'{st} {j}')
+b = disk(U[1], MD)
+st, _, j = u2.save(MD, {'title': 'x', 'body': 'y', 'ver': 'a:' + sha(b)})
+check('E2EE target: save 403', st == 403 and j.get('reason') == 'e2ee', f'{st} {j}')
+check('E2EE target: file unchanged', disk(U[1], MD) == b)
+
+# --- Sync folder shared read only (Nextcloud's permissions count) ---
+auth = 'Basic ' + __import__('base64').b64encode(f'{U[0]}:{PW[U[0]]}'.encode()).decode()
+st, _, b = S().req(NC + '/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', data=urllib.parse.urlencode(
+    {'path': '/Geteilt-Joplin', 'shareType': 0, 'shareWith': U[2], 'permissions': 1}).encode(), headers={'Authorization': auth, 'OCS-APIRequest': 'true'})
+check('read-only share setup', st == 200, f'{st} {b[:200]}')
+u3 = S(U[2])
+st, loc = u3.req(APP + 'settings/online', data=urllib.parse.urlencode({'folder': 'Geteilt-Joplin', 'requesttoken': u3.token()}).encode(), headers={'Origin': NC})[:2]
+check('read-only share: folder set', 'n4a-online=saved' in loc.get('Location', ''), str(loc.get('Location')))
+st, _, j = u3.source(MD)
+check('read-only share: source 403 readonly', st == 403 and j.get('reason') == 'readonly', f'{st} {j}')
+b = disk(U[0], MD, 'Geteilt-Joplin')
+st, _, j = u3.save(MD, {'title': 'x', 'body': 'y', 'ver': 'a:' + sha(b)})
+check('read-only share: save 403', st == 403, f'{st} {j}')
+check('read-only share: file unchanged', disk(U[0], MD, 'Geteilt-Joplin') == b)
+st, _, _ = u3.source(M['save'])
+check("source of another user's note (only in user 1's own target): 404", st == 404, str(st))
+cnt = dexec('sh', '-c', f'ls {DATA}/{U[0]}/files/Joplin | wc -l').strip()
+st, _, j = u3.save(M['save'], {'title': 'x', 'body': 'y', 'ver': WELL})
+check("save of another user's note: refused (read-only share of user 3)", st == 403, f'{st} {j}')
+check("save of another user's note: no file in user 1's target", dexec('sh', '-c', f'ls {DATA}/{U[0]}/files/Joplin | wc -l').strip() == cnt)
+
+# --- Never on shared links: no route writes (§3, §11.3.2) ---
+b = disk(U[0], MD)
+for m, url in (('PUT', 's/abc'), ('POST', f's/abc/n/{MD}'), ('PUT', f's/abc/n/{MD}'), ('POST', f's/abc/n/{MD}/source'), ('POST', f's/abc/note/{MD}')):
+    st, _, _ = S().req(APP + url, data=json.dumps({'title': 'x', 'body': 'y', 'ver': 'a:b'}).encode(), headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method=m)
+    check(f'{m} /{url}: 405 (or 404)', st in (404, 405), str(st))
+st, _, _ = S().req(APP + 's/abc', data=b'title=x&body=y', method='POST')
+check('POST /s/{token} (password form): no edit', st in (200, 400, 403, 404, 429) and disk(U[0], MD) == b, str(st))
+
+# --- Admin switch "allow editing" (D-c76): default on; off = 403 disabled ---
+nid = M['off']
+occ('config:app:set', 'note4all', 'edit_enabled', '--value=no')
+check('switch off: source 403 disabled', settle(lambda: (lambda r: (r[0], r[2].get('reason')))(u1.source(nid)), (403, 'disabled')))
+b = disk(U[0], nid)
+st, _, j = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': 'a:' + sha(b)})
+check('switch off: save 403 disabled', st == 403 and j.get('reason') == 'disabled', f'{st} {j}')
+check('switch off: file unchanged', disk(U[0], nid) == b)
+occ('config:app:delete', 'note4all', 'edit_enabled')
+check('switch back to the default (on): source 200', settle(lambda: u1.source(nid)[0], 200))
+adm = S(U[3])
+st, _, page = adm.req(NC + '/index.php/settings/admin/note4all')
+page = page.decode('utf-8', 'replace')
+check('admin page: the switch, on by default', re.search(r'<input[^>]*id="n4a-edit-enabled"[^>]*checked', page) is not None, str(st))
+st, h, _ = adm.req(APP + 'settings/edit', data=urllib.parse.urlencode({'requesttoken': adm.token()}).encode(), headers={'Origin': NC})
+check('admin saves "off" (checkbox not posted)', st == 303 and occ('config:app:get', 'note4all', 'edit_enabled').strip() == 'no', f'{st} {h.get("Location")}')
+st, _, page = adm.req(NC + '/index.php/settings/admin/note4all')
+check('admin page shows it off', re.search(r'<input[^>]*id="n4a-edit-enabled"[^>]*checked', page.decode('utf-8', 'replace')) is None)
+st, h, _ = adm.req(APP + 'settings/edit', data=urllib.parse.urlencode({'edit_enabled': 'yes', 'requesttoken': adm.token()}).encode(), headers={'Origin': NC})
+check('admin saves "on"', st == 303 and occ('config:app:get', 'note4all', 'edit_enabled').strip() == 'yes', f'{st} {h.get("Location")}')
+st, _, _ = adm.req(APP + 'settings/edit', data=urllib.parse.urlencode({'edit_enabled': 'no'}).encode(), headers={'Origin': NC})
+check('admin save without CSRF token refused', st in (403, 412) and occ('config:app:get', 'note4all', 'edit_enabled').strip() == 'yes', str(st))
+st, _, _ = u1.req(APP + 'settings/edit', data=urllib.parse.urlencode({'requesttoken': u1.token()}).encode(), headers={'Origin': NC})
+check('a normal user cannot switch it', st in (403, 412) or occ('config:app:get', 'note4all', 'edit_enabled').strip() == 'yes', str(st))
+check('a normal user changed nothing', occ('config:app:get', 'note4all', 'edit_enabled').strip() == 'yes')
+occ('config:app:delete', 'note4all', 'edit_enabled')
+
+# --- Never on the notes address (§3): 404, also with the session cookie ---
+nid = M['share']
+occ('config:app:set', 'note4all', 'test_insecure', '--value=yes')
+occ('config:app:set', 'note4all', 'notes_origin', '--value=' + NC)
+try:
+    check('notes address config active', settle(lambda: u1.source(nid)[0], 404))
+    b = disk(U[0], nid)
+    st, _, _ = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': 'a:' + sha(b)})
+    check('save on the notes address refused (404, or CSRF 412)', st in (404, 412), str(st))
+    check('notes address: file unchanged', disk(U[0], nid) == b)
+finally:
+    occ('config:app:delete', 'note4all', 'notes_origin')
+    occ('config:app:delete', 'note4all', 'test_insecure')
+    settle(lambda: u1.source(nid)[0], 200)
+
+print(f'{checks} checks, {fails} failed')
+sys.exit(1 if fails else 0)

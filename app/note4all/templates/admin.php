@@ -97,6 +97,19 @@ $modes = [
 	<p><em><?php p($l->t('Disabling the app keeps the links (they work again when it is enabled). Before removing the app, delete all links here.')); ?></em></p>
 	</section>
 
+	<section id="n4a-edit">
+	<h3><?php p($l->t('Edit in the online view')); ?></h3>
+	<?php if ($_['editResult'] === 'saved') { ?><p class="n4a-ok" id="n4a-edit-result"><strong><?php p($l->t('Saved.')); ?></strong></p><?php } ?>
+	<p><?php p($l->t('Users can change the title and text of a note in their online view. The server writes only that note\'s file in the user\'s own Joplin sync folder; Joplin takes the change at the next sync. A note that was changed elsewhere in the meantime is never overwritten: the user\'s version is saved as a new note. Not possible for end-to-end encrypted sync targets, read-only shared folders and shared links.')); ?></p>
+	<form method="post" action="<?php p($_['editAction']); ?>">
+		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
+		<p><input id="n4a-edit-enabled" type="checkbox" class="checkbox" name="edit_enabled" value="yes" <?php if ($_['editEnabled']) { p('checked'); } ?>>
+		<label for="n4a-edit-enabled"><?php p($l->t('Allow editing notes in the online view')); ?></label></p>
+		<p><em><?php p($l->t('Nextcloud cannot check and write a file in one step: if a Joplin app uploads the same note within the same few milliseconds, the online version wins; the other version stays in the file versions of Nextcloud (app Versions) and in that Joplin app.')); ?></em></p>
+		<p><button type="submit" class="primary" id="n4a-edit-save"><?php p($l->t('Save')); ?></button></p>
+	</form>
+	</section>
+
 	<h3><?php p($l->t('Setting up a notes address')); ?></h3>
 	<ol>
 		<li><?php print_unescaped($l->t('DNS: a second name for this Nextcloud server (CNAME or A/AAAA record), e.g. <code>notes.example.com</code>.')); ?></li>

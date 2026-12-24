@@ -58,4 +58,15 @@ ro 'store call without IndexStore $store' lib/Online/Index.php 's/private IndexS
 ro 'IndexStore with the mount manager' lib/Online/IndexStore.php 's/^use OCP\\Lock\\LockedException;/use OCP\\Lock\\LockedException;\nuse OCP\\Files\\Mount\\IMountManager;/'
 ro 'IndexStore with the lazy root folder' lib/Online/IndexStore.php 's/^use OCP\\Lock\\LockedException;/use OCP\\Lock\\LockedException;\nuse OCP\\Files\\ILazyRootFolder;/'
 ro 'IndexStore with app data of another app' lib/Online/IndexStore.php "s/->get('note4all')/->get('files')/"
+# Editing (0.4): NoteWriter is the only writer, with exactly one putContent and one newFile; the readers stay read only.
+ro 'NoteWriter deletes' lib/Online/NoteWriter.php 's/\$folder->newFile(\$newId . \x27.md\x27, \$content);/$folder->newFile($newId . \x27.md\x27, $content); $file?->delete();/'
+ro 'NoteWriter writes twice' lib/Online/NoteWriter.php 's/\$file->putContent(\$new);/$file->putContent($new); $file->putContent($new);/'
+ro 'NoteWriter with the root folder' lib/Online/NoteWriter.php 's/^use OCP\\Files\\File;/use OCP\\Files\\File;\nuse OCP\\Files\\IRootFolder;/'
+ro 'NoteWriter with a PHP file function' lib/Online/NoteWriter.php 's/\$file->putContent(\$new);/file_put_contents(\x27\/tmp\/x\x27, $new); $file->putContent($new);/'
+ro 'NoteWriter locks a file' lib/Online/NoteWriter.php 's/\$file->putContent(\$new);/$file->lock(2); $file->putContent($new);/'
+ro 'reader writes (Index putContent)' lib/Online/Index.php 's/\$h = \$file->fopen(\x27r\x27);/$file->putContent(\x27\x27); $h = $file->fopen(\x27r\x27);/'
+ro 'EditController reaches the Index' lib/Controller/EditController.php 's/^use OCA\\Note4All\\Online\\NoteWriter;/use OCA\\Note4All\\Online\\NoteWriter;\nuse OCA\\Note4All\\Online\\Index;/'
+ro 'ShareController uses NoteWriter' lib/Controller/ShareController.php 's/^use OCP\\AppFramework\\Controller;/use OCP\\AppFramework\\Controller;\nuse OCA\\Note4All\\Online\\NoteWriter;/'
+ro 'edit route on a shared link' appinfo/routes.php "s|\['name' => 'share#note', 'url' => '/s/{token}/n/{ref}', 'verb' => 'GET'\],|['name' => 'share#note', 'url' => '/s/{token}/n/{ref}', 'verb' => 'GET'],\n\t\t['name' => 'edit#save', 'url' => '/s/{token}/n/{id}', 'verb' => 'POST'],|"
+ro 'edit route without the id rule' appinfo/routes.php "s|'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => \['id' => '\[0-9a-f\]{32}'\]\]|'url' => '/online/api/note/{id}', 'verb' => 'POST']|"
 exit $fails

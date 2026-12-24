@@ -103,6 +103,19 @@ class SettingsController extends Controller {
 		return $this->toAdmin('saved');
 	}
 
+	/**
+	 * Edit in the online view (0.4, D-c76): the admin's switch "Allow editing notes in the online view", from the form
+	 * of the admin page (admins and the delegated group, with Nextcloud's CSRF token). The unchecked box posts nothing.
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	public function saveEdit(string $edit_enabled = ''): RedirectResponse|TemplateResponse {
+		if ($this->origins->onNotes()) {
+			return $this->invalid('notes');
+		}
+		$this->onlineSettings->setEditEnabled($edit_enabled === 'yes');
+		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a-edit=saved#n4a-edit');
+	}
+
 	/** "Delete all links" of the admin page: only with the posted confirmation (the form's checkbox). */
 	#[AuthorizedAdminSetting(settings: Admin::class)]
 	public function deleteShares(string $confirm = ''): RedirectResponse|TemplateResponse {

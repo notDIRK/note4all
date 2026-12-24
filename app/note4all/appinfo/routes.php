@@ -21,6 +21,7 @@ $routes = [
 		['name' => 'settings#saveShare', 'url' => '/settings/share', 'verb' => 'POST'],
 		['name' => 'settings#deleteShares', 'url' => '/settings/share/delete', 'verb' => 'POST'],
 		['name' => 'settings#saveOnline', 'url' => '/settings/online', 'verb' => 'POST'],
+		['name' => 'settings#saveEdit', 'url' => '/settings/edit', 'verb' => 'POST'],
 		// Online view: read only (the one POST stores the page's settings as user settings, no file).
 		['name' => 'online#page', 'url' => '/online/', 'verb' => 'GET'],
 		['name' => 'online#script', 'url' => '/online/app.js', 'verb' => 'GET'],
@@ -29,6 +30,9 @@ $routes = [
 		['name' => 'online#note', 'url' => '/online/note/{id}', 'verb' => 'GET'],
 		['name' => 'online#resource', 'url' => '/online/res/{id}', 'verb' => 'GET'],
 		['name' => 'online#savePrefs', 'url' => '/online/api/prefs', 'verb' => 'POST'],
+		// Edit a note (0.4): the owner's own note file only, logged in, CSRF token; NoteWriter is the only writer.
+		['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		// Share by link (0.3), the owner's API: list and preview read; the POSTs change only the share table.
 		['name' => 'sharing#list', 'url' => '/online/api/shares', 'verb' => 'GET'],
 		['name' => 'sharing#preview', 'url' => '/online/api/shares/preview', 'verb' => 'GET'],

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Note4All\Settings;
 
+use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
 use OCA\Note4All\Service\Shares;
 use OCA\Note4All\Service\ShareSettings;
@@ -22,7 +23,7 @@ use OCP\Settings\IDelegatedSettings;
  * Delegable (D-bb0): an admin can grant this setting to a group (Administration privileges); that group then opens
  * and saves exactly this page (SettingsController::save) and sees the admin hint of the setup notice, nothing more;
  * the shared-origin opt-in stays with the admins. Also the settings of "share by link" (0.3, SettingsController::saveShare,
- * deleteShares), for the delegated group too.
+ * deleteShares), for the delegated group too, and the switch "allow editing" of the online view (0.4, D-c76, saveEdit).
  */
 class Admin implements IDelegatedSettings {
 	public function __construct(
@@ -35,6 +36,7 @@ class Admin implements IDelegatedSettings {
 		private IGroupManager $groupManager,
 		private ShareSettings $shareSettings,
 		private Shares $shares,
+		private OnlineSettings $onlineSettings,
 	) {
 	}
 
@@ -82,6 +84,9 @@ class Admin implements IDelegatedSettings {
 			'maxPerUserLimit' => ShareSettings::MAX_PER_USER_LIMIT,
 			'allGroups' => $this->groupList(),
 			'shareCount' => $this->shares->countAll(),
+			'editAction' => $this->urls->linkToRoute('note4all.settings.saveEdit'),
+			'editEnabled' => $this->onlineSettings->editEnabled(),
+			'editResult' => (string)$this->request->getParam('n4a-edit', ''),
 		], '');
 	}
 

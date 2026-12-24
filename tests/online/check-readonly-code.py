@@ -13,6 +13,12 @@ file API (IRootFolder -> user folder -> Node), never past it.
   root folder, view or storage, and only the app data of this app (`get('note4all')`), no other OCP\\Files class.
 - All online view routes are GET, except the one POST that stores the page's settings (online#savePrefs): that
   method touches nothing but the user's settings (no index, no file).
+- Editing (0.4, D-c69): NoteWriter is the ONLY class that writes users' files. It may call exactly one putContent (the
+  note) and one newFile (the conflict copy), and its own lock (`$this->locks->acquireLock/releaseLock`, key prefix
+  n4a-edit/), nothing else of the write list, no PHP file function, no storage/view/cache, and reaches the files only
+  through the sync folder Index::syncFolder() gives (no root folder of its own). EditController only reads the request
+  and calls NoteWriter (no file API, no Index); the two edit routes are exactly GET .../source and POST .../{id} below
+  online/api/note/, and no other class (shared links, online view, background job) uses NoteWriter.
 Usage: check-readonly-code.py [APP_DIR]   (exit 0 = ok). Comments are removed before checking (PHP tokenizer).
 """
 import os, re, subprocess, sys
@@ -27,7 +33,8 @@ def code(f):
 READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Sanitizer.php', 'lib/Online/Renderer.php',
            'lib/Online/Marks.php', 'lib/Online/Search.php',
            'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php',
-           'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php', 'lib/Controller/SharingController.php']
+           'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php', 'lib/Controller/SharingController.php',
+           'lib/Online/JoplinFormat.php', 'lib/Controller/EditController.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script read from the app's own folder (OnlineController::script).
@@ -99,6 +106,56 @@ else:
     calls = set(re.findall(r'\$this->(\w+)', m.group(1)))
     if not calls <= {'apiUser', 'request', 'settings'} or 'setFolder' in m.group(1) or re.search(r'->(index|jobs)\b', m.group(1)):
         fail.append(f'savePrefs does more than storing the settings: {sorted(calls)}')
+# --- Editing (0.4): the one writer, its controller, its routes ---
+wf = os.path.join(A, 'lib/Online/NoteWriter.php')
+if not os.path.isfile(wf):
+    fail.append('missing lib/Online/NoteWriter.php')
+else:
+    w = code(wf)
+    calls = [m.group(0) for m in WRITE.finditer(w)]
+    allowed = {'->putContent(': 1, '->newFile(': 1}
+    seen = {}
+    for c0 in calls:
+        k = re.sub(r'\s+', '', c0)
+        if k in ('->acquireLock(', '->releaseLock('):
+            continue  # checked below: only on the own lock provider
+        seen[k] = seen.get(k, 0) + 1
+    if seen != allowed:
+        fail.append(f'NoteWriter write calls not exactly one putContent and one newFile: {seen}')
+    for m in re.finditer(r'(\S{0,20})->\s*(acquireLock|releaseLock)\s*\(', w):
+        if m.group(1) != '$this->locks':
+            fail.append(f'NoteWriter lock call not on its own lock provider: {m.group(0)}')
+    if re.search(r"(acquireLock|releaseLock)\s*\(\s*\$(?!key\b)", w) or "'n4a-edit/'" not in w:
+        fail.append('NoteWriter lock key not the own n4a-edit/ key')
+    for m in FUNCS.finditer(w):
+        fail.append(f'PHP file function in NoteWriter: {m.group(0)}')
+    for m in re.finditer(r'fopen\s*\(', w):
+        if not re.search(r"->\s*fopen\s*\(\s*['\"]rb?['\"]\s*\)", w[max(0, m.start() - 4):m.start() + 16]):
+            fail.append('fopen not a read-only node call in NoteWriter')
+    for rx in (r'getStorage\s*\(', r'getCache\s*\(', r'getInternalPath\s*\(', r'\\OC\\', r'\bFilesystem\b', r'\bView\b', r'IStorage',
+               r'getById\s*\(', r'getMountPoint\s*\(', r'IRootFolder', r'getUserFolder', r'IMountManager'):
+        if re.search(rx, w):
+            fail.append(f'NoteWriter goes past the sync folder: {rx}')
+    if '$this->index->syncFolder(' not in w:
+        fail.append('NoteWriter does not take the sync folder from Index::syncFolder()')
+ec = os.path.join(A, 'lib/Controller/EditController.php')
+if os.path.isfile(ec):
+    e = code(ec)
+    if re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\|\bIndex\b|IndexStore', e):
+        fail.append('EditController reaches files other than through NoteWriter')
+    if not re.search(r'\bNoteWriter\s+\$writer\b', e):
+        fail.append('EditController without its NoteWriter')
+for root, _, names in os.walk(os.path.join(A, 'lib')):
+    for nm in names:
+        rel = os.path.relpath(os.path.join(root, nm), A)
+        if nm.endswith('.php') and rel not in ('lib/Online/NoteWriter.php', 'lib/Controller/EditController.php') \
+                and re.search(r'\bNoteWriter\b', code(os.path.join(root, nm))):
+            fail.append(f'{rel} uses NoteWriter (only EditController may)')
+EDIT = ["['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],",
+        "['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],"]
+edit_routes = [l.strip() for l in routes.splitlines() if "'edit#" in l]
+if edit_routes != EDIT:
+    fail.append(f'edit routes not exactly the two: {edit_routes}')
 for x in fail:
     print('FAIL', x)
 print('read-only code check:', 'ok' if not fail else f'{len(fail)} problems')
