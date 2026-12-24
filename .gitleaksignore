@@ -1,0 +1,2 @@
+# Test password in a share check (fake value for throw-away test containers), fixed in a later commit (D-c60).
+a8b7946204afde29a77d032c07c406b8afbb1046:tests/share/check-share-api.py:generic-api-key:239
