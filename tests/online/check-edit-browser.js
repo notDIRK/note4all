@@ -157,6 +157,7 @@ async function login(ctx, u) {
 	const href = await copyLink.getAttribute('href');
 	check('(d) link to the copy with its title', /^#note=[0-9a-f]{32}$/.test(href || '') && (await copyLink.innerText()).includes('Edit uiconflict (Kopie aus der Online-Ansicht)'), href);
 	check('(d) the newer version shown below', (await frameText()).includes('Andere Fassung vom Laptop'));
+	check('(d) the note keeps its title in the header (opened by its link)', (await page.locator('#reader h2').innerText()).includes('Edit uiconflict'), await page.locator('#reader h2').innerText());
 	check('(d) the original file is the other version (not overwritten)', disk(U[0].user, M.uiconflict) === other);
 	await page.screenshot({ path: path.join(OUT, 'edit-conflict-desktop.png') });
 	await copyLink.click();

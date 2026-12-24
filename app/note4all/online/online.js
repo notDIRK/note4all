@@ -991,6 +991,7 @@
 	}
 
 	function renderEdit(n, j) {
+		if (!n.title) n = { ...n, title: j.title }; // a note opened by its link (#note=...) knows only its id
 		ed = { n, title: j.title, body: j.body, ver: j.ver, saving: false };
 		const reader = $('reader');
 		reader.textContent = '';
