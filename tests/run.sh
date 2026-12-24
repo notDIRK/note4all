@@ -5,6 +5,8 @@
 # Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 ENVFILE=<file with NC_USER/NC_PASS> ADMINENV=<file with ADMIN_PASS> \
 #        [NOTES=http://notes.n4a.test:8183] tests/run.sh
 # NOTES (default notes.n4a.test on NC's port) must be in the container's trusted_domains.
+# Opt-in, slow: JOPLIN_SYNC=1 JOPLIN=<Joplin terminal app main.js> also runs tests/online/check-joplin-sync.sh (a real
+# Joplin client against the edit routes, in its own throwaway container n4a-synctest).
 set -euo pipefail
 # Git hooks run with GIT_DIR etc. set; throwaway repos below must not reach the real repository.
 unset $(git rev-parse --local-env-vars)
@@ -51,3 +53,4 @@ CONTAINER=$C tests/online/check-folder-gone.sh
 CONTAINER=$C tests/online/check-bad-files.sh
 CONTAINER=$C NC=$NC NOTES=$NOTES tests/share/check-share.sh
 tests/check-static.sh
+if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi
