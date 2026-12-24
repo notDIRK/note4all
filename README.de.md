@@ -238,7 +238,7 @@ eine neuere `updated_time`; alle anderen Eigenschaften bleiben Byte für Byte gl
 - *Klartext in einem verschlüsselten Sync-Ziel:* Ist Joplins Ende-zu-Ende-Verschlüsselung an (`info.json`), ist
   Bearbeiten ganz aus (D-c73); verschlüsselte Notizen, HTML-Notizen, gesperrte Notizen, Notizen im Papierkorb und
   Notizen über 1 MiB sind nicht bearbeitbar; nur lesbar freigegebene Ordner zählen (Nextclouds Rechte).
-- *Sonst:* nur der angemeldete Besitzer, nur der eigene Sync-Ordner (kein Parameter für Nutzer oder Pfad),
+- *Sonst:* nur der angemeldete Besitzer, nur der eigene Sync-Ordner (kein Parameter für Benutzer oder Pfad),
   Nextclouds CSRF-Token, eigener Header und gleiche Herkunft nötig; nie auf der Notizadresse und nie auf geteilten
   Links (`/s/…` bleibt nur lesbar). Jedes Schreiben wird zurückgelesen und geprüft, bevor „gespeichert“ gemeldet wird.
   Admins können Bearbeiten abschalten (*Verwaltungseinstellungen → Note4ALL → Bearbeiten in der Online-Ansicht*,
