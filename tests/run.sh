@@ -27,6 +27,7 @@ tests/check-private.sh
 # Online view: parser/sanitizer/renderer units (XSS corpus), read-only code, vendored licences; shared links: units.
 php tests/online/unit.php >/dev/null
 php tests/online/unit-locks.php >/dev/null
+php tests/online/unit-edit.php >/dev/null
 php tests/share/unit.php >/dev/null
 python3 tests/online/check-readonly-code.py >/dev/null
 python3 tests/online/check-vendor.py >/dev/null
