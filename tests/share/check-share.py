@@ -15,7 +15,7 @@ fails = checks = 0
 GARTEN, HOCH, ANDERE = 'a' * 31 + '1', 'b' * 31 + '1', 'c' * 31 + '1'
 AUSSAAT, TOMATEN, HOCHBEET, BODEN = 'd' * 31 + '1', 'e' * 31 + '1', 'f' * 31 + '1', '0' * 31 + '1'
 ENC, TRASH, CONFLICT, HIDDEN, TAG = '1' * 31 + '2', '2' * 31 + '2', '3' * 31 + '2', '4' * 31 + '2', '5' * 31 + '2'
-TITLES = {'Aussaatkalender', 'Tomatensorten', 'Hochbeet bauen', 'Bodenproben geheim', 'Im Papierkorb', 'Konfliktfassung', 'Ausgeblendet'}
+TITLES = {'Aussaatkalender', 'Tomatensorten', 'Hochbeet bauen', 'Bodenproben geheim', 'Im Papierkorb', 'Konfliktfassung', 'Später ausgeblendet'}
 
 
 def check(name, ok, detail=''):
@@ -128,7 +128,7 @@ for t in ('Bodenproben geheim', 'Im Papierkorb', 'Konfliktfassung', 'Andere', 'f
 check('notebook: says how many encrypted notes are left out', 'n4a-enc' in body)
 check('no Joplin id in the page', not re.search(r'[0-9a-f]{32}', body))
 nrefs = refs(body, gtok, 'n')
-check('notebook + sub: four note links (Ausgeblendet is hidden only later)', len(set(nrefs)) == 4, str(nrefs))
+check('notebook + sub: four note links ("Später ausgeblendet" is hidden only later)', len(set(nrefs)) == 4, str(nrefs))
 pages = {}
 for r in set(nrefs):
     s2, h2, b2 = get(gtok, '/n/' + r)

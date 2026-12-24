@@ -31,7 +31,7 @@ const NOT_SHARED = 'Nicht mitgeteilt: Tags und Multitool-Marken, ausgeblendete N
 		execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', 'security:bruteforce:reset', GW]);
 		return r.status();
 	};
-	// The note "Ausgeblendet" in Garten hidden by the owner (the preview counts it as hidden); undone at the end.
+	// The note "Später ausgeblendet" in Garten hidden by the owner (the preview counts it as hidden); undone at the end.
 	const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a]);
 	occ('user:setting', process.env.USER_1, 'note4all', 'online_hidden_notes', JSON.stringify(['4'.repeat(31) + '2']));
 	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });

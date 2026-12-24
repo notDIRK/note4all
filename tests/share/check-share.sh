@@ -65,7 +65,7 @@ docker exec "$C" chown www-data "$H"
 occ config:app:set note4all share_enabled --value=yes >/dev/null
 occ config:app:set note4all share_groups --value="[\"$G\"]" >/dev/null
 occ config:app:set note4all share_password_required --value=no >/dev/null
-export CONTAINER=$C NC NOTES HELPER=$H GROUP=$G GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")"
+export ATTACK=$tmp/u2/attack-manifest.json CONTAINER=$C NC NOTES HELPER=$H GROUP=$G GW="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")"
 # SHARE_ONLY="check-share.py check-share-admin.py": only these checks of tests/share (while working on them).
 if [[ -n ${SHARE_ONLY:-} ]]; then
 	rc=0
@@ -85,7 +85,7 @@ python3 tests/share/check-share-admin.py || rc=1
 # Screenshots (test data only) to SHOTS.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then
 	mkdir -p "$tmp/shots"
-	export SHOTS=${SHOTS:-$tmp/shots} ATTACK=$tmp/u2/attack-manifest.json
+	export SHOTS=${SHOTS:-$tmp/shots}
 	node tests/share/check-share-browser.js || rc=1
 	node tests/share/check-share-public.js || rc=1
 	node tests/share/check-share-admin.js || rc=1

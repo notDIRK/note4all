@@ -5,7 +5,7 @@
 // The links are made through the owner's API from a logged-in page (as the dialog does), the recipient has no login.
 // Checks: notebook link with password: password page (401), wrong password refused, right password opens the list,
 // the cookie holds (reload without password); list -> note, the image loads, a link to a note that is not shared is
-// plain text; no script on any page; phone: list and note one at a time with a way back. XSS corpus (user 2's
+// plain text; a note the owner hides later (F4) leaves the list and its page is 404; no script on any page; phone: list and note one at a time with a way back. XSS corpus (user 2's
 // notebook "Angriffe", every input as Markdown and as HTML note): the list and every note open, no dialog, no request
 // to another host, no "<script" in any answer, nothing written to the console by the page. All links revoked at the end.
 const fs = require('fs');
@@ -17,10 +17,11 @@ const HOST = new URL(NC).host;
 const OUT = process.env.SHOTS || '.';
 const C = process.env.CONTAINER, GW = process.env.GW;
 const ATTACK = JSON.parse(fs.readFileSync(process.env.ATTACK, 'utf8'));
-const GARTEN = 'a'.repeat(31) + '1';
+const GARTEN = 'a'.repeat(31) + '1', HIDDEN = '4'.repeat(31) + '2';
 let fails = 0, n = 0;
 const check = (name, ok, detail = '') => { n++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok || !detail ? '' : ': ' + detail)); if (!ok) fails++; };
-const reset = () => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', 'security:bruteforce:reset', GW]);
+const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a]);
+const reset = () => occ('security:bruteforce:reset', GW);
 const PASSWORD = 'Empf-' + Math.random().toString(36).slice(2) + '-Test';
 
 (async () => {
@@ -92,8 +93,26 @@ const PASSWORD = 'Empf-' + Math.random().toString(36).slice(2) + '-Test';
 	check('list: nothing that is not shared', !/Bodenproben|Konfliktfassung|Papierkorb|Andere/.test(listText), listText);
 	check('header: shared by the display name, valid until', (await d.page.locator('header').innerText()).includes('Geteilt von Anna Beispiel 1')
 		&& (await d.page.locator('header').innerText()).includes('Link gültig bis'));
+	// F4: the owner hides a note of the shared notebook (online view setting) after the link was made: from then on its
+	// title and content are gone from the list and its page (by the address of before) is the 404 of a bad link.
+	const LATER = 'Später ausgeblendet', LATER_TEXT = 'Nur sichtbar, bis der Besitzer die Notiz ausblendet.';
+	const laterLink = d.page.locator('#n4a-share nav a', { hasText: LATER });
+	const laterHref = await laterLink.count() === 1 ? await laterLink.evaluate(a => a.href) : '';
+	check('before hiding: the note is listed', laterHref !== '', listText);
+	occ('user:setting', process.env.USER_1, 'note4all', 'online_hidden_notes', JSON.stringify([HIDDEN]));
 	res = await d.page.reload();
 	check('cookie holds: reload without password (200)', res.status() === 200 && await d.page.locator('#n4a-share nav').count() === 1);
+	const hiddenList = await d.page.locator('#n4a-share').innerText().catch(() => '');
+	check('hidden by the owner: not in the list', hiddenList.includes('Aussaatkalender') && !hiddenList.includes(LATER), hiddenList);
+	if (laterHref) {
+		reset();
+		const hr = await d.page.goto(laterHref);
+		const body = await d.page.content();
+		check('hidden by the owner: its page by the address of before is 404, without title and content',
+			hr.status() === 404 && !body.includes(LATER) && !body.includes(LATER_TEXT), hr.status() + ' ' + body.slice(0, 300));
+		reset();
+		await d.page.goto(url);
+	}
 	await d.page.locator('#n4a-share nav a', { hasText: 'Aussaatkalender' }).first().click();
 	await d.page.locator('article h2, article h1').first().waitFor({ timeout: 15000 }).catch(() => {});
 	const art = await d.page.locator('article').innerText().catch(() => '');
@@ -102,9 +121,11 @@ const PASSWORD = 'Empf-' + Math.random().toString(36).slice(2) + '-Test';
 	const img = d.page.locator('article img').first();
 	await img.waitFor({ timeout: 10000 }).catch(() => {});
 	await d.page.waitForFunction(() => { const i = document.querySelector('article img'); return i && i.complete; }, null, { timeout: 10000 }).catch(() => {});
-	check('image of the note loads', await img.count() === 1 && await img.evaluate(i => i.naturalWidth > 0));
+	check('image of the note loads (a real picture, at least 32 px wide)', await img.count() === 1 && await img.evaluate(i => i.naturalWidth >= 32),
+		String(await img.evaluate(i => i.naturalWidth).catch(e => e.message)));
 	check('attack lines of the note do nothing (no dialog)', d.dialogs.length === 0, d.dialogs.join(' | '));
 	await d.page.screenshot({ path: path.join(OUT, '07-empfaenger-desktop.png') });
+	occ('user:setting', '--delete', process.env.USER_1, 'note4all', 'online_hidden_notes');
 	check('desktop: no script in any answer, no script element', scripts(d) === 0 && await d.page.evaluate(() => document.scripts.length) === 0);
 	check('desktop: nothing loaded from another host', foreign(d).length === 0, foreign(d).join(' '));
 	await d.ctx.close();

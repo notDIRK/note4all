@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Synthetic Joplin sync folder for the share checks (tests/share/check-share.py), with fixed ids.
 Garten (shared notebook) > Hochbeete (sub-notebook); Andere (not shared); tag "familie" on Aussaat and Bodenproben;
-an encrypted note, a note in the trash, a conflict and a note the owner hides, all in Garten; an image attachment
+an encrypted note, a note in the trash, a conflict and a note the owner hides later in the
+checks ("Später ausgeblendet"), all in Garten; an image attachment
 linked from Aussaat and one linked only from Bodenproben (not shared with the Garten link).
 Usage: gen-share.py <folder>   (writes <id>.md files and .resource/<id>)"""
 import os, struct, sys, zlib
@@ -39,11 +40,13 @@ def note(id_, title, body, pid, conflict=0, deleted=0, minute=0):
            f"conflict_original_id: \nmaster_key_id: \nuser_data: \ndeleted_time: {deleted}\ntype_: 1")
 
 
-def png():
+def png(width=120, height=80, rgb=(0x5a, 0x9e, 0x4b)):
+    """A plain one-colour RGB PNG (big enough to be seen on the recipient's page)."""
     def chunk(k, d):
         return struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
-    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
-            + chunk(b'IDAT', zlib.compress(b'\x00\xff\x00\x00')) + chunk(b'IEND', b''))
+    rows = (b'\x00' + bytes(rgb) * width) * height   # filter byte 0 (none) before every row
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
 
 
 def resource(id_, title):
@@ -65,7 +68,7 @@ note(HOCHBEET, 'Hochbeet bauen', 'Bretter.', HOCH, minute=3)
 note(BODEN, 'Bodenproben geheim', f'Nicht geteilt. ![b](:/{IMG2})', ANDERE, minute=2)
 note(TRASH, 'Im Papierkorb', 'weg', GARTEN, deleted=1797462744549)
 note(CONFLICT, 'Konfliktfassung', 'Konflikt', GARTEN, conflict=1)
-note(HIDDEN, 'Ausgeblendet', 'versteckt', GARTEN)
+note(HIDDEN, 'Später ausgeblendet', 'Nur sichtbar, bis der Besitzer die Notiz ausblendet.', GARTEN)
 w(ENC, f"id: {ENC}\nparent_id: {GARTEN}\ncreated_time: \nupdated_time: {T}\nis_conflict: \nuser_created_time: \n"
        f"user_updated_time: \nencryption_cipher_text: JED01{'0' * 400}\nencryption_applied: 1\nmarkup_language: \n"
        f"is_shared: \nshare_id: \nconflict_original_id: \nmaster_key_id: {'f' * 32}\nuser_data: \ndeleted_time: \ntype_: 1")
