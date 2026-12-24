@@ -5,7 +5,7 @@
 # 2. killed hard (SIGKILL: no shutdown handler, e.g. the OOM killer or a web server's request timeout): the lock stays
 #    in the locking provider (TTL 1 h); a fresh lock is respected, one older than online_lock_stale seconds (default
 #    300, here 5) is taken over;
-# 3. races: 8 processes claim at once, in normal rounds and after a killed holder: exactly one wins.
+# 3. races: 8 processes claim at once, in 6 normal rounds and 10 after a killed holder: exactly one wins.
 # Uses a user id that does not exist (only the lock and its heartbeat file in the app data); removes both at the end.
 # Usage: CONTAINER=n4a020-nc tests/online/check-lock.sh
 set -u
@@ -90,7 +90,7 @@ race() {
 for r in 1 2 3 4 5 6; do
 	check "race, normal round $r: one winner" "$(race | grep -c '^won')" '1'
 done
-for r in 1 2 3; do
+for r in $(seq 1 10); do
 	php_store 'echo $s->claim($u) ? "claimed\n" : "busy\n"; posix_kill(getmypid(), SIGKILL);' >/dev/null
 	sleep 7
 	check "race after a killed holder, round $r: one winner" "$(race | grep -c '^won')" '1'

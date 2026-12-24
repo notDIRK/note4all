@@ -3,7 +3,8 @@
 // Unit test of the online view's lock keys (no Nextcloud needed: minimal stand-ins for the OCP interfaces below).
 // Every key IndexStore gives the locking provider must fit oc_file_locks.key, varchar(64) on PostgreSQL and MySQL
 // (a longer key: HTTP 500 on PostgreSQL; cut off on MySQL, so the lock of one user hits another's or stays for the
-// lock TTL). Covers the index lock, its take-over lock and the lock of "Show formatted" (claimFormatted).
+// lock TTL). Covers the index lock, its take-over lock and the lock of "Show formatted" (claimFormatted), and replays
+// the race of a take-over after a killed holder step by step (one winner only).
 // Run: php tests/online/unit-locks.php   (exit code 0 = all pass)
 declare(strict_types=1);
 
@@ -91,6 +92,17 @@ namespace {
 	class LockTable {
 		public array $held = [];   // key => owner
 		public array $keys = [];   // every key given to the provider
+		/** @var array<string, \Closure> one-shot hooks "<owner> <acquired|released> <key prefix>": a second process runs in between */
+		public array $hooks = [];
+		public function hook(string $owner, string $op, string $path): void {
+			foreach ($this->hooks as $k => $f) {
+				[$o, $w, $prefix] = explode(' ', $k, 3);
+				if ($o === $owner && $w === $op && str_starts_with($path, $prefix)) {
+					unset($this->hooks[$k]);
+					$f();
+				}
+			}
+		}
 	}
 	class RecordingLocks implements \OCP\Lock\ILockingProvider {
 		public function __construct(private LockTable $t, private string $owner) {}
@@ -100,10 +112,12 @@ namespace {
 				throw new LockedException($path);
 			}
 			$this->t->held[$path] = $this->owner;
+			$this->t->hook($this->owner, 'acquired', $path);
 		}
 		public function releaseLock(string $path, int $type): void {
 			$this->t->keys[] = $path;
 			unset($this->t->held[$path]);
+			$this->t->hook($this->owner, 'released', $path);
 		}
 		public function isLocked(string $path, int $type): bool {
 			$this->t->keys[] = $path;
@@ -150,6 +164,34 @@ namespace {
 	}
 	// Different users never share a key (a cut-off key on MySQL would).
 	check('lock keys differ per user', count(array_unique($table->keys)) === 3 * 3, implode(', ', array_unique($table->keys)));
+
+	// Race after a killed holder (check-lock.sh failed once with two winners). K holds the lock and is killed (stale
+	// heartbeat, lock left in the provider). P1 takes it over: under the take-over lock it releases the index lock, and
+	// before it takes it again P2 takes it directly (claim() -> acquire()); P2 is paused between acquireLock and writing
+	// its heartbeat (a Fiber). P1's acquire fails, it drops the take-over lock. Then P3 claims: it must not see K's
+	// stale heartbeat and release P2's lock. Exactly one of P1, P2, P3 may win.
+	$appData = new MemAppData();
+	$table = new LockTable();
+	$store = fn (string $owner) => new IndexStore(new MemAppDataFactory($appData), new RecordingLocks($table, $owner), $settings, new NullLogger());
+	$uid = 'race';
+	$run = hash('sha256', $uid) . '.run';
+	check('race: killed holder K took the lock (setup)', $store('k')->claim($uid));
+	$appData->online->files[$run] = '1:' . str_repeat('0', 16); // K killed long ago: heartbeat stale
+	$p2 = null;
+	$table->hooks['p1 released n4a-online/'] = function () use (&$p2, $store, $table, $uid) {
+		$table->hooks['p2 acquired n4a-online/'] = fn () => \Fiber::suspend();
+		$p2 = new \Fiber(fn () => $store('p2')->claim($uid));
+		$p2->start();
+	};
+	$won = [];
+	$won['p1'] = $store('p1')->claim($uid);
+	check('race: P2 paused between taking the lock and writing its heartbeat (setup)', $p2 !== null && $p2->isSuspended());
+	$won['p3'] = $store('p3')->claim($uid);
+	$p2->resume();
+	$won['p2'] = $p2->getReturn();
+	$winners = array_keys(array_filter($won));
+	check('race after a killed holder: one winner', count($winners) === 1, 'winners: ' . (implode(', ', $winners) ?: 'none'));
+	check('race: the winner holds the index lock', count($winners) === 1 && ($table->held['n4a-online/' . substr(hash('sha256', $uid), 0, 48)] ?? '') === $winners[0]);
 
 	echo "$n checks, $fail failed\n";
 	exit($fail === 0 ? 0 : 1);

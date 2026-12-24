@@ -220,6 +220,10 @@ class IndexStore {
 				return false; // taken over or released meanwhile
 			}
 			$this->logger->warning('Note4ALL online: index lock of a stopped process taken over (heartbeat ' . (time() - self::beatTime($seen)) . ' s old)');
+			// A fresh heartbeat before the lock is free: if another process takes it directly now (between our release
+			// and acquire) and has not written its heartbeat yet, a later claimer must not see the stale one and take
+			// that process's lock away (two winners). Not removed if our acquire fails: the winner overwrites it.
+			$this->put(self::file($uid, 'run'), time() . ':' . bin2hex(random_bytes(8)));
 			$this->locks->releaseLock(self::lockKey($uid), ILockingProvider::LOCK_EXCLUSIVE);
 			return $this->acquire($uid);
 		} finally {

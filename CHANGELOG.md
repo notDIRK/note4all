@@ -78,6 +78,8 @@ Share by link: notes, notebooks and tags on a public, read-only page.
   page, limit per user).
 - SECURITY.md: what a visit writes (the index in the app data), the rate limits (pages 120, attachments 600,
   password posts 30 per minute), the brute-force log at log level info or debug, the lock as a way to block a link.
+- Online view: two processes could both win the index lock when they took over the lock of a killed process at the
+  same time (rare race); the take-over now writes a fresh heartbeat before it frees the lock.
 
 ### Tests
 - Units of the share rules, HTTP checks of the public page and of the owner's API (2 users, a group), browser checks
@@ -87,6 +89,8 @@ Share by link: notes, notebooks and tags on a public, read-only page.
   stricter settings, parallel wrong passwords, no token in nextcloud.log; Nextcloud's sharing rules (links off,
   sharing off, enforced password and expiry, a sync folder shared without the right to share it again, with two
   users); a note changed after the index was made; X-Robots-Tag on every answer.
+- Index lock: a unit test replays the take-over race step by step; check-lock.sh runs 10 instead of 3 races after a
+  killed holder.
 
 ## [0.2.0] - 2026-12-23
 
