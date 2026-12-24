@@ -200,8 +200,10 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
 - **Große Notizen:** Markdown über 256 KB (HTML über 2 MB) wird als reiner Text gezeigt. Bis 4 MB hat der Hinweis
   einen Knopf *Formatiert anzeigen*: Er formatiert die Notiz einmal, auf Wunsch, mit denselben Grenzen; bräuchte das
   zu lange oder zu viel Speicher, bleibt es beim reinen Text („zu komplex“). Je Benutzer eine solche Anfrage zur Zeit.
-- **Nur lesen:** Die Online-Ansicht ändert nie eine Datei in deinem Sync-Ordner (geprüft: Dateien und Nextclouds
-  Datei-Cache sind vorher und nachher gleich). Zum Bearbeiten die Web-App oder eine Joplin-App nehmen.
+- **Lesen ändert nichts:** Anzeigen, Suchen und Filtern ändern nie eine Datei in deinem Sync-Ordner (geprüft:
+  Dateien und Nextclouds Datei-Cache sind vorher und nachher gleich).
+- **Notiz bearbeiten (0.4, Server-Teil; der Knopf in der Seite folgt):** Titel und Markdown-Text einer Notiz lassen
+  sich ändern und speichern. Siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht) unten.
 - Sie läuft unter der Nextcloud-Adresse mit deiner Nextcloud-Anmeldung (auch mit Zwei-Faktor-Anmeldung), nie unter
   der Notizadresse. Sicherheit: siehe [Sicherheit](#sicherheit) und [SECURITY.md](SECURITY.md).
 
@@ -215,6 +217,44 @@ Datenbank (ohne Redis) dauert der erste Index einer großen Sammlung einige Minu
 (Standard 1000; das Zeitbudget je Anfrage ist 1,5 s). Auf einem Server mit Xdebug im Entwicklungsmodus
 (`xdebug.max_nesting_level`) wird eine tief verschachtelte Notiz mit dem Hinweis als reiner Text gezeigt statt
 formatiert; ohne Xdebug kommt das nicht vor.
+
+### Bearbeiten in der Online-Ansicht
+
+**Ziel:** Titel und Markdown-Text einer einzelnen Notiz auf dem Server ändern, ohne Joplin-App und ohne Kopie deiner
+Notizen im Browser. Der Server schreibt nur die Datei dieser Notiz (`<id>.md`) in deinem eigenen Sync-Ordner; deine
+Joplin-Apps übernehmen die Änderung beim nächsten Sync wie eine Änderung von einem anderen Gerät (die Notiz bekommt
+eine neuere `updated_time`; alle anderen Eigenschaften bleiben Byte für Byte gleich).
+
+**Schützt vor:**
+- *Überschreiben fremder Änderungen:* Direkt vor dem Schreiben vergleicht der Server die Datei mit der geöffneten
+  Fassung (Nextclouds ETag **und** ein SHA-256 der Bytes, damit zählt auch eine Änderung auf der Platte, die Nextcloud
+  noch nicht kennt). Inzwischen geändert (auch gelöscht oder in den Papierkorb verschoben): Nichts wird überschrieben,
+  dein Text wird als **neue Notiz** „… (Kopie aus der Online-Ansicht)“ im selben Notizbuch gespeichert (D-c71; ist
+  die Notizdatei weg, ist das Notizbuch nicht mehr bekannt und die Kopie liegt auf oberster Ebene). Zusammenführen von
+  Hand.
+- *Schreiben, während Joplin synchronisiert:* eine aktive Sperrdatei eines älteren Joplin-Clients in `locks/` (Sync-
+  oder Exklusiv-Sperre, D-c72) oder Nextclouds eigene Dateisperre: „beschäftigt“, nichts geschrieben, dein Text bleibt
+  in der Seite.
+- *Klartext in einem verschlüsselten Sync-Ziel:* Ist Joplins Ende-zu-Ende-Verschlüsselung an (`info.json`), ist
+  Bearbeiten ganz aus (D-c73); verschlüsselte Notizen, HTML-Notizen, gesperrte Notizen, Notizen im Papierkorb und
+  Notizen über 1 MiB sind nicht bearbeitbar; nur lesbar freigegebene Ordner zählen (Nextclouds Rechte).
+- *Sonst:* nur der angemeldete Besitzer, nur der eigene Sync-Ordner (kein Parameter für Nutzer oder Pfad),
+  Nextclouds CSRF-Token, eigener Header und gleiche Herkunft nötig; nie auf der Notizadresse und nie auf geteilten
+  Links (`/s/…` bleibt nur lesbar). Jedes Schreiben wird zurückgelesen und geprüft, bevor „gespeichert“ gemeldet wird.
+  Admins können Bearbeiten abschalten (*Verwaltungseinstellungen → Note4ALL → Bearbeiten in der Online-Ansicht*,
+  Standard an, D-c76; oder `occ config:app:set note4all edit_enabled --value=no`).
+
+**Schützt nicht vor:**
+- *Den letzten Millisekunden:* Nextcloud kann nicht atomar „nur schreiben, wenn unverändert“. Zwischen Prüfen und
+  Schreiben liegt ein Fenster von Millisekunden; ein Joplin-Upload derselben Notiz genau in diesem Fenster wird
+  überschrieben. Seine Fassung bleibt dann in Nextclouds Dateiversionen (App *Versions*, standardmäßig an; hat ein
+  Admin sie abgeschaltet, fehlt dieses Netz) und in dieser Joplin-App.
+- *Zwei Fassungen zum Zusammenführen:* Eine Konfliktkopie ist eine zweite Notiz; nichts wird automatisch
+  zusammengeführt. Schlagwörter werden nicht kopiert.
+- *Einer Joplin-App mit eigener, nicht synchronisierter Änderung derselben Notiz:* Joplin legt dann beim nächsten Sync
+  selbst eine Konfliktnotiz an (Joplins normales Verhalten).
+- Geprüft mit Joplins Dateiformat der Version 3.7 und dem eigenen Parser der App; ein Sync eines echten Joplin-Clients
+  nach einer Online-Änderung ist **noch ungeprüft** (für die nächste Stufe geplant).
 
 ## Teilen per Link
 
@@ -490,6 +530,9 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
                                                  # (mit Differential-Fuzz gegen \Dom\HTMLDocument ab PHP 8.4), Renderer, Ordner-Einstellung,
                                                  # Renderer-Grenzen (jeder feindliche Fall im eigenen Prozess, memory_limit=512M)
     php tests/online/unit-locks.php              # jeder Sperrschlüssel passt in oc_file_locks.key (varchar(64))
+    php tests/online/unit-edit.php               # 248: Bearbeiten: Joplin-Format (Golden Files der Joplin-CLI), Zeitregel, Eingabe,
+                                                 # Sperrdateien, E2EE/Format der info.json, Konfliktkopie
+    php tests/online/unit-writer.php             # 27: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
@@ -497,6 +540,10 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-edit.sh
+                                     # 135 HTTP: Bearbeiten (0.4): Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
+                                     # (WebDAV, Platte, Papierkorb, gelöscht), Sperrdateien, Nextcloud-Dateisperre, 4 Sitzungen
+                                     # gleichzeitig, E2EE-Ziel, nur lesbare Freigabe, geteilte Links, Admin-Schalter
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 18: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
                                                  # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert
     CONTAINER=nc-v$v tests/online/check-folder-gone.sh  # 4: externer Speicher offline behält den Index, fehlender Ordner entfernt ihn
@@ -540,7 +587,8 @@ Policies (unbeschränkt, oder je Benutzer ohne Durchgang) → Isolationsprüfung
 36 HTTP-Prüfungen rot; mit kaputtem Durchgang → Browser- und Schreibprüfung rot (Sync-Fehler).
 
 **CI** (`.github/workflows/ci.yml`) führt bei jedem Push und Pull Request die HTTP-Prüfungen und die Prüfungen der
-Online-Ansicht (`unit.php`, `unit-locks.php`, `unit-in-container.sh`, `check-readonly-code.py`, `check-online.sh`)
+Online-Ansicht (`unit.php`, `unit-locks.php`, `unit-edit.php`, `unit-writer.php`, `unit-in-container.sh`, `check-readonly-code.py`,
+`check-online.sh`, `check-edit.sh`)
 gegen Nextcloud 33, 34 und 35 aus, dazu einen Secret-Scan, eine Schema-Prüfung von `info.xml` und die
 Quell-Patches der Web-App. Das PHP des Runners hat Xdebug und PCRE2 10.42 (Ubuntu 24.04) und ist langsamer als ein
 Arbeitsplatzrechner (die beiden 250-KB-Zeitfälle akzeptieren dort den reinen Text der Bremse): `unit.php` stellt die

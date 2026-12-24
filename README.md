@@ -192,8 +192,10 @@ the web app).
 - **Large notes:** Markdown over 256 KB (HTML over 2 MB) is shown as plain text. Up to 4 MB the notice has a button
   *Show formatted*: it formats the note once, on request, with the same limits; if formatting would take too long or
   too much memory, the note stays plain text ("too complex"). One such request per user at a time.
-- **Read only:** the online view never changes a file in your sync folder (tested: files and Nextcloud's file
-  cache are identical before and after). To edit, use the web app or a Joplin app.
+- **Reading changes nothing:** showing, searching and filtering never change a file in your sync folder (tested:
+  files and Nextcloud's file cache are identical before and after).
+- **Edit a note (0.4, server part; the button in the page follows):** title and Markdown text of one note can be
+  changed and saved. See [Editing](#editing-in-the-online-view) below.
 - It runs on the Nextcloud address with your Nextcloud login (also with two-factor authentication), never on the
   notes address. Security: see [Security](#security) and [SECURITY.md](SECURITY.md).
 
@@ -206,6 +208,41 @@ with Redis, as Nextcloud recommends, makes it much faster. `occ config:app:set n
 --value=<n>` limits how many files one request reads (default 1000; the time budget per request is 1.5 s). On a
 server with Xdebug in develop mode (`xdebug.max_nesting_level`), a deeply nested note is shown as plain text with the
 notice instead of formatted; without Xdebug this does not happen.
+
+### Editing in the online view
+
+**Goal:** change the title and Markdown text of a single note on the server, without a Joplin app and without a copy
+of your notes in the browser. The server writes only that note's file (`<id>.md`) in your own sync folder; your
+Joplin apps take the change at their next sync like a change from another device (the note gets a newer
+`updated_time`; all its other properties stay byte for byte).
+
+**Protects against:**
+- *Overwriting someone else's change:* right before writing, the server compares the file with the version you
+  opened (Nextcloud's ETag **and** a SHA-256 of the bytes, so a change on the disk that Nextcloud has not seen yet
+  counts too). Changed meanwhile (also deleted or moved to the trash): nothing is overwritten, your text is saved as a
+  **new note** "… (copy from the online view)" in the same notebook (D-c71; if the note file is gone, the notebook is
+  not known any more and the copy is at the top level). Merge by hand.
+- *Writing while Joplin syncs:* an active lock file of an older Joplin client in `locks/` (sync or exclusive lock,
+  D-c72) or Nextcloud's own file lock: "busy", nothing written, your text stays in the page.
+- *Plain text in an encrypted sync target:* with Joplin's end-to-end encryption on (`info.json`) editing is off
+  completely (D-c73); encrypted notes, HTML notes, locked notes, notes in the trash and notes over 1 MiB are not
+  editable; read-only shared folders count (Nextcloud's permissions).
+- *Others:* only the logged-in owner, only the own sync folder (no user or path parameter), Nextcloud's CSRF token,
+  own header and same origin required; never on the notes address and never on shared links (`/s/…` stays read
+  only). Every write is read back and checked before "saved" is reported. Admins can switch editing off
+  (*Administration settings → Note4ALL → Edit in the online view*, on by default, D-c76; or
+  `occ config:app:set note4all edit_enabled --value=no`).
+
+**Does not protect against:**
+- *The last milliseconds:* Nextcloud has no atomic "write only if unchanged". Between the check and the write there
+  is a window of milliseconds; a Joplin upload of the same note in exactly that window is overwritten. Its version
+  then stays in Nextcloud's file versions (app *Versions*, on by default; if an admin switched it off there is no such
+  safety net) and in that Joplin app.
+- *Two versions to merge:* a conflict copy is a second note; nothing is merged automatically. Tags are not copied.
+- *A Joplin app with its own unsynced change of the same note:* Joplin then makes its own conflict note at its next
+  sync (Joplin's normal behaviour).
+- Checked with the Joplin file format of version 3.7 and the app's own parser; a sync of a real Joplin client after an
+  online edit is **not verified yet** (planned for the next stage).
 
 ## Share by link
 
@@ -462,6 +499,9 @@ Online view (read only), per version and once on a throwaway container with Post
                                                  # (with a differential fuzz against \Dom\HTMLDocument on PHP 8.4+), renderer,
                                                  # folder setting, renderer limits (each hostile case in its own process, memory_limit=512M)
     php tests/online/unit-locks.php              # every lock key fits oc_file_locks.key (varchar(64))
+    php tests/online/unit-edit.php               # 248: editing: Joplin format (golden files of the Joplin CLI), time rule, input,
+                                                 # lock files, E2EE/format of info.json, conflict copy
+    php tests/online/unit-writer.php             # 27: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
@@ -469,6 +509,10 @@ Online view (read only), per version and once on a throwaway container with Post
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-edit.sh
+                                     # 135 HTTP: editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
+                                     # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
+                                     # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 18: index lock after a fatal error and after SIGKILL (stale take-over),
                                                  # races of 8 claims (normal and after SIGKILL): one winner; heartbeat renewal
     CONTAINER=nc-v$v tests/online/check-folder-gone.sh  # 4: external storage offline keeps the index, missing folder removes it
@@ -512,7 +556,7 @@ the earlier policies (unrestricted, or per-user without passthrough) the isolati
 latter) and 36 HTTP checks fail; with a broken passthrough the browser and write checks fail (sync error).
 
 **CI** (`.github/workflows/ci.yml`) runs the HTTP checks and the online view checks (`unit.php`, `unit-locks.php`,
-`unit-in-container.sh`, `check-readonly-code.py`, `check-online.sh`) against Nextcloud 33, 34 and 35 on every push and
+`unit-edit.php`, `unit-writer.php`, `unit-in-container.sh`, `check-readonly-code.py`, `check-online.sh`, `check-edit.sh`) against Nextcloud 33, 34 and 35 on every push and
 pull request, plus a secret scan, an `info.xml` schema check and the web app source patches. The runner's PHP has
 Xdebug and PCRE2 10.42 (Ubuntu 24.04) and is slower than a desktop machine (the two 250 KB timing cases accept the brake's plain
 text there): `unit.php` renders the robustness cases with Xdebug

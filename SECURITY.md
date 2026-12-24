@@ -201,6 +201,47 @@ Notebook parent loops in broken data are shown at the top level. The index lock 
 one process only (second lock, heartbeat with a random token checked again); a long step renews its heartbeat. An
 index is removed only when the sync folder does not exist, not while it cannot be read (external storage offline).
 
+### Editing in the online view (0.4)
+
+**Goal:** the logged-in owner changes title and text of one note; the server writes only that note's `<id>.md` in the
+owner's own sync folder (Index::syncFolder(): the session user's folder, through Nextcloud's Node API, so shares,
+permissions, group folders, external storages, server-side encryption, versions and the audit log apply).
+
+**Protects against, and how:**
+- *Code that should only read writes:* `lib/Online/NoteWriter.php` is the only class that writes users' files; the
+  static check `tests/online/check-readonly-code.py` allows it exactly one `putContent` (the note) and one `newFile`
+  (the conflict copy), its own lock and nothing else of the write list, no PHP file function, no storage/view/root
+  folder; all readers (online view, index, shared links, background job) stay without any write call; `EditController`
+  reaches files only through NoteWriter; exactly two routes (`GET online/api/note/{id}/source`,
+  `POST online/api/note/{id}`, id = 32 hex digits). Mutations of each rule are self-tested (`tests/test-checks.sh`).
+- *Requests from elsewhere:* as the online view's other JSON endpoints: header `X-Note4ALL`, `Sec-Fetch-Site` not
+  cross-site/same-site, Nextcloud login; the save additionally needs Nextcloud's CSRF token (`requesttoken`; no
+  `NoCSRFRequired`). Never on the notes address (404) and no route on shared links (`/s/…`: other methods 405).
+- *Overwriting a change made elsewhere:* the page sends back the version it opened (ETag ":" SHA-256 of the bytes);
+  the server reads the file again right before writing and compares both (the hash also catches a stale ETag, e.g. an
+  external storage changed outside Nextcloud). Different, deleted, trashed or encrypted meanwhile: the text is saved
+  as a new note (new random id; `Folder::newFile()` would replace an existing file, so the name is checked first),
+  the original is not touched. Two saves of one user on the same note never run at once (own lock `n4a-edit/…`).
+- *Corrupting the note file:* the new file is built from the current bytes (title and text replaced, only
+  `updated_time` and `user_updated_time` lines changed to max(now, old + 1 ms)), parsed before writing, and read back
+  byte for byte after writing; titles lose line breaks, text line breaks become `\n`, invalid UTF-8 and sizes over
+  1 MiB (text) / 64 KiB (title) are refused (400).
+- *Plain text in an end-to-end encrypted target:* `info.json` with `e2ee.value = true` or an unknown format: editing
+  off for the whole target. Encrypted, HTML, locked and trashed notes are not editable.
+- *Writing during a sync of old Joplin clients:* active lock files in `locks/` (sync or exclusive, younger than 3
+  minutes) and Nextcloud's file lock answer 423, nothing written. (Joplin 3.7 writes no lock files.)
+- *Admins who do not want it:* switch "Allow editing notes in the online view" (admin page, default on).
+
+**Does not protect against:**
+- *The window between check and write:* Nextcloud's public API has no atomic conditional write (its own WebDAV
+  `If-Match` also checks before writing). An upload of the same note by a Joplin client within those milliseconds is
+  overwritten; Nextcloud's file versions (app `files_versions`) keep the previous version, the client keeps its own.
+  Without `files_versions` there is no server-side copy.
+- *A session that is taken over:* whoever acts with the owner's logged-in Nextcloud session can edit the owner's notes
+  (as they could with the Files app).
+- *Content:* the saved text is shown through the same Sanitizer, CSP and sandbox as any note; editing adds no new way
+  to run script in the page.
+
 ### Share by link (public page, 0.3)
 
 Off by default; the admin chooses the groups that may share. A link shows a note, a notebook (optionally with
@@ -262,6 +303,10 @@ when one is configured (own origin, no Nextcloud cookies there), else on the Nex
   (the default level 2, warning, does not). Treat those logs as containing live links, or keep them short. No IP addresses are stored by the app (the owner sees a view counter).
 
 ## Limits
+
+- Editing in the online view (0.4): between the version check and the write lies a window of milliseconds (no atomic
+  conditional write in Nextcloud); Nextcloud's file versions are the safety net. A sync of a real Joplin client after an
+  online edit is not verified yet.
 
 - Checked in Chromium (desktop) only; Firefox and Safari behaviour of the policies is not verified.
 - Share by link: anyone who has the link (and the password, if set) can read what it shows until it ends or is

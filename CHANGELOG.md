@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Online view, edit a note (0.4, stage 1: server part, the page's button follows): `GET online/api/note/{id}/source`
+  (title, text, version token = Nextcloud ETag ":" SHA-256) and `POST online/api/note/{id}` (save). Owner only,
+  logged in, header `X-Note4ALL`, same origin, Nextcloud's CSRF token; never on the notes address or on shared links.
+- NoteWriter, the only class that writes users' files: Joplin 3.7 format as `BaseItem.serialize` (all property lines
+  kept byte for byte, `updated_time` = `user_updated_time` = max(now, old + 1 ms)), version check right before writing,
+  read-back check after it; a note changed meanwhile is never overwritten: the text is saved as a new note "… (copy
+  from the online view)" in the same notebook (D-c71). Refuses with "busy" (423) on active lock files of old Joplin
+  clients (D-c72) or Nextcloud's file lock; no editing at all on end-to-end encrypted sync targets (D-c73); not for
+  encrypted, HTML, locked, trashed notes or notes over 1 MiB.
+- Admin page: switch "Allow editing notes in the online view" (default on, D-c76; `edit_enabled`).
+- Tests: `tests/online/unit-edit.php` (format, golden files of the Joplin CLI), `unit-writer.php` (own lock, file lock,
+  read-back, copy never over an existing file), `check-edit.sh` (HTTP, own test users, round trip with SyncItem);
+  `check-readonly-code.py` keeps every reader strict and allows only NoteWriter its two write calls.
+
 ### Fixed
 - Online view and shared pages: the character U+FFFC (object replacement character), which some imports leave where
   line breaks were and which browsers show as a box "OBJ", is shown as a line break and separates words in the
