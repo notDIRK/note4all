@@ -238,6 +238,14 @@ user's links are deleted with the user. The same values as `occ config:app:set n
 (`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`, `share_password_required`,
 `share_folders`, `share_tags`, `share_max_per_user`).
 
+**Nextcloud's own sharing rules apply as well** (*Administration settings → Sharing*); the stricter rule wins, at
+once also for existing links, and the Note4ALL admin section shows the ones in force. With *Allow users to share via
+link and emails* off (or sharing off, or the user in a group excluded from sharing) no link can be made and every link shows
+"not valid". If Nextcloud enforces a password for links, Note4ALL requires one too (except for the groups Nextcloud
+excludes from that rule); if it enforces an expiry, the maximum is the smaller of the two. If your sync folder lies
+in a folder someone shared with you **without the right to share it again**, you cannot make links and your existing
+links show "not valid"; your overview says why.
+
 Limits:
 
 - Only public links; no sharing with other Nextcloud users or groups, and recipients can only read.
@@ -339,8 +347,9 @@ reads the sync folder (details: SECURITY.md, "Online view").
 
 **Share by link (public page):** no JavaScript, `script-src 'none'` and a sandbox without scripts, `noindex`, no
 referrer, no caching; the link token has 256 bits and is stored only as a hash (plus an encrypted copy for "Copy
-link" by its owner); wrong tokens and passwords count for Nextcloud's brute-force protection (details: SECURITY.md,
-"Share by link").
+link" by its owner); wrong tokens and passwords count for Nextcloud's brute-force protection; Nextcloud's own sharing
+rules (public links allowed, enforced password and expiry, the right to share a folder shared with you again) apply
+in addition (details: SECURITY.md, "Share by link").
 
 For the web app, in both cases Note4ALL keeps an injected script from running and limits what it could reach if it ran anyway:
 

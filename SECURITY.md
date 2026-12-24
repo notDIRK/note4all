@@ -213,12 +213,17 @@ when one is configured (own origin, no Nextcloud cookies there), else on the Nex
   `frame-ancestors 'none'`, and `sandbox` without `allow-scripts` (forms only on the password page). Attachments: only those linked from shared notes, by per-link
   references (never Joplin ids), raster images inline and everything else as a download, `nosniff`, with
   `default-src 'none'; sandbox`. Every answer: `X-Robots-Tag: noindex, nofollow, noarchive`,
-  `Referrer-Policy: no-referrer` (the token is in the path), `Cache-Control: no-store`. The public controller never
-  uses the Nextcloud session (checked statically) and never writes a file.
+  `Referrer-Policy: no-referrer` (the token is in the path), `Cache-Control: no-store` (also on the 401, 403, 303 and
+  404 answers). The public controller never uses the Nextcloud session (checked statically) and never writes to the
+  user's files. What a visit writes: the link's view counter and failed password attempts in the app's table, and,
+  as the online view does, the owner's online view index in the app's own app data (brought up to date from the sync
+  folder; the first build may be queued as a background job).
 - **Scope:** exactly the shared item, checked on every request (also attachments and the password cookie). Never
   shown: encrypted (E2EE) notes, conflicts, the trash, notes and notebooks the owner hides in the online view (also
   when hidden later), tags and Notebook Multitool marks; links to notes outside the share become plain text without
-  title or id.
+  title or id (also Joplin's own `joplin://x-callback-url/openNote|openFolder` links). The note file read for a page
+  is checked again against the link (same note, same notebook, not deleted, no conflict, not encrypted), as the index
+  may be older than the file.
 - **Token:** 256 bits from Nextcloud's secure random source (43 characters). The table stores only its SHA-256 hash
   (looked up on every visit) and a copy encrypted with Nextcloud's `ICrypto` (instance secret), used only for
   "Copy link" by the logged-in owner through the owner's API (own header, same origin, Nextcloud CSRF token, only the
@@ -227,9 +232,12 @@ when one is configured (own origin, no Nextcloud cookies there), else on the Nex
   password sets a cookie of its own (HttpOnly, SameSite=Strict, Secure on https, only the link's path, at most 12 h,
   bound to the link, its token and its password: a new password or a new link ends it), never a Nextcloud session.
   The password form is refused from other origins. After 10 wrong passwords the link is locked for 15 minutes; the
-  counter is updated atomically, so parallel attempts all count.
-- **Guessing:** unknown tokens and wrong passwords count for Nextcloud's brute-force protection; a rate limit of 120
-  requests per minute per address. Unknown, expired, deactivated, revoked links, links whose item is gone or hidden,
+  counter is updated atomically, so parallel attempts all count. **Trade-off:** anyone who knows the link but not the
+  password can keep it locked for its rightful recipients by sending wrong passwords again and again (10 per 15
+  minutes suffice). The owner's list shows the lock; setting a new password ends it at once, and "New link" stops an
+  attacker who knows only the old link.
+- **Guessing:** unknown tokens and wrong passwords count for Nextcloud's brute-force protection; rate limits per
+  address and minute: 120 for the pages, 600 for attachments, 30 for password posts. Unknown, expired, deactivated, revoked links, links whose item is gone or hidden,
   links of users who are disabled or may no longer share, and sharing switched off all answer the same 404 page (also
   for a password post), so the page does not tell whether a link existed.
 - **Admin rules apply at once:** sharing off or a group removed stops the links on the next request; a required
@@ -237,11 +245,21 @@ when one is configured (own origin, no Nextcloud cookies there), else on the Nex
   deleted with their user and by a daily job 30 days after they ended. Disabling the app keeps the links (its routes
   are gone, links do not answer); Nextcloud cannot tell disabling from removing, so "Delete all links" in the admin
   settings is the way to remove them before removing the app.
+- **Nextcloud's own sharing rules apply in addition** (Administration settings > Sharing; the stricter one wins, at
+  once also for existing links; the Note4ALL admin section shows the ones in force): sharing or public links off for
+  the owner (`shareapi_enabled`, `shareapi_allow_links` and its excluded groups, `shareapi_exclude_groups`) = no new
+  link and every link, its attachments and its password post the same 404; an enforced link password
+  (`shareapi_enforce_links_password`, except its excluded groups) = password required; an enforced expiry
+  (`shareapi_enforce_expire_date`, `shareapi_expire_after_n_days`) = maximum days at most Nextcloud's. A sync folder
+  that lies in a folder shared with the owner without the right to share it again (no share permission on it or a
+  folder above it, also a group folder) = no new link and existing links the same 404; the owner's list says why.
 - **Logs:** the app never writes the token to a log (its own messages name the link's number); while a link is
   visited, nothing is written to `nextcloud.log` by the app. But **Nextcloud's own error and exception logs** record
   the request URL with an entry, so an error of Nextcloud itself during a public visit can put the URL with the token
-  into `nextcloud.log`; **web server access logs** (and proxies) normally record every URL. Treat those logs as
-  containing live links, or keep them short. No IP addresses are stored by the app (the owner sees a view counter).
+  into `nextcloud.log`; **web server access logs** (and proxies) normally record every URL. Nextcloud's
+  **brute-force protection** logs every counted attempt (unknown or invalid link, wrong password) at log level info,
+  with the request URL: with `loglevel` 0 or 1 in `config.php`, `nextcloud.log` holds such URLs with their token
+  (the default level 2, warning, does not). Treat those logs as containing live links, or keep them short. No IP addresses are stored by the app (the owner sees a view counter).
 
 ## Limits
 

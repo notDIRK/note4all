@@ -57,6 +57,11 @@ Share by link: notes, notebooks and tags on a public, read-only page.
   last change + the new maximum (the owner can extend it again within the maximum); the overview and the dialog tell
   the owner why.
 - Documentation of share by link (README, SECURITY.md); the store texts mention it.
+- Share by link follows Nextcloud's own sharing rules as well (the stricter rule wins, at once also for existing
+  links): with public links or sharing off for the owner no link can be made and every link shows "not valid"; a
+  password Nextcloud enforces for links is required (except for the groups it excludes), an expiry it enforces
+  lowers the maximum; a sync folder in a folder shared with the owner without the right to share it again allows no
+  links (the overview says why). The admin section shows Nextcloud's rules in force.
 
 ### Fixed
 - Public page: wrong passwords sent at the same time are all counted (the lock after 10 holds against parallel
@@ -64,13 +69,24 @@ Share by link: notes, notebooks and tags on a public, read-only page.
 - Public page: a password post to a link that shows nothing (its item gone or hidden) answers the same 404 page.
 - Public page: the password form failed in browsers with "Cross-site request" (the page's no-referrer policy makes
   the browser send `Origin: null`); now accepted when `Sec-Fetch-Site` says same origin.
+- Public page: a note changed in the sync folder after the index was made (moved out of the share, deleted, a
+  conflict, encrypted) is checked again when its page is read and answers the same 404 page.
+- Public page: Joplin's own links (`joplin://x-callback-url/openNote|openFolder?id=…`) are treated like `:/id`:
+  a shared note is linked, anything else becomes "(note not shared)" without its text.
+- Public page: `X-Robots-Tag: noindex, nofollow, noarchive` also on the 401, 403 and 303 answers.
+- Links ended early by a lowered maximum are now deleted 30 days after that end and no longer count as active (admin
+  page, limit per user).
+- SECURITY.md: what a visit writes (the index in the app data), the rate limits (pages 120, attachments 600,
+  password posts 30 per minute), the brute-force log at log level info or debug, the lock as a way to block a link.
 
 ### Tests
 - Units of the share rules, HTTP checks of the public page and of the owner's API (2 users, a group), browser checks
   of the dialog, marks and overview (owner) and of the public page on desktop and phone (also a note the owner hides
   after sharing: gone from the list and its page), the XSS corpus as Markdown and HTML notes through a link (nothing
   runs, nothing loads from outside, no script in any answer); admin page (HTTP, browser, delegation), background job,
-  stricter settings, parallel wrong passwords, no token in nextcloud.log.
+  stricter settings, parallel wrong passwords, no token in nextcloud.log; Nextcloud's sharing rules (links off,
+  sharing off, enforced password and expiry, a sync folder shared without the right to share it again, with two
+  users); a note changed after the index was made; X-Robots-Tag on every answer.
 
 ## [0.2.0] - 2026-12-23
 

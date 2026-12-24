@@ -252,6 +252,16 @@ Benutzers werden mit dem Benutzer gelöscht. Dieselben Werte gibt es als Schlüs
 `occ config:app:set note4all share_*` (`share_enabled`, `share_groups`, `share_default_days`, `share_max_days`,
 `share_password_required`, `share_folders`, `share_tags`, `share_max_per_user`).
 
+**Zusätzlich gelten die Freigabe-Regeln von Nextcloud selbst** (*Verwaltungseinstellungen → Teilen*); die strengere
+Regel gewinnt, sofort auch für bestehende Links, und der Note4ALL-Abschnitt für Admins zeigt die geltenden an. Ist
+*Benutzern erlauben, Inhalte über Links und E-Mails zu teilen*
+aus (oder Teilen ganz aus, oder der Benutzer in einer vom Teilen
+ausgenommenen Gruppe), lässt sich kein Link anlegen und jeder Link zeigt „ungültig“. Verlangt Nextcloud für Links ein
+Passwort, verlangt Note4ALL es auch (außer für die Gruppen, die Nextcloud davon ausnimmt); erzwingt es einen Ablauf,
+gilt der kleinere Höchstwert. Liegt dein Sync-Ordner in einem Ordner, den jemand **ohne Recht zum Weiterteilen** mit
+dir geteilt hat, kannst du keine Links anlegen, und deine bestehenden Links zeigen „ungültig“; deine Übersicht nennt
+den Grund.
+
 Grenzen:
 
 - Nur öffentliche Links; kein Teilen an andere Nextcloud-Benutzer oder -Gruppen, und Empfänger können nur lesen.
@@ -359,7 +369,9 @@ dem Server; sie liest den Sync-Ordner nur (Einzelheiten: SECURITY.md, „Online 
 **Teilen per Link (öffentliche Seite):** kein JavaScript, `script-src 'none'` und Sandbox ohne Skripte, `noindex`,
 kein Referrer, kein Caching; das Link-Token hat 256 Bit und wird nur als Hash gespeichert (dazu eine verschlüsselte
 Kopie für „Link kopieren“ durch den Besitzer); falsche Tokens und Passwörter zählen für Nextclouds
-Brute-Force-Schutz (Einzelheiten: SECURITY.md, „Share by link“).
+Brute-Force-Schutz; die Freigabe-Regeln von Nextcloud selbst (öffentliche Links erlaubt, erzwungenes Passwort und
+erzwungener Ablauf, Recht zum Weiterteilen eines mit dir geteilten Ordners) gelten zusätzlich (Einzelheiten:
+SECURITY.md, „Share by link“).
 
 Für die Web-App verhindert Note4ALL in beiden Fällen, dass ein eingeschleustes Skript läuft, und begrenzt, was es erreichen
 könnte, falls doch:

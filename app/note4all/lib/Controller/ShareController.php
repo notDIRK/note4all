@@ -29,8 +29,9 @@ use OCP\IRequest;
 
 /**
  * Public page of a shared link (0.3): `…/apps/note4all/s/<token>`, without any login, READ ONLY. Never uses the
- * Nextcloud session (no IUserSession here; static check), never writes a file (only the link's counter and password
- * attempts in the app's table). Works on the notes address (preferred, F3) and on the Nextcloud address.
+ * Nextcloud session (no IUserSession here; static check), never writes to the user's files (it writes the link's
+ * counter and password attempts in the app's table, and Index::load brings the owner's online view index in the app
+ * data up to date). Works on the notes address (preferred, F3) and on the Nextcloud address.
  *
  * - Rendered on the server, no JavaScript at all: CSP `script-src 'none'` and a sandbox without allow-scripts; note
  *   content through the online view's Sanitizer (allowlist), links to notes that are not part of the link become a
