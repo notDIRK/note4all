@@ -4,6 +4,7 @@
 - wrong passwords sent at the same time are all counted: 25 parallel wrong passwords lock the link (then the right
   password is refused too). They are sent from inside the container (address 127.0.0.1), so Nextcloud's rate limit
   and brute-force throttle of the test's own address stay untouched;
+- every answer (401, 403, 303, 404) has X-Robots-Tag noindex, nofollow, noarchive;
 - no token in nextcloud.log after wrong passwords and a lock (Nextcloud adds the request's URL to every entry);
 - a password post to a link that shows nothing (its item is gone) answers the same 404 as an unknown token;
 - stricter admin settings apply at once to existing links: password required -> a link without password is the same
@@ -133,6 +134,24 @@ check('25 parallel wrong passwords: the link is locked', int(row['locked_until']
 st, h, body = post(rtok, 'Garten' + 'pass-1')
 check('after 25 parallel wrong passwords: even the right one is refused', st == 429 and 'n4a-locked' in body and 'n4a_share' not in str(h.get_all('Set-Cookie')),
       f'{st} {body[:200]}')
+
+# ---- every answer of the public page says noindex, nofollow, noarchive (also 401, 403, 303, 404) ----
+# As the app makes them (helper op "public"): Nextcloud's .htaccess replaces the header by its own "noindex, nofollow"
+# on Apache, other web servers may not.
+ROBOTS = 'noindex, nofollow, noarchive'
+xid, xtok = create('folder', 'a' * 31 + '1', days=3, password='Garten' + 'pass-2')
+for name, a, want in (
+        ('password page', {'action': 'show'}, 401),
+        ('attachment without the password cookie', {'action': 'resource', 'ref': '0' * 16}, 401),
+        ('password post from another site', {'action': 'unlock', 'server': {'HTTP_ORIGIN': 'https://evil.example', 'REQUEST_METHOD': 'POST'}}, 403),
+        ('wrong password', {'action': 'unlock', 'server': {'REQUEST_METHOD': 'POST'}, 'post': {'password': 'falsch'}}, 401),
+        ('right password (redirect)', {'action': 'unlock', 'server': {'REQUEST_METHOD': 'POST'}, 'post': {'password': 'Garten' + 'pass-2'}}, 303),
+        ('unknown link', {'action': 'show', 'token': 'C' * 43}, 404)):
+    r = helper(op='public', **{'token': xtok, **a}).get('ok', {})
+    check(f'X-Robots-Tag on the {name} ({want})', r.get('status') == want and r.get('robots') == ROBOTS, str(r))
+st, h, _ = B().req(url(xtok, '/r/' + '0' * 16))
+unthrottle()
+check('over HTTP: the 401 of an attachment says noindex', st == 401 and 'noindex' in (h.get('X-Robots-Tag') or ''), f'{st} {h.get("X-Robots-Tag")}')
 
 # ---- a password post to a link that shows nothing: the same 404 as GET ----
 gid, gtok = create('note', '9' * 32, days=3)

@@ -42,7 +42,7 @@ use OCP\IRequest;
  * - Password: a form (no Nextcloud CSRF token, no session): refused from other origins; the right password sets an
  *   HttpOnly, SameSite=Strict cookie for the link's path only (Secure on https), valid 12 h at most and bound to the
  *   link, its token and its password (Shares::cookieValue).
- * - `noindex`, `no-referrer` (the token is in the path), `no-store`.
+ * - `noindex, nofollow, noarchive` on every answer, `no-referrer` (the token is in the path), `no-store`.
  */
 class ShareController extends Controller {
 	private const MAX_NOTE = 8 * 1024 * 1024;
@@ -114,7 +114,7 @@ class ShareController extends Controller {
 		}
 		[$row, $items, $scope] = $open;
 		if (!$this->unlocked($row)) {
-			return OnlineResponse::text(Http::STATUS_UNAUTHORIZED, 'Password required');
+			return $this->text(Http::STATUS_UNAUTHORIZED, 'Password required');
 		}
 		$rid = $this->byRef($row, array_keys($scope['resources']), $ref);
 		$r = $rid === null ? null : $items[$rid];
@@ -144,7 +144,7 @@ class ShareController extends Controller {
 		$nullOk = $origin === 'null' && $site === 'same-origin';
 		if (($origin !== '' && !$nullOk && Origins::normalize($origin) !== $this->origins->request())
 			|| in_array($site, ['cross-site', 'same-site'], true)) {
-			return OnlineResponse::text(Http::STATUS_FORBIDDEN, 'Cross-site request');
+			return $this->text(Http::STATUS_FORBIDDEN, 'Cross-site request');
 		}
 		// As GET: a link that shows nothing (its item gone or hidden) is the same 404, also for its password form.
 		$open = $this->open($token);
@@ -428,8 +428,15 @@ class ShareController extends Controller {
 	}
 
 	private function redirect(string $to): OnlineResponse {
-		$r = OnlineResponse::text(Http::STATUS_SEE_OTHER, 'See other');
+		$r = $this->text(Http::STATUS_SEE_OTHER, 'See other');
 		$r->addHeader('Location', $to);
+		return $r;
+	}
+
+	/** A short text answer, also not to be indexed (401, 403, 303). */
+	private function text(int $status, string $text): OnlineResponse {
+		$r = OnlineResponse::text($status, $text);
+		$r->addHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 		return $r;
 	}
 }

@@ -5,6 +5,14 @@
 // Usage: php helper.php '<json: {"op": …, …}>'   prints JSON.
 declare(strict_types=1);
 
+$a = json_decode($argv[1] ?? '{}', true);
+// op "public": the request the public page sees (set before Nextcloud builds it)
+foreach ($a['server'] ?? [] as $k => $v) {
+	$_SERVER[$k] = $v;
+}
+foreach ($a['post'] ?? [] as $k => $v) {
+	$_POST[$k] = $v;
+}
 require '/var/www/html/lib/base.php';
 \OC_App::loadApp('note4all');
 
@@ -13,7 +21,6 @@ use OCA\Note4All\Service\Shares;
 use OCP\IDBConnection;
 use OCP\Security\ICrypto;
 
-$a = json_decode($argv[1] ?? '{}', true);
 $s = \OCP\Server::get(Shares::class);
 $db = \OCP\Server::get(IDBConnection::class);
 $raw = function (string $sql, array $p = []) use ($db) {
@@ -46,6 +53,16 @@ try {
 		'exists' => $raw('SELECT `id` FROM `*PREFIX*note4all_shares` WHERE `id` = ?', [(int)$a['id']]) !== [],
 		'dump' => $raw('SELECT * FROM `*PREFIX*note4all_shares`'),
 		'count' => (int)$raw('SELECT COUNT(*) AS `n` FROM `*PREFIX*note4all_shares`')[0]['n'],
+		// test only: an answer of the public page as the app makes it (before the web server adds or changes headers)
+		'public' => (function () use ($a) {
+			$c = \OCP\Server::get(\OCA\Note4All\Controller\ShareController::class);
+			$r = match ($a['action']) {
+				'show' => $c->show($a['token']),
+				'resource' => $c->resource($a['token'], $a['ref']),
+				'unlock' => $c->unlock($a['token']),
+			};
+			return ['status' => $r->getStatus(), 'robots' => $r->getHeaders()['X-Robots-Tag'] ?? null];
+		})(),
 		default => throw new \RuntimeException('unknown op'),
 	};
 	echo json_encode(['ok' => $out]), "\n";
