@@ -62,6 +62,8 @@ folder(GARTEN, 'Garten')
 folder(HOCH, 'Hochbeete', GARTEN)
 folder(ANDERE, 'Andere')
 note(AUSSAAT, 'Aussaatkalender', f'Januar: Paprika.\n\nSiehe [Tomaten](:/{TOMATEN}) und [Bodenproben geheim](:/{BODEN}).\n\n'
+     f'In Joplin: [Tomaten öffnen](joplin://x-callback-url/openNote?id={TOMATEN}), '
+     f'[Bodenproben geheim](joplin://x-callback-url/openNote?id={BODEN}), [Andere](joplin://x-callback-url/openFolder?id={ANDERE}).\n\n'
      f'![beet](:/{IMG})\n\n<script>alert(1)</script><img src=x onerror=alert(2)>', GARTEN, minute=5)
 note(TOMATEN, 'Tomatensorten', 'Rote und gelbe.', GARTEN, minute=4)
 note(HOCHBEET, 'Hochbeet bauen', 'Bretter.', HOCH, minute=3)

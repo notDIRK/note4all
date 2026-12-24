@@ -139,6 +139,11 @@ check('note page: Aussaatkalender found', len(aus) == 1)
 a = aus[0] if aus else ''
 check('note page: link to a shared note goes to its reference', re.search(r'href="[^"]*/s/' + gtok + r'/n/[0-9a-f]{16}"', a) is not None)
 check('note page: link to a note not shared: placeholder, no title', 'n4a-unshared' in a and 'Bodenproben' not in a, a[a.find('Siehe'):a.find('Siehe') + 400])
+j = a[a.find('In Joplin'):a.find('In Joplin') + 600]
+check('note page: joplin:// link to a shared note goes to its reference',
+      re.search(r'<a href="[^"]*/s/' + gtok + r'/n/[0-9a-f]{16}" target="_top">Tomaten öffnen</a>', j) is not None, j)
+check('note page: joplin:// links to a note and a notebook not shared: placeholders, no title',
+      j.count('n4a-unshared') == 2 and 'Bodenproben' not in j and 'Andere' not in j and 'joplin:' not in a, j)
 check('note page: no script, no handler', '<script' not in a.lower() and 'onerror' not in a.lower())
 check('note page: no Joplin id', not re.search(r'[0-9a-f]{32}', a))
 rrefs = refs(a, gtok, 'r')

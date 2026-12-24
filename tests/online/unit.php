@@ -414,6 +414,8 @@ $out = $s->clean('<img src="data:image/svg+xml,<svg xmlns=\'http://www.w3.org/20
 check('SVG data image dropped', !str_contains($out, '<img') && !str_contains($out, 'svg+xml'), $out);
 $out = $s->clean('<a href="joplin://x-callback-url/openNote?id=00000000000000000000000000000000">j</a>');
 eq('joplin: links in notes are not kept (only the page offers them)', 'j', $out);
+$out = $s->clean('<a href="joplin://x-callback-url/openNote?id=' . str_repeat('d', 32) . '">j</a>');
+eq('joplin: openNote of a known note goes to the note like :/id', '<a href="/online/#note=' . str_repeat('d', 32) . '" target="_top">j</a>', $out);
 $out = $s->clean('<style>input[value^="a"]{background:url(https://evil.example/a)}</style><p>t</p>');
 eq('CSS exfiltration rules dropped with their element', '<p>t</p>', $out);
 $s2 = new Sanitizer(fn ($rid) => '/res/' . $rid, fn ($nid) => '/online/#note=' . $nid, $links, '[Bild: %s]');

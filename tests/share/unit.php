@@ -226,6 +226,18 @@ namespace {
 	check('sanitizer: unshared link text gone', !str_contains($out, 'Bodenproben') && !str_contains($out, 'geheim'), $out);
 	check('sanitizer: unshared id gone', !str_contains($out, $id('o')), $out);
 	check('sanitizer: placeholder shown', str_contains($out, '(note not shared)'), $out);
+	// Joplin's own note and notebook links (joplin://x-callback-url/openNote|openFolder?id=…) are treated like :/id:
+	// a shared note is linked to its page, anything else is the placeholder (the link text may be the other title).
+	$out = $S->clean('<a href="joplin://x-callback-url/openNote?id=' . $id('b') . '">Tomaten</a>');
+	eq('sanitizer: joplin openNote of a shared note -> its page', '<a href="/s/T/n/' . $id('b') . '" target="_top">Tomaten</a>', $out);
+	foreach (['openNote?id=' . $id('o') => 'openNote, not shared', 'openFolder?id=' . $other => 'openFolder, not shared',
+		'openFolder?id=' . $top => 'openFolder (notebooks have no page)', 'openNote?id=' . $id('o') . '&x=1' => 'openNote with more parameters',
+		'openTag?id=' . $id('t') => 'openTag'] as $q => $why) {
+		$out = $S->clean('<p><a href="joplin://x-callback-url/' . $q . '">Bodenproben <b>geheim</b></a></p>');
+		eq("sanitizer: joplin link ($why) -> placeholder only", '<p><span class="n4a-unshared">(note not shared)</span></p>', $out);
+	}
+	$out = $S->clean('<a href="JOPLIN://x-callback-url/openNote?id=' . $id('o') . '">Bodenproben</a>');
+	eq('sanitizer: joplin link, scheme in capitals -> placeholder', '<span class="n4a-unshared">(note not shared)</span>', $out);
 	$plain = new Sanitizer(fn ($rid) => '/r/' . $rid, fn ($nid) => '/n/' . $nid, fn ($x) => null);
 	check('sanitizer: without placeholder the online view keeps the text', str_contains($plain->clean('<a href=":/' . $id('o') . '">Bodenproben</a>'), 'Bodenproben'));
 

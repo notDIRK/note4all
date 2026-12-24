@@ -15,8 +15,9 @@ namespace OCA\Note4All\Online;
  * - Elements with active or loading content (script, style, iframe, object, svg, math, form, media, template,
  *   noscript, meta, link, base, …) are dropped with their content; unknown elements are unwrapped (children kept).
  * - No event handlers, no style, class or id attributes (nothing can change the page outside the note's box).
- * - Links: http(s) and mailto open in a new tab without referrer; `:/id` (Joplin) goes to the note in the online
- *   view or to the attachment endpoint; everything else (javascript:, data:, joplin:, …) loses its target.
+ * - Links: http(s) and mailto open in a new tab without referrer; `:/id` (Joplin) and Joplin's own
+ *   `joplin://x-callback-url/openNote|openFolder?id=…` go to the note in the online view or to the attachment
+ *   endpoint; everything else (javascript:, data:, other joplin: links, …) loses its target.
  * - Images: only attachments (`:/id`, served by the app's endpoint) and inline raster data: URLs. External images
  *   become a link: showing a note never loads anything from outside.
  *
@@ -128,8 +129,11 @@ class Sanitizer {
 		switch ($name) {
 			case 'a':
 				$link = $this->inLink > 0 ? null : $this->href($attrs['href'] ?? '');
+				// Shared links: a link to anything of Joplin that is not part of the link (`:/id`, joplin://…) becomes
+				// the placeholder as a whole, so its text (maybe the other note's title) is not shown.
+				$url = self::url($attrs['href'] ?? '');
 				if ($link === null && $this->inLink === 0 && $this->unsharedLink !== null
-					&& preg_match('#^:/[0-9a-f]{32}(\#[A-Za-z0-9_-]*)?\z#', self::url($attrs['href'] ?? ''))) {
+					&& (preg_match('#^:/[0-9a-f]{32}(\#[A-Za-z0-9_-]*)?\z#', $url) || preg_match('#^joplin:#i', $url))) {
 					return '<span class="n4a-unshared">' . self::e($this->unsharedLink) . '</span>';
 				}
 				if ($link === null) {
@@ -176,6 +180,10 @@ class Sanitizer {
 	/** Attributes of a kept link, or null if the link goes nowhere allowed. */
 	private function href(string $href): ?array {
 		$href = self::url($href);
+		// Joplin's own links to a note or notebook mean the same as `:/id`.
+		if (preg_match('#^joplin://x-callback-url/open(?:Note|Folder)\?id=([0-9a-f]{32})\z#i', $href, $m)) {
+			$href = ':/' . $m[1];
+		}
 		if (preg_match('#^:/([0-9a-f]{32})(\#[A-Za-z0-9_-]*)?\z#', $href, $m)) {
 			$what = ($this->lookup)($m[1]);
 			if (($what['kind'] ?? null) === 'note') {
