@@ -261,7 +261,8 @@ class Index {
 
 	/** Searchable text of a note body: lower case, whitespace collapsed, capped. */
 	public static function text(string $body): string {
-		$t = preg_replace('/\s+/u', ' ', mb_strtolower(mb_substr($body, 0, self::TEXT_MAX)));
+		// U+FFFC stands where an import lost a line break (Renderer::OBJ, D-c66): it separates words like whitespace
+		$t = preg_replace('/[\s\x{FFFC}]+/u', ' ', mb_strtolower(mb_substr($body, 0, self::TEXT_MAX)));
 		return trim((string)$t);
 	}
 

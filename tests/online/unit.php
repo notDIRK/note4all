@@ -15,8 +15,10 @@ require $lib . '/Online/Renderer.php';
 require $lib . '/Service/OnlineSettings.php';
 require $lib . '/Online/Marks.php';
 require $lib . '/Online/Search.php';
+require $lib . '/Online/Index.php';
 
 use OCA\Note4All\Online\Marks;
+use OCA\Note4All\Online\Index;
 use OCA\Note4All\Online\HtmlNormalizer;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Search;
@@ -611,6 +613,18 @@ $html = $r->body('<p>HTML-Notiz <img src=x onerror=alert(1)></p>', 2);
 check('html note sanitized', str_contains($html, 'HTML-Notiz') && !str_contains($html, 'onerror'), $html);
 $html = $r->body("Zeile1\nZeile2", 1);
 check('md newline is a line break (Joplin default)', str_contains($html, '<br'), $html);
+
+// ---- U+FFFC (object replacement character, shown as "OBJ" where an import lost line breaks) is a line break (D-c66) ----
+$obj = "\u{FFFC}";
+$html = $r->body("Zeile1{$obj}Zeile2", 1);
+check('md U+FFFC: a line break between the lines, the character gone', str_contains($html, 'Zeile1<br') && str_contains($html, 'Zeile2') && !str_contains($html, $obj), $html);
+$html = $r->body("<p>Zeile1{$obj}Zeile2</p>", 2);
+check('html U+FFFC: a line break, the character gone', (bool)preg_match('#Zeile1<br\s*/?>Zeile2#', $html) && !str_contains($html, $obj), $html);
+$html = $r->body('<p title="a' . $obj . 'b">x</p>', 2);
+check('html U+FFFC in an attribute: no markup injected, the character gone', !str_contains($html, $obj) && !str_contains($html, '<br>b') && str_contains($html, '>x<'), $html);
+$html = $r->body(str_repeat('x', Renderer::MAX_MARKDOWN + 1) . $obj . 'Ende', 1);
+check('plain text (too large) U+FFFC: a newline, the character gone', !str_contains($html, $obj), substr($html, -60));
+eq('search text: U+FFFC separates words like whitespace', 'zeile1 zeile2', Index::text("Zeile1{$obj}Zeile2"));
 
 // ---- Layout: a partial update keeps the stored values (savePrefs sends only what changed) ----
 $stored = ['w1' => 300, 'w2' => 500, 'c1' => true, 'c2' => false];

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Online view and shared pages: the character U+FFFC (object replacement character), which some imports leave where
+  line breaks were and which browsers show as a box "OBJ", is shown as a line break and separates words in the
+  search. The note files are not changed.
+
 ### Changed
 - Release: a tag push no longer starts a second CI run. The release gate takes the green CI run of the tagged commit
   on `main` (the commit must be on `main` anyway), so the release starts right after the approval instead of waiting

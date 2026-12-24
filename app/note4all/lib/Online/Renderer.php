@@ -22,6 +22,11 @@ namespace OCA\Note4All\Online;
  */
 class Renderer {
 	public const MAX_MARKDOWN = 262144;
+	/**
+	 * U+FFFC OBJECT REPLACEMENT CHARACTER: imports (e.g. from rich text) left it where line breaks were; browsers show
+	 * it as a box "OBJ". Shown as a line break; the note file is not changed (D-c66).
+	 */
+	public const OBJ = "\u{FFFC}";
 	public const MAX_HTML = 2097152;
 	public const MAX_PLAIN = 8388608; // = what the note view reads at most
 	/** Asked for explicitly ("Show formatted", D-bc4): notes up to this size are formatted, same brake and limits. */
@@ -51,9 +56,9 @@ class Renderer {
 			return $this->plainText($source);
 		}
 		if ($markup === 2) {
-			return $this->clean($source, $source);
+			return self::objBreaks($this->clean($source, $source));
 		}
-		$capped = self::capMarkers($source);
+		$capped = self::capMarkers(str_replace(self::OBJ, "\n", $source));
 		if ($capped === null) {
 			return $this->plainText($source);
 		}
@@ -86,10 +91,23 @@ class Renderer {
 	private function plainText(string $source): string {
 		$this->plain = true;
 		$this->why = $this->why === '' ? 'complex' : $this->why;
+		$source = str_replace(self::OBJ, "\n", $source);
 		if (strlen($source) > self::MAX_PLAIN) {
 			$source = mb_strcut($source, 0, self::MAX_PLAIN, 'UTF-8');
 		}
 		return '<pre>' . Sanitizer::e(mb_scrub($source, 'UTF-8')) . '</pre>';
+	}
+
+	/**
+	 * U+FFFC in sanitized HTML: a <br> in text, a space inside a tag (attribute values), so no markup gets into an
+	 * attribute. The input is the Sanitizer's serialized output (well-formed, `<` in text escaped).
+	 */
+	private static function objBreaks(string $html): string {
+		if (!str_contains($html, self::OBJ)) {
+			return $html;
+		}
+		return preg_replace_callback('/<[^>]*>|[^<]+/u',
+			fn (array $m): string => str_replace(self::OBJ, $m[0][0] === '<' ? ' ' : '<br>', $m[0]), $html) ?? $html;
 	}
 
 	/**
