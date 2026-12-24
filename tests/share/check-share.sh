@@ -20,7 +20,7 @@ cleanup() {
 	if [[ -n $locked ]]; then
 		for i in 1 2 adm; do occ user:delete "$P$i" >/dev/null 2>&1; done
 		occ group:delete "$G" >/dev/null 2>&1
-		for k in share_enabled share_groups share_password_required share_max_days share_tags share_folders notes_origin test_insecure; do
+		for k in share_enabled share_groups share_password_required share_max_days share_max_per_user share_tags share_folders notes_origin test_insecure; do
 			occ config:app:delete note4all "$k" >/dev/null 2>&1
 		done
 		[[ -n ${OLD_NOTES:-} ]] && occ config:app:set note4all notes_origin --value="$OLD_NOTES" >/dev/null

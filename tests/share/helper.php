@@ -52,6 +52,7 @@ try {
 		'endedAgo' => $db->executeStatement('UPDATE `*PREFIX*note4all_shares` SET `expires` = ? WHERE `id` = ?', [time() - (int)$a['days'] * 86400, (int)$a['id']]),
 		'exists' => $raw('SELECT `id` FROM `*PREFIX*note4all_shares` WHERE `id` = ?', [(int)$a['id']]) !== [],
 		'dump' => $raw('SELECT * FROM `*PREFIX*note4all_shares`'),
+		'countAll' => $s->countAll(),
 		'count' => (int)$raw('SELECT COUNT(*) AS `n` FROM `*PREFIX*note4all_shares`')[0]['n'],
 		// test only: an answer of the public page as the app makes it (before the web server adds or changes headers)
 		'public' => (function () use ($a) {

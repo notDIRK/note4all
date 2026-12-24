@@ -334,31 +334,59 @@ class Shares {
 		$this->db->getQueryBuilder()->delete(self::TABLE)->executeStatement();
 	}
 
-	/** Number of links: all stored, and active now (not deactivated, not ended; admin page). @return array{all: int, active: int} */
+	/**
+	 * Number of links: all stored, and active now (not deactivated, not ended under the admin's current maximum;
+	 * admin page). @return array{all: int, active: int}
+	 */
 	public function countAll(): array {
-		$q = $this->db->getQueryBuilder();
-		$all = (int)$q->select($q->func()->count('*'))->from(self::TABLE)->executeQuery()->fetchOne();
-		$q = $this->db->getQueryBuilder();
-		$active = (int)$q->select($q->func()->count('*'))->from(self::TABLE)
-			->where($q->expr()->eq('active', $q->createNamedParameter(1, IQueryBuilder::PARAM_INT)))
-			->andWhere($q->expr()->gt('expires', $q->createNamedParameter($this->time->getTime(), IQueryBuilder::PARAM_INT)))
-			->executeQuery()->fetchOne();
+		$all = $active = 0;
+		$now = $this->time->getTime();
+		foreach ($this->ends(null) as [, $end, $on]) {
+			$all++;
+			$active += $on && $end > $now ? 1 : 0;
+		}
 		return ['all' => $all, 'active' => $active];
 	}
 
-	/** Links that ended more than PURGE_AFTER ago. */
+	/** Links that ended more than PURGE_AFTER ago (their end under the admin's current maximum, effectiveExpiry). */
 	public function purgeExpired(): void {
-		$q = $this->db->getQueryBuilder();
-		$q->delete(self::TABLE)->where($q->expr()->lt('expires', $q->createNamedParameter($this->time->getTime() - self::PURGE_AFTER, IQueryBuilder::PARAM_INT)))
-			->executeStatement();
+		$cut = $this->time->getTime() - self::PURGE_AFTER;
+		$old = [];
+		foreach ($this->ends(null) as [$id, $end]) {
+			if ($end < $cut) {
+				$old[] = $id;
+			}
+		}
+		foreach (array_chunk($old, 500) as $ids) {
+			$q = $this->db->getQueryBuilder();
+			$q->delete(self::TABLE)->where($q->expr()->in('id', $q->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
+		}
 	}
 
+	/** The user's links that have not ended (under the admin's current maximum; deactivated ones count too). */
 	private function countActive(string $uid): int {
+		$now = $this->time->getTime();
+		return count(array_filter($this->ends($uid), fn (array $e): bool => $e[1] > $now));
+	}
+
+	/**
+	 * Id, end under the admin's current maximum and active flag of every link (of $uid, or of all users).
+	 * @return list<array{0: int, 1: int, 2: bool}>
+	 */
+	private function ends(?string $uid): array {
+		$max = $this->settings->maxDays();
 		$q = $this->db->getQueryBuilder();
-		return (int)$q->select($q->func()->count('*'))->from(self::TABLE)
-			->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))
-			->andWhere($q->expr()->gt('expires', $q->createNamedParameter($this->time->getTime(), IQueryBuilder::PARAM_INT)))
-			->executeQuery()->fetchOne();
+		$q->select('id', 'expires', 'created', 'changed', 'active')->from(self::TABLE);
+		if ($uid !== null) {
+			$q->where($q->expr()->eq('uid', $q->createNamedParameter($uid)));
+		}
+		$out = [];
+		$res = $q->executeQuery();
+		while (($r = $res->fetch()) !== false) {
+			$out[] = [(int)$r['id'], self::effectiveExpiry((int)$r['expires'], (int)$r['created'], (int)$r['changed'], $max), (int)$r['active'] === 1];
+		}
+		$res->closeCursor();
+		return $out;
 	}
 
 	private function row(string $uid, int $id): ?array {
