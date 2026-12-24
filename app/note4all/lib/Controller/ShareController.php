@@ -266,13 +266,16 @@ class ShareController extends Controller {
 		} elseif ($row['kind'] === 'note') {
 			$noteId = $row['item_id'];
 		}
-		$this->shares->countHit($row['id']);
 		$base = $this->origins->app('s/' . $token);
 		$e = [Sanitizer::class, 'e'];
-		$list = $row['kind'] === 'note' ? '' : $this->listHtml($row, $items, $scope, $base, $noteId);
 		$article = $noteId === null
 			? '<article><p class="empty">' . $e($this->l->t('Select a note.')) . '</p></article>'
 			: $this->noteHtml($row, $items, $scope, $base, $noteId);
+		if ($article === null) {
+			return $this->invalid();
+		}
+		$this->shares->countHit($row['id']);
+		$list = $row['kind'] === 'note' ? '' : $this->listHtml($row, $items, $scope, $base, $noteId);
 		$by = $row['show_name'] === 1 ? $this->shareSettings->displayName($row['uid']) : '';
 		$html = '<header><h1>Note4<b>ALL</b></h1>'
 			. ($by !== '' ? '<span class="by">' . $e($this->l->t('Shared by %s', [$by])) . '</span>' : '')
@@ -334,7 +337,12 @@ class ShareController extends Controller {
 		return $out . '</nav>';
 	}
 
-	private function noteHtml(array $row, array $items, array $scope, string $base, string $id): string {
+	/**
+	 * The note's article, or null if the note file read now does not belong to the link any more: the index the scope
+	 * was computed from may be older than the file (changed by a sync since). It must still be this note, in the
+	 * notebook the scope has for it, not deleted, no conflict, not encrypted.
+	 */
+	private function noteHtml(array $row, array $items, array $scope, string $base, string $id): ?string {
 		$e = [Sanitizer::class, 'e'];
 		$uid = $row['uid'];
 		$raw = $this->index->readNote($uid, $id, self::MAX_NOTE + 1);
@@ -346,32 +354,32 @@ class ShareController extends Controller {
 			$item = $raw === null ? null : SyncItem::parse($raw);
 		}
 		$th = $row['token_hash'];
-		if ($item === null || $item['id'] !== $id || $item['encrypted']) {
-			$body = '<p class="n4a-notice">' . $e($this->l->t('This note cannot be shown right now.')) . '</p>';
-		} else {
-			$sanitizer = new Sanitizer(
-				fn (string $rid) => $base . '/r/' . ShareScope::ref($th, $rid),
-				fn (string $nid) => $base . '/n/' . ShareScope::ref($th, $nid),
-				function (string $x) use ($items, $scope): ?array {
-					if (isset($scope['notes'][$x])) {
-						return ['kind' => 'note'];
-					}
-					if (isset($scope['resources'][$x])) {
-						return ['kind' => 'resource', 'mime' => $items[$x]['mime'] ?? ''];
-					}
-					return null;
-				},
-				'[' . $this->l->t('Image: %s', ['%s']) . ']',
-				$this->l->t('(note not shared)'),
-			);
-			$renderer = new Renderer($sanitizer);
-			$body = $renderer->body($item['body'], $item['markup']);
-			if ($renderer->plain) {
-				$body = '<p class="n4a-notice">' . $e($this->l->t('This note is too large or too complex to be formatted here; it is shown as plain text.')) . '</p>' . $body;
-			}
-			if ($large || strlen($item['body']) > Renderer::MAX_PLAIN) {
-				$body = '<p class="n4a-notice">' . $e($this->l->t('This note is very large; only its beginning is shown.')) . '</p>' . $body;
-			}
+		if ($item === null || $item['id'] !== $id || $item['type'] !== SyncItem::NOTE || !isset($scope['notes'][$id])
+			|| $item['parent_id'] !== $scope['notes'][$id] || $item['deleted'] || $item['conflict'] || $item['encrypted']) {
+			return null;
+		}
+		$sanitizer = new Sanitizer(
+			fn (string $rid) => $base . '/r/' . ShareScope::ref($th, $rid),
+			fn (string $nid) => $base . '/n/' . ShareScope::ref($th, $nid),
+			function (string $x) use ($items, $scope): ?array {
+				if (isset($scope['notes'][$x])) {
+					return ['kind' => 'note'];
+				}
+				if (isset($scope['resources'][$x])) {
+					return ['kind' => 'resource', 'mime' => $items[$x]['mime'] ?? ''];
+				}
+				return null;
+			},
+			'[' . $this->l->t('Image: %s', ['%s']) . ']',
+			$this->l->t('(note not shared)'),
+		);
+		$renderer = new Renderer($sanitizer);
+		$body = $renderer->body($item['body'], $item['markup']);
+		if ($renderer->plain) {
+			$body = '<p class="n4a-notice">' . $e($this->l->t('This note is too large or too complex to be formatted here; it is shown as plain text.')) . '</p>' . $body;
+		}
+		if ($large || strlen($item['body']) > Renderer::MAX_PLAIN) {
+			$body = '<p class="n4a-notice">' . $e($this->l->t('This note is very large; only its beginning is shown.')) . '</p>' . $body;
 		}
 		$r = $items[$id];
 		$back = $row['kind'] === 'note' ? '' : '<a class="back" href="' . $e($base) . '">‹ ' . $e($this->l->t('Back')) . '</a>';

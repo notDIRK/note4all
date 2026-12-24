@@ -4,6 +4,8 @@
 - wrong passwords sent at the same time are all counted: 25 parallel wrong passwords lock the link (then the right
   password is refused too). They are sent from inside the container (address 127.0.0.1), so Nextcloud's rate limit
   and brute-force throttle of the test's own address stay untouched;
+- a note changed in the sync folder after the index was made (moved, trash, conflict, encrypted, other id) is the
+  same 404 on its page;
 - every answer (401, 403, 303, 404) has X-Robots-Tag noindex, nofollow, noarchive;
 - no token in nextcloud.log after wrong passwords and a lock (Nextcloud adds the request's URL to every entry);
 - a password post to a link that shows nothing (its item is gone) answers the same 404 as an unknown token;
@@ -152,6 +154,34 @@ for name, a, want in (
 st, h, _ = B().req(url(xtok, '/r/' + '0' * 16))
 unthrottle()
 check('over HTTP: the 401 of an attachment says noindex', st == 401 and 'noindex' in (h.get('X-Robots-Tag') or ''), f'{st} {h.get("X-Robots-Tag")}')
+
+# ---- a note changed in the sync folder after the index was made: checked again when shown ----
+# The file is changed on disk without a files scan: Nextcloud's etag stays, so the index still has the old state
+# (as between a sync and the next index update); the page reads the file itself and must check it against the link.
+import hashlib, hmac
+DATA = occ('config:system:get', 'datadirectory').strip()
+TFILE = f'{DATA}/{U1}/files/Joplin/{TOMATEN}.md'
+ORIG = subprocess.run(['docker', 'exec', C, 'cat', TFILE], capture_output=True, text=True).stdout
+def put(text):
+    subprocess.run(['docker', 'exec', '-i', '-u', 'www-data', C, 'sh', '-c', 'cat > "$0"', TFILE], input=text, text=True, check=True)
+def ref(token, item):
+    return hmac.new(hashlib.sha256(token.encode()).hexdigest().encode(), item.encode(), 'sha256').hexdigest()[:16]
+fid, ftok = create('folder', 'a' * 31 + '1', sub=True, days=3)
+nlid, nltok = create('note', TOMATEN, days=3)
+st, _, body = get(ftok + '/n/' + ref(ftok, TOMATEN))
+check('changed note: before, its page shows it', st == 200 and '<h2>Tomatensorten' in body, str(st))
+for name, new in (('moved to a notebook not shared', ORIG.replace('parent_id: ' + 'a' * 31 + '1', 'parent_id: ' + 'c' * 31 + '1')),
+                  ('moved to the trash', ORIG.replace('deleted_time: 0', 'deleted_time: 1797462744549')),
+                  ('a conflict now', ORIG.replace('is_conflict: 0', 'is_conflict: 1')),
+                  ('encrypted now', ORIG.replace('encryption_applied: 0', 'encryption_applied: 1')),
+                  ('another id in the file', ORIG.replace('id: ' + TOMATEN, 'id: ' + '9' * 32))):
+    assert new != ORIG, name
+    put(new)
+    same404(f'changed note ({name}), notebook link', get(ftok + '/n/' + ref(ftok, TOMATEN)))
+    same404(f'changed note ({name}), note link', get(nltok))
+put(ORIG)
+st, _, body = get(ftok + '/n/' + ref(ftok, TOMATEN))
+check('changed note: restored, its page shows it again', st == 200 and '<h2>Tomatensorten' in body, str(st))
 
 # ---- a password post to a link that shows nothing: the same 404 as GET ----
 gid, gtok = create('note', '9' * 32, days=3)
