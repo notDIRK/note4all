@@ -87,6 +87,9 @@ namespace {
 				throw new LockedException('locked');
 			}
 			$this->d->files[$this->name] = [(string)$data, time(), bin2hex(random_bytes(4))];
+			if (isset($GLOBALS['onWrite'])) {
+				($GLOBALS['onWrite'])();
+			}
 		}
 	}
 	class MemFolder implements \OCP\Files\Folder {
@@ -209,6 +212,33 @@ namespace {
 	$r = $w2->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
 	check('not read back as written: error unconfirmed', $r['code'] === 'error' && ($r['reason'] ?? '') === 'unconfirmed', json_encode($r));
 	check('not read back: own lock released', $locks->held === []);
+
+	// Written, but the read-back meets Nextcloud's lock (a Joplin upload starts right after): never "busy" (busy means
+	// nothing was written), never "ok": not confirmed. Same for a conflict copy.
+	foreach (['note' => $ver, 'copy' => JoplinFormat::version('e1', 'other')] as $what => $v) {
+		[$f, $locks, $w] = setup($note, $info);
+		$f3 = new class extends MemFolder {
+			public bool $written = false;
+			public function get(string $name) {
+				if ($this->written && $name !== 'info.json') {
+					throw new LockedException($name);
+				}
+				return parent::get($name);
+			}
+			public function newFile(string $name, $content = null): MemFile {
+				$r = parent::newFile($name, $content);
+				$this->written = true;
+				return $r;
+			}
+		};
+		$f3->files = $f->files;
+		$w4 = new NoteWriter(new FakeIndex($f3), new FakeSettings(), $locks, new NullLogger());
+		$GLOBALS['onWrite'] = fn () => $f3->written = true;
+		$r = $w4->save('u', $id, 'Neu', 'neu', $v, 'Neu (Kopie)');
+		check("$what written, read-back locked: error unconfirmed, not busy", $r['code'] === 'error' && ($r['reason'] ?? '') === 'unconfirmed', json_encode($r));
+		check("$what written, read-back locked: own lock released", $locks->held === []);
+	}
+	unset($GLOBALS['onWrite']);
 
 	// Conflict: the copy never replaces an existing file; the original stays.
 	[$f, $locks, $w] = setup($note, $info);

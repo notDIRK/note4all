@@ -112,6 +112,9 @@ class NoteWriter {
 			return ['code' => 'busy'];
 		} catch (NotPermittedException $e) {
 			return ['code' => 'refused', 'reason' => 'readonly'];
+		} catch (\Exception $e) { // e.g. GenericFileException of putContent: an error, never "saved"
+			$this->logger->warning('Note4ALL edit: saving failed: ' . get_class($e));
+			return ['code' => 'error', 'reason' => 'write'];
 		} finally {
 			$this->release();
 			$this->index->reset();
@@ -156,7 +159,7 @@ class NoteWriter {
 			return ['code' => 'error', 'reason' => 'format'];
 		}
 		$file->putContent($new);
-		[$after, $back] = $this->read($folder, $id);
+		[$after, $back] = $this->readBack($folder, $id);
 		if ($after === null || $back !== $new) {
 			$this->logger->warning('Note4ALL edit: a saved note did not read back as written');
 			return ['code' => 'error', 'reason' => 'unconfirmed'];
@@ -186,7 +189,7 @@ class NoteWriter {
 			return ['code' => 'error', 'reason' => 'format'];
 		}
 		$folder->newFile($newId . '.md', $content);
-		[$file, $back] = $this->read($folder, $newId);
+		[$file, $back] = $this->readBack($folder, $newId);
 		if ($file === null || $back !== $content) {
 			$this->logger->warning('Note4ALL edit: a conflict copy did not read back as written');
 			return ['code' => 'error', 'reason' => 'unconfirmed'];
@@ -282,6 +285,19 @@ class NoteWriter {
 		$s = stream_get_contents($h, JoplinFormat::MAX_EDIT + 1);
 		fclose($h);
 		return $s === false ? [null, null] : [$file, strlen($s) > JoplinFormat::MAX_EDIT ? null : $s];
+	}
+
+	/**
+	 * read() after a write: a lock (e.g. a Joplin upload starting right after) gives [null, null] (= not confirmed),
+	 * never LockedException, which save() would report as "busy" (= nothing written).
+	 * @return array{0: ?File, 1: ?string}
+	 */
+	private function readBack(Folder $folder, string $id): array {
+		try {
+			return $this->read($folder, $id);
+		} catch (LockedException $e) {
+			return [null, null];
+		}
 	}
 
 	private static function now(): int {
