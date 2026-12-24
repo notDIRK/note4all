@@ -3,7 +3,7 @@
 # jobs of .github/workflows/ci.yml by tests/check-workflows.py) passed for exactly this commit. Reads the commit's
 # check runs through the GitHub API; only runs of GitHub Actions count, and per job the newest run decides (a failed
 # run that was re-run with success counts as passed). Jobs still queued or running are waited for up to CI_WAIT
-# seconds (the CI of the tag push runs at the same time as the release); a failed, cancelled or skipped job, a job
+# seconds (a tag push starts no CI of its own, D-c6b: the runs are those of the push to main); a failed, cancelled or skipped job, a job
 # without a run, an unreadable answer or a failing API call stops the release before anything is built or signed.
 # Usage: GH_TOKEN=... GITHUB_REPOSITORY=owner/repo [CI_WAIT=2400] [CI_POLL=30] release/check-ci.sh <commit SHA>
 set -euo pipefail

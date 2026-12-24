@@ -22,7 +22,7 @@ jobs:
   release:
     name: Build, sign, publish
     runs-on: ubuntu-24.04
-    timeout-minutes: 75 # up to 40 min waiting for the CI of the tag push (release/check-ci.sh), then the build
+    timeout-minutes: 75 # up to 40 min waiting for the CI of the commit on main if still running (release/check-ci.sh), then the build
     environment: appstore
     permissions:
       contents: write # GitHub release with the archive

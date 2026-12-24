@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: ['**']
-    tags: ['v*'] # not the web app asset tags (webapp-*): they are no app version
+    # no tags: a release tag reuses the green CI of its commit on main (release/check-ci.sh), D-c6b
   pull_request:
 
 permissions:

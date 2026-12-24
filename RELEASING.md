@@ -58,8 +58,9 @@ it fail (calibration).
 - notDIRK approves the release (skill `veroeffentlichen`); then `git tag vX.Y.Z <commit> && git push origin vX.Y.Z`.
 - The release job checks again before it builds anything: `release/check-tag.sh` (tag = info.xml = CHANGELOG,
   commit on `origin/main`) and `release/check-ci.sh` (every job of `release/ci-required.txt` passed for exactly the
-  tagged commit; it waits up to 40 minutes for the CI run of the tag push). Approve the job in the environment
-  `appstore` only when that CI run is green as well.
+  tagged commit). A tag push starts no CI of its own: the gate takes the CI run of the same commit on `main`, so
+  tag only a commit whose CI on `main` is green; if that run is still going, the gate waits up to 40 minutes for it.
+  A local tag push skips the project tests when exactly this commit just passed them in a clean tree.
 
 ## 4. After the release
 

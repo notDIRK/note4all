@@ -699,6 +699,10 @@ for b in unpinned-action secret-in-run no-environment branch-trigger no-cleanup 
 sed 's/nextcloud: \[.33., .34., .35.\]/nextcloud: ['"'"'33'"'"', '"'"'34'"'"', '"'"'35'"'"', '"'"'36'"'"']/' "$root/.github/workflows/ci.yml" > "$tmp/ci-more.yml"
 cmp -s "$tmp/ci-more.yml" "$root/.github/workflows/ci.yml" && bad "ci.yml breaker (Nextcloud 36) does not apply" || \
 	refuse_with "release.yml rules catch: CI job not in release/ci-required.txt" "HTTP checks on Nextcloud 36" python3 -I "$here/check-workflows.py" "$root/.github/workflows/release.yml" "$tmp/ci-more.yml"
+# D-c6b: a tag push starts no second CI run; the release gate takes the green CI of the same commit on main.
+sed '0,/^    branches: \[.\*\*.\]$/s//&\n    tags: ['"'"'v*'"'"']/' "$root/.github/workflows/ci.yml" > "$tmp/ci-tags.yml"
+cmp -s "$tmp/ci-tags.yml" "$root/.github/workflows/ci.yml" && bad "ci.yml breaker (tag trigger) does not apply" || \
+	refuse_with "ci.yml rules catch: CI runs again on the tag push" "tag push" python3 -I "$here/check-workflows.py" "$root/.github/workflows/release.yml" "$tmp/ci-tags.yml"
 grep -v 'info.xml schema' "$root/release/ci-required.txt" > "$tmp/ci-req-less.txt"
 refuse_with "release.yml rules catch: required job missing in release/ci-required.txt" "info.xml schema" python3 -I "$here/check-workflows.py" "$root/.github/workflows/release.yml" "$root/.github/workflows/ci.yml" "$tmp/ci-req-less.txt"
 

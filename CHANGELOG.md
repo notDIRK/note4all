@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Release: a tag push no longer starts a second CI run. The release gate takes the green CI run of the tagged commit
+  on `main` (the commit must be on `main` anyway), so the release starts right after the approval instead of waiting
+  for the same checks again.
+
 ## [0.3.0] - 2026-12-24
 
 Share by link: notes, notebooks and tags on a public, read-only page.
