@@ -159,8 +159,9 @@ off; editing stays as it was.
 - Online view: U+FFFC in a tag stays a space also after a `>` inside a quoted attribute value (H2, critic 0.4).
 - A notebook trash that stopped midway (some notes in the trash, the notebook not) is one entry in the trash
   (*Went into the trash together*) and is restored as a whole (`POST api/trash/restore` {time}); so is the rest of a
-  restore that stopped midway. Trashing the notebook again after such a stop uses the first run's time, so restoring
-  the notebook brings everything back in one step. The index keeps the `deleted_time` of trashed items (`dt`).
+  restore that stopped midway. Trashing the notebook again after such a stop gives the items of the first run the new
+  time too (never the older one: Joplin deletes for good by it), so restoring the notebook brings everything back in
+  one step. The index keeps the `deleted_time` of trashed items (`dt`).
 - An attachment whose item file could not be written no longer leaves its bytes behind in `.resource/`: they are
   removed again (also when the request ends by a fatal error or timeout), only if there is still no item and the file
   is still the one written.
