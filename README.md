@@ -167,6 +167,14 @@ the web app).
 |---|---|
 | <img src="screenshots/32-online-search-en.png" alt="Search in title, text and tags" width="420"><br>Search: title, text, tags | <img src="screenshots/33-online-mobile-en.png" alt="On a phone: one level at a time" width="420"><br>On a phone |
 
+- **Help:** a small (i) next to each main function (edit, autosave, page history, links, move, trash, tags,
+  attachments and photo data, map service, share, export, view settings) opens a short explanation with a link to the
+  matching section of the [user guide](docs/guide.en.md) (German, English or Spanish, by your Nextcloud language).
+  Works with the keyboard (Escape closes it) and on a phone.
+- **Languages:** English, German (`de` says *du*, `de_DE` says *Sie*, as in Nextcloud) and Spanish. The Spanish texts
+  are a **machine translation**; corrections are welcome.
+- **Look:** the notDIRK style in light and dark mode (dark header with the logo, cyan buttons, contrast checked against
+  WCAG AA); fonts Montserrat and Roboto Mono come with the app (SIL OFL 1.1), nothing is loaded from elsewhere.
 - **Like Joplin:** notebook icons (emoji; pictures), to-dos (checkbox, done ones struck through, due date in red when
   open), tags as coloured chips (Joplin has no tag colours: the colour comes from the name), 📎 for notes with
   attachments, conflict copies marked. Colours, emoji, order and ★ favourites of the
@@ -596,6 +604,14 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-testgate.py       # static: every test route below online/api/test/ passes TestGate first, POST keeps CSRF
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
+    python3 tests/check-style.py                 # 31: one palette, WCAG AA of 34 colour pairs in light and dark, cyan never
+                                                 # text, own fonts (woff2, OFL.txt, NOTICE.md), no external URL
+    python3 tests/check-l10n.py                  # 28: every text in de, de_DE and es; de says du, de_DE Sie, es never usted
+    tests/check-ids.sh                           # no internal decision IDs in published files
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<dir>] tests/online/check-style-browser.sh
+                                     # 80: style and help in the browser, light and dark: colours, fonts from the app, WCAG AA
+                                     # of every visible text (page, note, editor, shared page), the (i) popovers by mouse,
+                                     # keyboard and on a phone, Escape in dialogs, guide link; no request to elsewhere
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
                                      # 235 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
