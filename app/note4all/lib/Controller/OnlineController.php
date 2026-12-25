@@ -635,7 +635,11 @@ class OnlineController extends Controller {
 			'sizes' => $size, 'type' => 'image/png', 'purpose' => $purpose];
 		$m = ['name' => 'Note4ALL Online', 'short_name' => 'Note4ALL', 'id' => $page, 'start_url' => $page, 'scope' => $page,
 			'display' => 'standalone', 'background_color' => '#ffffff', 'theme_color' => self::THEME,
-			'icons' => [$icon('192', '192x192', 'any'), $icon('512', '512x512', 'any'), $icon('maskable-512', '512x512', 'maskable')]];
+			'icons' => [$icon('192', '192x192', 'any'), $icon('512', '512x512', 'any'), $icon('maskable-512', '512x512', 'maskable')],
+			// D2 (0.5): a home screen shortcut to a new note, and "Share -> Note4ALL" on Android; GET only: the page opens
+			// a new note filled in, which is saved only when the user saves it (a share is no write request: no CSRF)
+			'shortcuts' => [['name' => 'New note', 'short_name' => 'New note', 'url' => $page . '#new', 'icons' => [$icon('192', '192x192', 'any')]]],
+			'share_target' => ['action' => $page, 'method' => 'GET', 'params' => ['title' => 'st_title', 'text' => 'st_text', 'url' => 'st_url']]];
 		return new OnlineResponse((string)json_encode($m, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'application/manifest+json; charset=utf-8',
 			"default-src 'none'; frame-ancestors 'none'; sandbox");
 	}

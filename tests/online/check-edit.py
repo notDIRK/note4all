@@ -638,6 +638,10 @@ st, h, b = S().req(ONLINE + 'manifest.webmanifest')
 check('manifest without login: 200, application/manifest+json, no-store', st == 200 and h.get('Content-Type', '').startswith('application/manifest+json')
       and 'no-store' in h.get('Cache-Control', ''), f"{st} {h.get('Content-Type')}")
 check('manifest: no user name in it', U[0] not in b.decode('utf-8', 'replace'))
+mf = json.loads(b)
+check('manifest (0.5 D2): home screen shortcut "New note" to the online view #new', [x.get('url') for x in mf.get('shortcuts', [])] == [ONLINE + '#new'], mf.get('shortcuts'))
+check('manifest (0.5 D2): share target = the online view by GET (title, text, url; nothing is saved without the user)',
+      mf.get('share_target') == {'action': ONLINE, 'method': 'GET', 'params': {'title': 'st_title', 'text': 'st_text', 'url': 'st_url'}}, mf.get('share_target'))
 for name in ('192.png', '512.png', 'maskable-512.png', 'apple-180.png'):
     st, h, b = S().req(ONLINE + 'icon/' + name)
     check(f'icon {name} without login: 200 image/png', st == 200 and h.get('Content-Type', '').startswith('image/png') and b[:4] == b'\x89PNG', f"{st} {h.get('Content-Type')}")
