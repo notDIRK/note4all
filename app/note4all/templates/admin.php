@@ -115,7 +115,7 @@ $modes = [
 	<section id="n4a-test">
 	<h3><?php p($l->t('Test features')); ?></h3>
 	<?php if ($_['testResult'] === 'saved') { ?><p class="n4a-ok" id="n4a-test-result"><strong><?php p($l->t('Saved.')); ?></strong></p><?php } ?>
-	<p><?php p($l->t('Unfinished functions of the online view, for trying them out: without any promise, they may change or go away in the next version. Users see them only after they switch them on in their personal settings; they are marked "Test". Test features that write a note use the same safeguards as editing (version check, read back, never overwrite). Off, their server routes do not exist (404).')); ?></p>
+	<p><?php p($l->t('Unfinished functions of the online view, for trying them out: without any promise, they may change or go away in the next version. Users see them only after they switch them on in their personal settings; they are marked "Test". Test features that write a note use the same safeguards as editing (version check, read back, never overwrite). Switched off, nobody can reach them. There are no test features yet.')); ?></p>
 	<form method="post" action="<?php p($_['testAction']); ?>">
 		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
 		<p><input id="n4a-test-enabled" type="checkbox" class="checkbox" name="test_features" value="yes" <?php if ($_['testAllowed']) { p('checked'); } ?>>

@@ -340,10 +340,18 @@ async function login(ctx, u) {
 	await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('edit-dirty')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
 	check('(A1) after the pause: one save, without a copy (copy: false), "Gespeichert"', sentFor(M.uiauto).length === 1 && sentFor(M.uiauto)[0].copy === false
 		&& /Gespeichert/.test(await status()), JSON.stringify(sentFor(M.uiauto).map(x => x.copy)));
+	check('(A1) status on one line, left of "Fertig" (critic: crushed on desktop)', await page.evaluate(() => {
+		const st = document.querySelector('.edit .st').getBoundingClientRect(), d = document.getElementById('edit-done').getBoundingClientRect();
+		return st.height < 30 && st.right <= d.left;
+	}));
+	check('(A1) screen readers: a quiet live region apart from the visible status', await page.locator('#edit-live[role=status]').count() === 1
+		&& await page.locator('#edit-dirty').getAttribute('role') === null);
 	check('(A1) the file has the text, the editor stays open', disk(U[0].user, M.uiauto).includes('eins zwei drei') && await page.locator('#edit-body').isVisible());
-	check('(A1) "vor x s" next to it, outside the live region', /vor \d+ s/.test(await page.locator('#edit-ago').innerText()) && !(await status()).includes('vor'),
+	check('(A1) "gerade eben" / "vor x s" next to it, outside the live region', /gerade eben|vor \d+ s/.test(await page.locator('#edit-ago').innerText()) && !(await status()).includes('vor'),
 		await page.locator('#edit-ago').innerText());
 	await page.screenshot({ path: path.join(OUT, 'edit-autosave-desktop.png') });
+	await page.waitForTimeout(6000);
+	check('(A1) a few seconds later: "vor x s"', /vor \d+ s/.test(await page.locator('#edit-ago').innerText()), await page.locator('#edit-ago').innerText());
 	await page.keyboard.type(' vier', { delay: 60 });
 	await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('edit-dirty')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
 	check('(A1) a second change: saved again with the new version', sentFor(M.uiauto).length === 2 && disk(U[0].user, M.uiauto).includes('eins zwei drei vier'));
@@ -358,6 +366,14 @@ async function login(ctx, u) {
 	check('(A1) changed elsewhere: "Angehalten", nothing overwritten, no copy made', /Angehalten/.test(stopText) && /nichts wurde überschrieben/.test(stopText)
 		&& /Angehalten – nicht gespeichert/.test(await status()) && disk(U[0].user, M.uiauto) === otherAuto && mdCount() === files, stopText);
 	check('(A1) stopped: "Meine Fassung als Kopie speichern" and "Neuere Fassung laden"', await page.locator('#edit-ascopy').isVisible() && await page.locator('#edit-reload').isVisible());
+	await page.evaluate(id => { location.hash = '#note=' + id; }, M.uiauto2);
+	await page.locator('#leave-dlg').waitFor({ timeout: 5000 }).catch(() => {});
+	const ld = await page.locator('#leave-dlg').innerText().catch(() => '');
+	check('(A1) stopped, leaving: the dialog asks, its save button says it makes a copy', /Meine Fassung als Kopie speichern/.test(await page.locator('#leave-save').innerText().catch(() => ''))
+		&& /neue Notiz/.test(ld), ld);
+	await page.keyboard.press('Escape');
+	await page.waitForTimeout(300);
+	check('(A1) Escape: still editing the stopped note', await page.locator('#edit-ascopy').isVisible() && await page.evaluate(() => location.hash) === '#note=' + M.uiauto);
 	const sent = sentFor(M.uiauto).length;
 	await page.keyboard.type(' sechs', { delay: 60 });
 	await page.waitForTimeout(6000);
@@ -384,6 +400,23 @@ async function login(ctx, u) {
 	await page.locator('#edit-body').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
 	check('(A1) "Fertig": written, back in the view', disk(U[0].user, M.uiauto3).includes('Fertig gedrückt') && await page.locator('#edit-body').count() === 0
 		&& (await frameText()).includes('Fertig gedrückt'));
+	// Autosave holds back a big deletion until it is confirmed; Ctrl+S saves at once
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	const n3 = sentFor(M.uiauto3).length;
+	await page.locator('#edit-body').fill('');
+	await page.waitForTimeout(4000);
+	check('(A1) emptied note: not saved automatically, asks for a confirmation', sentFor(M.uiauto3).length === n3 && await page.locator('#edit-held').isVisible()
+		&& /bitte bestätigen/.test(await status()) && disk(U[0].user, M.uiauto3).includes('Fertig gedrückt'), await status());
+	await page.locator('#edit-held-save').click();
+	await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('edit-dirty')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+	check('(A1) "Trotzdem speichern": written, the message gone', !disk(U[0].user, M.uiauto3).includes('Fertig gedrückt') && await page.locator('#edit-held').count() === 0);
+	await page.locator('#edit-body').fill('Mit Strg+S');
+	const n4 = sentFor(M.uiauto3).length;
+	await page.locator('#edit-auto').focus();
+	await page.keyboard.press('Control+s');
+	await page.waitForTimeout(1000);
+	check('(A1) Ctrl+S (focus on the switch): saved at once', sentFor(M.uiauto3).length === n4 + 1 && disk(U[0].user, M.uiauto3).includes('Mit Strg+S'));
 	occ('user:setting', U[0].user, 'note4all', 'online_autosave', 'off'); // the phone checks below use Speichern
 
 	// ---- Admin switch off: no button at all ----
@@ -430,6 +463,8 @@ async function login(ctx, u) {
 	const bb = await mp.locator('#edit-body').boundingBox(), sb = await mp.locator('#edit-save').boundingBox();
 	check('(g) phone: only the note column, edit field over the full width', !(await mp.locator('#p1').isVisible()) && !(await mp.locator('#p2').isVisible()) && bb.width >= 340, JSON.stringify(bb));
 	check('(g) phone: Speichern above the text field', sb.y < bb.y, `${sb.y} ${bb.y}`);
+	const swb = await mp.locator('#edit-auto').boundingBox();
+	check('(g) phone: touch targets of Speichern and the switch at least 44 px high', sb.height >= 44 && swb.height >= 44, `${sb.height} ${swb.height}`);
 	await mp.screenshot({ path: path.join(OUT, 'edit-phone.png') });
 	await mp.locator('#p3 .back').click();
 	await mp.locator('#leave-dlg').waitFor({ timeout: 5000 }).catch(() => {});

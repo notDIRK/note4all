@@ -238,8 +238,10 @@ dem Text sitzt ein Schalter *Automatisch speichern* (0.5, Standard an, gemerkt f
   zeigt *Speichert …*, *Gespeichert · vor 3 s* oder *Ungespeichert*; *Fertig* schließt den Editor. „Joplin
   synchronisiert gerade“ wird still wiederholt. **Inzwischen woanders geändert:** Automatisch speichern hält an
   (*Angehalten – nicht gespeichert*), nichts wird geschrieben und keine Kopie angelegt, bis du *Meine Fassung als
-  Kopie speichern* oder *Neuere Fassung laden* wählst (deine Änderungen gehen dann verloren). Jeder Zwischenstand
-  kommt beim nächsten Sync auf deine Joplin-Geräte, auch halbe Sätze.
+  Kopie speichern* oder *Neuere Fassung laden* wählst (deine Änderungen gehen dann verloren). Eine geleerte Notiz
+  oder eine, die mehr als die Hälfte eines längeren Textes verloren hat, wird nicht automatisch gespeichert:
+  *Trotzdem speichern* bestätigt es (sonst käme ein Versehen wie Strg+A, Entf auf alle Geräte). Strg+S speichert
+  sofort. Jeder Zwischenstand kommt beim nächsten Sync auf deine Joplin-Geräte, auch halbe Sätze.
 - **Aus:** wie in 0.4, *Speichern* und *Abbrechen* oben (auch auf dem Handy, über der Tastatur), ein Hinweis
   „Ungespeicherte Änderungen“; wer mit ungespeicherten Änderungen weggeht (*Abbrechen*, *Zurück*, andere Notiz),
   wird gefragt: *Speichern* / *Verwerfen* / *Abbrechen*; beim Schließen des Tabs kommt die Standardfrage des

@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**For admins:** after the update, existing share links do **not** share location data: photos in them are delivered
+without location, time and camera data (the owner can switch "Share location data" on per link). Test features are
+off; editing stays as it was.
+
+### Added
+- Online editor, save automatically (A1, D-c7f; mockup 0.5 as1–as4): switch *Save automatically* above the text, on by
+  default, a setting of the account (`online_autosave`, `api/prefs` `autosave`). On: about 2 s after typing stops (at
+  most one save every 5 s, never per key), on another note, *Back*, leaving the page (`keepalive`) and when the tab is
+  hidden; *Saving …* / *Saved · x s ago* / *Unsaved*; *Done* closes the editor; "Joplin is syncing" is retried
+  silently. A change elsewhere stops it: `POST api/note/{id}` with `copy: false` answers 409 `stale` and writes nothing
+  (no copy); the page offers *Save my version as a copy* / *Load the newer version*. Off: *Save* / *Cancel* as in 0.4,
+  leaving asks *Save* / *Discard* / *Cancel* in an own dialog (focus kept, Escape = Cancel). The saving logic is apart
+  from the editing widget (hooks "content changed" / "get content"), ready for another editor. Autosave does not write
+  an emptied note or one that lost more than half of a longer text without *Save anyway*; one write at a time, each
+  with the version of the one before; Ctrl+S anywhere in the editor; screen readers hear "Saved" at most every 30 s
+  (critics 0.5).
+- Share links: switch *Share location data* per link (off by default, also for existing links; column `geo`,
+  migration 0.5). Off: JPEG, PNG, WebP and GIF are delivered without EXIF/GPS/XMP/IPTC/comments (segments removed
+  from a copy, no re-encoding, only the orientation kept; `lib/Online/ImageMeta.php`); images that cannot be cleaned
+  safely (TIFF, HEIC/HEIF/AVIF, JPEG XL, JPEG 2000, unknown image types, over 20 MiB) are not shown (403 with the
+  reason). On: as stored. Videos keep their metadata (the dialog says so). PDFs (also signed ones) and all other files are always delivered byte for byte; the originals never change.
+- Test features basis (D-c8a): admin switch *Allow test features* (off) plus a per-user opt-in in the personal
+  settings; while closed every route below `online/api/test/` answers 404 (`TestGate`, also on the notes address and
+  without login); `tests/online/check-testgate.py` checks statically that every test route passes the gate first
+  and that no non-GET test route skips the CSRF check.
+  No test feature yet.
+- Admin page and edit view say whether Nextcloud keeps file versions (app *Versions*; H3, critic 0.4).
+
+### Changed
+- At most 30 conflict copies per user per hour (H5, critic 0.4): beyond that, saving answers 429, nothing is
+  written, the text stays in the page; check, copy and count run under one lock per user.
+- A note opened by its link (`#note=`) shows its title and notebook at once (`api/notes?note=<id>`); the notebook
+  tree counts a new conflict copy; the copy, not the original, is highlighted; encrypted notes have no *Copy link*.
+- Store text, README and personal settings: a note is saved automatically (no longer "only when you press Save").
+
+### Fixed
+- Online view: U+FFFC in a tag stays a space also after a `>` inside a quoted attribute value (H2, critic 0.4).
+
+### Tests
+- New: `tests/share/unit-image.php` (metadata removal per format, mutations, segment-swallow attacks),
+  `tests/share/check-share-geo.py` (HTTP: cleaned = ImageMeta, on = byte-identical, PDFs and others byte-identical,
+  sync folder unchanged), `tests/online/check-testgate.py`; more checks in check-edit (autosave without copy, copy
+  limit, versions, test gate, autosave and leave dialog in the browser), check-online (autosave setting),
+  check-share-api/-browser (switch), unit-writer, online unit (H2), share unit (migration), check-store (texts).
+
 ## [0.4.0] - 2026-12-25
 
 **For admins:** after the update, editing in the online view is **on** for all users. To switch it off: Administration

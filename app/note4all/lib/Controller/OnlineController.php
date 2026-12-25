@@ -135,8 +135,8 @@ class OnlineController extends Controller {
 		. '.info{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;color:var(--muted)}'
 		. '.err{background:#fdecec;border:1px solid #f0c4c2;color:#a3221d;border-radius:6px;padding:8px 10px;font-size:12px}'
 		. '.hint{font-size:11px;color:var(--muted)}.sw2{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}'
-		. '.sw{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px}.sw::before{content:"";width:38px;height:20px;border-radius:10px;background:#c8ccd1;flex:none;box-shadow:inset 2px 0 0 2px #c8ccd1,inset 20px 0 0 2px #fff}'
-		. '.sw[aria-checked="true"]::before{background:var(--acc);box-shadow:inset 18px 0 0 2px var(--acc),inset 36px 0 0 2px #fff}.sw:focus-visible{outline:2px solid var(--acc)}'
+		. '.sw{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px}.sw::before{content:"";width:38px;height:20px;border-radius:10px;background:#8a9096;flex:none;box-shadow:inset 2px 0 0 2px #8a9096,inset 20px 0 0 2px #fff}'
+		. '.sw[aria-checked="true"]::before{background:var(--acc);box-shadow:inset 18px 0 0 2px var(--acc),inset 36px 0 0 2px #fff}.sw:focus-visible{outline:2px solid var(--acc);outline-offset:2px}'
 		. '#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d1f23;color:#fff;padding:8px 14px;border-radius:6px;font-size:13px;z-index:30}'
 		. '#n4o.shared #p2,#n4o.shared #s2{display:none}#shared{padding:14px 18px;overflow:auto}#shared .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}'
 		. '#shared h2{margin:0;font-size:17px}#shared .top label{margin-left:auto}'
@@ -160,6 +160,8 @@ class OnlineController extends Controller {
 		. '.unsaved{font-size:12px;color:#b34a00;display:inline-flex;align-items:center;gap:5px}.unsaved::before{content:"";width:8px;height:8px;border-radius:50%;background:#f76b15}.saved{font-size:12px;color:var(--muted)}'
 		. '.edit .foot{font-size:12px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 14px}'
 		. '.edit .st{font-size:13px}.edit .ago{color:var(--muted)}#leave-dlg ul{margin:0;padding-left:18px;display:grid;gap:4px}#leave-dlg p{margin:0}'
+		. '.edit .bar .sp{flex:1}.edit .st{flex:none;white-space:nowrap}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
+		. '@media (max-width:760px){.edit .bar .btn,.dlg .ft .btn,.sw,#edit-slot .lnk{min-height:44px}#edit-slot .lnk{display:inline-flex;align-items:center}.sw{padding:0 4px}}'
 		. '.spin{width:12px;height:12px;border:2px solid #fff8;border-top-color:#fff;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-2px;animation:n4spin .8s linear infinite}@keyframes n4spin{to{transform:rotate(360deg)}}'
 		. 'details.why{margin:8px 0 0;border:1px solid var(--line);border-radius:6px;background:var(--bg2);font-size:12.5px;flex:none;max-height:45vh;overflow:auto}'
 		. 'details.why summary{cursor:pointer;padding:6px 10px;font-weight:600}details.why .in{padding:0 12px 8px}details.why dt{font-weight:700;margin-top:6px}details.why dd{margin:2px 0 0}details.why ul{margin:2px 0;padding-left:18px}'
@@ -316,7 +318,7 @@ class OnlineController extends Controller {
 			'shGeoOff' => $this->l->t("Photos are shown without place, time taken and camera data. Note4ALL removes them from a copy while sending; your originals stay unchanged."),
 			'shGeoOnL' => $this->l->t("On:"),
 			'shGeoOn' => $this->l->t("Anyone with the link can read from the photos where and when they were taken – often that is your home address."),
-			'shGeoScope' => $this->l->t("Applies to pictures only (JPEG, PNG, WebP, GIF). While it is off, pictures in formats that cannot be cleaned (HEIC, TIFF, AVIF) are not shown. PDFs and other files stay as they are, with their metadata."),
+			'shGeoScope' => $this->l->t('Applies to pictures only (JPEG, PNG, WebP, GIF). While the switch is off, pictures that cannot be cleaned (HEIC, TIFF, AVIF, over 20 MB) are not shown. Videos, PDFs and other files stay as they are, with their metadata – videos from a phone often contain the place. Takes effect with “Save” or “Create link”.'),
 			'shLink' => $this->l->t('Link'),
 			'shCopy' => $this->l->t('Copy'),
 			'shHits0' => $this->l->t('No views yet (no IP addresses stored)'),
@@ -446,7 +448,7 @@ class OnlineController extends Controller {
 			'eUnsavedS' => $this->l->t('Unsaved'),
 			'eStoppedS' => $this->l->t('Paused – not saved'),
 			'eStoppedB' => $this->l->t('Paused: the note was changed elsewhere in the meantime.'),
-			'eStoppedT' => $this->l->t('Saving automatically is paused for this note, nothing was overwritten.'),
+			'eStoppedT' => $this->l->t('Saving automatically has stopped for this note, nothing was overwritten.'),
 			'eAsCopy' => $this->l->t('Save my version as a copy'),
 			'eReload' => $this->l->t('Load the newer version'),
 			'eReloadT' => $this->l->t('(your changes are then lost)'),
@@ -464,8 +466,15 @@ class OnlineController extends Controller {
 			'whyAuto1' => $this->l->t('On (default): after a short pause in typing the server writes this one note – only if it was not changed elsewhere since – and reads it back to check it. The choice applies to your account on all devices.'),
 			'whyAuto2' => $this->l->t('Every intermediate state lands in your Joplin folder and reaches all your devices at the next sync – half sentences too. Without a connection nothing is saved; the display then says “Unsaved”.'),
 			'whyAuto3' => $this->l->t('Changed elsewhere in the meantime: saving automatically stops, nothing is overwritten, and a copy is made only when you choose it. Off: as before, only “Save” writes, and Note4ALL asks when you leave.'),
+			'eHeldS' => $this->l->t('Not saved – please confirm'),
+			'eHeldB' => $this->l->t('Much text deleted – saving automatically waits.'),
+			'eHeldT' => $this->l->t('So that a slip does not reach all your devices, an emptied note or one that lost more than half of its text is saved only when you confirm it.'),
+			'eHeldSave' => $this->l->t('Save anyway'),
+			'eLeaveCopyT' => $this->l->t('the note was changed elsewhere; your version becomes a new note, nothing is overwritten.'),
+			'eAgoNow' => $this->l->t('just now'),
+			'eAutoFoot2' => $this->l->t('Writes only this one note'),
 			'eLimitT' => $this->l->t('Too many copies this hour (at most 30). Nothing was written; your text stays here. Copy it, or try again later.'),
-			'eNoVersions' => $this->l->t('Nextcloud keeps no earlier versions of your files (app Versions is off). A version overwritten in the last milliseconds before saving then stays only in the Joplin app that sent it. Ask your admin to enable Versions.'),
+			'eNoVersions' => $this->l->t('Rare case without a safety copy: Nextcloud keeps no earlier versions of your files (the app Versions is off). If a Joplin app saves this note at the very same moment, its version is then kept only in that app. Ask your admin to switch Versions on.'),
 			'whyGoal' => $this->l->t('Goal'),
 			'whyGoalT' => $this->l->t('Change a note quickly in the browser, without a Joplin app and without anything being loaded beforehand.'),
 			'whyHow' => $this->l->t('How it works'),

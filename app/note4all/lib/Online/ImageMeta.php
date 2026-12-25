@@ -34,8 +34,11 @@ final class ImageMeta {
 	public const CLEAN = 'clean';
 	public const KEEP = 'keep';
 	public const WITHHOLD = 'withhold';
-	/** Larger images are not read into memory to be cleaned: withheld (unless the link shares location data). */
-	public const MAX_CLEAN = 48 * 1024 * 1024;
+	/**
+	 * Larger images are not read into memory to be cleaned: withheld (unless the link shares location data). 20 MiB =
+	 * the attachment limit of uploads; a public link request holds the image about twice (critic 0.5: memory).
+	 */
+	public const MAX_CLEAN = 20 * 1024 * 1024;
 	/** Bytes classify() needs. */
 	public const HEAD = 64;
 

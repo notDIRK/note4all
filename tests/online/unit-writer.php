@@ -272,6 +272,17 @@ namespace {
 	$r = $w->save('u', $id, 'Meins', 'mein Text', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)', false);
 	check('no-copy save with an old version: stale, nothing created or written', $r['code'] === 'stale' && !preg_grep('/^new /', $log) && !preg_grep('/^write /', $log), json_encode($r) . ' ' . implode(', ', $log));
 	check('no-copy save: original unchanged, own lock released', $f->files[$id . '.md'][0] === $note && $locks->held === []);
+	// H5, critic 0.5: count and copy under a lock per user (parallel saves of several notes cannot pass the limit together)
+	[$f, $locks, $w] = setup($note, $info);
+	$ukey = 'n4a-copies/' . substr(hash('sha256', 'u'), 0, 40);
+	$locks->held[$ukey] = 2;
+	$log = [];
+	$r = $w->save('u', $id, 'Meins', 'mein Text', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)');
+	check('copy lock of the user held by another save: busy, nothing created', $r['code'] === 'busy' && !preg_grep('/^new /', $log), json_encode($r) . ' ' . implode(', ', $log));
+	unset($locks->held[$ukey]);
+	$log = [];
+	$r = $w->save('u', $id, 'Meins', 'mein Text', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)');
+	check('copy under the user lock, both locks released after', $r['code'] === 'conflict' && preg_grep('/^lock n4a-copies\//', $log) && $locks->held === [], json_encode($r) . ' ' . implode(', ', $log));
 	// H5 (critic 0.4): conflict copies are limited (per user and hour): over it nothing is written, the text stays.
 	[$f, $locks, $w] = setup($note, $info);
 	$lim = new FakeSettings();

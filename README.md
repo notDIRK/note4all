@@ -226,8 +226,10 @@ field and a Markdown text field, and a box *What happens when you edit* with goa
   opened it or since the last autosave, read back). The bar says *Saving …*, *Saved · 3 s ago* or *Unsaved*; *Done*
   closes the editor. "Joplin is syncing right now" is retried silently. **Changed elsewhere in the meantime:**
   autosave stops (*Paused – not saved*), nothing is written and no copy is made until you choose *Save my version as
-  a copy* or *Load the newer version* (your changes are then lost). Every intermediate state reaches your Joplin
-  devices at the next sync, half sentences too.
+  a copy* or *Load the newer version* (your changes are then lost). An emptied note, or one that lost more than
+  half of a longer text, is not saved automatically: *Save anyway* confirms it (a slip like Ctrl+A, Delete would
+  otherwise reach every device). Ctrl+S saves at once. Every intermediate state reaches your Joplin devices at the
+  next sync, half sentences too.
 - **Off:** as in 0.4, *Save* and *Cancel* on top (on a phone too, above the keyboard), a mark "Unsaved changes";
   leaving with unsaved changes (*Cancel*, *Back*, another note) asks *Save* / *Discard* / *Cancel*, closing the tab
   shows the browser's own question. After *Save*:

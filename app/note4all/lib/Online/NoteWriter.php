@@ -174,14 +174,25 @@ class NoteWriter {
 			if (!$copy) {
 				return ['code' => 'stale']; // autosave: changed elsewhere, nothing written, no copy (A1)
 			}
-			if (!$this->settings->copyAllowed($uid)) {
-				return ['code' => 'copylimit']; // H5: nothing written, the text stays in the page
+			// H5: check, copy and count under one lock per user, so that parallel saves of several notes cannot pass the
+			// limit together (critic 0.5); taken = another copy of this user is being made right now: busy.
+			$ukey = 'n4a-copies/' . substr(hash('sha256', $uid), 0, 40);
+			$this->locks->acquireLock($ukey, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL copies');
+			try {
+				if (!$this->settings->copyAllowed($uid)) {
+					return ['code' => 'copylimit']; // nothing written, the text stays in the page
+				}
+				$r = $this->conflict($folder, $id, $bytes, $title, $body, $copyTitle, $parent);
+				if ($r['code'] === 'conflict') {
+					$this->settings->countCopy($uid);
+				}
+				return $r;
+			} finally {
+				try {
+					$this->locks->releaseLock($ukey, ILockingProvider::LOCK_EXCLUSIVE);
+				} catch (\Throwable $e) {
+				}
 			}
-			$r = $this->conflict($folder, $id, $bytes, $title, $body, $copyTitle, $parent);
-			if ($r['code'] === 'conflict') {
-				$this->settings->countCopy($uid);
-			}
-			return $r;
 		}
 		$why = JoplinFormat::noteReason($item, $id);
 		if ($why !== null) {

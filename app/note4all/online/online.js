@@ -991,7 +991,10 @@
 	 */
 	function makeSaver(o) {
 		let ver = o.ver, saved = o.base, timer = null, inflight = null, last = 0, gone = false;
-		const s = { state: 'clean', savedAt: 0, stopped: false };
+		const s = { state: 'clean', savedAt: 0, stopped: false, held: false };
+		// Autosave does not write an emptied note or one that lost more than half of a longer text on its own (a
+		// slip like Ctrl+A, Delete would reach every Joplin device at the next sync): it waits for a confirmation.
+		const shrunk = c => saved.body.trim() !== '' && (c.body.trim() === '' || (saved.body.length >= 200 && c.body.length < saved.body.length / 2));
 		const set = (st, info) => { s.state = st; if (!gone) o.onState(st, info); };
 		s.dirty = () => { const c = o.getContent(); return c.title !== saved.title || c.body !== saved.body; };
 		s.busy = () => !!inflight;
@@ -1002,16 +1005,21 @@
 		};
 		s.changed = () => {
 			if (s.stopped) return set('stopped');
-			if (!s.dirty()) { clearTimeout(timer); return set(s.savedAt ? 'saved' : 'clean'); }
+			if (!s.dirty()) { clearTimeout(timer); s.held = false; return set(s.savedAt ? 'saved' : 'clean'); }
+			if (s.held && shrunk(o.getContent())) return set('held');
+			s.held = false;
 			set('dirty');
 			if (autosave) schedule();
 		};
 		s.autosaveChanged = () => { if (autosave && s.dirty() && !s.stopped) schedule(); if (!autosave) clearTimeout(timer); };
-		s.write = async (copy, keepalive) => {
+		/** copy: a change elsewhere makes a copy (Save) or stops (autosave); force: an explicit save (no shrink guard). */
+		s.write = async (copy, keepalive, force) => {
 			clearTimeout(timer);
-			if (inflight) { await inflight; if (!s.dirty()) return { status: 200, j: { ok: true } }; }
+			while (inflight) await inflight; // one write at a time, each with the version of the one before
 			if (!s.dirty() && !s.stopped) return { status: 200, j: { ok: true } };
 			const c = o.getContent();
+			if (!copy && !force && shrunk(c)) { s.held = true; set('held'); return { status: 0, held: true, j: {} }; }
+			s.held = false;
 			set('saving');
 			inflight = postNote(o.id, c, ver, copy, keepalive);
 			const r = await inflight;
@@ -1035,12 +1043,12 @@
 	}
 
 	// The Markdown editor: a title field and a text field (the WYSIWYG editor of a later stage replaces this part only).
-	function markdownEditor(j, onChange, onKey) {
+	function markdownEditor(j, onChange) {
 		const title = el('input', { type: 'text', cls: 'title', id: 'edit-title', autocomplete: 'off', spellcheck: 'true' });
 		title.value = j.title;
 		const body = el('textarea', { cls: 'md', id: 'edit-body', 'aria-label': L.eBody, spellcheck: 'true' });
 		body.value = j.body;
-		for (const f of [title, body]) { f.addEventListener('input', onChange); f.addEventListener('keydown', onKey); }
+		for (const f of [title, body]) f.addEventListener('input', onChange);
 		return {
 			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title, body],
 			getContent: () => ({ title: title.value, body: body.value }),
@@ -1082,18 +1090,20 @@
 	function leaveDialog(cur) {
 		return new Promise(done => {
 			const title = el('h2', { id: 'leave-t', text: fmt(L.eLeaveT, cur.n.title || L.untitled) });
-			const list = el('ul', {}, el('li', {}, bold(L.eSave + ':'), ' ', L.eLeaveSave), el('li', {}, bold(L.eLeaveDiscard + ':'), ' ', L.eLeaveDiscardT),
+			const asCopy = cur.saver.stopped; // changed elsewhere: "Speichern" makes a copy, say so
+			const saveText = asCopy ? L.eAsCopy : L.eSave;
+			const list = el('ul', {}, el('li', {}, bold(saveText + ':'), ' ', asCopy ? L.eLeaveCopyT : L.eLeaveSave), el('li', {}, bold(L.eLeaveDiscard + ':'), ' ', L.eLeaveDiscardT),
 				el('li', {}, bold(L.eCancel + ':'), ' ', L.eLeaveCancel));
-			const bSave = el('button', { type: 'button', cls: 'btn pri', id: 'leave-save', text: L.eSave });
+			const bSave = el('button', { type: 'button', cls: 'btn pri', id: 'leave-save', text: saveText });
 			const bDiscard = el('button', { type: 'button', cls: 'btn red', id: 'leave-discard', text: L.eLeaveDiscard });
 			const bCancel = el('button', { type: 'button', cls: 'btn', id: 'leave-cancel', text: L.eCancel });
 			const box = el('div', { cls: 'dlg', id: 'leave-dlg', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'leave-t', 'aria-describedby': 'leave-d' },
-				title, el('div', { cls: 'bd', id: 'leave-d' }, el('p', { text: fmt(L.eLeaveB, time(cur.opened)) }), list),
+				title, el('div', { cls: 'bd', id: 'leave-d' }, el('p', { text: fmt(L.eLeaveB, time(cur.saver.savedAt || cur.opened)) }), list),
 				el('div', { cls: 'ft' }, bDiscard, el('span', { cls: 'sp' }), bCancel, bSave));
 			const ov = el('div', { cls: 'ov' }, box);
 			const end = v => { ov.remove(); document.removeEventListener('keydown', key, true); done(v); };
 			const key = e => {
-				if (e.key === 'Escape') { e.preventDefault(); end('cancel'); }
+				if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end('cancel'); }
 				else if (e.key === 'Tab') { // keep the focus in the dialog
 					const bs = [bDiscard, bCancel, bSave], i = bs.indexOf(document.activeElement);
 					e.preventDefault(); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus();
@@ -1162,24 +1172,37 @@
 		const head = [L.eHead];
 		if (f) head.push(fmt(L.inNotebook, folderTitle(f)));
 		head.push(fmt(L.eOpened, time(opened)));
-		const status = el('span', { id: 'edit-dirty', cls: 'saved', role: 'status' });
+		const status = el('span', { id: 'edit-dirty', cls: 'saved' });
+		// Screen readers: a quiet live region. With autosave every pause in typing would say "Unsaved", "Saving …",
+		// "Saved": only "Saved" is said, at most every 30 s (a pause, a conflict and errors come as alerts).
+		const live = el('span', { id: 'edit-live', cls: 'vh', role: 'status' });
+		let spoken = 0, spokenText = '';
+		const say = t => { if (t === spokenText && autosave) return; spokenText = t; live.textContent = t; spoken = Date.now(); };
 		const agoEl = el('span', { id: 'edit-ago', cls: 'ago' }); // not a live region: it changes every few seconds
 		const sw = el('button', { type: 'button', cls: 'sw', id: 'edit-auto', role: 'switch', 'aria-checked': String(autosave), text: L.eAuto });
 		const actions = el('span', { cls: 'acts' });
 		const foot = el('div', { cls: 'foot' });
 		const cur = { n, opened, saving: false };
-		const editor = markdownEditor(j, () => cur.saver?.changed(),
-			e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); autosave ? cur.saver.write(false) : saveEdit(); } });
+		const editor = markdownEditor(j, () => cur.saver?.changed());
+		const keys = e => { // Ctrl+S anywhere in the editor (fields, switch, buttons)
+			if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) return;
+			e.preventDefault();
+			if (cur.saver.stopped) $('edit-ascopy')?.focus();
+			else if (autosave) cur.saver.write(false, false, true);
+			else saveEdit();
+		};
 		cur.focus = editor.focus;
 		const ago = () => {
 			if (cur.saver.state !== 'saved' || !autosave) { agoEl.textContent = ''; return; }
 			const s = Math.max(0, Math.round((Date.now() - cur.saver.savedAt) / 1000));
-			agoEl.textContent = ' · ' + (s < 60 ? fmt(L.eAgoS, String(s)) : fmt(L.eAgoM, String(Math.round(s / 60))));
+			agoEl.textContent = ' · ' + (s < 5 ? L.eAgoNow : s < 60 ? fmt(L.eAgoS, String(s)) : fmt(L.eAgoM, String(Math.round(s / 60))));
 		};
 		let shown = '';
 		const show = (st, info) => {
 			const text = st === 'saving' ? L.eSaving : st === 'saved' ? (autosave ? L.eSavedS : L.eNoChanges) : st === 'clean' ? L.eNoChanges
-				: st === 'stopped' ? L.eStoppedS : autosave ? L.eUnsavedS : L.eUnsaved;
+				: st === 'stopped' ? L.eStoppedS : st === 'held' ? L.eHeldS : autosave ? L.eUnsavedS : L.eUnsaved;
+			if (!autosave) { if (st !== 'saving') say(text); }
+			else if (st === 'saved' && Date.now() - spoken > 30000) say(text);
 			if (text + st !== shown) { // the live region changes only with the state (a screen reader hears each state once)
 				shown = text + st;
 				status.textContent = '';
@@ -1197,8 +1220,10 @@
 				else s.append(el('span', { text: L.eSave }));
 			}
 			if (st === 'stopped') { if (!$('edit-ascopy')) stoppedMessage(cur); }
+			else if (st === 'held') { if (!$('edit-held')) heldMessage(cur); }
+			else if (st === 'dirty' && $('edit-held')) editMessage(null);
 			else if (st === 'error' && autosave && info) showSaveResult(cur, info);
-			else if (st === 'saved' && autosave && $('edit-msg')?.classList.contains('err')) $('edit-msg').remove();
+			else if (st === 'saved' && autosave && ($('edit-held') || $('edit-msg')?.classList.contains('err'))) editMessage(null);
 		};
 		cur.saver = makeSaver({ id: n.id, ver: j.ver, base: { title: j.title, body: j.body }, getContent: editor.getContent, onState: show });
 		const bar = () => {
@@ -1214,7 +1239,7 @@
 					if (wrote) showList(5);
 				});
 				actions.append(done);
-				foot.append(el('span', { text: L.eAutoFoot1 }), el('span', { text: L.eFoot2 }));
+				foot.append(el('span', { text: L.eAutoFoot1 }), el('span', { text: L.eAutoFoot2 }));
 			} else {
 				const save = el('button', { type: 'button', cls: 'btn pri', id: 'edit-save' }, el('span', { text: L.eSave }));
 				save.addEventListener('click', saveEdit);
@@ -1234,15 +1259,17 @@
 		});
 		ed = cur;
 		cur.tick = setInterval(() => { if (ed === cur) ago(); }, 5000);
+		let editBox;
 		reader.append(
 			el('div', { cls: 'head' }, el('div', { cls: 'm', text: head.join(' · ') })),
 			el('div', { id: 'edit-slot' }),
-			el('div', { cls: 'edit' },
-				el('div', { cls: 'bar' }, sw, el('span', { cls: 'st' }, status, agoEl), el('span', { cls: 'sp' }), actions),
+			editBox = el('div', { cls: 'edit' },
+				el('div', { cls: 'bar' }, sw, el('span', { cls: 'st' }, status, agoEl), live, el('span', { cls: 'sp' }), actions),
 				...editor.parts,
 				foot,
 				root.dataset.versions === '0' ? el('div', { cls: 'warn', id: 'edit-noversions', role: 'note', text: L.eNoVersions }) : null,
 				whyBox()));
+		editBox.addEventListener('keydown', keys);
 		bar();
 		editor.focus();
 	}
@@ -1271,6 +1298,13 @@
 		asCopy.addEventListener('click', () => saveEdit());
 		reload.addEventListener('click', () => { if (ed !== cur) return; closeEditor(); openNote({ ...cur.n, updated: Date.now() }); });
 		editMessage(message('warn', 'warn', bold(L.eStoppedB), ' ', L.eStoppedT, ' ', asCopy, ' · ', reload, ' ', L.eReloadT));
+	}
+	// Autosave held back a big deletion: one explicit click writes it (or type on, or leave with the question).
+	function heldMessage(cur) {
+		const go = el('button', { type: 'button', cls: 'lnk', id: 'edit-held-save', text: L.eHeldSave });
+		go.addEventListener('click', () => { if (ed === cur) cur.saver.write(false, false, true); });
+		const m = message('warn', 'warn', bold(L.eHeldB), ' ', L.eHeldT, ' ', go);
+		editMessage(el('div', { id: 'edit-held' }, m));
 	}
 	function showSaveResult(cur, r) {
 		const j = r.j || {};

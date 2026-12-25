@@ -15,6 +15,11 @@ for name, url in re.findall(r"\['name' => '([\w#]+)', 'url' => '([^']+)'", route
     if url.startswith('/online/api/test') and not name.startswith('test#'):
         fail.append(f'{url}: a test URL served by {name}')
 tc = open(APP + '/lib/Controller/TestController.php').read()
+# a test route that is not GET keeps Nextcloud's CSRF check (no #[NoCSRFRequired] on its method; critic 0.5)
+verbs = {n.split('#')[1]: v for n, v in re.findall(r"\['name' => '(test#\w+)', 'url' => '[^']+', 'verb' => '(\w+)'", routes)}
+for attrs, m in re.findall(r'((?:\t#\[[^\]]*\][^\n]*\n)*)\tpublic function (\w+)\(', tc):
+    if verbs.get(m, 'GET') != 'GET' and 'NoCSRFRequired' in attrs:
+        fail.append(f'TestController::{m}: a {verbs[m]} route without the CSRF check')
 methods = re.findall(r'public function (\w+)\([^)]*\)[^{]*\{(.*?)\n\t\}', tc, re.S)
 names = {n.split('#')[1] for n, _ in re.findall(r"\['name' => '(test#\w+)', 'url' => '([^']+)'", routes)}
 for m, body in methods:

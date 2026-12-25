@@ -91,6 +91,8 @@ files = [  # (id, file name, declared mime, ext, bytes, expected: clean | same |
     ('ab' * 15 + 'd7', 'not-a-png.png', 'image/png', 'png', PDF, 'same'),
     ('ab' * 15 + 'd8', 'data.bin', 'application/octet-stream', 'bin', b'GPS ' + os.urandom(3000), 'same'),
     ('ab' * 15 + 'd9', 'photo-as-bin.dat', 'application/octet-stream', 'dat', open(FIX + '/geo-prog.jpg', 'rb').read(), 'clean'),
+    # over ImageMeta::MAX_CLEAN (20 MiB; not read into memory on a public link): withheld while off, as stored when on
+    ('ab' * 15 + 'da', 'huge.jpg', 'image/jpeg', 'jpg', open(FIX + '/geo.jpg', 'rb').read() + b'\0' * (20 * 1024 * 1024), 'withheld'),
 ]
 
 data_dir = occ('config:system:get', 'datadirectory').strip()

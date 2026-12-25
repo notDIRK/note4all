@@ -153,7 +153,9 @@ class ShareController extends Controller {
 		if ($kind === ImageMeta::CLEAN && $size <= ImageMeta::MAX_CLEAN) {
 			$rest = stream_get_contents($h, ImageMeta::MAX_CLEAN + 1 - strlen($head));
 			$all = $head . ($rest === false ? '' : $rest);
+			unset($rest); // one copy less in memory while cleaning
 			$clean = strlen($all) === $size ? ImageMeta::strip($all) : null;
+			unset($all);
 		}
 		fclose($h);
 		if ($clean === null) {
