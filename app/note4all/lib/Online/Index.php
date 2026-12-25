@@ -461,6 +461,11 @@ class Index {
 			'f' => ($item['deleted'] ? 1 : 0) | ($item['conflict'] ? 2 : 0) | ($item['encrypted'] ? 4 : 0)
 				| ($item['todo'] ? 8 : 0) | ($item['done'] ? 16 : 0),
 		];
+		if ($item['deleted'] && ($item['type'] === SyncItem::NOTE || $item['type'] === SyncItem::FOLDER)) {
+			// when it went into the trash (Joplin: one time for a notebook and what is in it): an interrupted notebook
+			// trash is shown and restored as one (0.5 E); rows of indexes before 0.5 E have none
+			$r['dt'] = (string)($item['props']['deleted_time'] ?? '');
+		}
 		if ($item['type'] === SyncItem::NOTE) {
 			$r['m'] = $item['markup'];
 			$marks = Marks::note($item);

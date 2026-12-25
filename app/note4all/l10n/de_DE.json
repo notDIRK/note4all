@@ -537,7 +537,6 @@
         "Notebook actions": "Notizbuch-Aktionen",
         "Undo: %s": "Rückgängig: %s",
         "Ctrl+Z": "Strg+Z",
-        "Renaming works in Joplin.": "Umbenennen geht in Joplin.",
         "Create a notebook first – the shared text was not saved.": "Legen Sie zuerst ein Notizbuch an – der geteilte Text wurde nicht gespeichert.",
         "Create a notebook first: a new note needs one.": "Legen Sie zuerst ein Notizbuch an: Eine neue Notiz braucht eines.",
         "photo data kept": "Bilddaten behalten",
@@ -647,7 +646,20 @@
         "_%n encrypted note is not shown._::_%n encrypted notes are not shown._": [
             "%n verschlüsselte Notiz wird nicht angezeigt.",
             "%n verschlüsselte Notizen werden nicht angezeigt."
-        ]
+        ],
+        "Renaming works later in the notebook menu.": "Umbenennen geht später im Menü des Notizbuchs.",
+        "Rename …": "Umbenennen …",
+        "Rename notebook “%s”": "Notizbuch „%s“ umbenennen",
+        "Rename": "Umbenennen",
+        "Your Joplin apps show the new name after their next sync.": "Ihre Joplin-Apps zeigen den neuen Namen nach ihrer nächsten Synchronisation.",
+        "“%1$s” renamed to “%2$s”": "„%1$s“ umbenannt in „%2$s“",
+        "Went into the trash together: %s": "Zusammen in den Papierkorb gegangen: %s",
+        "These went into the trash together, without their notebook – for example when moving a notebook to the trash stopped midway. “Restore” puts all of them back where they were.": "Diese Einträge sind zusammen in den Papierkorb gegangen, ohne ihr Notizbuch – zum Beispiel, wenn das Verschieben eines Notizbuchs in den Papierkorb mittendrin abbrach. „Wiederherstellen“ legt alle zurück, wo sie waren.",
+        "Restored: %s": "Wiederhergestellt: %s",
+        "Restored. %s notes stay in the trash because their notebook is gone: restore them one by one.": "Wiederhergestellt. %s Notizen bleiben im Papierkorb, weil ihr Notizbuch fehlt: einzeln wiederherstellen.",
+        "An export is already running for your account. Try again when its download has finished.": "Für Ihr Konto läuft schon ein Export. Bitte erneut versuchen, wenn sein Download fertig ist.",
+        "Rename notebook": "Notizbuch umbenennen",
+        "Gives the notebook a new name; its notes and sub-notebooks stay as they are. Right after, the message offers to undo it. Your Joplin apps show the new name after their next sync.": "Gibt dem Notizbuch einen neuen Namen; seine Notizen und Unter-Notizbücher bleiben, wie sie sind. Gleich danach bietet die Meldung „Rückgängig“ an. Ihre Joplin-Apps zeigen den neuen Namen nach ihrer nächsten Synchronisation."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

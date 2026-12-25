@@ -13,6 +13,7 @@ namespace OCP\Files {
 	class NotPermittedException extends \Exception {}
 	class StorageInvalidException extends \Exception {}
 	class StorageNotAvailableException extends \Exception {}
+	class NotEnoughSpaceException extends \Exception {}
 	interface Node {}
 	interface File extends Node {}
 	interface Folder extends Node {}
@@ -47,12 +48,14 @@ namespace {
 	use OCA\Note4All\Online\Index;
 	use OCA\Note4All\Online\JoplinFormat;
 	use OCA\Note4All\Online\NoteWriter;
+	use OCA\Note4All\Online\SyncItem;
+	use OCA\Note4All\Online\TrashGroups;
 	use OCA\Note4All\Service\OnlineSettings;
 	use OCP\Files\NotFoundException;
 	use OCP\Lock\LockedException;
 
 	$lib = __DIR__ . '/../../app/note4all/lib';
-	foreach (['Service/OnlineSettings.php', 'Online/SyncItem.php', 'Online/JoplinFormat.php', 'Online/Index.php', 'Online/NoteWriter.php'] as $f) {
+	foreach (['Service/OnlineSettings.php', 'Online/SyncItem.php', 'Online/JoplinFormat.php', 'Online/Index.php', 'Online/Upload.php', 'Online/ImageMeta.php', 'Online/TrashGroups.php', 'Online/NoteWriter.php'] as $f) {
 		require $lib . '/' . $f;
 	}
 
@@ -99,6 +102,10 @@ namespace {
 			return $h;
 		}
 		public function getId(): int { return crc32($this->name); }
+		public function delete(): void {
+			logged('delete ' . $this->name);
+			unset($this->d->files[$this->name]);
+		}
 		/** Nextcloud's file lock of this file (View::lockFile/unlockFile through the node). */
 		public function lock(int $type): void {
 			logged('flock ' . $type . ' ' . $this->name);
@@ -173,9 +180,14 @@ namespace {
 		}
 		public function noLocks(): bool { return array_filter($this->fl, fn ($l) => $l['s'] > 0 || $l['x']) === []; }
 		public function getId(): int { return $this->fid; }
+		/** @var array<string, MemFolder> sub-folders (e.g. .resource) */
+		public array $dirs = [];
 		public function get(string $name) {
 			if ($name === 'locks' && $this->locks !== null) {
 				return $this->locks;
+			}
+			if (isset($this->dirs[$name])) {
+				return $this->dirs[$name];
 			}
 			if (!isset($this->files[$name])) {
 				throw new NotFoundException($name);
@@ -187,7 +199,13 @@ namespace {
 		public function getDirectoryListing(): array { return array_map(fn ($k) => new MemFile($this, $k), array_keys($this->files)); }
 		public function newFile(string $name, $content = null): MemFile {
 			logged('new ' . $name);
+			if (isset($GLOBALS['onNew'])) { // a failing storage: throws, or changes what lands
+				($GLOBALS['onNew'])($this, $name);
+			}
 			$this->files[$name] = [(string)$content, time(), 'new'];
+			if (isset($GLOBALS['afterNew'])) {
+				($GLOBALS['afterNew'])($this, $name);
+			}
 			return new MemFile($this, $name);
 		}
 	}
@@ -196,6 +214,7 @@ namespace {
 		public array $items = [];
 		public function __construct(public ?MemFolder $folder) {}
 		public function syncFolder(string $uid, bool &$missing = false): ?\OCP\Files\Folder { return $this->folder; }
+		public function load(string $uid, float $budget = 0.0): ?array { return ['built' => true, 'complete' => true, 'items' => $this->items]; }
 		public function storedItems(string $uid, int $folderId): array { return $folderId === ($this->folder?->fid) ? $this->items : []; }
 		public function reset(): void {}
 	}
@@ -603,6 +622,149 @@ namespace {
 	$ci = \OCA\Note4All\Online\SyncItem::parse($f->files[($r['copyId'] ?? '') . '.md'][0] ?? '');
 	check('saveCopy: never into a notebook in the trash (H1)', $r['code'] === 'copied' && $ci !== null && $ci['parent_id'] === '', json_encode($r));
 
+
+	// ---- 0.5 E: an attachment whose item cannot be written leaves no orphan .resource file behind ----
+	$attachSetup = function () use ($note, $info) {
+		[$f, $locks, $w] = setup($note, $info);
+		$f->dirs['.resource'] = new MemFolder();
+		return [$f, $locks, $w];
+	};
+	$PNG = "\x89PNG\r\n\x1a\n" . str_repeat("\0", 64);
+	[$f, $locks, $w] = $attachSetup();
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	check('attach ok (calibration): bytes and item written', $r['code'] === 'ok' && count($f->dirs['.resource']->files) === 1 && isset($f->files[($r['id'] ?? '') . '.md']), json_encode($r));
+	// the item file cannot be created (quota after the bytes): the bytes are removed again
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['onNew'] = function (MemFolder $d, string $name) use ($f) {
+		if ($d === $f && str_ends_with($name, '.md')) {
+			throw new \OCP\Files\NotEnoughSpaceException('quota');
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['onNew']);
+	check('item not written (quota): refused quota', $r['code'] === 'refused' && ($r['reason'] ?? '') === 'quota', json_encode($r));
+	check('item not written: no orphan .resource file left', $f->dirs['.resource']->files === [], json_encode(array_keys($f->dirs['.resource']->files)) . ' ' . implode(', ', $log));
+	check('item not written: no item file, note unchanged', array_keys($f->files) === [$id . '.md', 'info.json'] && $f->files[$id . '.md'][0] === $note, json_encode(array_keys($f->files)));
+	check('item not written: locks released', $locks->held === [] && $f->noLocks());
+	// the bytes do not read back as written: removed, no item
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['afterNew'] = function (MemFolder $d, string $name) use ($f) {
+		if ($d === $f->dirs['.resource']) {
+			$d->files[$name][0] = 'hellx';
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['afterNew']);
+	check('bytes not as written: error unconfirmed, nothing left', $r['code'] === 'error' && ($r['reason'] ?? '') === 'unconfirmed'
+		&& $f->dirs['.resource']->files === [] && array_keys($f->files) === [$id . '.md', 'info.json'], json_encode($r) . ' ' . json_encode(array_keys($f->dirs['.resource']->files)));
+	// the item file was created but does not read back as written: it may be valid, so the bytes stay with it (an
+	// item without its bytes would break Joplin's sync); never a delete of anything else
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['afterNew'] = function (MemFolder $d, string $name) use ($f, $id) {
+		if ($d === $f && $name !== $id . '.md') {
+			$d->readBack[$name] = 'other';
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['afterNew']);
+	check('item not confirmed: error, the bytes stay with the item', $r['code'] === 'error' && count($f->dirs['.resource']->files) === 1 && count($f->files) === 3, json_encode($r));
+	check('item not confirmed: nothing deleted', !preg_grep('/^delete /', $log), implode(', ', $log));
+	// a file of that name appeared in .resource meanwhile (not ours): never deleted
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['onNew'] = function (MemFolder $d, string $name) use ($f) {
+		if ($d === $f && str_ends_with($name, '.md')) {
+			foreach ($f->dirs['.resource']->files as $k => $v) {
+				$f->dirs['.resource']->files[$k][2] = 'replaced'; // another writer replaced it meanwhile (another etag)
+			}
+			throw new \OCP\Files\NotEnoughSpaceException('quota');
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['onNew']);
+	check('the attachment file changed by someone else before the clean-up: kept', count($f->dirs['.resource']->files) === 1 && !preg_grep('/^delete /', $log), implode(', ', $log));
+	// a write of the bytes that fails partway (quota while writing): the part left is removed, no item
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['onNew'] = function (MemFolder $d, string $name) use ($f) {
+		if ($d === $f->dirs['.resource']) {
+			$d->files[$name] = ['hel', time(), 'part'];
+			throw new \OCP\Files\NotEnoughSpaceException('quota');
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['onNew']);
+	check('bytes written partway (quota): refused quota, the part removed', $r['code'] === 'refused' && $f->dirs['.resource']->files === [], json_encode($r) . ' ' . implode(', ', $log));
+
+	// ---- 0.5 E: trash groups (what went into the trash together without its notebook) ----
+	$row = fn (int $t, string $p, int $f = 0, ?string $dt = null) => ['t' => $t, 'p' => $p, 'f' => $f] + ($dt === null ? [] : ['dt' => $dt]);
+	$P = str_repeat('1', 32); $Q = str_repeat('2', 32); $X = str_repeat('3', 32);
+	$nn = fn (string $c) => str_repeat($c, 32);
+	$g = TrashGroups::byTime([
+		$P => $row(2, ''), $Q => $row(2, '', 1, '50'),
+		$nn('a') => $row(1, $P, 1, '100'), $nn('b') => $row(1, $P, 1, '100'), // two of a live notebook: a group
+		$nn('c') => $row(1, $Q, 1, '50'), $nn('d') => $row(1, $Q, 1, '50'),   // inside a trashed notebook: with it
+		$nn('e') => $row(1, $X, 1, '200'), $nn('f') => $row(1, $X, 1, '200'), // notebook gone: entries of their own
+		$nn('7') => $row(2, $X, 1, '300'), $nn('8') => $row(2, $X, 1, '300'), // notebooks whose parent is gone: a group (they go to the top)
+		$nn('9') => $row(1, $P, 1, '400'),                                     // alone: an entry of its own
+		$nn('0') => $row(1, $P, 3, '100'),                                     // a conflict: never
+	]);
+	eq('trash groups: by time, only top items of two or more, no notes without a notebook, no conflicts',
+		['100' => [$nn('a'), $nn('b')], '300' => [$nn('7'), $nn('8')]], $g);
+
+	// restoring a group: a member trashed again elsewhere meanwhile (another deleted_time) stays in the trash
+	$mk = function (string $nid, string $parent, string $dt) {
+		$c = (string)JoplinFormat::newNote($nid, $parent, 'N ' . $nid[0], 'x', 1735700000000);
+		return $dt === '0' ? $c : str_replace("deleted_time: 0\n", "deleted_time: $dt\n", $c);
+	};
+	$groupSetup = function (array $notes) use ($info, $P, $mk, $row) {
+		global $log;
+		$log = [];
+		$f = new MemFolder();
+		$f->files = ['info.json' => [$info, time(), 'e0'], $P . '.md' => [(string)JoplinFormat::newNotebook($P, '', 'P', 1735700000000), time(), 'p']];
+		$fi = new FakeIndex($f);
+		$fi->items = [$P => $row(2, '')];
+		foreach ($notes as $nid => [$diskDt, $indexDt]) {
+			$f->files[$nid . '.md'] = [$mk($nid, $P, $diskDt), time(), 'n' . $nid[0]];
+			$fi->items[$nid] = $row(1, $P, $indexDt === '0' ? 0 : 1, $indexDt === '0' ? null : $indexDt);
+		}
+		$locks = new MemLocks();
+		$GLOBALS['events'] = new FakeEvents();
+		return [$f, $locks, new NoteWriter($fi, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events'])];
+	};
+	$dtOf = fn (MemFolder $f, string $nid) => SyncItem::parse($f->files[$nid . '.md'][0])['props']['deleted_time'] ?? null;
+	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['555', '100']]); // b: trashed again (the index is behind)
+	$r = $w->untrashGroup('u', '100');
+	check('group restore: the member still of that time back, the one trashed again stays', $r['code'] === 'ok' && ($r['notes'] ?? -1) === 1
+		&& $dtOf($f, $nn('a')) === '0' && $dtOf($f, $nn('b')) === '555', json_encode($r));
+	check('group restore: locks released', $locks->held === [] && $f->noLocks(), json_encode($locks->held));
+	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100']]);
+	$r = $w->untrashGroup('u', '999');
+	check('group restore of a time nobody has: notfound, nothing written', $r['code'] === 'notfound' && !preg_grep('/^write /', $log), json_encode($r));
+	eq('group restore: a bad time', 'notfound', $w->untrashGroup('u', '0x1')['code']);
+
+	// trashing a notebook with two different earlier groups below it: no re-stamp (which run was interrupted is not
+	// clear); the rest and the notebook get the new time, the earlier ones keep theirs
+	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100'], $nn('c') => ['200', '200'], $nn('d') => ['200', '200'], $nn('e') => ['0', '0']]);
+	$r = $w->trashFolder('u', $P);
+	$new = $dtOf($f, $nn('e'));
+	check('two earlier groups: the rest and the notebook get the new time, the groups keep theirs', $r['code'] === 'ok' && $new !== '0' && $new !== null
+		&& $dtOf($f, $P) === $new && [$dtOf($f, $nn('a')), $dtOf($f, $nn('b')), $dtOf($f, $nn('c')), $dtOf($f, $nn('d'))] === ['100', '100', '200', '200'], json_encode($r));
+	// one earlier group: its items get the new time too (never the older one), all one time
+	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100'], $nn('e') => ['0', '0']]);
+	$r = $w->trashFolder('u', $P);
+	$new = $dtOf($f, $nn('e'));
+	check('one earlier group: re-stamped to the new time, one time for all', $r['code'] === 'ok' && (int)$new > 100
+		&& [$dtOf($f, $nn('a')), $dtOf($f, $nn('b')), $dtOf($f, $P)] === [$new, $new, $new], json_encode($r));
+	// a notebook of the group restored elsewhere meanwhile: not counted as restored (critic E2 L4)
+	[$f, $locks, $w] = $groupSetup([]);
+	foreach ([$nn('5') => '100', $nn('6') => '0'] as $fid => $diskDt) {
+		$c = (string)JoplinFormat::newNotebook($fid, '', 'F', 1735700000000);
+		$f->files[$fid . '.md'] = [$diskDt === '0' ? $c : str_replace("deleted_time: 0\n", "deleted_time: $diskDt\n", $c), time(), 'f'];
+	}
+	$fi = new FakeIndex($f);
+	$fi->items = [$nn('5') => $row(2, '', 1, '100'), $nn('6') => $row(2, '', 1, '100')];
+	$w = new NoteWriter($fi, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
+	$r = $w->untrashGroup('u', '100');
+	check('group restore: a notebook restored elsewhere meanwhile is not counted', $r['code'] === 'ok' && ($r['folders'] ?? -1) === 1 && $dtOf($f, $nn('5')) === '0', json_encode($r));
 	echo "$n checks, $fail failed\n";
 	exit($fail === 0 ? 0 : 1);
 }

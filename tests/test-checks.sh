@@ -65,6 +65,8 @@ ro 'NoteWriter with the root folder' lib/Online/NoteWriter.php 's/^use OCP\\File
 ro 'NoteWriter with a PHP file function' lib/Online/NoteWriter.php 's/\$file->putContent(\$content);/file_put_contents(\x27\/tmp\/x\x27, $content); $file->putContent($content);/'
 ro 'NoteWriter locks a file twice' lib/Online/NoteWriter.php 's/\$file->putContent(\$content);/$file->lock(2); $file->putContent($content);/'
 ro 'NoteWriter deletes outside removeTag' lib/Online/NoteWriter.php 's/\$f = \$dir->newFile(\$name, \$content);/$f = $dir->newFile($name, $content); $this->deleteLink($f);/'
+ro 'NoteWriter deletes a blob outside the pending clean-up' lib/Online/NoteWriter.php 's/\$f = \$dir->newFile(\$name, \$content);/$f = $dir->newFile($name, $content); $this->deleteBlob($f);/'
+ro 'pending clean-up without the item check' lib/Online/NoteWriter.php '/function dropPendingBlob/,/^\t}$/ s/nodeExists(\$rid \. .\.md.)/nodeExists($rid)/'
 ro 'WriteController with a PHP file function' lib/Controller/WriteController.php 's/^use OCP\\IRequest;/use OCP\\IRequest;\nfunction n4aX() { return file_get_contents(\x27\/etc\/passwd\x27); }/'
 ro 'TestController writes (export)' lib/Controller/TestController.php 's/\$out = fopen(\x27php:\/\/temp\x27, \x27w+b\x27);/$out = fopen(\x27\/tmp\/n4a.zip\x27, \x27w+b\x27);/'
 ro 'ZipWriter opens a file' lib/Online/ZipWriter.php 's/fwrite(\$this->out, \$s);/fwrite($this->out, $s); fopen(\x27\/tmp\/x\x27, \x27a\x27);/'
@@ -73,6 +75,19 @@ ro 'EditController reaches the Index' lib/Controller/EditController.php 's/^use 
 ro 'ShareController uses NoteWriter' lib/Controller/ShareController.php 's/^use OCP\\AppFramework\\Controller;/use OCP\\AppFramework\\Controller;\nuse OCA\\Note4All\\Online\\NoteWriter;/'
 ro 'edit route on a shared link' appinfo/routes.php "s|\['name' => 'share#note', 'url' => '/s/{token}/n/{ref}', 'verb' => 'GET'\],|['name' => 'share#note', 'url' => '/s/{token}/n/{ref}', 'verb' => 'GET'],\n\t\t['name' => 'edit#save', 'url' => '/s/{token}/n/{id}', 'verb' => 'POST'],|"
 ro 'edit route without the id rule' appinfo/routes.php "s|'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => \['id' => '\[0-9a-f\]{32}'\]\]|'url' => '/online/api/note/{id}', 'verb' => 'POST']|"
+ro 'TestController locks a file' lib/Controller/TestController.php 's/\$this->locks->acquireLock(\$key, /$this->locks->acquireLock($uid, /'
+ro 'TestController writes through the lock provider' lib/Controller/TestController.php 's/\$idx = \$this->index->load(\$uid);/$this->index->putContent(""); $idx = $this->index->load($uid);/'
 # The web app icons (PWA) are read from img/pwa/ only: another path is a file read the check must catch.
 ro 'icon read from another path' lib/Controller/OnlineController.php "s|__DIR__ . '/../../img/pwa/' . \$name|__DIR__ . '/../../img/' . \$name|"
+# CI (tests/ci-integration.sh) runs every unit, static and container check that run.sh runs: a check only in run.sh
+# would never guard a push (critic 0.5 merge: unit-struct, unit-export, check-write were left out).
+ci_missing() { # $1 = run.sh, $2 = ci-integration.sh
+	grep -oE '(php tests/[a-z/-]+\.php|python3 tests/online/[a-z-]+\.py|tests/(online|share)/[a-z-]+\.sh)' "$1" | sort -u | while read -r c; do
+		grep -qF -- "$c" "$2" || echo "$c"
+	done | grep -vx 'tests/online/check-joplin-sync.sh' # opt-in in run.sh too: slow, a real Joplin client, own container
+}
+m=$(ci_missing "$here/run.sh" "$here/ci-integration.sh")
+if [[ -z $m ]]; then ok "ci-integration.sh runs every check of run.sh"; else bad "ci-integration.sh runs every check of run.sh, missing: $(tr '\n' ' ' <<<"$m")"; fi
+sed '/unit-writer.php/d' "$here/ci-integration.sh" > "$tmp/ci-less.sh"
+if ci_missing "$here/run.sh" "$tmp/ci-less.sh" | grep -qx "php tests/online/unit-writer.php"; then ok "ci coverage check catches a left-out check"; else bad "ci coverage check catches a left-out check"; fi
 exit $fails

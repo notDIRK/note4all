@@ -639,13 +639,16 @@ Je Version (`v` = 33/34/35):
 
 Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf einem Wegwerf-Container mit PostgreSQL:
 
-    php tests/online/unit.php                    # 822: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, HTML-Normalisierer
+    php tests/online/unit.php                    # 847: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, HTML-Normalisierer
                                                  # (mit Differential-Fuzz gegen \Dom\HTMLDocument ab PHP 8.4), Renderer, Ordner-Einstellung,
                                                  # Renderer-Grenzen (jeder feindliche Fall im eigenen Prozess, memory_limit=512M)
     php tests/online/unit-locks.php              # jeder Sperrschlüssel passt in oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 260: Bearbeiten: Joplin-Format (Golden Files der Joplin-CLI), Zeitregel, Eingabe,
                                                  # Sperrdateien, E2EE/Format der info.json, Konfliktkopie
-    php tests/online/unit-writer.php             # 65: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie
+    php tests/online/unit-writer.php             # 108: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie,
+                                                 # keine verwaisten Anhangsbytes, Papierkorb-Gruppen (0.5)
+    php tests/online/unit-struct.php             # 118: Neues, Verschieben, Tags, Anhänge, Papierkorb, Notizbuch umbenennen (0.5)
+    php tests/online/unit-export.php             # 18: Export (Testfunktion): Joplins Aufbau Markdown + Front Matter
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-testgate.py       # statisch: jede Test-Route unter online/api/test/ geht zuerst durch TestGate, POST behält CSRF
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
@@ -664,18 +667,28 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre
-    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-edit.sh
-                                     # 192 HTTP (+ 107 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Handy,
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
+                                     # 205 HTTP (+ 109 + 46 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Formatierter Editor, Handy,
                                      # Startbildschirm-Manifest/-Symbole, Installierbarkeit in Chrome); Bearbeiten (0.4):
                                      # Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
                                      # (WebDAV, Platte, Papierkorb, gelöscht), Sperrdateien, Nextcloud-Dateisperre, 4 Sitzungen
                                      # gleichzeitig, E2EE-Ziel, nur lesbare Freigabe, geteilte Links, Admin-Schalter
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
                                      # 6: ein echter WebDAV-Upload zwischen Prüfung und Schreiben bekommt 423
-    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-history.sh
-                                     # 74 HTTP (+ 37 Browser): Seitenverlauf (Liste, Lesen, ganze Fassung, Wiederherstellen,
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-history.sh
+                                     # 74 HTTP (+ 42 Browser): Seitenverlauf (Liste, Lesen, ganze Fassung, Wiederherstellen,
                                      # als eigene Notiz, Ablehnungen), Verweise (Verlinkt von, link:, Ohne Verweise, große
                                      # Notizen, Index aus 0.4, geteilte Links zeigen keinen fremden Titel), A6
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
+                                     # 232 (+1 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
+                                     # Notizbuch umbenennen, Tags, Anhänge, Papierkorb, unterbrochener Notizbuch-Papierkorb,
+                                     # Export und seine Sperre)
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
+                                     # 143 (MOCK: 121): Stufe C im Browser (Neu, Verschieben, Umbenennen, Tags, Anhänge,
+                                     # Papierkorb, Teilen-Ziel)
+    JOPLIN=<Joplin-Terminal-App>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
+                                     # 110, langsam, nur auf Wunsch (run.sh: JOPLIN_SYNC=1): ein echter Joplin-Client
+                                     # (Ziel Nextcloud) gegen die Schreibrouten in einem eigenen Wegwerf-Container
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
                                                  # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert;
                                                  # Herzschlag auf der Platte weg = belegt, kein Serverfehler

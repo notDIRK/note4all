@@ -507,7 +507,6 @@
         "Notebook actions": "Acciones de la libreta",
         "Undo: %s": "Deshacer: %s",
         "Ctrl+Z": "Ctrl+Z",
-        "Renaming works in Joplin.": "El cambio de nombre se hace en Joplin.",
         "Create a notebook first – the shared text was not saved.": "Crea primero una libreta: el texto compartido no se ha guardado.",
         "Create a notebook first: a new note needs one.": "Crea primero una libreta: una nota nueva necesita una.",
         "photo data kept": "datos de la foto conservados",
@@ -647,7 +646,20 @@
         "Not saved: the expiry must be 1 to 90 days with the default not longer than the maximum, the number of links per user at least 1, and every group must exist.": "No guardado: la caducidad debe ser de 1 a 90 días, con el valor predeterminado no mayor que el máximo; el número de enlaces por usuario, al menos 1, y todos los grupos deben existir.",
         "Nothing deleted: tick the confirmation first.": "No se ha eliminado nada: marca primero la casilla de confirmación.",
         "Back to the settings": "Volver a los ajustes",
-        "Move to another notebook": "Mover a otra libreta"
+        "Move to another notebook": "Mover a otra libreta",
+        "Rename notebook": "Cambiar el nombre de la libreta",
+        "Gives the notebook a new name; its notes and sub-notebooks stay as they are. Right after, the message offers to undo it. Your Joplin apps show the new name after their next sync.": "Da un nombre nuevo a la libreta; sus notas y sublibretas se quedan como están. Justo después, el mensaje ofrece deshacerlo. Tus apps de Joplin muestran el nombre nuevo tras su próxima sincronización.",
+        "Renaming works later in the notebook menu.": "El nombre se puede cambiar después en el menú de la libreta.",
+        "Rename …": "Cambiar nombre …",
+        "Rename notebook “%s”": "Cambiar el nombre de la libreta “%s”",
+        "Rename": "Cambiar nombre",
+        "Your Joplin apps show the new name after their next sync.": "Tus apps de Joplin muestran el nombre nuevo tras su próxima sincronización.",
+        "“%1$s” renamed to “%2$s”": "“%1$s” ahora se llama “%2$s”",
+        "Went into the trash together: %s": "Fueron juntos a la papelera: %s",
+        "These went into the trash together, without their notebook – for example when moving a notebook to the trash stopped midway. “Restore” puts all of them back where they were.": "Estos elementos fueron juntos a la papelera, sin su libreta; por ejemplo, cuando mover una libreta a la papelera se interrumpió a medias. “Restaurar” los devuelve todos a su sitio.",
+        "Restored: %s": "Restaurado: %s",
+        "Restored. %s notes stay in the trash because their notebook is gone: restore them one by one.": "Restaurado. %s notas se quedan en la papelera porque su libreta ya no existe: restáuralas una a una.",
+        "An export is already running for your account. Try again when its download has finished.": "Ya hay una exportación en curso para tu cuenta. Vuelve a intentarlo cuando termine su descarga."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -157,6 +157,28 @@ $fo = (string)J::newNotebook($id, '', 'Buch', 1735700000000);
 eq('folder move: parent changes', $pid, SyncItem::parse((string)J::setProps($fo, SyncItem::FOLDER, ['parent_id' => $pid], $now))['parent_id'] ?? null);
 eq('folder trash', true, SyncItem::parse((string)J::setProps($fo, SyncItem::FOLDER, ['deleted_time' => J::NOW], $now))['deleted'] ?? null);
 
+// --- Renaming a notebook (0.5 E): the title line and the two times, as Joplin's own rename (Folder.save with
+// autoTimestamp: updated_time and user_updated_time now); every other byte as it was (icon, user_data of plugins) ---
+$fm = str_replace("icon: \nuser_data: \n", "icon: {\"emoji\":\"📁\"}\nuser_data: {\"io.github.notdirk.notebook-multitool\":{\"color\":\"red\"}}\n", $fo);
+check('rename fixture: icon and plugin data', $fm !== $fo);
+$rn = J::renameFolder($fm, 'Messe 2028 · Ä', $now);
+$p = $rn === null ? null : SyncItem::parse($rn);
+eq('rename: new title, still a folder of the same id', ['Messe 2028 · Ä', SyncItem::FOLDER, $id], [$p['title'] ?? null, $p['type'] ?? null, $p['id'] ?? null]);
+eq('rename: updated_time and user_updated_time now (as Joplin)', [$iso, $iso], [$p['props']['updated_time'] ?? null, $p['props']['user_updated_time'] ?? null]);
+eq('rename: starts with the new title and a blank line', true, str_starts_with((string)$rn, "Messe 2028 · Ä\n\nid: $id\n"));
+$diff = array_values(array_diff(explode("\n", (string)$rn), explode("\n", $fm)));
+eq('rename: only the title and the two time lines differ', ['Messe 2028 · Ä', 'updated_time: ' . $iso, 'user_updated_time: ' . $iso], $diff);
+eq('rename: icon and plugin data kept', [SyncItem::parse($fm)['props']['icon'], SyncItem::parse($fm)['props']['user_data']], [$p['props']['icon'] ?? null, $p['props']['user_data'] ?? null]);
+eq('rename: server clock behind the file: still later', J::isoTime(1735700000001), SyncItem::parse((string)J::renameFolder($fm, 'X', 1000))['props']['updated_time'] ?? null);
+eq('rename: a note is not a notebook', null, J::renameFolder($src, 'X', $now));
+eq('rename: a name with a line break', null, J::renameFolder($fm, "a\nb", $now));
+eq('rename: an empty name', null, J::renameFolder($fm, '  ', $now));
+eq('rename: a name too long', null, J::renameFolder($fm, str_repeat('x', 201), $now));
+eq('rename: an encrypted notebook', null, J::renameFolder(str_replace(['encryption_cipher_text: ', 'encryption_applied: 0'], ['encryption_cipher_text: JED01x', 'encryption_applied: 1'], $fm), 'X', $now));
+eq('rename: CR in the file refused', null, J::renameFolder(str_replace("\n", "\r\n", $fm), 'X', $now));
+eq('rename: the name trimmed', 'Neu', SyncItem::parse((string)J::renameFolder($fm, '  Neu ', $now))['title'] ?? null);
+eq('rename: the same name is valid (NoteWriter skips it)', 'Buch', SyncItem::parse((string)J::renameFolder($fm, 'Buch', $now))['title'] ?? null);
+
 // --- Links in the text: append and remove ---
 eq('link: image', '![IMG 2041.jpg](:/' . $id . ')', J::resourceLink($id, 'IMG 2041.jpg', true));
 eq('link: file, brackets and line breaks out of the name', '[a b c.pdf](:/' . $id . ')', J::resourceLink($id, "a]b\nc.pdf", false));

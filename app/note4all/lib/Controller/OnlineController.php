@@ -16,6 +16,7 @@ use OCA\Note4All\Online\Sanitizer;
 use OCA\Note4All\Online\Search;
 use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Online\Theme;
+use OCA\Note4All\Online\TrashGroups;
 use OCA\Note4All\Online\Versions;
 use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
@@ -740,12 +741,23 @@ class OnlineController extends Controller {
 			'trRestoredIn' => $this->l->t('“%1$s” restored in “%2$s”', ['%1$s', '%2$s']),
 			'trRestoredTop' => $this->l->t('“%s” restored at the top level because its former notebook is gone', ['%s']),
 			'exNone' => $this->l->t('Nothing to export.'),
+			'exBusy' => $this->l->t('An export is already running for your account. Try again when its download has finished.'),
 			'exSkipped' => $this->l->t('%s encrypted or unreadable notes were left out.', ['%s']),
 			'wTooMany' => $this->l->t('Too many items at once for the online view (at most %s): please do this in Joplin.', ['%s']),
 			'nbActions' => $this->l->t('Notebook actions'),
 			'undoKey' => $this->l->t('Undo: %s', ['%s']),
 			'ctrlZ' => $this->l->t('Ctrl+Z'),
-			'nbRename' => $this->l->t('Renaming works in Joplin.'),
+			'nbRename' => $this->l->t('Renaming works later in the notebook menu.'),
+			// 0.5 E: rename a notebook; what went into the trash together (an interrupted notebook trash)
+			'rnMenu' => $this->l->t('Rename …'),
+			'rnTitle' => $this->l->t('Rename notebook “%s”', ['%s']),
+			'rnOk' => $this->l->t('Rename'),
+			'rnHint' => $this->l->t('Your Joplin apps show the new name after their next sync.'),
+			'rnDone' => $this->l->t('“%1$s” renamed to “%2$s”', ['%1$s', '%2$s']),
+			'tgRow' => $this->l->t('Went into the trash together: %s', ['%s']),
+			'tgInfo' => $this->l->t('These went into the trash together, without their notebook – for example when moving a notebook to the trash stopped midway. “Restore” puts all of them back where they were.'),
+			'tgDone' => $this->l->t('Restored: %s', ['%s']),
+			'tgLeft' => $this->l->t('Restored. %s notes stay in the trash because their notebook is gone: restore them one by one.', ['%s']),
 			'stNoNb' => $this->l->t('Create a notebook first – the shared text was not saved.'),
 			'newNoNb' => $this->l->t('Create a notebook first: a new note needs one.'),
 			'upKeptS' => $this->l->t('photo data kept'),
@@ -835,6 +847,7 @@ class OnlineController extends Controller {
 			'maps' => $h($this->l->t('Map links'), $this->l->t('Photos with a place get a link “open map”. It opens the service chosen here; only then do the coordinates go to that service. Note4ALL itself sends nothing to it.'), 'attachments'),
 			'share' => $h($this->l->t('Share by link'), $this->l->t('A read-only link for people without a Nextcloud account: to a note, a notebook or a tag. You choose how long it is valid and whether it needs a password. Revoked links stop working at once.'), 'share'),
 			'menu' => $h($this->l->t('More'), $this->l->t('Move, tags, attachments, page history and trash of this note.') . ($test ? ' ' . $this->l->t('“Export” (test feature): the note as a ZIP download in Markdown; nothing changes in your notes.') : ''), 'online-view'),
+			'rename' => $h($this->l->t('Rename notebook'), $this->l->t('Gives the notebook a new name; its notes and sub-notebooks stay as they are. Right after, the message offers to undo it. Your Joplin apps show the new name after their next sync.'), 'rename'),
 			'view' => $h($this->l->t('View'), $this->l->t('Line spacing, font size, font and width for reading and editing. Only the display changes, never the note. A setting of your account, the same on every device.'), 'online-view'),
 		];
 	}
@@ -1621,6 +1634,14 @@ class OnlineController extends Controller {
 			}
 		}
 		$notes = $folders = [];
+		// 0.5 E: what went into the trash together without its notebook (an interrupted notebook trash or restore): one entry
+		$groupOf = [];
+		foreach (TrashGroups::byTime($items) as $t => $ids) {
+			foreach ($ids as $gid) {
+				$groupOf[$gid] = (string)$t;
+			}
+		}
+		$groups = [];
 		foreach ($items as $id => $r) {
 			$id = (string)$id;
 			if (!($r['f'] & 1) || $deleted($r['p'])) {
@@ -1650,11 +1671,52 @@ class OnlineController extends Controller {
 					'parentTitle' => $exists($r['p']) ? $title($r['p']) : ''];
 			}
 		}
+		if ($groupOf !== []) {
+			foreach (array_merge($notes, $folders) as $e) {
+				$t = $groupOf[$e['id']] ?? null;
+				if ($t === null) {
+					continue;
+				}
+				$isF = isset($e['parent']);
+				$g = $groups[$t] ?? ['time' => $t, 'updated' => 0, 'notes' => 0, 'folders' => 0, 'items' => [], 'parents' => []];
+				$g['updated'] = max($g['updated'], $e['updated']);
+				$g['notes'] += $isF ? $e['notes'] : 1;
+				$g['folders'] += $isF ? 1 + $e['folders'] : 0;
+				$g['items'][] = ['id' => $e['id'], 'kind' => $isF ? 'folder' : 'note', 'title' => $e['title']];
+				$g['parents'][] = (string)($isF ? $e['parent'] : $e['folder']);
+				$groups[$t] = $g;
+			}
+			$notes = array_values(array_filter($notes, fn ($e) => !isset($groupOf[$e['id']])));
+			$folders = array_values(array_filter($folders, fn ($e) => !isset($groupOf[$e['id']])));
+			foreach ($groups as $t => $g) {
+				// the notebook they came from: the lowest one above all of them that is not in the trash ('' = none)
+				$chains = array_map(function (string $p) use ($items, $exists) {
+					$up = [];
+					for ($k = 0; $p !== '' && $exists($p) && $k < 100; $k++, $p = (string)$items[$p]['p']) {
+						$up[] = $p;
+					}
+					return array_reverse($up);
+				}, $g['parents']);
+				$common = $chains[0];
+				foreach ($chains as $c) {
+					$i = 0;
+					while ($i < count($common) && $i < count($c) && $common[$i] === $c[$i]) {
+						$i++;
+					}
+					$common = array_slice($common, 0, $i);
+				}
+				$at = (string)(end($common) ?: '');
+				unset($g['parents']);
+				$groups[$t] = $g + ['folder' => $at, 'folderTitle' => $at !== '' && !($items[$at]['f'] & 1) ? $title($at) : ''];
+			}
+		}
 		$by = fn ($a, $b) => $b['updated'] <=> $a['updated'];
 		usort($notes, $by);
 		usort($folders, $by);
+		$groups = array_values($groups);
+		usort($groups, $by);
 		return OnlineResponse::json(['notes' => array_slice($notes, 0, 500), 'folders' => array_slice($folders, 0, 500),
-			'total' => count($notes) + count($folders)]);
+			'groups' => array_slice($groups, 0, 100), 'total' => count($notes) + count($folders) + count($groups)]);
 	}
 
 	/** Whether the app Nextcloud Maps is there for this user (a choice for the place link under photos, C4). */

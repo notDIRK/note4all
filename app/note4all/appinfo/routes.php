@@ -53,6 +53,7 @@ $routes = [
 		['name' => 'write#createFolder', 'url' => '/online/api/create/folder', 'verb' => 'POST'],
 		['name' => 'write#moveNote', 'url' => '/online/api/note/{id}/move', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'write#moveFolder', 'url' => '/online/api/folder/{id}/move', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#renameFolder', 'url' => '/online/api/folder/{id}/rename', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'write#tags', 'url' => '/online/api/note/{id}/tags', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'write#attach', 'url' => '/online/api/note/{id}/attach', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'write#unlinkResource', 'url' => '/online/api/note/{id}/unlink', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
@@ -60,6 +61,7 @@ $routes = [
 		['name' => 'write#trashFolder', 'url' => '/online/api/folder/{id}/trash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'write#untrashNote', 'url' => '/online/api/note/{id}/untrash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'write#untrashFolder', 'url' => '/online/api/folder/{id}/untrash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#restoreGroup', 'url' => '/online/api/trash/restore', 'verb' => 'POST'],
 		// the trash (read): what is in Joplin's trash
 		['name' => 'online#trash', 'url' => '/online/api/trash', 'verb' => 'GET'],
 		// Test features: only below /online/api/test/, every one through TestGate (404 unless the admin allows

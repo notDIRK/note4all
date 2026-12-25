@@ -175,7 +175,8 @@ print('--- protection')
 ROUTES = [('create/note', {'folder': BOOK_TOP, 'title': 'x', 'body': ''}), ('create/folder', {'parent': '', 'title': 'x'}),
           (f'note/{NOTE_MD}/move', {'folder': BOOK_SUB}), (f'folder/{BOOK_SUB}/move', {'parent': ''}),
           (f'note/{NOTE_MD}/tags', {'create': 'x'}), (f'note/{NOTE_MD}/unlink', {'resource': TAG}),
-          (f'note/{NOTE_MD}/trash', {}), (f'folder/{BOOK_SUB}/trash', {}), (f'note/{TRASHED}/untrash', {}), (f'folder/{BOOK_SUB}/untrash', {})]
+          (f'note/{NOTE_MD}/trash', {}), (f'folder/{BOOK_SUB}/trash', {}), (f'note/{TRASHED}/untrash', {}), (f'folder/{BOOK_SUB}/untrash', {}),
+          (f'folder/{BOOK_SUB}/rename', {'title': 'x', 'from': 'Echt Unter'}), ('trash/restore', {'time': '1766224800000'})]
 before = sums(u1)
 for path, data in ROUTES:
     st, _ = s.post(path, data, header=False)
@@ -275,6 +276,35 @@ st, j = s.post(f'folder/{SUBF}/move', {'parent': ''})
 check('move notebook to the top', st == 200 and j.get('from') == TOPF and joplin_read(text(u1, SUBF))['props']['parent_id'] == '', f'{st} {j}')
 st, j = s.post(f'folder/{SUBF}/move', {'parent': TOPF})
 check('move notebook below another', st == 200 and joplin_read(text(u1, SUBF))['props']['parent_id'] == TOPF, f'{st} {j}')
+
+# ---- E rename a notebook (0.5 E) ----
+print('--- E rename')
+s.json('tree')
+before = sums(u1)
+old = text(u1, TOPF)
+st, j = s.post(f'folder/{TOPF}/rename', {'title': '  Messe 2028 · Ä ', 'from': 'Messe 2027'})
+rn = joplin_read(text(u1, TOPF))
+check('rename notebook: 200, the old and the new name (for undo)', st == 200 and j.get('from') == 'Messe 2027' and j.get('title') == 'Messe 2028 · Ä', f'{st} {j}')
+check('rename notebook: the file as Joplin reads it: new title, updated_time and user_updated_time new, the rest as before',
+      rn['title'] == 'Messe 2028 · Ä' and rn['props']['updated_time'] != joplin_read(old)['props']['updated_time']
+      and rn['props']['user_updated_time'] == rn['props']['updated_time']
+      and {k: v for k, v in rn['props'].items() if k not in ('updated_time', 'user_updated_time')}
+      == {k: v for k, v in joplin_read(old)['props'].items() if k not in ('updated_time', 'user_updated_time')}, rn)
+unchanged(u1, before, {TOPF + '.md'}, 'rename notebook')
+check('rename notebook: the tree shows the new name', settle(lambda: next((f['title'] for f in s.json('tree')[1].get('folders', []) if f['id'] == TOPF), None), 'Messe 2028 · Ä'))
+before = sums(u1)
+st, j = s.post(f'folder/{TOPF}/rename', {'title': 'Anders', 'from': 'Messe 2027'})
+check('rename with a stale old name (changed elsewhere): 403 conflict, nothing written', st == 403 and j.get('reason') == 'conflict', f'{st} {j}')
+st, j = s.post(f'folder/{TOPF}/rename', {'title': 'Messe 2028 · Ä', 'from': 'Messe 2028 · Ä'})
+check('rename to the same name: 200, nothing written', st == 200 and j.get('title') == 'Messe 2028 · Ä', f'{st} {j}')
+st, j = s.post(f'folder/{NEW}/rename', {'title': 'x', 'from': 'Neu online ÄÖÜ'})
+check('rename a note as a notebook: 404', st == 404, f'{st} {j}')
+for bad in ({'title': '', 'from': 'x'}, {'title': 'a\nb', 'from': 'x'}, {'title': 'x' * 201, 'from': 'x'}, {'title': 'x'}, {'title': 1, 'from': 'x'}):
+    st, _ = s.post(f'folder/{TOPF}/rename', bad)
+    check(f'rename: bad input 400 ({repr(bad.get("title"))[:12]}, from {"from" in bad})', st == 400, st)
+unchanged(u1, before, set(), 'refused renames')
+st, j = s.post(f'folder/{TOPF}/rename', {'title': 'Messe 2027', 'from': 'Messe 2028 · Ä'})
+check('rename back (undo)', st == 200 and joplin_read(text(u1, TOPF))['title'] == 'Messe 2027', f'{st} {j}')
 
 # ---- C3 tags ----
 print('--- C3 tags')
@@ -441,6 +471,8 @@ st, tr = s.json('trash')
 tf = [x for x in tr.get('folders', []) if x['id'] == TOPF]
 check('trash list: the notebook with its counts, its notes not alone', tf and tf[0]['notes'] == 2 and tf[0]['folders'] == 1
       and N_TOP not in [x['id'] for x in tr['notes']] and SUBF not in [x['id'] for x in tr['folders']], tr)
+st, j = s.post(f'folder/{TOPF}/rename', {'title': 'x', 'from': 'Messe 2027'})
+check('rename a notebook in the trash: 403 trash', st == 403 and j.get('reason') == 'trash', f'{st} {j}')
 st, j = s.post(f'note/{N_SUB}/untrash', {})
 check('untrash a note whose notebook is in the trash: 409 parent', st == 409 and j.get('reason') == 'parent', f'{st} {j}')
 st, j = s.post('create/note', {'folder': SUBF, 'title': 'x', 'body': ''})
@@ -459,6 +491,97 @@ st, j = s.json('notes?view=recent')
 check('recently edited: the new notes first', st == 200 and [n['id'] for n in j.get('notes', [])][:1] in ([N_SUB], [N_TOP], [NEW]), [n['title'] for n in j.get('notes', [])][:5])
 st, _ = s.json('notes?view=bogus')
 check('unknown view 400', st == 400, st)
+
+# ---- E: a notebook trash that stopped midway (0.5 E) ----
+# The notes go first, the notebook last; a note that cannot be written (here: its file read-only on the disk, as a
+# storage error would) stops it: some notes are in the trash, the notebook and the rest not. Restorable as a whole.
+print('--- E interrupted notebook trash')
+PF = s.post('create/folder', {'parent': '', 'title': 'Halb weg'})[1].get('id', '')
+PS = s.post('create/folder', {'parent': PF, 'title': 'Halb Unter'})[1].get('id', '')
+PA = s.post('create/note', {'folder': PF, 'title': 'Halb A', 'body': 'a'})[1].get('id', '')
+PB = s.post('create/note', {'folder': PF, 'title': 'Halb B', 'body': 'b'})[1].get('id', '')
+PC = s.post('create/note', {'folder': PS, 'title': 'Halb C', 'body': 'c'})[1].get('id', '')
+LONE = s.post('create/note', {'folder': BOOK_SUB, 'title': 'Einzeln weg', 'body': 'x'})[1].get('id', '')
+s.post(f'note/{LONE}/trash', {})
+s.json('tree')
+dexec('chmod', '444', f'{root(u1)}/{PC}.md')
+before = sums(u1)
+st, j = s.post(f'folder/{PF}/trash', {})
+dexec('chmod', '644', f'{root(u1)}/{PC}.md')
+dt = {i: joplin_read(text(u1, i))['props']['deleted_time'] for i in (PF, PS, PA, PB, PC)}
+check('interrupted trash (setup): an error, A and B in the trash, C, the sub-notebook and the notebook not', st >= 400
+      and dt[PA] != '0' and dt[PA] == dt[PB] and dt[PC] == '0' and dt[PS] == '0' and dt[PF] == '0', f'{st} {j} {dt}')
+unchanged(u1, before, {PA + '.md', PB + '.md'}, 'interrupted trash')
+s.json('tree')
+st, tr = s.json('trash')
+grp = [g for g in tr.get('groups', []) if g.get('time') == dt[PA]]
+listed = [x['id'] for x in tr.get('notes', [])] + [x['id'] for x in tr.get('folders', [])]
+check('trash list: the interrupted trash as one entry (2 notes, from the notebook), its notes not alone', len(grp) == 1
+      and grp[0].get('notes') == 2 and grp[0].get('folders') == 0 and grp[0].get('folder') == PF and grp[0].get('folderTitle') == 'Halb weg'
+      and sorted(x['id'] for x in grp[0].get('items', [])) == sorted([PA, PB]) and PA not in listed and PB not in listed, tr)
+check('trash list: a note trashed on its own stays an entry of its own', LONE in listed and not any(LONE in [x['id'] for x in g.get('items', [])] for g in tr.get('groups', [])), tr)
+before = sums(u1)
+st, j = s.post('trash/restore', {'time': dt[PA]})
+check('restore the interrupted trash as a whole: 200, 2 notes', st == 200 and j.get('notes') == 2 and j.get('folders') == 0 and j.get('left') == 0, f'{st} {j}')
+check('restore the interrupted trash: A and B back, nothing else changed', all(joplin_read(text(u1, i))['props']['deleted_time'] == '0' for i in (PA, PB))
+      and joplin_read(text(u1, LONE))['props']['deleted_time'] != '0')
+unchanged(u1, before, {PA + '.md', PB + '.md'}, 'restore interrupted trash')
+st, j = s.post('trash/restore', {'time': dt[PA]})
+check('restore it again: 404 (nothing of that time in the trash)', st == 404, f'{st} {j}')
+# notes Joplin trashed together whose notebook is gone for good: each an entry of its own (restored into a notebook
+# the user picks), never a group that cannot be restored
+GONE = 'e0' * 16
+G1 = s.post('create/note', {'folder': PF, 'title': 'Ohne Buch 1', 'body': '1'})[1].get('id', '')
+G2 = s.post('create/note', {'folder': PF, 'title': 'Ohne Buch 2', 'body': '2'})[1].get('id', '')
+for gid in (G1, G2):
+    t0 = text(u1, gid)
+    dexec('sh', '-c', f'cat > {root(u1)}/{gid}.md', input_=re.sub(r'(?m)^parent_id: .*$', 'parent_id: ' + GONE, t0).replace('\ndeleted_time: 0\n', '\ndeleted_time: 1766224811111\n').encode())
+    occ('files:scan', '--path', f'/{u1}/files/Joplin/{gid}.md')
+s.json('tree')
+st, tr = s.json('trash')
+check('two notes trashed together whose notebook is gone: listed alone, not as a group', {G1, G2} <= {x['id'] for x in tr.get('notes', [])}
+      and not any(g.get('time') == '1766224811111' for g in tr.get('groups', [])), tr)
+st, j = s.post(f'note/{G1}/untrash', {})
+st2, j2 = s.post(f'note/{G1}/untrash', {'folder': PF})
+s.post(f'note/{G2}/untrash', {'folder': PF})
+check('such a note: 409 parent, then restored into a notebook picked', st == 409 and st2 == 200 and joplin_read(text(u1, G1))['props']['parent_id'] == PF, f'{st} {j} {st2} {j2}')
+for bad in ({'time': 'x'}, {'time': '0'}, {}, {'time': 5}):
+    st, _ = s.post('trash/restore', bad)
+    check(f'restore group: bad input 400 ({bad})', st == 400, st)
+# interrupted, then trashed again: the second run takes the first run's time, so restoring the notebook brings all back
+dexec('chmod', '444', f'{root(u1)}/{PC}.md')
+s.post(f'folder/{PF}/trash', {})
+dexec('chmod', '644', f'{root(u1)}/{PC}.md')
+s.json('tree')
+first = joplin_read(text(u1, PA))['props']['deleted_time']
+time.sleep(0.05)
+st, j = s.post(f'folder/{PF}/trash', {})
+dt = {i: joplin_read(text(u1, i))['props']['deleted_time'] for i in (PF, PS, PA, PB, PC)}
+check('trash again after an interrupted one: done, one deleted_time for all, this run\'s (never the older one: Joplin purges by it)', st == 200
+      and len(set(dt.values())) == 1 and '0' not in dt.values() and int(dt[PA]) > int(first), f'{st} {j} {first} {dt}')
+s.json('tree')
+st, j = s.post(f'folder/{PF}/untrash', {})
+check('restore the notebook: everything back in one step', st == 200 and all(joplin_read(text(u1, i))['props']['deleted_time'] == '0' for i in (PF, PS, PA, PB, PC)), f'{st} {j}')
+# a restore that stopped midway: the rest are in the trash below a notebook that is back: one entry, restorable
+s.json('tree')
+s.post(f'folder/{PF}/trash', {})
+s.json('tree')
+dexec('chmod', '444', f'{root(u1)}/{PA}.md')
+st, j = s.post(f'folder/{PF}/untrash', {})
+dexec('chmod', '644', f'{root(u1)}/{PA}.md')
+left = [i for i in (PF, PS, PA, PB, PC) if joplin_read(text(u1, i))['props']['deleted_time'] != '0']
+check('interrupted restore (setup): the notebook back, some notes not', st >= 400 and PF not in left and PA in left, f'{st} {j} {left}')
+s.json('tree')
+st, tr = s.json('trash')
+grouped = {x['id'] for g in tr.get('groups', []) for x in g.get('items', [])}
+alone = {x['id'] for x in tr.get('notes', [])} | {x['id'] for x in tr.get('folders', [])}
+check('interrupted restore: what is left is in the trash list, two or more as one entry, one alone', set(left) <= grouped | alone
+      and (set(left) <= grouped if len(left) >= 2 else set(left) <= alone), f'{left} {tr}')
+for g in [g for g in tr.get('groups', []) if {x['id'] for x in g.get('items', [])} & set(left)]:
+    s.post('trash/restore', {'time': g['time']})
+for i in [x for x in left if x in {x['id'] for x in tr.get('notes', [])}]:
+    s.post(f'note/{i}/untrash', {})
+check('interrupted restore: then all back', all(joplin_read(text(u1, i))['props']['deleted_time'] == '0' for i in (PF, PS, PA, PB, PC)))
 
 # ---- D1 export (test feature behind the gate) ----
 print('--- D1 export (test feature)')
@@ -500,6 +623,32 @@ for bad in ('scope=bogus', 'scope=note&id=x', 'scope=selection&ids=a,b', 'scope=
     check(f'export: bad input refused ({bad})', st in (400, 404), st)
 st, _, _ = s.req(ONLINE + 'api/test/export?scope=all', headers={'Sec-Fetch-Site': 'same-origin'})
 check('export: without the X-Note4ALL header 412', st == 412, st)
+# 0.5 E: one export per user at a time (it is built on the server's temp disk): a second one gets 429 "running"
+HOLD_PHP = r'''
+    require "/var/www/html/lib/base.php";
+    $l = \OCP\Server::get(\OCP\Lock\ILockingProvider::class);
+    $k = "n4a-export/" . substr(hash("sha256", $argv[1]), 0, 40);
+    $l->acquireLock($k, \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE, "test");
+    echo "held\n"; flush();
+    fgets(STDIN);
+    $l->releaseLock($k, \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
+    echo "released\n";'''
+hold = subprocess.Popen(['docker', 'exec', '-i', '-u', 'www-data', C, 'php', '-r', HOLD_PHP, u1], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+held = hold.stdout.readline().strip()
+st, h, b = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
+try:
+    jb = json.loads(b)
+except ValueError:
+    jb = {}
+check('export while another export of this user runs: 429 running (no second export at once)', held == 'held' and st == 429 and jb.get('reason') == 'running', f'{held} {st} {b[:100]}')
+other = S(U[2])
+occ('user:setting', U[2], 'note4all', 'test_features', 'on')
+st3, _, _ = other.get('api/test/export?scope=all')
+check('another user can export meanwhile (the limit is per user)', st3 == 200, st3)
+hold.communicate('\n', timeout=60)
+st, _, _ = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
+st2, _, _ = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
+check('after it ended: export again, twice in a row (the lock goes with each request)', st == 200 and st2 == 200, f'{st} {st2}')
 J = os.environ.get('JOPLIN', '')
 if J:
     st, h, b = s.get('api/test/export?scope=all&format=zip&fm=1')
@@ -514,7 +663,7 @@ if J:
         con.close()
         check('Joplin imports the export (md_frontmatter): the notes with their titles', r.returncode == 0 and 'Neu online ÄÖÜ' in notes and 'In Messe' in notes, (r.stdout + r.stderr)[-300:])
         check('Joplin imports the export: text and attachments linked again', notes.get('In Messe') == 'a' and res >= 2 and re.search(r'!\[clean\.jpg\]\(:/[0-9a-f]{32}\)', notes.get('Neu online ÄÖÜ', '')),
-              f'{res} {sorted(os.listdir(work + "/p/resources")) if os.path.isdir(work + "/p/resources") else "-"} {notes.get("In Messe")!r}')
+              f'{res} {sorted(os.listdir(work + "/p/resources")) if os.path.isdir(work + "/p/resources") else "-"} {notes.get("In Messe")!r} {notes.get("Neu online ÄÖÜ", "")[-300:]!r}')
         check('Joplin imports the export: tags from the Front Matter', 'echt-tag' in tags, tags)
     finally:
         shutil.rmtree(work, ignore_errors=True)

@@ -106,6 +106,22 @@ class WriteController extends Controller {
 		return self::result($this->writer->moveFolder($user->getUID(), $id, $parent), ['from']);
 	}
 
+	/** 0.5 E: JSON {title, from} -> {ok, from, title}; 403 conflict (the name changed elsewhere), trash, name. */
+	#[PublicPage]
+	public function renameFolder(string $id): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$title = $this->request->getParam('title');
+		$from = $this->request->getParam('from');
+		$title = is_string($title) ? JoplinFormat::cleanName($title) : null;
+		if ($title === null || !is_string($from) || strlen($from) > 65536) {
+			return self::bad();
+		}
+		return self::result($this->writer->renameFolder($user->getUID(), $id, $title, $from), ['from', 'title']);
+	}
+
 	/** C3: JSON {add: tagId} | {create: title} | {remove: tagId} (exactly one) -> {ok, tag} / {ok, removed}. */
 	#[PublicPage]
 	public function tags(string $id): Response {
@@ -213,6 +229,20 @@ class WriteController extends Controller {
 	public function untrashFolder(string $id): Response {
 		$user = $this->apiUser();
 		return $user instanceof Response ? $user : self::result($this->writer->untrashFolder($user->getUID(), $id), ['notes', 'folders', 'top']);
+	}
+
+	/** 0.5 E: JSON {time} -> {ok, notes, folders, left}: what went into the trash together at that time, as a whole. */
+	#[PublicPage]
+	public function restoreGroup(): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$t = $this->request->getParam('time');
+		if (!is_string($t) || !preg_match('/^[1-9][0-9]{0,15}\z/', $t)) {
+			return self::bad();
+		}
+		return self::result($this->writer->untrashGroup($user->getUID(), $t), ['notes', 'folders', 'left']);
 	}
 
 	/** The answer to a NoteWriter result: 'ok' with its $keys (and $extra), else the status of the refusal or error. */
