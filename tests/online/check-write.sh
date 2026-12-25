@@ -6,7 +6,7 @@
 #   3 a sync target of its own (cannot reach user 1's items)
 # Changes the app config of the whole instance for a moment (edit_enabled) and restores it; takes the lock
 # /tmp/note4all-config-test.lock in the container (as check-edit.sh).
-# Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 tests/online/check-write.sh
+# Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 [JOPLIN=<Joplin terminal app main.js>] tests/online/check-write.sh
 set -u
 cd "$(dirname "$0")/../.."
 C=${CONTAINER:?CONTAINER missing}; NC=${NC:?NC missing}
@@ -17,7 +17,7 @@ LOCK=/tmp/note4all-config-test.lock; locked=
 cleanup() {
 	if [[ -n $locked ]]; then
 		for i in 1 2 3; do occ user:delete "$P$i" >/dev/null 2>&1; done
-		occ config:app:delete note4all edit_enabled >/dev/null 2>&1
+		occ config:app:delete note4all edit_enabled >/dev/null 2>&1; occ config:app:delete note4all test_features >/dev/null 2>&1
 		docker exec "$C" rmdir "$LOCK" 2>/dev/null
 	fi
 	rm -rf "$tmp"
@@ -45,4 +45,4 @@ for i in 1 2 3; do
 	docker exec "$C" chown -R www-data:www-data "$DATA/$u"
 	occ files:scan "$u" >/dev/null 2>&1; occ files:scan "$u" >/dev/null 2>&1   # the first run may only create the home
 done
-NC=$NC CONTAINER=$C DATA=$DATA python3 tests/online/check-write.py
+NC=$NC CONTAINER=$C DATA=$DATA JOPLIN=${JOPLIN:-} python3 tests/online/check-write.py

@@ -6,7 +6,8 @@ checksums of all other files of the sync folder (nothing else may change): creat
 and notebooks, no cycles (C2), tags (C3), attachments with and without photo data, refused types and sizes, the image
 info line, removing a link (C4), the trash and restoring (C5); the protection of every route (header, same origin, CSRF
 token, login, the admin switch, E2EE, another user's ids).
-env: NC, CONTAINER, DATA, USER_1..3, PASS_1..3. Exit 0 = all pass.
+env: NC, CONTAINER, DATA, USER_1..3, PASS_1..3, JOPLIN (optional: the Joplin terminal app's main.js; then the export is
+imported by Joplin). Exit 0 = all pass.
 """
 import http.cookiejar, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
@@ -429,6 +430,68 @@ st, j = s.json('notes?view=recent')
 check('recently edited: the new notes first', st == 200 and [n['id'] for n in j.get('notes', [])][:1] in ([N_SUB], [N_TOP], [NEW]), [n['title'] for n in j.get('notes', [])][:5])
 st, _ = s.json('notes?view=bogus')
 check('unknown view 400', st == 400, st)
+
+# ---- D1 export (test feature behind the gate) ----
+print('--- D1 export (test feature)')
+import io, zipfile, tempfile, shutil, sqlite3
+st, _, _ = s.get('api/test/export?scope=all')
+check('export: gate closed: 404', st == 404, st)
+occ('config:app:set', 'note4all', 'test_features', '--value=yes')
+occ('user:setting', u1, 'note4all', 'test_features', 'on')
+check('export: gate opens (admin + opt-in)', settle(lambda: s.get('api/test/export?scope=all')[0], 200))
+before = sums(u1)
+st, h, b = s.get('api/test/export?scope=all&format=zip&fm=1')
+z = zipfile.ZipFile(io.BytesIO(b))
+names = z.namelist()
+check('export all: a valid ZIP (CRC of every entry)', st == 200 and h.get('Content-Type') == 'application/zip' and z.testzip() is None, f'{st} {h.get("Content-Type")}')
+check('export all: attachment download, no-store, sandbox', 'attachment' in h.get('Content-Disposition', '') and 'no-store' in h.get('Cache-Control', '')
+      and 'sandbox' in h.get('Content-Security-Policy', ''))
+newp = [n for n in names if n.endswith('/Neu online ÄÖÜ.md')]
+check('export all: folders = notebooks, the note in "Echt Oben"', newp == ['Echt Oben/Neu online ÄÖÜ.md'], names)
+md = z.read(newp[0]).decode() if newp else ''
+check('export all: Front Matter with title, times and tags', md.startswith('---\ntitle: "Neu online ÄÖÜ"\nupdated: ') and '\ntags:\n' in md and '  - "echt-tag"' in md, md[:300])
+check('export all: attachment links relative, files in _resources/', '](../_resources/clean.jpg)' in md and '](../_resources/Vertrag.pdf)' in md
+      and '_resources/clean.jpg' in names and z.read('_resources/Vertrag.pdf') == b'%PDF-1.4\n%signed\n', md[-300:] + repr(z.read('_resources/Vertrag.pdf')[:40]))
+check('export all: a sub-notebook inside its notebook', 'Echt Oben/Echt Unter/In Stand.md' in names, names)
+check('export all: no note from the trash, no conflict', not any('Echt geloescht' in n for n in names), names)
+unchanged(u1, before, set(), 'export (read only)')
+st, h, b = s.get('api/test/export?scope=folder&id=' + TOPF + '&sub=0&format=ncnotes')
+zn = zipfile.ZipFile(io.BytesIO(b)).namelist() if st == 200 else []
+check('export notebook without sub-notebooks for Nextcloud Notes: Notes/<notebook>/, no Front Matter', st == 200 and zn == ['Notes/Messe 2027/In Messe.md']
+      and not zipfile.ZipFile(io.BytesIO(b)).read(zn[0]).startswith(b'---'), f'{st} {zn}')
+st, h, b = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
+check('export one note as .md', st == 200 and h.get('Content-Type', '').startswith('text/markdown') and b.decode().startswith('---\ntitle: "In Messe"\n')
+      and b.decode().endswith('\n\na'), f'{st} {b[:120]}')
+st, _, _ = s.get('api/test/export?scope=note&id=' + NEW + '&format=md')
+check('export a note with attachments as .md: 400 (ZIP)', st == 400, st)
+st, h, b = s.get(f'api/test/export?scope=selection&ids={N_TOP},{NEW}')
+check('export a selection: 2 notes', st == 200 and sorted(n for n in zipfile.ZipFile(io.BytesIO(b)).namelist() if n.endswith('.md')) == ['Echt Oben/Neu online ÄÖÜ.md', 'Messe 2027/In Messe.md'], st)
+for bad in ('scope=bogus', 'scope=note&id=x', 'scope=selection&ids=a,b', 'scope=all&format=md', 'scope=folder&id=' + NEW):
+    st, _, _ = s.get('api/test/export?' + bad)
+    check(f'export: bad input refused ({bad})', st in (400, 404), st)
+st, _, _ = s.req(ONLINE + 'api/test/export?scope=all', headers={'Sec-Fetch-Site': 'same-origin'})
+check('export: without the X-Note4ALL header 412', st == 412, st)
+J = os.environ.get('JOPLIN', '')
+if J:
+    st, h, b = s.get('api/test/export?scope=all&format=zip&fm=1')
+    work = tempfile.mkdtemp()
+    try:
+        zipfile.ZipFile(io.BytesIO(b)).extractall(work + '/exp')
+        r = subprocess.run(['node', J, '--profile', work + '/p', 'import', '--format', 'md_frontmatter', work + '/exp'], capture_output=True, text=True, timeout=300)
+        con = sqlite3.connect(f'file:{work}/p/database.sqlite?mode=ro', uri=True)
+        notes = {t: b for t, b in con.execute('SELECT title, body FROM notes')}
+        tags = sorted(t for (t,) in con.execute('SELECT title FROM tags'))
+        res = con.execute('SELECT count(*) FROM resources').fetchone()[0]
+        con.close()
+        check('Joplin imports the export (md_frontmatter): the notes with their titles', r.returncode == 0 and 'Neu online ÄÖÜ' in notes and 'In Messe' in notes, (r.stdout + r.stderr)[-300:])
+        check('Joplin imports the export: text and attachments linked again', notes.get('In Messe') == 'a' and res >= 2 and re.search(r'!\[clean\.jpg\]\(:/[0-9a-f]{32}\)', notes.get('Neu online ÄÖÜ', '')),
+              f'{res} {sorted(os.listdir(work + "/p/resources")) if os.path.isdir(work + "/p/resources") else "-"} {notes.get("In Messe")!r}')
+        check('Joplin imports the export: tags from the Front Matter', 'echt-tag' in tags, tags)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+else:
+    print('(JOPLIN not set: the Joplin import of the export is not checked)')
+occ('config:app:delete', 'note4all', 'test_features')
 
 # ---- every file is a valid Joplin item ----
 bad = [i for i, x in items(u1).items() if x is None or x['props'].get('id') != i or not x['props'].get('type_')]

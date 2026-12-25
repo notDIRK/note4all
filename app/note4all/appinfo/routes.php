@@ -60,6 +60,8 @@ $routes = [
 		// Test features (D-c8a): only below /online/api/test/, every one through TestGate (404 unless the admin allows
 		// test features and the user opted in; never on the notes address). test#ping only checks the gate itself.
 		['name' => 'test#ping', 'url' => '/online/api/test/ping', 'verb' => 'GET'],
+		// D1 (0.5): export as Markdown + Front Matter / for Nextcloud Notes (read only, downloaded)
+		['name' => 'test#export', 'url' => '/online/api/test/export', 'verb' => 'GET'],
 		// Share by link (0.3), the owner's API: list and preview read; the POSTs change only the share table.
 		['name' => 'sharing#list', 'url' => '/online/api/shares', 'verb' => 'GET'],
 		['name' => 'sharing#preview', 'url' => '/online/api/shares/preview', 'verb' => 'GET'],

@@ -40,7 +40,7 @@ READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Saniti
            'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php',
            'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php', 'lib/Controller/SharingController.php',
            'lib/Online/JoplinFormat.php', 'lib/Controller/EditController.php', 'lib/Online/Links.php', 'lib/Online/Versions.php',
-           'lib/Online/Upload.php', 'lib/Online/ImageMeta.php']
+           'lib/Online/Upload.php', 'lib/Online/ImageMeta.php', 'lib/Online/Export.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script and the web app icons (PWA, names from a fixed list), read from the
@@ -189,6 +189,18 @@ else:
         fail.append(f'WriteController PHP file functions other than reading the upload body: {funcs}')
     if 'NoCSRFRequired' in e:
         fail.append('WriteController: a route without the CSRF check')
+# --- Export (0.5 D1, a test feature): TestController reads only through Index; its one PHP stream is the ZIP it builds
+# in php://temp (a temporary stream of PHP, no user file); ZipWriter writes only into the stream it is given.
+tc = code(os.path.join(A, 'lib/Controller/TestController.php'))
+if re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\|\bView\b|NoteWriter|OCP\\Files', tc):
+    fail.append('TestController reaches files other than through Index')
+for m in WRITE.finditer(tc):
+    fail.append(f'write call in TestController: {m.group(0)}')
+if [m.group(0) for m in FUNCS.finditer(tc)] != ['fopen('] or "fopen('php://temp', 'w+b')" not in tc:
+    fail.append(f'TestController PHP file functions other than its php://temp stream: {[m.group(0) for m in FUNCS.finditer(tc)]}')
+zw = code(os.path.join(A, 'lib/Online/ZipWriter.php'))
+if re.search(r'fopen|file_put_contents|IRootFolder|OCP\\Files|\\OC\\|unlink|rename', zw) or len(re.findall(r'\bfwrite\(\$this->out,', zw)) != 1:
+    fail.append('ZipWriter does more than writing into its given stream')
 wroutes = [l.strip() for l in routes.splitlines() if "'write#" in l]
 if len(wroutes) != 11 or [l for l in wroutes if "'verb' => 'POST'" not in l or "'url' => '/online/api/" not in l]:
     fail.append(f'write routes not 11 POST routes below /online/api/: {wroutes}')

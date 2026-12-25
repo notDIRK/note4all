@@ -15,6 +15,10 @@ algorithm of a remote Nextcloud) to the user's folder Joplin/, which is also the
    conflict note that has a conflict_original_id: BaseItem.itemsThatNeedSync, @joplin/lib 3.7.1 models/BaseItem.js 639);
  6b the server restores an earlier version of X (0.5 B1, Nextcloud Versions): A and B fetch it as a normal change, no
    conflict, nothing uploaded back; restored as a note of its own it reaches A as a new normal note;
+ 6c stage C (0.5): the server creates a notebook, a sub-notebook and a note, moves them, sets and removes a tag, adds
+   attachments (photo with and without its data, a text file) and removes a link, puts a note and a notebook into the
+   trash and back; after each, A syncs: Joplin shows it right, uploads nothing, no other server file changed; a fresh
+   client gets the same;
  7 A turns on end-to-end encryption and syncs: the server refuses to open or save (D-c73), nothing written.
 Each server write waits a little over a second after the last sync: Joplin's WebDAV delta sees file times in whole
 seconds (a second write in the same second as a fetch is seen only with the next change, BEARBEITEN-0.4.md §6.2).
@@ -137,6 +141,17 @@ class Session:
         h = {'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Note4ALL': '1', 'requesttoken': tok}
         st, _, b = self.req(ONLINE + f'api/note/{nid}/restore', data=json.dumps(data).encode(), headers=h, method='POST')
         return st, self._json(b)
+
+    def post(self, path, data=None, raw=None, ctype='application/json', query=None):
+        tok = json.loads(self.req(NC + '/index.php/csrftoken')[2])['token']
+        h = {'Content-Type': ctype, 'Sec-Fetch-Site': 'same-origin', 'X-Note4ALL': '1', 'requesttoken': tok}
+        url = ONLINE + 'api/' + path + ('?' + urllib.parse.urlencode(query) if query else '')
+        st, _, b = self.req(url, data=raw if raw is not None else json.dumps(data or {}).encode(), headers=h, method='POST')
+        return st, self._json(b)
+
+    def json(self, path):
+        st, _, body = self.req(ONLINE + 'api/' + path, headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'})
+        return st, self._json(body)
 
     def etag(self, nid):
         auth = 'Basic ' + __import__('base64').b64encode(f'{USER}:{PASS}'.encode()).decode()
@@ -381,6 +396,147 @@ an = A.note(NEWC) if NEWC else None
 check('6b A received it as a normal note in the notebook with the old text', an is not None and an['is_conflict'] == 0 and an['parent_id'] == BOOK
       and an['body'] == 'Body of X from the client' and an['title'] == j.get('copyTitle') and rep.get('Created local items') == 1 and not uploads(rep), f'{rep} {str(an)[:200]}')
 check('6b X in A unchanged by it', A.note(X)['body'] == 'Body of X from the client')
+
+# 6c. Stage C (0.5): every new write type through the server, then the client syncs; nothing else changes.
+def server_sums():
+    r = subprocess.run(['docker', 'exec', C, 'sh', '-c', f'cd {DATA}/{USER}/files/Joplin && find . -type f ! -path "./locks/*" ! -path "./temp/*" -exec sha256sum {{}} +'],
+                       capture_output=True, text=True)
+    return {p[2:]: h for h, p in (l.split('  ', 1) for l in r.stdout.splitlines())}
+
+
+def others_same(before, touched, name):
+    now = server_sums()
+    changed = sorted(p for p in set(before) | set(now) if before.get(p) != now.get(p) and p not in touched)
+    return check(name + ': no other server file changed', changed == [], changed)
+
+
+def a_rows(sql, args=()):
+    return A.db(sql, args)
+
+
+step('6c', 'stage C: create, move, tags, attachments, trash through the server; A syncs')
+A.sync()
+pause()
+before = server_sums()
+st, j = s.post('create/folder', {'parent': '', 'title': 'Online Buch'})
+NB = j.get('id', '')
+st2, j2 = s.post('create/folder', {'parent': NB, 'title': 'Online Unterbuch'})
+NSB = j2.get('id', '')
+st3, j3 = s.post('create/note', {'folder': NSB, 'title': 'Online neu', 'body': 'Neu im Browser\n\n- [ ] Häkchen'})
+NN = j3.get('id', '')
+check('6c create notebook, sub-notebook, note: 200', st == 200 and st2 == 200 and st3 == 200, f'{st} {st2} {st3} {j3}')
+others_same(before, {NB + '.md', NSB + '.md', NN + '.md'}, '6c create')
+rep = A.sync()
+fa = {f['id']: f for f in A.folders()}
+na = A.note(NN) or {}
+check('6c A received 3 items, uploaded nothing', rep.get('Created local items') == 3 and not uploads(rep), str(rep))
+check('6c A: notebooks with titles and parents', fa.get(NB, {}).get('title') == 'Online Buch' and fa.get(NB, {}).get('parent_id') == ''
+      and fa.get(NSB, {}).get('parent_id') == NB and fa.get(NSB, {}).get('title') == 'Online Unterbuch', str({k: fa.get(k) for k in (NB, NSB)}))
+check('6c A: the note in the sub-notebook with title and text', na.get('parent_id') == NSB and na.get('title') == 'Online neu'
+      and na.get('body') == 'Neu im Browser\n\n- [ ] Häkchen' and na.get('is_conflict') == 0 and na.get('deleted_time') == 0, str(na)[:300])
+rep = A.sync()
+check('6c second sync: nothing', not rep, str(rep))
+
+pause()
+before = server_sums()
+st, j = s.post(f'note/{NN}/move', {'folder': BOOK})
+st2, j2 = s.post(f'folder/{NSB}/move', {'parent': ''})
+check('6c move note to "Synctest", sub-notebook to the top: 200', st == 200 and j.get('from') == NSB and st2 == 200 and j2.get('from') == NB, f'{st} {j} {st2} {j2}')
+others_same(before, {NN + '.md', NSB + '.md'}, '6c move')
+rep = A.sync()
+check('6c A: note moved, notebook moved, 2 updates, nothing uploaded', (A.note(NN) or {}).get('parent_id') == BOOK
+      and {f['id']: f for f in A.folders()}.get(NSB, {}).get('parent_id') == '' and rep.get('Updated local items') == 2 and not uploads(rep), str(rep))
+check('6c A: the moved note kept title and text', (A.note(NN) or {}).get('body') == 'Neu im Browser\n\n- [ ] Häkchen')
+
+pause()
+before = server_sums()
+st, j = s.post(f'note/{NN}/tags', {'create': 'Online Tag'})
+TG = (j.get('tag') or {}).get('id', '')
+check('6c new tag on the note: 200', st == 200 and re.fullmatch(r'[0-9a-f]{32}', TG or ''), f'{st} {j}')
+new_files = set(server_sums()) - set(before)
+rep = A.sync()
+tags = a_rows('SELECT id, title FROM tags')
+nt = a_rows('SELECT note_id, tag_id FROM note_tags WHERE note_id = ?', (NN,))
+check('6c A: the tag and the link', {'id': TG, 'title': 'Online Tag'} in tags and nt == [{'note_id': NN, 'tag_id': TG}] and not uploads(rep), f'{rep} {tags} {nt}')
+pause()
+before = server_sums()
+st, j = s.post(f'note/{NN}/tags', {'remove': TG})
+check('6c remove the tag: 200, its link file gone', st == 200 and j.get('removed') == 1 and len(set(before) - set(server_sums())) == 1, f'{st} {j}')
+rep = A.sync()
+check('6c A: the link gone, the tag stays, nothing uploaded', a_rows('SELECT * FROM note_tags WHERE note_id = ?', (NN,)) == []
+      and {'id': TG, 'title': 'Online Tag'} in a_rows('SELECT id, title FROM tags') and not uploads(rep), str(rep))
+
+pause()
+JPG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../share/fixtures/geo/geo.jpg'), 'rb').read()
+before = server_sums()
+st, j = s.post(f'note/{NN}/attach', raw=JPG, ctype='application/octet-stream', query={'name': 'Foto Baustelle.jpg', 'keep': '1', 'append': '1'})
+R1 = j.get('id', '')
+st2, j2 = s.post(f'note/{NN}/attach', raw=JPG, ctype='application/octet-stream', query={'name': 'ohne Ort.jpg', 'keep': '0', 'append': '1'})
+R2 = j2.get('id', '')
+st3, j3 = s.post(f'note/{NN}/attach', raw='Liste\nzwei\n'.encode(), ctype='application/octet-stream', query={'name': 'liste.txt', 'append': '1'})
+R3 = j3.get('id', '')
+check('6c three attachments (photo kept, photo cleaned, text file): 200', st == 200 and st2 == 200 and st3 == 200, f'{st} {j} {st2} {j2} {st3} {j3}')
+others_same(before, {NN + '.md'} | {f'{r}.md' for r in (R1, R2, R3)} | {f'.resource/{r}' for r in (R1, R2, R3)}, '6c attach')
+rep = A.sync()
+res = {r['id']: r for r in a_rows('SELECT id, title, mime, size, file_extension FROM resources')}
+check('6c A: 3 resources with name, type and size', res.get(R1, {}).get('mime') == 'image/jpeg' and res.get(R1, {}).get('title') == 'Foto Baustelle.jpg'
+      and res.get(R1, {}).get('size') == len(JPG) and res.get(R3, {}).get('mime') == 'text/plain' and res.get(R3, {}).get('file_extension') == 'txt'
+      and not uploads(rep), f'{rep} {res}')
+blob = lambda rid, ext: open(f'{A.dir}/resources/{rid}.{ext}', 'rb').read() if os.path.exists(f'{A.dir}/resources/{rid}.{ext}') else None
+check('6c A: the kept photo byte for byte', blob(R1, 'jpg') == JPG)
+b2 = blob(R2, 'jpg') or b''
+check('6c A: the cleaned photo without capture time and place', b2.startswith(b'\xff\xd8') and b'2026:12:24' not in b2 and b'GPS' not in b2 and len(b2) < len(JPG))
+check('6c A: the text file', blob(R3, 'txt') == 'Liste\nzwei\n'.encode())
+body = (A.note(NN) or {}).get('body', '')
+check('6c A: the three links at the end of the text, in order', body.endswith(f'![Foto Baustelle.jpg](:/{R1})\n\n![ohne Ort.jpg](:/{R2})\n\n[liste.txt](:/{R3})'), body[-200:])
+pause()
+st, j = s.post(f'note/{NN}/unlink', {'resource': R2})
+rep = A.sync()
+check('6c remove one link: A has the text without it, the resource stays', st == 200 and f':/{R2}' not in (A.note(NN) or {}).get('body', '')
+      and f':/{R1}' in (A.note(NN) or {}).get('body', '') and R2 in {r['id'] for r in a_rows('SELECT id FROM resources')} and not uploads(rep), f'{st} {rep}')
+
+pause()
+before = server_sums()
+st, j = s.post(f'note/{NN}/trash', {})
+rep = A.sync()
+check('6c trash the note: A has it in the trash (deleted_time), nothing uploaded', st == 200 and (A.note(NN) or {}).get('deleted_time', 0) > 0
+      and not uploads(rep), f'{st} {rep} {(A.note(NN) or {}).get("deleted_time")}')
+others_same(before, {NN + '.md'}, '6c trash note')
+pause()
+st, j = s.post(f'note/{NN}/untrash', {})
+rep = A.sync()
+check('6c restore it: A has it back in its notebook', st == 200 and (A.note(NN) or {}).get('deleted_time') == 0 and (A.note(NN) or {}).get('parent_id') == BOOK
+      and not uploads(rep), f'{st} {j} {rep}')
+st, j = s.post('create/note', {'folder': NB, 'title': 'Im Online-Buch', 'body': 'x'})
+NB_NOTE = j.get('id', '')
+st, j = s.post(f'folder/{NSB}/move', {'parent': NB})
+A.sync()
+s.json('tree')
+pause()
+before = server_sums()
+st, j = s.post(f'folder/{NB}/trash', {})
+check('6c trash the notebook: 1 note and 1 sub-notebook went along', st == 200 and j.get('notes') == 1 and j.get('folders') == 1, f'{st} {j}')
+others_same(before, {NB + '.md', NSB + '.md', NB_NOTE + '.md'}, '6c trash notebook')
+rep = A.sync()
+fa = {f['id']: f for f in A.db('SELECT id, deleted_time FROM folders')}
+check('6c A: notebook, sub-notebook and note in the trash', fa.get(NB, {}).get('deleted_time', 0) > 0 and fa.get(NSB, {}).get('deleted_time', 0) > 0
+      and (A.note(NB_NOTE) or {}).get('deleted_time', 0) > 0 and not uploads(rep), f'{rep} {fa.get(NB)} {fa.get(NSB)}')
+pause()
+s.json('tree')
+st, j = s.post(f'folder/{NB}/untrash', {})
+rep = A.sync()
+fa = {f['id']: f for f in A.db('SELECT id, deleted_time FROM folders')}
+check('6c restore the notebook: all back in A', st == 200 and fa.get(NB, {}).get('deleted_time') == 0 and fa.get(NSB, {}).get('deleted_time') == 0
+      and (A.note(NB_NOTE) or {}).get('deleted_time') == 0 and not uploads(rep), f'{st} {j} {rep}')
+rep = A.sync()
+check('6c next sync: nothing', not rep, str(rep))
+C2 = Client('C')
+C2.sync()
+check('6c a fresh client gets the same notes and notebooks as A', A.notes() == C2.notes() and A.folders() == C2.folders(),
+      f'A only: {[n["title"] for n in A.notes() if n not in C2.notes()]}')
+check('6c a fresh client gets the same tags, links and resources', A.db('SELECT id, title FROM tags ORDER BY id') == C2.db('SELECT id, title FROM tags ORDER BY id')
+      and A.db('SELECT note_id, tag_id FROM note_tags ORDER BY note_id, tag_id') == C2.db('SELECT note_id, tag_id FROM note_tags ORDER BY note_id, tag_id')
+      and A.db('SELECT id, mime, size FROM resources ORDER BY id') == C2.db('SELECT id, mime, size FROM resources ORDER BY id'))
 
 # 7. End-to-end encryption on in the client: the server refuses to edit (D-c73).
 step(7, 'client A turns on end-to-end encryption, syncs; the server refuses')
