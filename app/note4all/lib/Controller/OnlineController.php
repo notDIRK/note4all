@@ -559,7 +559,8 @@ class OnlineController extends Controller {
 		$back = $e($this->l->t('Back'));
 		$collapse = $e($this->l->t('Collapse column'));
 		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID()),
-			'autosave' => $this->settings->autosave($user->getUID())];
+			'autosave' => $this->settings->autosave($user->getUID()), 'keepMeta' => $this->settings->keepMeta($user->getUID()),
+			'maps' => $this->settings->maps($user->getUID()), 'ncMaps' => $this->ncMaps($user)];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
@@ -1212,7 +1213,11 @@ class OnlineController extends Controller {
 		$lists = array_intersect_key($params, OnlineSettings::HIDDEN_PARAMS);
 		$pwa = array_key_exists('pwaHint', $params) ? $params['pwaHint'] : null;
 		$auto = array_key_exists('autosave', $params) ? $params['autosave'] : null;
-		if (($layout === [] && $lists === [] && $pwa === null && $auto === null) || ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto))
+		$keep = array_key_exists('keepMeta', $params) ? $params['keepMeta'] : null;
+		$maps = array_key_exists('maps', $params) ? $params['maps'] : null;
+		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $keep === null && $maps === null)
+			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep))
+			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($layout !== [] && OnlineSettings::normalizeLayout($layout) === null)) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
@@ -1233,11 +1238,23 @@ class OnlineController extends Controller {
 		if ($auto !== null) {
 			$this->settings->setAutosave($uid, $auto);
 		}
-		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid)];
+		if ($keep !== null) {
+			$this->settings->setKeepMeta($uid, $keep);
+		}
+		if ($maps !== null) {
+			$this->settings->setMaps($uid, $maps);
+		}
+		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid),
+			'keepMeta' => $this->settings->keepMeta($uid), 'maps' => $this->settings->maps($uid)];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$out[$key] = $this->settings->hidden($uid, $kind);
 		}
 		return OnlineResponse::json($out);
+	}
+
+	/** Whether the app Nextcloud Maps is there for this user (a choice for the place link under photos, C4). */
+	private function ncMaps(IUser $user): bool {
+		return $this->appManager->isEnabledForUser('maps', $user);
 	}
 
 	/** Notebooks hidden by the user (with their sub-notebooks), as a set of ids. */

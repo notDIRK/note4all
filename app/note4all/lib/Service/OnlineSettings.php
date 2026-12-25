@@ -72,6 +72,38 @@ class OnlineSettings {
 		}
 	}
 
+	/** Attachments (0.5 C4, D-c80): keep the photo data (capture time, place, camera) of uploaded images; on unless off. */
+	public const KEEP_META_KEY = 'online_keep_meta';
+
+	public function keepMeta(string $uid): bool {
+		return $this->config->getUserValue($uid, self::APP, self::KEEP_META_KEY, '') !== 'off';
+	}
+
+	public function setKeepMeta(string $uid, bool $on): void {
+		if ($on) {
+			$this->config->deleteUserValue($uid, self::APP, self::KEEP_META_KEY);
+		} else {
+			$this->config->setUserValue($uid, self::APP, self::KEEP_META_KEY, 'off');
+		}
+	}
+
+	/** The map service of the place link under photos (0.5 C4, mockup point 3), per account; OpenStreetMap by default. */
+	public const MAPS_KEY = 'online_maps';
+	public const MAPS = ['osm', 'google', 'apple', 'ncmaps'];
+
+	public function maps(string $uid): string {
+		$v = $this->config->getUserValue($uid, self::APP, self::MAPS_KEY, 'osm');
+		return in_array($v, self::MAPS, true) ? $v : 'osm';
+	}
+
+	public function setMaps(string $uid, string $v): bool {
+		if (!in_array($v, self::MAPS, true)) {
+			return false;
+		}
+		$this->config->setUserValue($uid, self::APP, self::MAPS_KEY, $v);
+		return true;
+	}
+
 	public const TEXT_PART_KEY = 'online_text_part_max';
 	public const EDIT_KEY = 'edit_enabled';
 
