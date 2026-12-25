@@ -866,6 +866,7 @@
 			EDIT ? '-' : null,
 			EDIT ? { label: L.wNewSubDots, run: () => newFolderDialog(f.id) } : null,
 			EDIT ? { label: L.mvMenu, run: () => moveDialog('folder', f.id, folderTitle(f), f.parent || '') } : null,
+			EDIT && !f.enc ? { label: L.rnMenu, run: () => renameDialog(f) } : null,
 			EDIT ? { label: L.trMenu, cls: 'red', run: () => trashFolderDialog(f) } : null,
 		], opener);
 	}
@@ -1983,6 +1984,41 @@
 		});
 		upd();
 	}
+	// ---- 0.5 E: rename a notebook; "Rückgängig" in the message renames it back (only if nobody renamed it meanwhile) ----
+	function renameDialog(f) {
+		const name = el('input', { type: 'text', id: 'rn-name', cls: 'full', maxlength: '200', autocomplete: 'off', value: f.title || '' });
+		const ok = el('button', { type: 'button', cls: 'btn pri', id: 'rn-ok', text: L.rnOk });
+		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
+		const cancel = cancelButton();
+		let busy = false;
+		const upd = () => { ok.disabled = !name.value.trim() || name.value.trim() === (f.title || ''); };
+		const d = modal({ id: 'rn-dlg', title: fmt(L.rnTitle, folderTitle(f)), focus: name, busy: () => busy,
+			body: [el('div', {}, el('label', { cls: 'lbl', for: 'rn-name', text: L.nbName }), name, el('div', { cls: 'hint', text: L.rnHint })), err], foot: [cancel, ok] });
+		cancel.addEventListener('click', () => d.close());
+		name.addEventListener('input', upd);
+		name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
+		ok.addEventListener('click', async () => {
+			if (ok.disabled || busy) return;
+			busy = true; ok.disabled = true; err.hidden = true;
+			const r = await renameFolder(f.id, f.title || '', name.value.trim(), () => d.close(false));
+			busy = false;
+			if (r.status === 200 && r.j.ok === true) return;
+			err.textContent = writeError(r); err.hidden = false; upd(); name.focus();
+		});
+		name.select();
+		upd();
+	}
+	/** Writes the new name if the notebook still has `from`; on success the message with "Rückgängig". */
+	async function renameFolder(id, from, to, done) {
+		const r = await postJson('folder/' + id + '/rename', { title: to, from });
+		if (r.status !== 200 || r.j.ok !== true) return r;
+		done?.();
+		const now = typeof r.j.title === 'string' ? r.j.title : to;
+		toast(fmt(L.rnDone, from || L.untitled, now), { label: L.undo, undo: true, run: () => renameFolder(id, now, from).then(b => { if (b.status !== 200) toast(writeError(b)); }) });
+		await loadTree().catch(fail);
+		showList(3);
+		return r;
+	}
 	/**
 	 * New note (mockup nw3): the editor at once, cursor in the title; the file is made only by the first save
 	 * (api/create/note through the saver's post hook), later saves are the normal edit#save with the returned id and
@@ -2310,7 +2346,7 @@
 	async function exportNote(n) { // test feature (D-c8a): the note as a ZIP download (nothing changes in the sync folder)
 		try {
 			const r = await fetch(base + 'api/test/export?' + new URLSearchParams({ scope: 'note', id: n.id, format: 'zip', fm: '1' }), { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
-			if (!r.ok) { toast(r.status === 404 ? L.exNone : fmt(L.error, 'HTTP ' + r.status)); return; }
+			if (!r.ok) { toast(r.status === 404 ? L.exNone : r.status === 429 ? L.exBusy : fmt(L.error, 'HTTP ' + r.status)); return; }
 			const name = /filename="?([^";]+)"?/.exec(r.headers.get('Content-Disposition') || '')?.[1] || 'note.zip';
 			const url = URL.createObjectURL(await r.blob());
 			const a = el('a', { href: url, download: name });
@@ -2658,20 +2694,23 @@
 		const j = await getTrash();
 		if (my !== listToken) return;
 		trashed = [...(j.folders || []).map(f => ({ ...f, kind: 'folder' })), ...(j.notes || []).map(x => ({ ...x, kind: 'note' }))]
-			.filter(x => ID.test(x.id || '')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+			.filter(x => ID.test(x.id || ''))
+			.concat((j.groups || []).filter(g => /^[1-9][0-9]{0,15}$/.test(g.time || '')).map(g => ({ ...g, kind: 'group', id: 'g' + g.time, title: '' })))
+			.sort((a, b) => (b.updated || 0) - (a.updated || 0));
 		box.textContent = '';
 		box.append(el('div', { cls: 'sec', id: 'notes-count', text: fmt(L.trIn, trashed.length) }));
 		if (!trashed.length) box.append(el('div', { cls: 'empty', text: L.trEmpty }));
 		for (const it of trashed) {
-			const go = el('button', { type: 'button', cls: 'go', 'data-id': it.id }, el('span', { cls: 'ico', text: it.kind === 'folder' ? '📁' : '📄' }),
+			const go = el('button', { type: 'button', cls: 'go', 'data-id': it.id }, el('span', { cls: 'ico', text: it.kind === 'note' ? '📄' : it.kind === 'group' ? '🗂' : '📁' }),
 				el('div', {}, el('div', { cls: 't', text: trashTitle(it) }), el('div', { cls: 'm', text: trashMeta(it) })));
 			go.addEventListener('click', () => openTrashed(it));
 			box.append(el('div', { cls: 'row' + (selected === it.id ? ' sel' : ''), 'data-trash': it.id }, go));
 		}
 		box.append(el('div', { cls: 'm pad', id: 'trash-hint', text: L.trHint }));
 	}
-	const trashTitle = it => it.kind === 'folder' ? fmt(L.trNbRow, it.title || L.untitled, nNotes(it.notes || 0) + ', ' + nSubs(it.folders || 0)) : (it.title || L.untitled);
-	const trashFrom = it => it.kind === 'note' ? (it.folderTitle ? (it.folderGone ? fmt(L.trGone, it.folderTitle) : it.folderTitle) : '') : (it.parentTitle || '');
+	const trashTitle = it => it.kind === 'group' ? fmt(L.tgRow, [nNotes(it.notes || 0), it.folders ? nSubs(it.folders) : ''].filter(Boolean).join(', '))
+		: it.kind === 'folder' ? fmt(L.trNbRow, it.title || L.untitled, nNotes(it.notes || 0) + ', ' + nSubs(it.folders || 0)) : (it.title || L.untitled);
+	const trashFrom = it => it.kind === 'group' ? (it.folderTitle || '') : it.kind === 'note' ? (it.folderTitle ? (it.folderGone ? fmt(L.trGone, it.folderTitle) : it.folderTitle) : '') : (it.parentTitle || '');
 	const trashMeta = it => [fmt(L.trWhen, date(it.updated)), trashFrom(it) ? fmt(L.trFrom, trashFrom(it)) : ''].filter(Boolean).join(' · ');
 	function openTrashed(it) {
 		if (ed) { const was = ed; leaveEdit().then(ok => { if (ok) { if (ed === was) closeEditor(); openTrashed(it); } }); return; }
@@ -2685,13 +2724,15 @@
 		restore?.addEventListener('click', () => untrash(it, restore));
 		const from = trashFrom(it);
 		reader.append(el('div', { cls: 'head' }, el('h2', { text: trashTitle(it) }), el('div', { cls: 'm', text: [fmt(L.trSince, date(it.updated)), from ? fmt(L.trBefore, from) : ''].filter(Boolean).join(' · ') })),
-			el('div', { cls: 'msg infob', role: 'note' }, icon('trash'), el('div', {}, it.kind === 'note' ? L.trReadOnly : L.trNbInfo, ' ', restore)),
+			el('div', { cls: 'msg infob', role: 'note' }, icon('trash'), el('div', {}, it.kind === 'note' ? L.trReadOnly : it.kind === 'group' ? L.tgInfo : L.trNbInfo, ' ', restore)),
+			it.kind === 'group' ? el('ul', { id: 'tg-items' }, ...(it.items || []).map(x => el('li', { text: (x.kind === 'folder' ? '📁 ' : '📄 ') + (x.title || L.untitled) }))) : '',
 			it.kind === 'note' ? el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals', src: base + 'note/' + it.id + '?trash=1' }) : '');
 		applyView();
 		level(3);
 	}
 	/** Restores from the trash; a note whose notebook is gone asks where to (409 parent). */
 	async function untrash(it, btn, folder) {
+		if (it.kind === 'group') return untrashGroup(it, btn);
 		if (btn) btn.disabled = true;
 		const at = location.hash;
 		const r = await postJson(it.kind + '/' + it.id + '/untrash', folder ? { folder } : {});
@@ -2709,6 +2750,19 @@
 		if (location.hash !== at || selected !== it.id) return r; // the user went elsewhere meanwhile
 		if (it.kind === 'note') openNote({ id: it.id, title: it.title || '', folder: to || '', updated: Date.now(), tags: [] });
 		else newGone();
+		return r;
+	}
+
+	/** 0.5 E: what went into the trash together without its notebook (an interrupted notebook trash), back as a whole. */
+	async function untrashGroup(it, btn) {
+		if (btn) btn.disabled = true;
+		const r = await postJson('trash/restore', { time: it.time });
+		if (btn?.isConnected) btn.disabled = false;
+		if (r.status !== 200 || r.j.ok !== true) { toast(writeError(r)); return r; }
+		toast(r.j.left ? fmt(L.tgLeft, String(r.j.left)) : fmt(L.tgDone, [nNotes(r.j.notes || 0), r.j.folders ? nSubs(r.j.folders) : ''].filter(Boolean).join(', ')));
+		await loadTree().catch(fail);
+		if (view.kind === 'view' && view.view === 'trash') showList();
+		if (selected === it.id) newGone();
 		return r;
 	}
 

@@ -17,6 +17,8 @@ use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\Response;
 use OCP\IL10N;
 use OCP\IRequest;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 
 /**
  * Test features of the online view (D-c8a), routes below /online/api/test/. Every method passes TestGate first
@@ -30,6 +32,7 @@ class TestController extends Controller {
 		private TestGate $gate,
 		private Index $index,
 		private IL10N $l,
+		private ILockingProvider $locks,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -73,6 +76,22 @@ class TestController extends Controller {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
 		$uid = $user->getUID();
+		// 0.5 E: one export per user at a time (each is built on the server's temp disk, up to MAX_ZIP): a second one
+		// while it runs gets 429 {reason: running}. The lock is held until the request ends (download included).
+		$key = 'n4a-export/' . substr(hash('sha256', $uid), 0, 40);
+		try {
+			$this->locks->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL export');
+		} catch (LockedException $e) {
+			$r = OnlineResponse::json(['reason' => 'running']);
+			$r->setStatus(Http::STATUS_TOO_MANY_REQUESTS);
+			return $r;
+		}
+		register_shutdown_function(function () use ($key): void {
+			try {
+				$this->locks->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+			} catch (\Throwable $e) {
+			}
+		});
 		$idx = $this->index->load($uid);
 		$items = ($idx['built'] ?? false) ? $idx['items'] : [];
 		$isFolder = fn (string $f) => ($items[$f]['t'] ?? 0) === SyncItem::FOLDER && !($items[$f]['f'] & 1);

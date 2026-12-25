@@ -541,7 +541,6 @@
         "Notebook actions": "Notizbuch-Aktionen",
         "Undo: %s": "Rückgängig: %s",
         "Ctrl+Z": "Strg+Z",
-        "Renaming works in Joplin.": "Umbenennen geht in Joplin.",
         "Create a notebook first – the shared text was not saved.": "Lege zuerst ein Notizbuch an – der geteilte Text wurde nicht gespeichert.",
         "Create a notebook first: a new note needs one.": "Lege zuerst ein Notizbuch an: Eine neue Notiz braucht eines.",
         "photo data kept": "Bilddaten behalten",
@@ -628,7 +627,18 @@
         "Very relaxed": "Sehr locker",
         "Formatted: edit the note as in a word processor": "Formatiert: die Notiz wie in einer Textverarbeitung bearbeiten",
         "Markdown: the plain text with its formatting marks (# heading, **bold**), for advanced users": "Markdown: der reine Text mit seinen Formatierungszeichen (# Überschrift, **fett**), für Fortgeschrittene",
-        "Note text": "Notiztext"
+        "Note text": "Notiztext",
+        "Renaming works later in the notebook menu.": "Umbenennen geht später im Menü des Notizbuchs.",
+        "Rename …": "Umbenennen …",
+        "Rename notebook “%s”": "Notizbuch „%s“ umbenennen",
+        "Rename": "Umbenennen",
+        "Your Joplin apps show the new name after their next sync.": "Deine Joplin-Apps zeigen den neuen Namen nach ihrer nächsten Synchronisation.",
+        "“%1$s” renamed to “%2$s”": "„%1$s“ umbenannt in „%2$s“",
+        "Went into the trash together: %s": "Zusammen in den Papierkorb gegangen: %s",
+        "These went into the trash together, without their notebook – for example when moving a notebook to the trash stopped midway. “Restore” puts all of them back where they were.": "Diese Einträge sind zusammen in den Papierkorb gegangen, ohne ihr Notizbuch – zum Beispiel, wenn das Verschieben eines Notizbuchs in den Papierkorb mittendrin abbrach. „Wiederherstellen“ legt alle zurück, wo sie waren.",
+        "Restored: %s": "Wiederhergestellt: %s",
+        "Restored. %s notes stay in the trash because their notebook is gone: restore them one by one.": "Wiederhergestellt. %s Notizen bleiben im Papierkorb, weil ihr Notizbuch fehlt: einzeln wiederherstellen.",
+        "An export is already running for your account. Try again when its download has finished.": "Für dein Konto läuft schon ein Export. Bitte erneut versuchen, wenn sein Download fertig ist."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

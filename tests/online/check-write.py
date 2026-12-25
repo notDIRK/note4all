@@ -601,6 +601,32 @@ for bad in ('scope=bogus', 'scope=note&id=x', 'scope=selection&ids=a,b', 'scope=
     check(f'export: bad input refused ({bad})', st in (400, 404), st)
 st, _, _ = s.req(ONLINE + 'api/test/export?scope=all', headers={'Sec-Fetch-Site': 'same-origin'})
 check('export: without the X-Note4ALL header 412', st == 412, st)
+# 0.5 E: one export per user at a time (it is built on the server's temp disk): a second one gets 429 "running"
+HOLD_PHP = r'''
+    require "/var/www/html/lib/base.php";
+    $l = \OCP\Server::get(\OCP\Lock\ILockingProvider::class);
+    $k = "n4a-export/" . substr(hash("sha256", $argv[1]), 0, 40);
+    $l->acquireLock($k, \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE, "test");
+    echo "held\n"; flush();
+    fgets(STDIN);
+    $l->releaseLock($k, \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
+    echo "released\n";'''
+hold = subprocess.Popen(['docker', 'exec', '-i', '-u', 'www-data', C, 'php', '-r', HOLD_PHP, u1], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+held = hold.stdout.readline().strip()
+st, h, b = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
+try:
+    jb = json.loads(b)
+except ValueError:
+    jb = {}
+check('export while another export of this user runs: 429 running (no second export at once)', held == 'held' and st == 429 and jb.get('reason') == 'running', f'{held} {st} {b[:100]}')
+other = S(U[2])
+occ('user:setting', U[2], 'note4all', 'test_features', 'on')
+st3, _, _ = other.get('api/test/export?scope=all')
+check('another user can export meanwhile (the limit is per user)', st3 == 200, st3)
+hold.communicate('\n', timeout=60)
+st, _, _ = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
+st2, _, _ = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
+check('after it ended: export again, twice in a row (the lock goes with each request)', st == 200 and st2 == 200, f'{st} {st2}')
 J = os.environ.get('JOPLIN', '')
 if J:
     st, h, b = s.get('api/test/export?scope=all&format=zip&fm=1')
@@ -615,7 +641,7 @@ if J:
         con.close()
         check('Joplin imports the export (md_frontmatter): the notes with their titles', r.returncode == 0 and 'Neu online ÄÖÜ' in notes and 'In Messe' in notes, (r.stdout + r.stderr)[-300:])
         check('Joplin imports the export: text and attachments linked again', notes.get('In Messe') == 'a' and res >= 2 and re.search(r'!\[clean\.jpg\]\(:/[0-9a-f]{32}\)', notes.get('Neu online ÄÖÜ', '')),
-              f'{res} {sorted(os.listdir(work + "/p/resources")) if os.path.isdir(work + "/p/resources") else "-"} {notes.get("In Messe")!r}')
+              f'{res} {sorted(os.listdir(work + "/p/resources")) if os.path.isdir(work + "/p/resources") else "-"} {notes.get("In Messe")!r} {notes.get("Neu online ÄÖÜ", "")[-300:]!r}')
         check('Joplin imports the export: tags from the Front Matter', 'echt-tag' in tags, tags)
     finally:
         shutil.rmtree(work, ignore_errors=True)

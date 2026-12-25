@@ -121,8 +121,9 @@ else:
     w = code(wf)
     calls = [m.group(0) for m in WRITE.finditer(w)]
     # Nextcloud's shared lock of the note file from the read to the write (stage B): one lock, one unlock, shared only;
-    # 0.5 stage C: still one putContent (writeFile), one newFile (createFile), and one delete (deleteLink: a note-tag link)
-    allowed = {'->putContent(': 1, '->newFile(': 1, '->lock(': 1, '->unlock(': 1, '->delete(': 1}
+    # 0.5 stage C: still one putContent (writeFile), one newFile (createFile), and one delete (deleteLink: a note-tag link);
+    # 0.5 E: a second delete (deleteBlob: attachment bytes this request wrote whose item was not written)
+    allowed = {'->putContent(': 1, '->newFile(': 1, '->lock(': 1, '->unlock(': 1, '->delete(': 2}
     seen = {}
     for c0 in calls:
         k = re.sub(r'\s+', '', c0)
@@ -130,15 +131,19 @@ else:
             continue  # checked below: only on the own lock provider
         seen[k] = seen.get(k, 0) + 1
     if seen != allowed:
-        fail.append(f'NoteWriter write calls not exactly one putContent, one newFile, one delete and one shared lock/unlock: {seen}')
+        fail.append(f'NoteWriter write calls not exactly one putContent, one newFile, two deletes and one shared lock/unlock: {seen}')
     # each of them in its one helper, and only there
-    for fn, call in (('writeFile', 'putContent'), ('createFile', 'newFile'), ('deleteLink', 'delete'), ('lockFile', 'lock')):
+    for fn, call in (('writeFile', 'putContent'), ('createFile', 'newFile'), ('deleteLink', 'delete'), ('deleteBlob', 'delete'), ('lockFile', 'lock')):
         mm = re.search(r'function ' + fn + r'\([^)]*\)[^{]*\{(.*?)\n\t\}', w, re.S)
         if not mm or not re.search(r'->\s*' + call + r'\s*\(', mm.group(1)):
             fail.append(f'NoteWriter: {call} not in {fn}()')
     mm = re.search(r'function removeTag\(.*?\n\t\}', w, re.S)
     if not mm or not re.search(r"SyncItem::NOTE_TAG.*?note_id.*?tag_id.*?deleteLink", mm.group(0), re.S) or w.count('deleteLink(') != 2:
         fail.append('NoteWriter: deleteLink() not only for a checked note-tag link in removeTag()')
+    mm = re.search(r'function dropPendingBlob\(.*?\n\t\}', w, re.S)
+    if not mm or not re.search(r"nodeExists\(\$rid \. '\.md'\).*?getEtag\(\).*?=== \$p\[3\].*?deleteBlob", mm.group(0), re.S) or w.count('deleteBlob(') != 2 \
+            or len(re.findall(r'pendingBlob = \[', w)) != 1 or not re.search(r'function attach\(.*?pendingBlob = \[\$res, \$root, \$rid,', w, re.S):
+        fail.append('NoteWriter: deleteBlob() not only for the pending attachment bytes of attach() without an item')
     for m in re.finditer(r'->\s*(lock|unlock)\s*\(([^)]*)\)', w):
         if m.group(2).strip() != 'ILockingProvider::LOCK_SHARED':
             fail.append(f'NoteWriter file lock not shared: {m.group(0)}')
@@ -194,7 +199,12 @@ else:
 tc = code(os.path.join(A, 'lib/Controller/TestController.php'))
 if re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\|\bView\b|NoteWriter|OCP\\Files', tc):
     fail.append('TestController reaches files other than through Index')
-for m in WRITE.finditer(tc):
+# 0.5 E: its one lock is the per-user export lock on the lock provider (one export at a time), no file lock
+tc_locks = re.findall(r'(\S{0,20})->\s*(acquireLock|releaseLock)\s*\(\s*(\$\w+)', tc)
+if sorted(tc_locks) != [('$this->locks', 'acquireLock', '$key'), ('$this->locks', 'releaseLock', '$key')] \
+        or not re.search(r"\$key = 'n4a-export/' \. substr\(hash\('sha256', \$uid\), 0, 40\);", tc):
+    fail.append(f'TestController locks other than its per-user n4a-export/ lock: {tc_locks}')
+for m in WRITE.finditer(re.sub(r'\$this->locks->(acquireLock|releaseLock)\(\$key,', 'EXPORTLOCK(', tc)):
     fail.append(f'write call in TestController: {m.group(0)}')
 if [m.group(0) for m in FUNCS.finditer(tc)] != ['fopen('] or "fopen('php://temp', 'w+b')" not in tc:
     fail.append(f'TestController PHP file functions other than its php://temp stream: {[m.group(0) for m in FUNCS.finditer(tc)]}')

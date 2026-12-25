@@ -13,6 +13,7 @@ namespace OCP\Files {
 	class NotPermittedException extends \Exception {}
 	class StorageInvalidException extends \Exception {}
 	class StorageNotAvailableException extends \Exception {}
+	class NotEnoughSpaceException extends \Exception {}
 	interface Node {}
 	interface File extends Node {}
 	interface Folder extends Node {}
@@ -52,7 +53,7 @@ namespace {
 	use OCP\Lock\LockedException;
 
 	$lib = __DIR__ . '/../../app/note4all/lib';
-	foreach (['Service/OnlineSettings.php', 'Online/SyncItem.php', 'Online/JoplinFormat.php', 'Online/Index.php', 'Online/NoteWriter.php'] as $f) {
+	foreach (['Service/OnlineSettings.php', 'Online/SyncItem.php', 'Online/JoplinFormat.php', 'Online/Index.php', 'Online/Upload.php', 'Online/ImageMeta.php', 'Online/TrashGroups.php', 'Online/NoteWriter.php'] as $f) {
 		require $lib . '/' . $f;
 	}
 
@@ -99,6 +100,10 @@ namespace {
 			return $h;
 		}
 		public function getId(): int { return crc32($this->name); }
+		public function delete(): void {
+			logged('delete ' . $this->name);
+			unset($this->d->files[$this->name]);
+		}
 		/** Nextcloud's file lock of this file (View::lockFile/unlockFile through the node). */
 		public function lock(int $type): void {
 			logged('flock ' . $type . ' ' . $this->name);
@@ -173,9 +178,14 @@ namespace {
 		}
 		public function noLocks(): bool { return array_filter($this->fl, fn ($l) => $l['s'] > 0 || $l['x']) === []; }
 		public function getId(): int { return $this->fid; }
+		/** @var array<string, MemFolder> sub-folders (e.g. .resource) */
+		public array $dirs = [];
 		public function get(string $name) {
 			if ($name === 'locks' && $this->locks !== null) {
 				return $this->locks;
+			}
+			if (isset($this->dirs[$name])) {
+				return $this->dirs[$name];
 			}
 			if (!isset($this->files[$name])) {
 				throw new NotFoundException($name);
@@ -187,7 +197,13 @@ namespace {
 		public function getDirectoryListing(): array { return array_map(fn ($k) => new MemFile($this, $k), array_keys($this->files)); }
 		public function newFile(string $name, $content = null): MemFile {
 			logged('new ' . $name);
+			if (isset($GLOBALS['onNew'])) { // a failing storage: throws, or changes what lands
+				($GLOBALS['onNew'])($this, $name);
+			}
 			$this->files[$name] = [(string)$content, time(), 'new'];
+			if (isset($GLOBALS['afterNew'])) {
+				($GLOBALS['afterNew'])($this, $name);
+			}
 			return new MemFile($this, $name);
 		}
 	}
@@ -196,6 +212,7 @@ namespace {
 		public array $items = [];
 		public function __construct(public ?MemFolder $folder) {}
 		public function syncFolder(string $uid, bool &$missing = false): ?\OCP\Files\Folder { return $this->folder; }
+		public function load(string $uid, float $budget = 0.0): ?array { return ['built' => true, 'complete' => true, 'items' => $this->items]; }
 		public function storedItems(string $uid, int $folderId): array { return $folderId === ($this->folder?->fid) ? $this->items : []; }
 		public function reset(): void {}
 	}
@@ -603,6 +620,66 @@ namespace {
 	$ci = \OCA\Note4All\Online\SyncItem::parse($f->files[($r['copyId'] ?? '') . '.md'][0] ?? '');
 	check('saveCopy: never into a notebook in the trash (H1)', $r['code'] === 'copied' && $ci !== null && $ci['parent_id'] === '', json_encode($r));
 
+
+	// ---- 0.5 E: an attachment whose item cannot be written leaves no orphan .resource file behind ----
+	$attachSetup = function () use ($note, $info) {
+		[$f, $locks, $w] = setup($note, $info);
+		$f->dirs['.resource'] = new MemFolder();
+		return [$f, $locks, $w];
+	};
+	$PNG = "\x89PNG\r\n\x1a\n" . str_repeat("\0", 64);
+	[$f, $locks, $w] = $attachSetup();
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	check('attach ok (calibration): bytes and item written', $r['code'] === 'ok' && count($f->dirs['.resource']->files) === 1 && isset($f->files[($r['id'] ?? '') . '.md']), json_encode($r));
+	// the item file cannot be created (quota after the bytes): the bytes are removed again
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['onNew'] = function (MemFolder $d, string $name) use ($f) {
+		if ($d === $f && str_ends_with($name, '.md')) {
+			throw new \OCP\Files\NotEnoughSpaceException('quota');
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['onNew']);
+	check('item not written (quota): refused quota', $r['code'] === 'refused' && ($r['reason'] ?? '') === 'quota', json_encode($r));
+	check('item not written: no orphan .resource file left', $f->dirs['.resource']->files === [], json_encode(array_keys($f->dirs['.resource']->files)) . ' ' . implode(', ', $log));
+	check('item not written: no item file, note unchanged', array_keys($f->files) === [$id . '.md', 'info.json'] && $f->files[$id . '.md'][0] === $note, json_encode(array_keys($f->files)));
+	check('item not written: locks released', $locks->held === [] && $f->noLocks());
+	// the bytes do not read back as written: removed, no item
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['afterNew'] = function (MemFolder $d, string $name) use ($f) {
+		if ($d === $f->dirs['.resource']) {
+			$d->files[$name][0] = 'hellx';
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['afterNew']);
+	check('bytes not as written: error unconfirmed, nothing left', $r['code'] === 'error' && ($r['reason'] ?? '') === 'unconfirmed'
+		&& $f->dirs['.resource']->files === [] && array_keys($f->files) === [$id . '.md', 'info.json'], json_encode($r) . ' ' . json_encode(array_keys($f->dirs['.resource']->files)));
+	// the item file was created but does not read back as written: it may be valid, so the bytes stay with it (an
+	// item without its bytes would break Joplin's sync); never a delete of anything else
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['afterNew'] = function (MemFolder $d, string $name) use ($f, $id) {
+		if ($d === $f && $name !== $id . '.md') {
+			$d->readBack[$name] = 'other';
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['afterNew']);
+	check('item not confirmed: error, the bytes stay with the item', $r['code'] === 'error' && count($f->dirs['.resource']->files) === 1 && count($f->files) === 3, json_encode($r));
+	check('item not confirmed: nothing deleted', !preg_grep('/^delete /', $log), implode(', ', $log));
+	// a file of that name appeared in .resource meanwhile (not ours): never deleted
+	[$f, $locks, $w] = $attachSetup();
+	$GLOBALS['onNew'] = function (MemFolder $d, string $name) use ($f) {
+		if ($d === $f && str_ends_with($name, '.md')) {
+			foreach ($f->dirs['.resource']->files as $k => $v) {
+				$f->dirs['.resource']->files[$k][2] = 'replaced'; // another writer replaced it meanwhile (another etag)
+			}
+			throw new \OCP\Files\NotEnoughSpaceException('quota');
+		}
+	};
+	$r = $w->attach('u', $id, 'a.txt', 'hello', true, false);
+	unset($GLOBALS['onNew']);
+	check('the attachment file changed by someone else before the clean-up: kept', count($f->dirs['.resource']->files) === 1 && !preg_grep('/^delete /', $log), implode(', ', $log));
 	echo "$n checks, $fail failed\n";
 	exit($fail === 0 ? 0 : 1);
 }

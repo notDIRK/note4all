@@ -500,6 +500,8 @@ class NoteWriter {
 	public const MAX_TREE = 2000;
 	/** Own locks of the current stage C operation (released in finally, or at shutdown). */
 	private array $ownLocks = [];
+	/** 0.5 E: attachment bytes written by this request whose item is not written yet: [folder .resource, sync folder, id, etag]. */
+	private ?array $pendingBlob = null;
 
 	/**
 	 * C1: a new Markdown note in notebook $folderId; $title/$body from cleanTitle()/cleanBody().
@@ -772,13 +774,24 @@ class NoteWriter {
 			if ($item === null || $res->nodeExists($rid)) {
 				return ['code' => 'error', 'reason' => 'format'];
 			}
-			// the bytes first: a Joplin client that sees the item fetches them (an item without bytes would fail there)
+			// the bytes first: a Joplin client that sees the item fetches them (an item without bytes would fail there).
+			// Until the item is written they are pending: any way out before (an error, an exception, the request ending)
+			// removes them again (0.5 E: no orphan .resource file), see dropPendingBlob().
 			$blob = $this->createFile($res, $rid, $data);
-			if ($blob === null || !$this->sameBytes($blob, $data)) {
+			if ($blob === null) {
+				$this->logger->warning('Note4ALL attach: an attachment did not read back as written');
+				return ['code' => 'error', 'reason' => 'unconfirmed'];
+			}
+			$this->pendingBlob = [$res, $root, $rid, (string)$blob->getEtag()];
+			register_shutdown_function(fn () => $this->dropPendingBlob());
+			if (!$this->sameBytes($blob, $data)) {
 				$this->logger->warning('Note4ALL attach: an attachment did not read back as written');
 				return ['code' => 'error', 'reason' => 'unconfirmed'];
 			}
 			$r = $this->create($root, $rid, $item);
+			if ($root->nodeExists($rid . '.md')) {
+				$this->pendingBlob = null; // the item is there (confirmed or not): its bytes stay with it
+			}
 			if ($r['code'] !== 'ok') {
 				return $r;
 			}
@@ -1073,10 +1086,41 @@ class NoteWriter {
 			$this->logger->warning('Note4ALL write: failed: ' . get_class($e));
 			return ['code' => 'error', 'reason' => 'write'];
 		} finally {
+			$this->dropPendingBlob();
 			$this->unlockFile();
 			$this->releaseOwn();
 			$this->index->reset();
 		}
+	}
+
+	/**
+	 * 0.5 E: removes attachment bytes this request wrote whose item was not written (an orphan `.resource/<id>`
+	 * otherwise): only if there is still no item `<id>.md` (else the bytes belong to it) and the file is still the one
+	 * written here (same ETag). Runs in op()'s finally and at shutdown (a request ended by a fatal error or timeout).
+	 */
+	private function dropPendingBlob(): void {
+		$p = $this->pendingBlob;
+		$this->pendingBlob = null;
+		if ($p === null) {
+			return;
+		}
+		[$res, $root, $rid] = $p;
+		try {
+			if ($root->nodeExists($rid . '.md')) {
+				return;
+			}
+			$blob = $res->get($rid);
+			if ($blob instanceof File && (string)$blob->getEtag() === $p[3]) {
+				$this->deleteBlob($blob);
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Note4ALL attach: unused attachment bytes could not be removed: ' . get_class($e));
+		}
+	}
+
+	/** The second delete of the app: attachment bytes of this request without an item (dropPendingBlob() checked it). */
+	private function deleteBlob(File $file): void {
+		$file->delete();
 	}
 
 	/** Takes an own exclusive lock (LockedException: another request has it: busy). */

@@ -530,6 +530,69 @@ rep = A.sync()
 fa = {f['id']: f for f in A.db('SELECT id, deleted_time FROM folders')}
 check('6c restore the notebook: all back in A', st == 200 and fa.get(NB, {}).get('deleted_time') == 0 and fa.get(NSB, {}).get('deleted_time') == 0
       and (A.note(NB_NOTE) or {}).get('deleted_time') == 0 and not uploads(rep), f'{st} {j} {rep}')
+
+# 6e. Stage E (0.5): rename a notebook; a notebook trash that stopped midway, restored as a whole.
+step('6e', 'stage E: rename a notebook (server and Joplin), an interrupted notebook trash restored as a whole; A syncs')
+pause()
+before = server_sums()
+f0 = {f['id']: f for f in A.db('SELECT id, title, updated_time, user_updated_time FROM folders')}.get(NB, {})
+st, j = s.post(f'folder/{NB}/rename', {'title': 'Online Buch neu', 'from': 'Online Buch'})
+check('6e rename on the server: 200', st == 200 and j.get('title') == 'Online Buch neu', f'{st} {j}')
+others_same(before, {NB + '.md'}, '6e rename')
+rep = A.sync()
+f1 = {f['id']: f for f in A.db('SELECT id, title, parent_id, updated_time, user_updated_time FROM folders')}.get(NB, {})
+check('6e A: the new name, one update, nothing uploaded', f1.get('title') == 'Online Buch neu' and rep.get('Updated local items') == 1 and not uploads(rep), f'{rep} {f1}')
+check('6e A: updated_time and user_updated_time later than before (as Joplin\'s own rename)', f1.get('updated_time', 0) > f0.get('updated_time', 0)
+      and f1.get('user_updated_time', 0) > f0.get('user_updated_time', 0), f'{f0} {f1}')
+pause()
+A.run('ren', NB, 'Joplin Name')
+rep = A.sync()
+check('6e Joplin renames it, syncs: uploaded', uploads(rep) != {}, str(rep))
+s.json('tree')
+before = server_sums()
+st, j = s.post(f'folder/{NB}/rename', {'title': 'Zurück', 'from': 'Online Buch neu'})
+check('6e a server rename with the name before Joplin\'s: 403 conflict, nothing written', st == 403 and j.get('reason') == 'conflict', f'{st} {j}')
+others_same(before, set(), '6e refused rename')
+st, j = s.post(f'folder/{NB}/rename', {'title': 'Online Buch', 'from': 'Joplin Name'})
+rep = A.sync()
+check('6e rename back from Joplin\'s name: A has it, nothing uploaded', st == 200 and {f['id']: f for f in A.folders()}.get(NB, {}).get('title') == 'Online Buch'
+      and not uploads(rep), f'{st} {j} {rep}')
+# interrupted notebook trash: a note file that cannot be written (read-only on the disk) stops it midway
+st, j = s.post('create/folder', {'parent': '', 'title': 'Halb weg'})
+HF = j.get('id', '')
+HN = [s.post('create/note', {'folder': HF, 'title': f'Halb {k}', 'body': k})[1].get('id', '') for k in ('a', 'b', 'c')]
+rep = A.sync()
+s.json('tree')
+pause()
+# the notes are trashed in index order; make the last one of them read-only, whichever it is: try each until 2 went
+blocked = None
+for cand in HN:
+    subprocess.run(['docker', 'exec', C, 'chmod', '444', f'{DATA}/{USER}/files/Joplin/{cand}.md'])
+    st, j = s.post(f'folder/{HF}/trash', {})
+    subprocess.run(['docker', 'exec', C, 'chmod', '644', f'{DATA}/{USER}/files/Joplin/{cand}.md'])
+    gone = [n for n in HN if joplin_read(disk(n))['props'].get('deleted_time', '0') != '0']
+    if len(gone) == 2:
+        blocked = cand
+        break
+    for n in gone:  # not the state wanted (fewer than two went): back, try the next one
+        s.post(f'note/{n}/untrash', {})
+    s.json('tree')
+check('6e interrupted trash (setup): two notes in the trash, the third and the notebook not', blocked is not None
+      and joplin_read(disk(HF))['props'].get('deleted_time') == '0', f'{blocked} {st} {j}')
+rep = A.sync()
+an = {n['id']: n for n in A.notes()}
+check('6e A: the two notes in the trash, the notebook not, nothing uploaded', sum(1 for n in HN if an.get(n, {}).get('deleted_time', 0) > 0) == 2
+      and {f['id']: f for f in A.db('SELECT id, deleted_time FROM folders')}.get(HF, {}).get('deleted_time') == 0 and not uploads(rep), f'{rep}')
+s.json('tree')
+st, tr = s.json('trash')
+g = [x for x in tr.get('groups', []) if sorted(i['id'] for i in x.get('items', [])) == sorted(n for n in HN if n != blocked)]
+check('6e the trash list shows them as one entry', len(g) == 1, str(tr)[:300])
+pause()
+st, j = s.post('trash/restore', {'time': g[0]['time'] if g else '1'})
+rep = A.sync()
+an = {n['id']: n for n in A.notes()}
+check('6e restore as a whole: A has all three back, nothing uploaded, no conflict note', st == 200 and j.get('notes') == 2
+      and all(an.get(n, {}).get('deleted_time') == 0 for n in HN) and not uploads(rep) and A.conflicts() == [], f'{st} {j} {rep}')
 rep = A.sync()
 check('6c next sync: nothing', not rep, str(rep))
 C2 = Client('C')

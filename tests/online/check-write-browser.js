@@ -30,19 +30,23 @@ const parentOf = { [I.P]: '', [I.S]: I.P, [I.S2]: I.S, [I.Q]: '' };
 let untrashTries = 0;
 async function mock(ctx) {
 	const json = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-	await ctx.route(/\/online\/api\/(create\/(note|folder)|note\/[0-9a-f]{32}\/(move|tags|attach|unlink|trash|untrash)|folder\/[0-9a-f]{32}\/(move|trash|untrash)|trash)(\?|$)/, async route => {
+	await ctx.route(/\/online\/api\/(create\/(note|folder)|note\/[0-9a-f]{32}\/(move|tags|attach|unlink|trash|untrash)|folder\/[0-9a-f]{32}\/(move|trash|untrash|rename)|trash|trash\/restore)(\?|$)/, async route => {
 		const u = new URL(route.request().url()), p = u.pathname.replace(/.*\/online\/api\//, '');
 		const b = (() => { try { return JSON.parse(route.request().postData() || '{}'); } catch { return {}; } })();
 		if (p === 'create/note') return json(route, 200, { id: NEW, ver: 'v1', title: b.title });
 		if (p === 'create/folder') return json(route, 200, { id: NEWNB, title: b.title });
 		if (p === 'trash') return json(route, 200, { notes: [{ id: I.B, title: 'Besprechung', updated: Date.now(), folder: I.P, folderTitle: 'Projekt', folderGone: true }],
-			folders: [{ id: 'a9'.repeat(16), title: 'Reisen', updated: Date.now(), parent: '', parentTitle: '', notes: 2, folders: 1 }] });
+			folders: [{ id: 'a9'.repeat(16), title: 'Reisen', updated: Date.now(), parent: '', parentTitle: '', notes: 2, folders: 1 }],
+			groups: [{ time: '1766224800000', updated: Date.now() - 1000, notes: 2, folders: 0, folder: I.P, folderTitle: 'Projekt',
+				items: [{ id: I.C, kind: 'note', title: 'Einkauf' }, { id: I.D, kind: 'note', title: 'Tief' }] }] });
+		if (p === 'trash/restore') return json(route, 200, { ok: true, notes: 2, folders: 0, left: 0 });
 		const [kind, id, what] = p.split('/');
 		if (what === 'move') {
 			const from = kind === 'note' ? folderOf[id] : parentOf[id];
 			if (kind === 'note') folderOf[id] = b.folder; else parentOf[id] = b.parent;
 			return json(route, 200, { ok: true, from });
 		}
+		if (what === 'rename') return json(route, 200, { ok: true, from: b.from, title: b.title.trim() });
 		if (what === 'tags') return json(route, 200, { ok: true, tag: b.create ? { id: NEWTAG, title: b.create } : { id: b.add || b.remove, title: '' } });
 		if (what === 'attach') {
 			const name = u.searchParams.get('name');
@@ -262,6 +266,32 @@ async function mock(ctx) {
 			&& await nbMore.getAttribute('aria-expanded') === 'true' && await page.evaluate(() => !!document.activeElement?.closest('.cmenu')), JSON.stringify(nbm));
 		await page.keyboard.press('Escape');
 		check('(nbm) Escape: closed, focus back on "⋯"', await page.locator('.cmenu').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'nb-more' && await nbMore.getAttribute('aria-expanded') === 'false');
+		// ---- E rename a notebook (notebook menu), "Rückgängig" in the message ----
+		await nbMore.click();
+		await page.locator('.cmenu button', { hasText: 'Umbenennen' }).click();
+		const rn = page.locator('#rn-dlg');
+		check('(rn) "Umbenennen …": a dialog with the current name, selected', await rn.waitFor({ timeout: 5000 }).then(() => true, () => false)
+			&& await page.locator('#rn-name').inputValue() === 'Projekt' && /Notizbuch „Projekt“ umbenennen/.test(await rn.innerText())
+			&& await page.evaluate(() => document.activeElement?.id === 'rn-name' && document.activeElement.selectionEnd - document.activeElement.selectionStart === 7));
+		check('(rn) the same name: "Umbenennen" disabled', await page.locator('#rn-ok').isDisabled());
+		await page.locator('#rn-name').fill('Projekt 2027');
+		await shot('write-rename.png');
+		await page.keyboard.press('Enter');
+		await until(async () => postsTo(/^folder\/[0-9a-f]{32}\/rename$/).length > 0);
+		const rp = postsTo(/^folder\/[0-9a-f]{32}\/rename$/);
+		check('(rn) Enter: rename request with the old name (changed-elsewhere guard)', rp[0]?.url === `folder/${I.P}/rename` && body(rp[0]).title === 'Projekt 2027' && body(rp[0]).from === 'Projekt', JSON.stringify(rp));
+		const rnToast = page.locator('#toast');
+		check('(rn) message "„Projekt“ umbenannt in „Projekt 2027“" with "Rückgängig", dialog closed', await until(async () => /„Projekt“ umbenannt in „Projekt 2027“/.test(await rnToast.innerText().catch(() => ''))
+			&& await rnToast.locator('button', { hasText: 'Rückgängig' }).count() === 1) && await rn.count() === 0, await rnToast.innerText().catch(() => ''));
+		if (!MOCK) {
+			check('(rn) on disk: the new title', await until(async () => disk(I.P).startsWith('Projekt 2027\n\n')));
+			check('(rn) the tree shows the new name', await until(async () => (await page.locator(`#tree button.go[data-folder="${I.P}"]`).innerText().catch(() => '')).includes('Projekt 2027')));
+		}
+		await rnToast.locator('button', { hasText: 'Rückgängig' }).click();
+		await until(async () => postsTo(/^folder\/[0-9a-f]{32}\/rename$/).length > 1);
+		const rp2 = postsTo(/^folder\/[0-9a-f]{32}\/rename$/)[1];
+		check('(rn) "Rückgängig" renames it back, guarded by the new name', body(rp2 || {}).title === 'Projekt' && body(rp2 || {}).from === 'Projekt 2027', JSON.stringify(rp2));
+		if (!MOCK) check('(rn) on disk: the old title again', await until(async () => disk(I.P).startsWith('Projekt\n\n')));
 		check('(mv1) note rows and notebooks are draggable (fine pointer)', await page.locator(`#list .row[data-note="${I.B}"]`).getAttribute('draggable') === 'true'
 			&& await page.locator(`#tree .node:has(button.go[data-folder="${I.S}"])`).getAttribute('draggable') === 'true');
 		const dragTo = async (src, dst, inspect) => {
@@ -317,7 +347,7 @@ async function mock(ctx) {
 		await page.locator('.cmenu button', { hasText: 'Neues Notizbuch' }).click();
 		await page.locator('#nb-dlg').waitFor();
 		check('(13) an open dialog hides the message', await toast.isHidden());
-		check('(10) the create dialog: "Umbenennen geht in Joplin."', (await page.locator('#nb-rename').innerText().catch(() => '')) === 'Umbenennen geht in Joplin.');
+		check('(10) the create dialog: "Umbenennen geht später im Menü des Notizbuchs."', (await page.locator('#nb-rename').innerText().catch(() => '')) === 'Umbenennen geht später im Menü des Notizbuchs.');
 		await page.keyboard.press('Escape');
 		check('(mv3) Ctrl+Z with the message gone: nothing', await (async () => { const k = posts.length; await page.keyboard.press('Control+z'); await sleep(500); return posts.slice(k).filter(p => /\/move$/.test(p.url)).length === 0; })());
 
@@ -640,6 +670,31 @@ async function mock(ctx) {
 			check('(del3) restored on disk', await until(async () => Number(field(disk(I.C), 'deleted_time')) === 0), field(disk(I.C), 'deleted_time'));
 		}
 		check('(del3) toast after restoring', await until(async () => /wiederhergestellt/.test(await page.locator('#toast').innerText().catch(() => ''))), await page.locator('#toast').innerText().catch(() => '') + ' | ' + JSON.stringify(postsTo(/untrash$/)));
+
+		// ---- E: what went into the trash together without its notebook (an interrupted notebook trash): one entry ----
+		const T0 = '1766224800000';
+		if (!MOCK) { // the state an interrupted notebook trash leaves (made on the disk; the interruption itself: check-write.py)
+			for (const id of [I.C, I.D]) {
+				execFileSync('docker', ['exec', C, 'sed', '-i', `s/^deleted_time: 0$/deleted_time: ${T0}/`, `${DATA}/${USER}/files/Joplin/${id}.md`]);
+				occ('files:scan', '--path', `/${USER}/files/Joplin/${id}.md`);
+			}
+		}
+		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
+		await trashNode.click();
+		const grow = page.locator(`#list .row[data-trash="g${T0}"]`);
+		check('(tg) the trash list: one entry "Zusammen in den Papierkorb gegangen: 2 Notizen" from the notebook', await grow.waitFor({ timeout: 10000 }).then(() => true, () => false)
+			&& /Zusammen in den Papierkorb gegangen: 2 Notizen/.test(await grow.innerText()) && (!MOCK || /Projekt/.test(await grow.innerText())),
+			await page.locator('#list').innerText() + ' | disk ' + [I.C, I.D].map(id => field(disk(id), 'deleted_time')).join(',') + ' | ' + await page.evaluate(() => fetch('api/trash', { headers: { 'X-Note4ALL': '1' } }).then(r => r.text())));
+		if (!MOCK) check('(tg) its notes are not listed alone', await page.locator(`#list .row[data-trash="${I.C}"], #list .row[data-trash="${I.D}"]`).count() === 0);
+		await grow.locator('button.go').click();
+		check('(tg) opened: what it is, its notes, "Wiederherstellen"', await until(async () => /ohne ihr Notizbuch/.test(await page.locator('#reader').innerText().catch(() => '')))
+			&& (await page.locator('#tg-items li').allInnerTexts()).length === 2 && await page.locator('#untrash').count() === 1, await page.locator('#reader').innerText().catch(() => ''));
+		await shot('write-trash-group.png');
+		await page.locator('#untrash').click();
+		await until(async () => postsTo(/^trash\/restore$/).length > 0);
+		check('(tg) "Wiederherstellen": one request for the time', body(postsTo(/^trash\/restore$/)[0] || {}).time === T0, JSON.stringify(postsTo(/^trash\/restore$/)));
+		check('(tg) message "Wiederhergestellt: 2 Notizen"', await until(async () => /Wiederhergestellt: 2 Notizen/.test(await page.locator('#toast').innerText().catch(() => ''))), await page.locator('#toast').innerText().catch(() => ''));
+		if (!MOCK) check('(tg) on disk: both back', await until(async () => [I.C, I.D].every(id => Number(field(disk(id), 'deleted_time')) === 0)));
 
 		// ---- B leftover: "Öffnen" after restoring as a note of its own ----
 		await page.route(new RegExp(`/api/note/${I.A}/versions$`), r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, versions: [
