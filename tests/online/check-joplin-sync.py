@@ -588,11 +588,12 @@ st, tr = s.json('trash')
 g = [x for x in tr.get('groups', []) if sorted(i['id'] for i in x.get('items', [])) == sorted(n for n in HN if n != blocked)]
 check('6e the trash list shows them as one entry', len(g) == 1, str(tr)[:300])
 pause()
+conf0 = len(A.conflicts())
 st, j = s.post('trash/restore', {'time': g[0]['time'] if g else '1'})
 rep = A.sync()
 an = {n['id']: n for n in A.notes()}
 check('6e restore as a whole: A has all three back, nothing uploaded, no conflict note', st == 200 and j.get('notes') == 2
-      and all(an.get(n, {}).get('deleted_time') == 0 for n in HN) and not uploads(rep) and A.conflicts() == [], f'{st} {j} {rep}')
+      and all(an.get(n, {}).get('deleted_time') == 0 for n in HN) and not uploads(rep) and len(A.conflicts()) == conf0, f'{st} {j} {rep} {[an.get(n, {}).get("deleted_time") for n in HN]}')
 rep = A.sync()
 check('6c next sync: nothing', not rep, str(rep))
 C2 = Client('C')

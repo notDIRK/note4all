@@ -897,13 +897,15 @@ class NoteWriter {
 			if (count($folders) + count($notes) > self::MAX_TREE) {
 				return ['code' => 'refused', 'reason' => 'toomany', 'max' => self::MAX_TREE];
 			}
-			// an earlier run that stopped midway (0.5 E): its items keep their time and the rest gets the same one, so
-			// that restoring the notebook brings everything back in one step
-			$t = self::interrupted($items, array_merge($folders, $notes)) ?? (string)self::now();
+			// an earlier run that stopped midway (0.5 E): its items get this run's time too, so that restoring the notebook
+			// brings everything back in one step. Never the earlier (older) time for the rest: Joplin deletes items for
+			// good by their deleted_time (after the period set there), an older one would bring that day closer.
+			$old = self::interrupted($items, array_merge($folders, $notes));
+			$t = (string)self::now();
 			$count = ['notes' => 0, 'folders' => 0];
 			$steps = array_merge(array_map(fn ($n) => [$n, SyncItem::NOTE], $notes), array_map(fn ($f) => [$f, SyncItem::FOLDER], array_reverse($folders)));
 			foreach ($steps as [$cid, $type]) {
-				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => $item['deleted'] ? false
+				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => $item['deleted'] && ($old === null || ($item['props']['deleted_time'] ?? '') !== $old) ? false
 					: JoplinFormat::setProps($bytes, $type, ['deleted_time' => $t], self::now()), self::MAX_ITEM, true);
 				if ($r['code'] === 'ok' && empty($r['same'])) {
 					$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
@@ -940,13 +942,13 @@ class NoteWriter {
 	 * A notebook back from the trash, then the notebooks and notes below it that went into the trash at the same time.
 	 * @return array{code: string, reason?: string, notes?: int, folders?: int, top?: bool}
 	 */
-	private function restoreFolder(Folder $root, array $items, string $id): array {
+	private function restoreFolder(Folder $root, array $items, string $id, ?string $expect = null): array {
 		$top = $this->readItem($root, $id);
 		if ($top === null || $top['type'] !== SyncItem::FOLDER) {
 			return ['code' => 'notfound'];
 		}
 		$t = (string)($top['props']['deleted_time'] ?? '0');
-		if (!$top['deleted']) {
+		if (!$top['deleted'] || ($expect !== null && $t !== $expect)) { // a group restore: trashed again meanwhile = not ours
 			return ['code' => 'ok', 'notes' => 0, 'folders' => 0, 'top' => false];
 		}
 		$toTop = $top['parent_id'] !== '' && $this->folderReason($root, $top['parent_id']) !== null;
@@ -1007,7 +1009,7 @@ class NoteWriter {
 				if ($items[$mid]['t'] === SyncItem::FOLDER) {
 					$this->own('n4a-edit/' . substr(hash('sha256', $root->getId() . '/' . $mid), 0, 40));
 					try {
-						$r = $this->restoreFolder($root, $items, $mid);
+						$r = $this->restoreFolder($root, $items, $mid, $t);
 					} finally {
 						$key = (string)array_pop($this->ownLocks);
 						try {

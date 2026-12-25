@@ -536,9 +536,12 @@ dexec('chmod', '444', f'{root(u1)}/{PC}.md')
 s.post(f'folder/{PF}/trash', {})
 dexec('chmod', '644', f'{root(u1)}/{PC}.md')
 s.json('tree')
+first = joplin_read(text(u1, PA))['props']['deleted_time']
+time.sleep(0.05)
 st, j = s.post(f'folder/{PF}/trash', {})
 dt = {i: joplin_read(text(u1, i))['props']['deleted_time'] for i in (PF, PS, PA, PB, PC)}
-check('trash again after an interrupted one: done, one deleted_time for all (the first run\'s)', st == 200 and len(set(dt.values())) == 1 and '0' not in dt.values(), f'{st} {j} {dt}')
+check('trash again after an interrupted one: done, one deleted_time for all, this run\'s (never the older one: Joplin purges by it)', st == 200
+      and len(set(dt.values())) == 1 and '0' not in dt.values() and int(dt[PA]) > int(first), f'{st} {j} {first} {dt}')
 s.json('tree')
 st, j = s.post(f'folder/{PF}/untrash', {})
 check('restore the notebook: everything back in one step', st == 200 and all(joplin_read(text(u1, i))['props']['deleted_time'] == '0' for i in (PF, PS, PA, PB, PC)), f'{st} {j}')

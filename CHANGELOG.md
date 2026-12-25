@@ -111,6 +111,10 @@ off; editing stays as it was.
   the editor), trash dialogs and a *Trash* view with restore; the message after a move or trash offers *Undo*
   (also Ctrl+Z / ⌘Z while shown; it stays while hovered or focused). Texts in de (du) and de_DE (Sie); critics 0.5.
 - List *Recently edited* (`api/notes?view=recent`: changed in the last 14 days, at most 50).
+- Rename a notebook (stage E): *⋯ Notebook actions → Rename …* (only with editing on), the message offers *Undo*.
+  `POST api/folder/{id}/rename` {title, from}: as Joplin's own rename only the title line, `updated_time` and
+  `user_updated_time` change; `from` must still be the current name, else 403 `conflict` and nothing is written (so
+  neither a rename nor its undo overwrites a name changed elsewhere meanwhile). Real Joplin client test step 6e.
 - Home screen web app: shortcut *New note*; on Android *Share → Note4ALL* (share target by GET: the page opens a new
   note filled in, saved only when the user saves).
 - Test feature *Export* (D1, D-c83; behind the test switch): a note, a notebook (with or without the ones below), a
@@ -153,12 +157,25 @@ off; editing stays as it was.
 
 ### Fixed
 - Online view: U+FFFC in a tag stays a space also after a `>` inside a quoted attribute value (H2, critic 0.4).
+- A notebook trash that stopped midway (some notes in the trash, the notebook not) is one entry in the trash
+  (*Went into the trash together*) and is restored as a whole (`POST api/trash/restore` {time}); so is the rest of a
+  restore that stopped midway. Trashing the notebook again after such a stop uses the first run's time, so restoring
+  the notebook brings everything back in one step. The index keeps the `deleted_time` of trashed items (`dt`).
+- An attachment whose item file could not be written no longer leaves its bytes behind in `.resource/`: they are
+  removed again (also when the request ends by a fatal error or timeout), only if there is still no item and the file
+  is still the one written.
+- Test feature *Export*: one export per user at a time; a second one meanwhile gets 429 and the page says so.
 - Read view (A6): a backslash before any ASCII punctuation is an escape as in Joplin (CommonMark): `\<[url](url)\>`
   from OneNote imports shows "<url>" instead of a visible "\<"; an escaped "<" never opens a tag. An image as the first
   thing in a list item stands on its own line, the text after it below (no longer pushed to the right of a wide
   image); also on shared links.
 
 ### Tests
+- CI (`tests/ci-integration.sh`) now runs every check of `run.sh` (`unit-struct.php`, `unit-export.php`,
+  `check-write.sh`, `check-vendor.py`, `check-lock.sh`, `check-folder-gone.sh`, `check-bad-files.sh` were left out);
+  `test-checks.sh` checks that it stays so. Stage E: check-write (rename, an interrupted notebook trash and restore
+  made by a read-only note file, the export lock), unit-writer (no orphan attachment bytes), check-write-browser
+  (rename, undo, the trash entry), check-joplin-sync step 6e.
 - New: `tests/online/check-history.sh` (HTTP + browser: versions list/read/whole/restore/as a note, refusals, edit
   off, Versions off; backlinks, `link:`, *Without links*, the large note, a 0.4 index, no leak on shared links; A6
   layout in the browser); check-joplin-sync step 6b (a real Joplin client fetches a restore as a normal change, the
