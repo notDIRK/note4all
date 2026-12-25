@@ -40,6 +40,12 @@ Clean working tree (`git status` empty), the release commit checked out:
                                                           # on Nextcloud 33, 34 and 35; then tests/run.sh and
                                                           # the browser checks (README, "Testing")
 
+Real Joplin client against the online edit (required for every release since 0.4):
+`JOPLIN=<jcli>/node_modules/joplin/main.js tests/online/check-joplin-sync.sh` (own throwaway container, a few
+minutes; setup of the terminal app in the script's header). It must pass all checks; once per release one
+`SABOTAGE=` probe (e.g. `overwrite`) must make it fail (calibration). Its limits (same second, clock skew untested)
+are in SECURITY.md, "Limits".
+
 Before `main` is pushed, `release/check-tag.sh` can be run with `MAIN_REF=HEAD` to check version and CHANGELOG.
 
 Update test, required when the web app build or the sync changes (for 0.1.3: after the `webapp-v3.7.24-nd2` build is

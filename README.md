@@ -9,7 +9,7 @@
 <p align="center"><img src="screenshots/00-store-hero-en.png" alt="Note4ALL: your Joplin notes, served by your own Nextcloud" width="860"></p>
 
 > **Version 0.2.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. New in 0.2.0: the
-> [online view](#online-view) *Note4ALL Online* (read only). The web app is built
+> [online view](#online-view) *Note4ALL Online* (read only in 0.2; since 0.4 it can also edit a note). The web app is built
 > from the Joplin source (`webapp-build/`); `fetch-webapp.sh` downloads that build, checks its SHA-256 and patches it.
 
 | | |
@@ -236,13 +236,17 @@ On shared links there is no *Edit*.
 - *Overwriting someone else's change:* right before writing, the server compares the file with the version you
   opened (Nextcloud's ETag **and** a SHA-256 of the bytes, so a change on the disk that Nextcloud has not seen yet
   counts too). Changed meanwhile (also deleted or moved to the trash): nothing is overwritten, your text is saved as a
-  **new note** "… (copy from the online view)" in the same notebook (D-c71; if the note file is gone, the notebook is
-  not known any more and the copy is at the top level). Merge by hand.
+  **new note** "… (copy from the online view)" in the same notebook (D-c71; if the note file is gone, the notebook
+  the index last knew; if that notebook is in the trash, the top level; a copy is never in the trash and never
+  locked). Merge by hand. A save for a note that never existed (no file, not in the index) is refused (404).
 - *Writing while Joplin syncs:* an active lock file of an older Joplin client in `locks/` (sync or exclusive lock,
   D-c72) or Nextcloud's own file lock: "busy", nothing written, your text stays in the page.
-- *Plain text in an encrypted sync target:* with Joplin's end-to-end encryption on (`info.json`) editing is off
-  completely (D-c73); encrypted notes, HTML notes, locked notes, notes in the trash and notes over 1 MiB are not
+- *Plain text in an encrypted sync target:* with Joplin's end-to-end encryption on, a master key set up, or no
+  E2EE entry at all in `info.json`, editing is off completely (D-c73, fail-closed); encrypted notes, HTML notes, locked notes, notes in the trash and notes over 1 MiB are not
   editable; read-only shared folders count (Nextcloud's permissions).
+- *Two users saving at once:* two saves of the same note file never run at the same time, also not of two users with
+  a writable share of one sync folder (the server's lock is per file); the second gets "busy" or a copy. Not covered:
+  the same files reached through two separate mounts (e.g. each user mounts the same SMB share with own credentials).
 - *Others:* only the logged-in owner, only the own sync folder (no user or path parameter), Nextcloud's CSRF token,
   own header and same origin required; never on the notes address and never on shared links (`/s/…` stays read
   only). Every write is read back and checked before "saved" is reported. Admins can switch editing off
@@ -257,8 +261,12 @@ On shared links there is no *Edit*.
 - *Two versions to merge:* a conflict copy is a second note; nothing is merged automatically. Tags are not copied.
 - *A Joplin app with its own unsynced change of the same note:* Joplin then makes its own conflict note at its next
   sync (Joplin's normal behaviour).
-- Checked with the Joplin file format of version 3.7 and the app's own parser; a sync of a real Joplin client after an
-  online edit is **not verified yet** (planned for the next stage).
+- Checked with the Joplin file format of version 3.7, the app's own parser and a real Joplin client
+  (`tests/online/check-joplin-sync.sh`: the terminal app 3.7 takes the edit, makes its own conflict note, receives a
+  conflict copy as a normal note, a second client gets the same, E2EE is refused; opt-in, required for every
+  release). **Not tested:** a server write and a Joplin sync within the same second (Joplin's WebDAV delta sees whole
+  seconds; the test waits over a second), and a server clock that differs from the clients' (the rule old + 1 ms
+  covers only a server clock behind the file).
 
 ### Home screen (web app)
 
@@ -528,7 +536,7 @@ Per version (`v` = 33/34/35):
     release/runner-test.sh             # same on Ubuntu 24.04 in docker + real occ integrity:check-app (throwaway CA)
     WEBAPP_URL=<asset> tests/release-conf-matrix.sh  # all settings of release/release.conf keep the checks green
 
-Online view (read only), per version and once on a throwaway container with PostgreSQL:
+Online view (reading, and editing since 0.4), per version and once on a throwaway container with PostgreSQL:
 
     php tests/online/unit.php                    # 812: parser (real Joplin CLI files), sanitizer + XSS corpus, HTML normalizer
                                                  # (with a differential fuzz against \Dom\HTMLDocument on PHP 8.4+), renderer,

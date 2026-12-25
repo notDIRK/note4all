@@ -420,7 +420,7 @@ class OnlineController extends Controller {
 			'eFailT' => $this->l->t('The note could not be saved safely (%s). Your text is still here.', ['%s']),
 			'eNet' => $this->l->t('no connection to the server'),
 			'rEncrypted' => $this->l->t('Encrypted – editing works only in your Joplin apps, because only they have the key.'),
-			'rE2ee' => $this->l->t('End-to-end encryption is on for this sync target – editing works only in your Joplin apps, so that the server never writes plain text into it.'),
+			'rE2ee' => $this->l->t('End-to-end encryption is on or set up for this sync target – editing works only in your Joplin apps, so that the server never writes plain text into it.'),
 			'rHtml' => $this->l->t('HTML note – please edit it in Joplin.'),
 			'rLocked' => $this->l->t('Locked note – unlock it in Joplin to edit it.'),
 			'rTrash' => $this->l->t('In the trash – restore it in Joplin to edit it.'),

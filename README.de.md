@@ -9,7 +9,7 @@
 <p align="center"><img src="screenshots/00-store-hero-de.png" alt="Note4ALL: Deine Joplin-Notizen – von deiner eigenen Nextcloud" width="860"></p>
 
 > **Version 0.2.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. Neu in 0.2.0: die
-> [Online-Ansicht](#online-ansicht) *Note4ALL Online* (nur lesen). Die Web-App ist aus dem
+> [Online-Ansicht](#online-ansicht) *Note4ALL Online* (in 0.2 nur lesen; seit 0.4 kann sie auch eine Notiz bearbeiten). Die Web-App ist aus dem
 > Joplin-Quelltext gebaut (`webapp-build/`); `fetch-webapp.sh` lädt diesen Build, prüft seine SHA-256 und patcht ihn.
 
 | | |
@@ -251,14 +251,19 @@ wenn der Tab zugeht). Auf geteilten Links gibt es kein *Bearbeiten*.
   Fassung (Nextclouds ETag **und** ein SHA-256 der Bytes, damit zählt auch eine Änderung auf der Platte, die Nextcloud
   noch nicht kennt). Inzwischen geändert (auch gelöscht oder in den Papierkorb verschoben): Nichts wird überschrieben,
   dein Text wird als **neue Notiz** „… (Kopie aus der Online-Ansicht)“ im selben Notizbuch gespeichert (D-c71; ist
-  die Notizdatei weg, ist das Notizbuch nicht mehr bekannt und die Kopie liegt auf oberster Ebene). Zusammenführen von
-  Hand.
+  die Notizdatei weg, in dem Notizbuch, das der Index zuletzt kannte; liegt dieses Notizbuch im Papierkorb, auf
+  oberster Ebene; eine Kopie liegt nie im Papierkorb und ist nie gesperrt). Zusammenführen von Hand. Speichern für eine
+  Notiz, die es nie gab (keine Datei, nicht im Index), wird abgelehnt (404).
 - *Schreiben, während Joplin synchronisiert:* eine aktive Sperrdatei eines älteren Joplin-Clients in `locks/` (Sync-
   oder Exklusiv-Sperre, D-c72) oder Nextclouds eigene Dateisperre: „beschäftigt“, nichts geschrieben, dein Text bleibt
   in der Seite.
-- *Klartext in einem verschlüsselten Sync-Ziel:* Ist Joplins Ende-zu-Ende-Verschlüsselung an (`info.json`), ist
-  Bearbeiten ganz aus (D-c73); verschlüsselte Notizen, HTML-Notizen, gesperrte Notizen, Notizen im Papierkorb und
+- *Klartext in einem verschlüsselten Sync-Ziel:* Ist Joplins Ende-zu-Ende-Verschlüsselung an, ein Hauptschlüssel
+  eingerichtet oder fehlt der E2EE-Eintrag in `info.json` ganz, ist Bearbeiten ganz aus (D-c73, im Zweifel aus); verschlüsselte Notizen, HTML-Notizen, gesperrte Notizen, Notizen im Papierkorb und
   Notizen über 1 MiB sind nicht bearbeitbar; nur lesbar freigegebene Ordner zählen (Nextclouds Rechte).
+- *Zwei Benutzer speichern gleichzeitig:* Zwei Speichervorgänge derselben Notizdatei laufen nie gleichzeitig, auch
+  nicht von zwei Benutzern mit schreibbarer Freigabe auf denselben Sync-Ordner (die Sperre des Servers gilt je Datei);
+  der zweite bekommt „beschäftigt“ oder eine Kopie. Nicht abgedeckt: dieselben Dateien über zwei getrennte
+  Einbindungen (z. B. bindet jeder Benutzer dieselbe SMB-Freigabe mit eigenen Zugangsdaten ein).
 - *Sonst:* nur der angemeldete Besitzer, nur der eigene Sync-Ordner (kein Parameter für Benutzer oder Pfad),
   Nextclouds CSRF-Token, eigener Header und gleiche Herkunft nötig; nie auf der Notizadresse und nie auf geteilten
   Links (`/s/…` bleibt nur lesbar). Jedes Schreiben wird zurückgelesen und geprüft, bevor „gespeichert“ gemeldet wird.
@@ -274,8 +279,12 @@ wenn der Tab zugeht). Auf geteilten Links gibt es kein *Bearbeiten*.
   zusammengeführt. Schlagwörter werden nicht kopiert.
 - *Einer Joplin-App mit eigener, nicht synchronisierter Änderung derselben Notiz:* Joplin legt dann beim nächsten Sync
   selbst eine Konfliktnotiz an (Joplins normales Verhalten).
-- Geprüft mit Joplins Dateiformat der Version 3.7 und dem eigenen Parser der App; ein Sync eines echten Joplin-Clients
-  nach einer Online-Änderung ist **noch ungeprüft** (für die nächste Stufe geplant).
+- Geprüft mit Joplins Dateiformat der Version 3.7, dem eigenen Parser der App und einem echten Joplin-Client
+  (`tests/online/check-joplin-sync.sh`: die Terminal-App 3.7 übernimmt die Änderung, legt ihre eigene Konfliktnotiz an,
+  bekommt eine Konfliktkopie als normale Notiz, ein zweiter Client bekommt dasselbe, E2EE wird abgelehnt; auf Wunsch,
+  Pflicht vor jedem Release). **Nicht geprüft:** ein Schreiben des Servers und ein Joplin-Sync in derselben Sekunde
+  (Joplins WebDAV-Delta sieht ganze Sekunden; der Test wartet über eine Sekunde) und eine Serveruhr, die von der der
+  Clients abweicht (die Regel alt + 1 ms deckt nur eine Serveruhr ab, die hinter der Datei liegt).
 
 ### Startbildschirm (Web-App)
 
@@ -565,7 +574,7 @@ Je Version (`v` = 33/34/35):
     release/runner-test.sh             # dasselbe auf Ubuntu 24.04 in Docker + echtes occ integrity:check-app (Wegwerf-CA)
     WEBAPP_URL=<asset> tests/release-conf-matrix.sh  # alle Einstellungen von release/release.conf lassen die Prüfungen grün
 
-Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mit PostgreSQL:
+Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf einem Wegwerf-Container mit PostgreSQL:
 
     php tests/online/unit.php                    # 812: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, HTML-Normalisierer
                                                  # (mit Differential-Fuzz gegen \Dom\HTMLDocument ab PHP 8.4), Renderer, Ordner-Einstellung,

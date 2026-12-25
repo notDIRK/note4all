@@ -222,13 +222,19 @@ permissions, group folders, external storages, server-side encryption, versions 
   the server reads the file again right before writing and compares both (the hash also catches a stale ETag, e.g. an
   external storage changed outside Nextcloud). Different, deleted, trashed or encrypted meanwhile: the text is saved
   as a new note (new random id; `Folder::newFile()` would replace an existing file, so the name is checked first),
-  the original is not touched. Two saves of one user on the same note never run at once (own lock `n4a-edit/…`).
+  the original is not touched. The copy is in the original's notebook (from the current file, else from the stored
+  index; the top level if that notebook is in the trash), never in the trash, never locked. A save for an id that
+  never existed (no file, not in the stored index) is 404, no copy. Two saves of the same note file never run at once,
+  also not of two users with a writable share of one sync folder (own lock `n4a-edit/…`, keyed by the sync folder's
+  file id and the note id; not covered: the same files through two separate mounts, e.g. one SMB share mounted by
+  each user with own credentials, which Nextcloud sees as two storages).
 - *Corrupting the note file:* the new file is built from the current bytes (title and text replaced, only
   `updated_time` and `user_updated_time` lines changed to max(now, old + 1 ms)), parsed before writing, and read back
   byte for byte after writing; titles lose line breaks, text line breaks become `\n`, invalid UTF-8 and sizes over
   1 MiB (text) / 64 KiB (title) are refused (400).
-- *Plain text in an end-to-end encrypted target:* `info.json` with `e2ee.value = true` or an unknown format: editing
-  off for the whole target. Encrypted, HTML, locked and trashed notes are not editable.
+- *Plain text in an end-to-end encrypted target:* fail-closed on `info.json`: `e2ee.value = true`, a non-empty
+  `activeMasterKeyId` or `masterKeys`, no `e2ee` entry, or an unknown format: editing off for the whole target.
+  Nextcloud refusing the file or an offline storage give a fixed answer (403 readonly / 503), never a stack trace. Encrypted, HTML, locked and trashed notes are not editable.
 - *Writing during a sync of old Joplin clients:* active lock files in `locks/` (sync or exclusive, younger than 3
   minutes) and Nextcloud's file lock answer 423, nothing written. (Joplin 3.7 writes no lock files.)
 - *Admins who do not want it:* switch "Allow editing notes in the online view" (admin page, default on); the page
@@ -323,8 +329,13 @@ when one is configured (own origin, no Nextcloud cookies there), else on the Nex
 ## Limits
 
 - Editing in the online view (0.4): between the version check and the write lies a window of milliseconds (no atomic
-  conditional write in Nextcloud); Nextcloud's file versions are the safety net. A sync of a real Joplin client after an
-  online edit is not verified yet.
+  conditional write in Nextcloud); Nextcloud's file versions are the safety net. A real Joplin client is tested
+  against the edit routes by `tests/online/check-joplin-sync.sh` (the terminal app 3.7 with the Nextcloud target in a
+  throwaway container: takes the edit, own conflict note, conflict copy as a normal note, second client, E2EE
+  refused); it is slow and opt-in (`JOPLIN_SYNC=1` for `tests/run.sh`), and required before every release
+  (RELEASING.md section 2). Not tested: a server write and a Joplin sync within the same second (Joplin's WebDAV delta
+  sees whole seconds; the test waits over a second between them), and clocks that differ between server and clients
+  (the rule old + 1 ms covers only a server clock behind the file's time).
 
 - Checked in Chromium (desktop) only; Firefox and Safari behaviour of the policies is not verified.
 - Share by link: anyone who has the link (and the password, if set) can read what it shows until it ends or is

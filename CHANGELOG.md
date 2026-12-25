@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**For admins:** after the update, editing in the online view is **on** for all users. To switch it off: Administration
+settings → Note4ALL → *Allow editing notes in the online view* (or `occ config:app:set note4all edit_enabled
+--value=no`). Reading never changes a file; a note file is written only when a user presses *Save*. Shared links stay
+read only.
+
 ### Added
 - Online view, edit a note (0.4, D-c69; mockup states a–g): button *Edit* next to *Open in Joplin*; title field and
   Markdown text field, *Save* / *Cancel* on top, "unsaved changes" mark, a question before leaving with unsaved changes
@@ -42,6 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `check-readonly-code.py` keeps every reader strict and allows only NoteWriter its two write calls.
 
 ### Fixed
+- Online view, edit (findings of the security review): a conflict copy is in the original's notebook also when the
+  note file is gone (from the stored index; top level if that notebook is in the trash) and is never locked; a save
+  for an id that never existed answers 404 instead of making a copy; the own edit lock is per note file, so two users
+  with a writable share of one sync folder cannot overwrite each other; `info.json` without `e2ee` or with a master
+  key counts as encrypted (fail-closed); a refused file or an offline storage while opening gives a fixed JSON answer
+  instead of a server error page.
+- Texts: the App Store summary and description, the READMEs and SECURITY.md no longer call the online view read only
+  (it can edit since 0.4; reading changes nothing, saving writes one note file).
 - Online view and shared pages: the character U+FFFC (object replacement character), which some imports leave where
   line breaks were and which browsers show as a box "OBJ", is shown as a line break and separates words in the
   search. The note files are not changed.

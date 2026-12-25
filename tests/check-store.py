@@ -64,6 +64,28 @@ for tag in ('summary', 'description'):
     en, de = (t.get('en') or [''])[0], (t.get('de') or [''])[0]
     check(f'<{tag}> texts not empty, German not a copy of English', bool(en) and bool(de) and en != de)
 
+# The App Store schema (resources/app-info.xsd, l10n-string): a <summary> has at most 128 characters
+for lang, vals in texts('summary').items():
+    for v in vals:
+        check(f'<summary> {lang}: at most 128 characters (app-info.xsd)', len(v) <= 128, f'{len(v)}: {v}')
+
+# Since 0.4 the online view can edit (title and text of a note; the admin can switch it off): no text may still call
+# it read only or say it never changes notes. Shared links stay read only (that wording is allowed).
+STALE = re.compile(r'read-only online view|online view[^.]{0,40}\(read only\)|It never changes your notes|notes read only, straight'
+                   r'|Joplin notes read only|Joplin-Notizen nur zum Lesen|Online-Ansicht zum Lesen,|Online-Ansicht\*?[^.]{0,40}\(nur lesen\)|nur zum Lesen, direkt aus|Deine Notizen werden dabei nie verändert', re.I)
+for where, text in [('info.xml ' + e.get('lang', 'en') + ' ' + e.tag, e.text or '') for e in info.findall('summary') + info.findall('description')] + \
+        [(f, (REPO / f).read_text()) for f in ('README.md', 'README.de.md')] + \
+        [(str(f.relative_to(REPO)), f.read_text()) for f in sorted((APP / 'templates').glob('*.php')) + sorted((APP / 'l10n').glob('*.json'))]:
+    stale = [m.group(0) for m in STALE.finditer(text)]
+    check(f'{where}: the online view is not called read only (it edits since 0.4)', not stale, ' | '.join(stale)[:200])
+# ... and the store text says so honestly: edit title and text, the admin can switch it off, written only on "Save"
+for e in info.findall('description'):
+    t = e.text or ''
+    words = ('edit', 'switch', 'Save') if e.get('lang', 'en') == 'en' else ('bearbeit', 'abschalt', 'Speichern')
+    missing = [w for w in words if w.lower() not in t.lower()]
+    check(f'info.xml description {e.get("lang", "en")}: editing, the admin switch and "written only on Save" named', not missing, 'missing: ' + ', '.join(missing))
+
+
 def install_section(f):
     t = (REPO / f).read_text()
     i = t.index('\n## Installation')
