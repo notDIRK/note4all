@@ -37,7 +37,7 @@ Not affiliated with or endorsed by Joplin or Nextcloud; Joplin is a trademark of
 **Vor dem Entfernen der App:** Links zum Teilen bleiben beim Deaktivieren und Entfernen erhalten (Nextcloud unterscheidet beides nicht); vorher unter Administrationseinstellungen → Note4ALL „Alle Links löschen“ drücken.
 
 Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine Marke der JOPLIN SAS.]]></description>
-	<version>0.3.0</version>
+	<version>0.4.0</version>
 	<licence>agpl</licence>
 	<author homepage="https://notdirk.de">notDIRK</author>
 	<namespace>Note4All</namespace>
@@ -46,16 +46,16 @@ Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine
 	<website>https://github.com/notDIRK/note4all</website>
 	<bugs>https://github.com/notDIRK/note4all/issues</bugs>
 	<repository type="git">https://github.com/notDIRK/note4all</repository>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/00-store-hero-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/01-notes-in-nextcloud-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/20-usp-joplin-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/21-usp-no-setup-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/22-usp-isolated-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/23-usp-your-server-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/30-online-view-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/31-online-tags-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/07-note-with-image-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.3.0/screenshots/33-online-mobile-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/00-store-hero-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/01-notes-in-nextcloud-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/20-usp-joplin-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/21-usp-no-setup-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/22-usp-isolated-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/23-usp-your-server-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/30-online-view-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/31-online-tags-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/07-note-with-image-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/33-online-mobile-en.png</screenshot>
 	<dependencies>
 		<nextcloud min-version="33" max-version="35"/>
 	</dependencies>

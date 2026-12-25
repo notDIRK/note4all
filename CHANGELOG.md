@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 **For admins:** after the update, editing in the online view is **on** for all users. To switch it off: Administration
 settings → Note4ALL → *Allow editing notes in the online view* (or `occ config:app:set note4all edit_enabled
 --value=no`). Reading never changes a file; a note file is written only when a user presses *Save*. Shared links stay
