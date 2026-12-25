@@ -1,0 +1,9 @@
+Test corpus of the formatted editor (tests/online/check-editor-corpus.js), 432 synthetic samples, no user data:
+- 214 Joplin samples (cat without "cm:"), written by hand from the features of Joplin's Markdown guide
+  (resource links :/id with made-up ids, checkboxes, tables, Mermaid, math, HTML, ==mark== ~sub~ ^sup^ ++ins++,
+  footnotes, front matter, line breaks, escapes, long links, patterns of notes imported from OneNote);
+- 218 examples of the CommonMark specification 0.31.2 (every third example, cat "cm:<section>"), from the npm
+  package commonmark-spec: CommonMark Spec, Copyright (C) John MacFarlane, licensed CC BY-SA 4.0
+  (https://spec.commonmark.org/0.31.2/).
+harness.html / harness.js: the page the check loads (no inline script or style; the check serves it with the
+online view's strict policy).

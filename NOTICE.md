@@ -32,3 +32,13 @@ Third-party packages in the web app and their licences: `webapp-build/THIRD-PART
 | Component | Version | Licence | Copyright | Where | Changes |
 |---|---|---|---|---|---|
 | Parsedown (https://github.com/erusev/parsedown) | 1.7.4 | MIT, text in `lib/Vendor/LICENSE-Parsedown.txt` | (c) 2013-2018 Emanuil Rusev | `lib/Vendor/Parsedown.php` (Markdown of the online view) | namespace `OCA\Note4All\Vendor`; two parameters made explicitly nullable (PHP 8.4) |
+
+## Third-party code in the online view (browser side)
+
+The formatted editor of the online view (`online/editor.js`, loaded only when a note is edited) is built from
+`editor-build/src` (Note4ALL, AGPL-3.0-or-later) and npm packages at the exact versions of
+`editor-build/package-lock.json`: Milkdown 7.25.0 (MIT, (c) Mirone) with ProseMirror (MIT, (c) Marijn Haverbeke and
+others), remark/micromark/mdast (MIT, (c) Titus Wormer), markdown-it 15.1.0 and its plugins (MIT, (c) Vitaly Puzrin,
+Alex Kocharin) and their dependencies. Build: `editor-build/build.sh` (reproducible, no install scripts; checked by
+`tests/check-editor-build.sh`). Unchanged packages; Note4ALL's own code is in `editor-build/src`. Every bundled package
+with version, licence and licence text: `online/editor.js.LICENSES.txt`.

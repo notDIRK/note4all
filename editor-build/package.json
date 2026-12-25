@@ -1,0 +1,22 @@
+{
+  "name": "note4all-editor",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Note4ALL online view: the WYSIWYG editor bundle (Milkdown + safe mode). Built by build.sh into app/note4all/online/editor.js.",
+  "license": "AGPL-3.0-or-later",
+  "dependencies": {
+    "@milkdown/kit": "7.25.0",
+    "markdown-it": "15.1.0",
+    "markdown-it-abbr": "2.0.0",
+    "markdown-it-deflist": "4.0.0",
+    "markdown-it-footnote": "4.1.0",
+    "markdown-it-front-matter": "0.2.4",
+    "markdown-it-ins": "4.0.0",
+    "markdown-it-mark": "4.0.0",
+    "markdown-it-sub": "2.0.0",
+    "markdown-it-sup": "2.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

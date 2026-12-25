@@ -1,0 +1,374 @@
+// Browser test of the formatted editor (0.5, W) in the online view, headless Chromium via playwright-core. Run by
+// tests/online/check-edit.sh after check-edit-browser.js (same users; notes wys* and the PNG attachment of
+// check-edit.py --gen; synthetic data only). Checks: loaded only on "Bearbeiten"; unedited = nothing written; checkbox,
+// toolbar, shortcuts, link dialog, image resize, Markdown switch (kept for the account), protected block "Quelle
+// bearbeiten", pasted HTML, view settings (read + edit, never in the note), phone width, roles/labels, keyboard only,
+// a note too large for it, no CSP violation. Every check of a saved note compares the file on disk with the original:
+// outside the edited part byte for byte.
+// env: PW, CHROME, NC, CONTAINER, DATA, MANIFEST, USER_1, PASS_1, OUT (screenshots). Passwords are never printed.
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { chromium } = require(process.env.PW);
+const NC = process.env.NC, C = process.env.CONTAINER, DATA = process.env.DATA;
+const M = JSON.parse(fs.readFileSync(process.env.MANIFEST, 'utf8'));
+const OUT = process.env.OUT || '.';
+const U = { user: process.env.USER_1, pass: process.env.PASS_1 };
+const ONLINE = NC + '/index.php/apps/note4all/online/';
+let fails = 0, n = 0;
+const check = (name, ok, detail = '') => { n++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (!ok && detail ? ': ' + String(detail).slice(0, 400) : '')); if (!ok) fails++; };
+const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a], { encoding: 'utf8' });
+const disk = id => { try { return execFileSync('docker', ['exec', C, 'cat', `${DATA}/${U.user}/files/Joplin/${id}.md`], { encoding: 'utf8' }); } catch { return ''; } };
+/** The note's text in a Joplin sync item: between the title and the properties. */
+const bodyOf = raw => { const i = raw.lastIndexOf('\n\nid: '); const head = i < 0 ? raw : raw.slice(0, i); const j = head.indexOf('\n\n'); return j < 0 ? '' : head.slice(j + 2); };
+const RID = M.res;
+const RICH = `# Wochenplan\n\nMontag *Team* und **Kunde**, ==wichtig==, H~2~O, x^2^, ++neu++ und $E=mc^2$.\n\n`
+	+ `* [ ] Angebot schreiben\n* [X] Rechnung prüfen\n* [ ] Termin\n\n| Tag | Ort |\n|---|---|\n| Mo | Büro |\n\n`
+	+ `![pic](:/${RID})\n\n<img src=":/${RID}" width="80"/>\n\n\`\`\`mermaid\ngraph TD\n  A-->B\n\`\`\`\n\n`
+	+ `Siehe Fußnote[^1].\n\n[^1]: Die Fußnote.\n\n`
+	+ `Link: [https://example.com/sehr/lange/adresse/mit/vielen/teilen/und/tracking?utm_source=x&utm_medium=y](https://example.com/a)\n\nLetzte Zeile`;
+const diffChars = (a, b) => { if (a.length !== b.length) return -1; let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };
+
+async function login(ctx) {
+	const page = await ctx.newPage();
+	await page.goto(NC + '/index.php/login');
+	await page.fill('#user', U.user);
+	await page.fill('#password', U.pass);
+	await Promise.all([page.waitForURL(x => !x.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
+	return page;
+}
+
+(async () => {
+	for (const k of ['online_editor', 'online_autosave', 'online_view']) occ('user:setting', '--delete', U.user, 'note4all', k);
+	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
+	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1280, height: 900 } });
+	const page = await login(ctx);
+	const msgs = [], errors = [], requests = [], dialogs = [];
+	page.on('console', m => msgs.push(m.type() + ' ' + m.text()));
+	page.on('pageerror', e => errors.push(String(e)));
+	page.on('request', r => requests.push(r.method() + ' ' + r.url()));
+	page.on('dialog', d => { dialogs.push(d.message()); d.dismiss().catch(() => {}); });
+	const pm = page.locator('#n4a-pm');
+	const openNote = async id => {
+		await page.goto(ONLINE + '#note=' + id);
+		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 });
+	};
+	const edit = async id => {
+		await openNote(id);
+		await page.locator('#edit-note').click();
+		await page.locator('#edit-title').waitFor({ timeout: 15000 });
+		await page.waitForFunction(() => !document.getElementById('edit-body')?.readOnly, null, { timeout: 20000 });
+	};
+	const posts = id => requests.filter(r => r.startsWith('POST ') && r.endsWith('/api/note/' + id));
+	/** Waits until autosave has written the note (file changed from `from`), returns its text. */
+	const saved = async (id, from, ms = 20000) => {
+		const t0 = Date.now();
+		for (;;) {
+			const b = bodyOf(disk(id));
+			if (b !== from && await page.evaluate(() => /Gespeichert/.test(document.getElementById('edit-dirty')?.textContent || ''))) return b;
+			if (Date.now() - t0 > ms) return b;
+			await page.waitForTimeout(400);
+		}
+	};
+	const toEnd = async () => { await pm.click({ position: { x: 5, y: 5 } }); await page.keyboard.press('Control+End'); };
+	const leave = async () => { const d = page.locator('#edit-done'); if (await d.count()) { await d.click(); await page.waitForTimeout(800); } };
+
+	// ---- A: loading, unedited, display ----
+	check('setup: the rich note is on disk as generated', bodyOf(disk(M.wys)) === RICH, JSON.stringify(bodyOf(disk(M.wys)).slice(0, 80)));
+	await openNote(M.wys);
+	await page.waitForTimeout(500);
+	check('editor.js and editor.css are not loaded before "Bearbeiten"', !requests.some(r => /\/online\/editor\.(js|css)$/.test(r)));
+	await page.locator('#edit-note').click();
+	await pm.waitFor({ timeout: 20000 });
+	check('"Bearbeiten" loads editor.js and editor.css once each', requests.filter(r => r.endsWith('/online/editor.js')).length === 1 && requests.filter(r => r.endsWith('/online/editor.css')).length === 1);
+	check('formatted mode is the default ("Formatiert" pressed, Markdown field hidden)', await page.locator('#edit-mode-wys').getAttribute('aria-pressed') === 'true'
+		&& !(await page.locator('#edit-body').isVisible()) && await pm.isVisible());
+	await page.waitForTimeout(1000);
+	const disp = await page.evaluate(() => {
+		const r = document.getElementById('n4a-pm');
+		const imgs = [...r.querySelectorAll('.n4a-imgw img')];
+		const lu = r.querySelector('.n4a-longurl');
+		return { imgs: imgs.length, loaded: imgs.filter(i => i.complete && i.naturalWidth > 0).length, srcs: imgs.map(i => i.getAttribute('src')),
+			longShort: !!lu && lu.scrollWidth > lu.clientWidth, h1: r.querySelector('h1')?.textContent, mark: r.querySelector('mark')?.textContent,
+			sub: r.querySelector('sub')?.textContent, sup: r.querySelector('sup')?.textContent, ins: r.querySelector('ins')?.textContent,
+			math: r.querySelector('.n4a-math')?.textContent, tasks: r.querySelectorAll('input.milkdown-task-checkbox').length,
+			checked: [...r.querySelectorAll('input.milkdown-task-checkbox')].map(c => c.checked), prot: [...r.querySelectorAll('.n4a-prot')].map(p => p.dataset.why),
+			table: !!r.querySelector('table td'), literal: /!\[|\]\(:\//.test(r.innerText) };
+	});
+	check('images of the note shown through the attachment address, loaded', disp.imgs === 2 && disp.loaded === 2 && disp.srcs.every(s => s.endsWith('/online/res/' + RID)), JSON.stringify(disp));
+	check('no Markdown syntax of images/links visible', !disp.literal);
+	check('Joplin formats shown: heading, ==mark==, ~sub~, ^sup^, ++ins++, $math$ as source, table', disp.h1 === 'Wochenplan' && disp.mark === 'wichtig' && disp.sub === '2'
+		&& disp.sup === '2' && disp.ins === 'neu' && disp.math === 'E=mc^2' && disp.table, JSON.stringify(disp));
+	check('tasks shown as checkboxes ([X] counts as checked)', disp.tasks === 3 && JSON.stringify(disp.checked) === '[false,true,false]', JSON.stringify(disp.checked));
+	check('long link text shortened on screen', disp.longShort);
+	check('Mermaid and the footnote are protected blocks (preview + "Quelle bearbeiten")', disp.prot.includes('mermaid') && disp.prot.filter(w => /context/.test(w)).length === 2
+		&& await page.locator('.n4a-prot[data-why=mermaid] .n4a-prot-b').innerText() === 'Quelle bearbeiten', JSON.stringify(disp.prot));
+	await page.screenshot({ path: path.join(OUT, 'wys-1-editor-desktop.png') });
+	await page.waitForTimeout(3000);
+	check('opened and not edited: nothing written, "Keine Änderungen"', posts(M.wys).length === 0 && bodyOf(disk(M.wys)) === RICH
+		&& /Keine Änderungen/.test(await page.locator('#edit-dirty').innerText()));
+	// roles and labels (screen readers)
+	const a11y = await page.evaluate(() => {
+		const r = document.getElementById('n4a-pm'), tb = document.querySelector('.n4a-tb[role=toolbar]');
+		const bs = [...tb.querySelectorAll('button')];
+		return { role: r.getAttribute('role'), multi: r.getAttribute('aria-multiline'), label: r.getAttribute('aria-label'), tb: tb?.getAttribute('aria-label'),
+			unlabelled: bs.filter(b => !b.getAttribute('aria-label')).length, buttons: bs.length, pressed: bs.filter(b => b.hasAttribute('aria-pressed')).map(b => b.dataset.cmd),
+			tabStops: bs.filter(b => b.tabIndex === 0).length, boxes: [...r.querySelectorAll('input.milkdown-task-checkbox')].map(c => c.getAttribute('aria-label')),
+			prot: [...r.querySelectorAll('.n4a-prot')].every(p => p.getAttribute('role') === 'group' && p.getAttribute('aria-label')),
+			mode: document.querySelector('.n4a-mode')?.getAttribute('role') + '/' + document.querySelector('.n4a-mode')?.getAttribute('aria-label') };
+	});
+	check('screen reader: text field role=textbox, multi-line, labelled', a11y.role === 'textbox' && a11y.multi === 'true' && a11y.label === 'Text', JSON.stringify(a11y));
+	check('screen reader: toolbar labelled, every button labelled, toggles with aria-pressed, one tab stop', a11y.tb === 'Formatierung' && a11y.unlabelled === 0
+		&& a11y.buttons >= 20 && ['h1', 'bold', 'italic', 'mark', 'ul', 'task'].every(c => a11y.pressed.includes(c)) && a11y.tabStops === 1, JSON.stringify(a11y));
+	check('screen reader: checkboxes named by their task, protected parts are labelled groups, mode switch a labelled group',
+		JSON.stringify(a11y.boxes) === '["Angebot schreiben","Rechnung prüfen","Termin"]' && a11y.prot && a11y.mode === 'group/Editor', JSON.stringify(a11y));
+
+	// ---- B: a checkbox click changes exactly that one character ----
+	await page.locator('#n4a-pm input.milkdown-task-checkbox').first().click();
+	let body = await saved(M.wys, RICH);
+	check('checkbox click: saved by autosave, exactly one character changed ([ ] -> [x]), [X] untouched', diffChars(body, RICH) === 1
+		&& body.includes('* [x] Angebot schreiben') && body.includes('* [X] Rechnung prüfen'), JSON.stringify(body.slice(0, 160)));
+	let base = body;
+
+	// ---- C: toolbar ----
+	const tb = async cmd => { await page.locator(`.n4a-tb button[data-cmd="${cmd}"]`).click(); };
+	const line = async (text, cmd, select = true) => {
+		await page.keyboard.press('Enter');
+		await page.keyboard.type(text);
+		if (select) await page.keyboard.press('Shift+Home');
+		await tb(cmd);
+		await page.keyboard.press('End');
+	};
+	await toEnd();
+	await line('Kopf1', 'h1', false); await line('Kopf2', 'h2', false); await line('Kopf3', 'h3', false);
+	await page.keyboard.press('Enter'); await page.keyboard.type('Absatz ');
+	for (const [w, c] of [['fett', 'bold'], ['schraeg', 'italic'], ['unter', 'ins'], ['durch', 'strike'], ['gelb', 'mark'], ['kode', 'code']]) {
+		await page.keyboard.type(w); for (let i = 0; i < w.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+		await tb(c); await page.keyboard.press('End'); if (c !== 'code') await tb(c); await page.keyboard.type(' '); // inline code does not extend past its end
+	}
+	await line('Zitat', 'quote', false); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+	await line('Punkt', 'ul', false); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+	await line('Nummer', 'ol', false); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+	await line('Aufgabe', 'task', false); await page.keyboard.press('Enter'); await page.keyboard.type('Unterpunkt'); await tb('indent');
+	await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+	await page.keyboard.type('Vor der Linie'); await tb('hr'); await page.waitForTimeout(700); // undo below: its own step
+	await page.keyboard.type('Tippfehler'); await tb('undo');
+	const undone = !(await pm.innerText()).includes('Tippfehler');
+	await tb('redo'); const redone = (await pm.innerText()).includes('Tippfehler'); await tb('undo');
+	// link dialog (button): text selected -> address
+	await page.keyboard.press('Enter'); await page.keyboard.type('Webseite'); await page.keyboard.press('Shift+Home');
+	await tb('link');
+	await page.locator('#n4a-link-url').fill('javascript:alert(1)'); await page.keyboard.press('Enter');
+	const refused = await page.locator('#n4a-link-url').isVisible();
+	await page.locator('#n4a-link-url').fill('https://example.org/'); await page.keyboard.press('Enter');
+	await page.keyboard.press('End');
+	// table: insert, add a row and a column, delete one column
+	await page.keyboard.press('Enter'); await tb('table');
+	await page.locator('.n4a-tb2 button[data-cmd="row+"]').waitFor({ timeout: 5000 }).catch(async e => {
+		await page.screenshot({ path: path.join(OUT, 'wys-fail-table.png') });
+		console.log('DEBUG', await page.evaluate(() => { const s = getSelection(); return [s.anchorNode?.parentElement?.outerHTML?.slice(0, 200), document.activeElement.outerHTML.slice(0, 80), document.querySelectorAll('#n4a-pm table').length]; }));
+		throw e;
+	});
+	const ctxShown = await page.locator('.n4a-tb2').isVisible();
+	await page.keyboard.type('Z1');
+	await page.locator('.n4a-tb2 button[data-cmd="row+"]').click();
+	await page.locator('.n4a-tb2 button[data-cmd="col+"]').click();
+	await page.locator('.n4a-tb2 button[data-cmd="col+"]').click();
+	await page.keyboard.press('Tab'); // next cell (column 2): that column is deleted
+	await page.locator('.n4a-tb2 button[data-cmd="col-"]').click();
+	const cells = await page.evaluate(() => { const t = [...document.querySelectorAll('#n4a-pm table')].pop(); return [t.rows.length, t.rows[0].cells.length]; });
+	await page.screenshot({ path: path.join(OUT, 'wys-2-toolbar-table.png') });
+	body = await saved(M.wys, base);
+	if (!body.includes('| Z1')) console.log('DEBUG table', JSON.stringify(body.slice(-400)));
+	const want = ['# Kopf1', '## Kopf2', '### Kopf3', '**fett**', '*schraeg*', '++unter++', '~~durch~~', '==gelb==', '`kode`', '> Zitat', '- Punkt', '1. Nummer',
+		'- [ ] Aufgabe', '  - [ ] Unterpunkt', 'Vor der Linie\n\n---', '[Webseite](https://example.org/)', '| Z1'];
+	const missing = want.filter(w => !body.includes(w));
+	check('toolbar: headings 1-3, bold, italic, underline, strike, mark, code, quote, lists, checklist, indent, rule, link, table written as Markdown', missing.length === 0,
+		'missing ' + JSON.stringify(missing) + ' in ' + JSON.stringify(body.slice(base.length - 20)));
+	check('toolbar: everything before the new text is unchanged byte for byte', body.startsWith(base + '\n\n'), JSON.stringify(body.slice(0, 120)));
+	check('toolbar: undo and redo', undone && redone && !body.includes('Tippfehler'));
+	check('link dialog: a javascript: address is refused', refused && !body.includes('javascript:'));
+	check('table: own toolbar inside a table; row and column added, column deleted (4 rows, 4 columns)', ctxShown && cells[0] === 4 && cells[1] === 4, JSON.stringify(cells));
+	await leave();
+
+	// ---- D: shortcuts, AltGr, keyboard only ----
+	await edit(M.wyskbd);
+	await pm.waitFor({ timeout: 15000 });
+	// keyboard only: from the title with Tab to the toolbar (one stop), arrows inside, Escape back to the text
+	await page.locator('#edit-title').focus();
+	let reached = '';
+	for (let i = 0; i < 8 && !reached; i++) { await page.keyboard.press('Tab'); reached = await page.evaluate(() => document.activeElement.closest('.n4a-tb') ? document.activeElement.dataset.cmd : ''); }
+	await page.keyboard.press('ArrowRight');
+	const next = await page.evaluate(() => document.activeElement.dataset.cmd);
+	await page.keyboard.press('Escape');
+	const back = await page.evaluate(() => document.activeElement.id);
+	check('keyboard only: Tab reaches the toolbar at its first button, ArrowRight moves, Escape goes back to the text', reached === 'h1' && next === 'h2' && back === 'n4a-pm', `${reached} ${next} ${back}`);
+	await toEnd();
+	const kbdBase = bodyOf(disk(M.wyskbd));
+	await page.keyboard.press('Enter'); await page.keyboard.type('Zwischen'); await page.keyboard.press('Control+Alt+2');
+	await page.keyboard.press('End'); await page.keyboard.press('Enter'); await page.keyboard.type('Erledigen'); await page.keyboard.press('Control+1');
+	await page.keyboard.press('Enter'); await page.keyboard.type('Fertig'); await page.keyboard.press('Control+1'); // Enter after a task: a task again; Ctrl+1 checks it
+	await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+	for (const [w, k] of [['dick', 'Control+b'], ['kursiv', 'Control+i'], ['linie', 'Control+u'], ['hell', 'Control+Alt+h']]) {
+		await page.keyboard.press(k); await page.keyboard.type(w); await page.keyboard.press(k); await page.keyboard.type(' ');
+	}
+	await page.keyboard.press('Enter'); await page.keyboard.type('Liste'); await page.keyboard.press('Control+.');
+	await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('Zahl'); await page.keyboard.press('Control+/');
+	await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('Ziel'); await page.keyboard.press('Shift+Home');
+	await page.keyboard.press('Control+k'); await page.locator('#n4a-link-url').waitFor({ timeout: 5000 });
+	await page.keyboard.type('https://example.net/'); await page.keyboard.press('Enter'); await page.keyboard.press('End');
+	// AltGr (Ctrl+Alt on Windows) types characters: never a shortcut
+	await page.keyboard.press('Enter'); await page.keyboard.type('Fläche m');
+	await page.evaluate(() => document.getElementById('n4a-pm').dispatchEvent(new KeyboardEvent('keydown', { key: '²', code: 'Digit2', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })));
+	body = await saved(M.wyskbd, kbdBase);
+	const wantK = ['## Zwischen', '- [ ] Erledigen', '- [x] Fertig', '**dick**', '*kursiv*', '++linie++', '==hell==', '- Liste', '1. Zahl', '[Ziel](https://example.net/)', 'Fläche m²'];
+	const missK = wantK.filter(w => !body.includes(w));
+	check('shortcuts: Ctrl+Alt+2, Ctrl+1 (task, again = checked), Ctrl+B/I/U, Ctrl+Alt+H, Ctrl+., Ctrl+/, Ctrl+K; AltGr types ²', missK.length === 0 && body.startsWith(kbdBase + '\n\n'),
+		'missing ' + JSON.stringify(missK) + ' in ' + JSON.stringify(body.slice(kbdBase.length)));
+	await leave();
+
+	// ---- E: image resize (handle), image size menu ----
+	await edit(M.wysimg);
+	await pm.waitFor({ timeout: 15000 });
+	const img = page.locator('#n4a-pm .n4a-imgw img').first();
+	await img.click();
+	const handle = page.locator('#n4a-pm .n4a-imgw.sel .n4a-rh').first();
+	await handle.waitFor({ timeout: 5000 });
+	const hb = await handle.boundingBox(), ib = await img.boundingBox();
+	await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down();
+	await page.mouse.move(hb.x - 50, hb.y, { steps: 6 }); await page.mouse.up();
+	await page.screenshot({ path: path.join(OUT, 'wys-3-image-resize.png') });
+	body = await saved(M.wysimg, RICH);
+	const m = new RegExp(`<img src=":/${RID}" alt="pic" width="(\\d+)"/>`).exec(body);
+	check('image resize by handle: stored as Joplin\'s <img src=":/id" alt="…" width="N"/>, smaller, rest unchanged',
+		!!m && Number(m[1]) < ib.width && Number(m[1]) > 40 && body.replace(m[0], `![pic](:/${RID})`) === RICH, JSON.stringify(body.slice(150, 330)));
+	// the second image (HTML, width 80): size menu 100 %
+	const before = body;
+	await page.locator('#n4a-pm .n4a-imgw img').nth(1).click();
+	await page.locator('.n4a-tb2 select').selectOption('100');
+	body = await saved(M.wysimg, before);
+	const m2 = new RegExp(`<img src=":/${RID}" width="(\\d+)"/>`).exec(body);
+	check('image size menu (keyboard reachable): width set, only that image changed', !!m2 && Number(m2[1]) > 300 && body.replace(m2[0], `<img src=":/${RID}" width="80"/>`) === before, JSON.stringify(body.slice(150, 400)));
+	await leave();
+
+	// ---- F: Markdown switch, kept for the account ----
+	await edit(M.wysmd);
+	await pm.waitFor({ timeout: 15000 });
+	await page.locator('#edit-mode-md').click();
+	const ta = page.locator('#edit-body');
+	check('switch to Markdown: the text field shows the note byte for byte', await ta.isVisible() && await ta.inputValue() === RICH && !(await pm.isVisible()));
+	await page.screenshot({ path: path.join(OUT, 'wys-4-markdown-mode.png') });
+	await ta.focus(); await page.keyboard.press('Control+End'); await page.keyboard.type('\n\nAus Markdown');
+	await page.locator('#edit-mode-wys').click();
+	await pm.waitFor({ state: 'visible', timeout: 10000 });
+	check('switch back: the formatted editor shows the change made in Markdown', (await pm.innerText()).includes('Aus Markdown'));
+	body = await saved(M.wysmd, RICH);
+	check('after switching twice: saved = original + the change only', body === RICH + '\n\nAus Markdown', JSON.stringify(body.slice(-60)));
+	await page.locator('#edit-mode-md').click();
+	await page.waitForTimeout(800);
+	const pref = occ('user:setting', U.user, 'note4all', 'online_editor').trim();
+	await leave();
+	await edit(M.wysmd);
+	check('the chosen mode is kept for the account (Markdown after reopening)', pref === 'markdown' && await page.locator('#edit-mode-md').getAttribute('aria-pressed') === 'true'
+		&& await page.locator('#edit-body').isVisible(), pref);
+	await page.locator('#edit-mode-wys').click();
+	await pm.waitFor({ state: 'visible', timeout: 10000 });
+	await leave();
+
+	// ---- G: protected block: preview, "Quelle bearbeiten" ----
+	await edit(M.wysprot);
+	await pm.waitFor({ timeout: 15000 });
+	const prot = page.locator('#n4a-pm .n4a-prot[data-why=mermaid]');
+	check('protected Mermaid block: preview shows the diagram source, no grey Markdown box', (await prot.locator('.n4a-prot-p').innerText()).includes('A-->B'));
+	await prot.locator('.n4a-prot-b').click();
+	const src = prot.locator('textarea');
+	await src.waitFor({ timeout: 5000 });
+	await page.screenshot({ path: path.join(OUT, 'wys-5-edit-source.png') });
+	check('"Quelle bearbeiten": the text field holds the block\'s Markdown', await src.inputValue() === '```mermaid\ngraph TD\n  A-->B\n```');
+	await src.fill('```mermaid\ngraph TD\n  A-->B\n  B-->C\n```');
+	await prot.locator('.n4a-prot-b.pri').click();
+	body = await saved(M.wysprot, RICH);
+	check('"Quelle bearbeiten": only that block changed, exactly as typed', body === RICH.replace('  A-->B\n```', '  A-->B\n  B-->C\n```'), JSON.stringify(body.slice(200, 330)));
+	await leave();
+
+	// ---- H: pasted HTML ----
+	await edit(M.wyspaste);
+	await pm.waitFor({ timeout: 15000 });
+	await toEnd(); await page.keyboard.press('Enter');
+	await page.evaluate(() => {
+		const dt = new DataTransfer();
+		dt.setData('text/html', '<p>vorher <a href="javascript:alert(1)">böse</a> <img src="https://tracker.invalid/p.gif" alt="Pixel" onerror="alert(2)">'
+			+ ' <span data-type="html" data-value="<script>alert(3)</script>">h</span> <a href="https://ok.example/">gut</a>'
+			+ ' <pre class="n4a-raw">&lt;iframe src=x&gt;</pre> <b onclick="alert(4)">laut</b></p><script>alert(5)</script>');
+		dt.setData('text/plain', 'vorher böse gut');
+		document.getElementById('n4a-pm').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+	});
+	body = await saved(M.wyspaste, RICH);
+	const tail = body.slice(RICH.length);
+	const unfenced = tail.replace(/```[\s\S]*?```/g, '');
+	check('pasted HTML: text and safe links kept; no javascript:, script, event handler, external image, raw HTML in the note (only as escaped text or code)',
+		body.startsWith(RICH + '\n\n') && /böse/.test(tail) && tail.includes('[gut](https://ok.example/)') && tail.includes('**laut**')
+		&& !/javascript:|(?<!\\)<script|(?<!\\)<\/script|onerror|onclick|tracker\.invalid|<img|<iframe/i.test(unfenced)
+		&& dialogs.length === 0, JSON.stringify(tail));
+	await leave();
+
+	// ---- I: view settings (read and edit; never in the note) ----
+	await openNote(M.wysview);
+	await page.locator('#view-btn').click();
+	await page.locator('#view-dlg').waitFor({ timeout: 5000 });
+	await page.locator('#view-fs-xl').check(); await page.locator('#view-lh-l').check(); await page.locator('#view-ff-serif').check(); await page.locator('#view-w-narrow').check();
+	await page.waitForTimeout(600);
+	await page.screenshot({ path: path.join(OUT, 'wys-6-view-settings.png') });
+	const rv = await page.evaluate(() => { const b = document.querySelector('#reader iframe').contentDocument.body, s = getComputedStyle(b); return [s.fontSize, s.lineHeight, s.fontFamily, s.maxWidth]; });
+	await page.keyboard.press('Escape');
+	const stored = occ('user:setting', U.user, 'note4all', 'online_view').trim();
+	check('view settings: applied to the read view (font size, line spacing, serif, narrow)', rv[0] === '20px' && rv[1] === '37px' && /Georgia|serif/.test(rv[2]) && rv[3] !== 'none', JSON.stringify(rv));
+	check('view settings: kept for the account', JSON.stringify(JSON.parse(stored)) === JSON.stringify({ lh: 'l', fs: 'xl', ff: 'serif', w: 'narrow' }), stored);
+	await page.locator('#edit-note').click();
+	await pm.waitFor({ timeout: 15000 });
+	const ev = await page.evaluate(() => { const s = getComputedStyle(document.getElementById('n4a-pm')); return [s.fontSize, s.lineHeight, s.fontFamily]; });
+	check('view settings: applied to the editor', ev[0] === '20px' && ev[1] === '37px' && /Georgia|serif/.test(ev[2]), JSON.stringify(ev));
+	await page.screenshot({ path: path.join(OUT, 'wys-7-editor-view-settings.png') });
+	await page.waitForTimeout(3000);
+	check('view settings: the note file is not touched', bodyOf(disk(M.wysview)) === RICH && posts(M.wysview).length === 0);
+	await leave();
+	occ('user:setting', '--delete', U.user, 'note4all', 'online_view');
+
+	// ---- K: a note too large for the formatted editor ----
+	await edit(M.wysbig);
+	await page.locator('#edit-body').waitFor({ state: 'visible', timeout: 20000 });
+	check('a very large note opens in the Markdown mode with a notice', /zu groß für den formatierten Editor/.test(await page.locator('#edit-wys-note').innerText()) && !(await pm.isVisible()));
+	await leave();
+
+	// ---- J: phone ----
+	const pc = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+	const pp = await login(pc);
+	const perr = [];
+	pp.on('console', m => { if (/Content.Security.Policy|Refused/i.test(m.text())) perr.push(m.text()); });
+	await pp.goto(ONLINE + '#note=' + M.wysphone);
+	await pp.locator('#edit-note').waitFor({ timeout: 30000 });
+	await pp.locator('#edit-note').click();
+	await pp.locator('#n4a-pm').waitFor({ timeout: 20000 });
+	await pp.waitForTimeout(500);
+	const ph = await pp.evaluate(() => {
+		const tb = document.querySelector('.n4a-tb'), bs = [...tb.querySelectorAll('button')].filter(b => b.offsetParent);
+		return { pageOverflow: document.documentElement.scrollWidth > innerWidth + 1, tbScroll: tb.scrollWidth > tb.clientWidth, oneRow: tb.getBoundingClientRect().height < 60,
+			minH: Math.min(...bs.map(b => b.getBoundingClientRect().height)), minW: Math.min(...bs.map(b => b.getBoundingClientRect().width)) };
+	});
+	check('phone: no sideways scrolling of the page; the toolbar is one row that scrolls; buttons at least 44 px', !ph.pageOverflow && ph.tbScroll && ph.oneRow && ph.minH >= 44 && ph.minW >= 44, JSON.stringify(ph));
+	await pp.locator('#n4a-pm input.milkdown-task-checkbox').nth(2).tap();
+	const pbody = await (async () => { const t0 = Date.now(); for (;;) { const b = bodyOf(disk(M.wysphone)); if (b !== RICH || Date.now() - t0 > 20000) return b; await pp.waitForTimeout(400); } })();
+	check('phone: tapping a checkbox saves exactly that one character', diffChars(pbody, RICH) === 1 && pbody.includes('* [x] Termin'));
+	await pp.screenshot({ path: path.join(OUT, 'wys-8-phone.png') });
+	await pp.locator('.n4a-tb').first().evaluate(e => { e.scrollLeft = e.scrollWidth; });
+	await pp.screenshot({ path: path.join(OUT, 'wys-9-phone-toolbar-end.png') });
+	check('phone: no CSP violation', perr.length === 0, perr.slice(0, 2).join(' | '));
+	await pc.close();
+
+	const csp = msgs.filter(x => /Content.Security.Policy|Refused/i.test(x));
+	check('no CSP violation and no script error on the online page with the formatted editor', csp.length === 0 && errors.length === 0, csp.concat(errors).slice(0, 3).join(' | '));
+	await browser.close();
+	for (const k of ['online_editor', 'online_view']) occ('user:setting', '--delete', U.user, 'note4all', k);
+	console.log(`${n} checks, ${fails} failed`);
+	process.exit(fails ? 1 : 0);
+})().catch(e => { console.error('ERR', e.stack); process.exit(2); });

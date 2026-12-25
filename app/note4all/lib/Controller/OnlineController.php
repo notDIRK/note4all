@@ -501,10 +501,13 @@ class OnlineController extends Controller {
 		$back = $e($this->l->t('Back'));
 		$collapse = $e($this->l->t('Collapse column'));
 		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID()),
-			'autosave' => $this->settings->autosave($user->getUID())];
+			'autosave' => $this->settings->autosave($user->getUID()),
+			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID())];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
+		$text['wys'] = EditorAssetController::texts($this->l); // the formatted editor (0.5, W)
+		$editor = EditorAssetController::policy($this->origins);
 		$html = '<!DOCTYPE html><html lang="' . $e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $e($title) . '</title>'
 			// Home screen web app (PWA stage 1, D-c6a): manifest and icons only, no service worker, nothing offline.
@@ -533,12 +536,13 @@ class OnlineController extends Controller {
 			. '<main id="reader"><div class="empty">' . $e($this->l->t('Select a note.')) . '</div></main></section></main></div>'
 			. '<script src="' . $e($script) . '"></script></body></html>';
 		$note = $this->origins->app('online/note/');
-		$csp = "default-src 'none'; script-src " . $script . "; style-src 'sha256-" . base64_encode(hash('sha256', self::PAGE_CSS, true)) . "'; "
+		$csp = "default-src 'none'; script-src " . $script . ' ' . $editor['script'] . "; style-src 'sha256-" . base64_encode(hash('sha256', self::PAGE_CSS, true)) . "' " . $editor['style'] . '; '
 			. 'connect-src ' . $this->origins->app('online/api/') . '; frame-src ' . $note . '; child-src ' . $note . '; '
 			. 'manifest-src ' . $manifest . '; '
 			// data: only for notebook icons: PNG/JPEG/GIF/WebP decoded, checked (type, size) and written as a new data URL by the server (Marks; the image is not re-encoded), never SVG;
 			// online/icon/: the web app's own icons (Chrome checks the manifest icons and the apple-touch-icon against img-src)
-			. 'img-src data: ' . $this->origins->app('online/icon/') . "; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
+			// online/res/: the note's own attachments shown in the formatted editor (0.5; images only, as in the note view)
+			. 'img-src data: ' . $this->origins->app('online/icon/') . ' ' . $editor['img'] . "; form-action 'none'; frame-ancestors 'none'; base-uri 'none'";
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 		$r->addHeader('Cross-Origin-Opener-Policy', 'same-origin');
 		return $r;
@@ -1004,7 +1008,12 @@ class OnlineController extends Controller {
 		$lists = array_intersect_key($params, OnlineSettings::HIDDEN_PARAMS);
 		$pwa = array_key_exists('pwaHint', $params) ? $params['pwaHint'] : null;
 		$auto = array_key_exists('autosave', $params) ? $params['autosave'] : null;
-		if (($layout === [] && $lists === [] && $pwa === null && $auto === null) || ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto))
+		$editor = array_key_exists('editor', $params) ? $params['editor'] : null; // 0.5: 'wysiwyg' | 'markdown'
+		$view = array_key_exists('view', $params) ? $params['view'] : null;       // 0.5: view settings (display only)
+		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $editor === null && $view === null)
+			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto))
+			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
+			|| ($view !== null && OnlineSettings::normalizeView($view) === null)
 			|| ($layout !== [] && OnlineSettings::normalizeLayout($layout) === null)) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
@@ -1025,7 +1034,14 @@ class OnlineController extends Controller {
 		if ($auto !== null) {
 			$this->settings->setAutosave($uid, $auto);
 		}
-		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid)];
+		if ($editor !== null) {
+			$this->settings->setEditorMode($uid, $editor);
+		}
+		if ($view !== null) {
+			$this->settings->setView($uid, $view);
+		}
+		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid),
+			'editor' => $this->settings->editorMode($uid), 'view' => $this->settings->view($uid)];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$out[$key] = $this->settings->hidden($uid, $kind);
 		}

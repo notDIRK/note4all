@@ -23,6 +23,31 @@ off; editing stays as it was.
   an emptied note or one that lost more than half of a longer text without *Save anyway*; one write at a time, each
   with the version of the one before; Ctrl+S anywhere in the editor; screen readers hear "Saved" at most every 30 s
   (critics 0.5).
+- Formatted editor (W, D-c8e/D-c8f/D-c93): *Edit* opens the note formatted as in a word processor (Milkdown 7.25 on
+  ProseMirror, loaded only on *Edit*: `online/editor.js` + `editor.css`, the page's policy allows exactly these
+  URLs). The note stays Joplin Markdown and is written with a **safe mode**: every block the user did not touch is
+  written back byte for byte; a block the editor could not save unchanged (or that depends on other blocks:
+  footnotes, reference links; math, Mermaid, HTML, front matter) is a protected part with a rendered preview and
+  *Edit source*; a note that does not come back byte for byte when opened (or is over 400 000 characters) opens in
+  the Markdown mode with a notice. Switch *Formatted* / *Markdown* at any time, kept for the account
+  (`online_editor`). Joplin formats: `- [ ]`/`- [x]` as checkboxes (a click changes exactly that character),
+  ==mark==, ++underline++, ~sub~, ^sup^, $math$ kept as source, images `:/id` through the attachment address
+  (`online/res/`, now in the page's `img-src`), resize by handle or *Image size* menu, stored as Joplin's
+  `<img src=":/id" alt="…" width="N"/>`; long link texts shortened on screen only. Toolbar (desktop; one scrolling
+  row on phones, 44 px targets): headings 1–3, bold, italic, underline, strikethrough, highlight, bulleted/numbered
+  list, checklist, indent/outdent, quote, code, table (row/column add/delete), link (only http(s), mailto, note
+  links), horizontal line, undo/redo; one tab stop with arrow keys (WAI-ARIA toolbar). Shortcuts as in OneNote:
+  Ctrl+1 task / check, Ctrl+Alt+1–3 headings, Ctrl+B/I/U, Ctrl+Alt+H highlight, Ctrl+K link, Ctrl+. and Ctrl+/
+  lists; AltGr characters (² ³ { @ €) are typed, never shortcuts. Pasted HTML keeps text and safe links only (no
+  raw HTML, no external images, no `javascript:`). The autosave and conflict handling of A1 are unchanged (the
+  editor gives "content changed" / "get content"). Tests: `tests/online/check-editor-corpus.js` (432 samples:
+  unedited byte for byte, an edit stays in its block, a new block changes nothing else, a checkbox one character,
+  no CSP violation), `tests/online/check-editor-browser.js`, a step of the real Joplin client sync test
+  (`check-joplin-sync.py` 6w), `tests/check-editor-build.sh` (exact versions, lockfile with integrity, no install
+  scripts, reproducible bundle, licence list `online/editor.js.LICENSES.txt`).
+- View settings per account (W, D-c8f): *View* in the note and in the editor: line spacing, font size, font (sans
+  serif, serif, monospace), text width; for reading and editing; display only, never in the note (`online_view`,
+  `api/prefs` `view`).
 - Share links: switch *Share location data* per link (off by default, also for existing links; column `geo`,
   migration 0.5). Off: JPEG, PNG, WebP and GIF are delivered without EXIF/GPS/XMP/IPTC/comments (segments removed
   from a copy, no re-encoding, only the orientation kept; `lib/Online/ImageMeta.php`); images that cannot be cleaned

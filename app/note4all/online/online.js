@@ -507,6 +507,7 @@
 					editButton(n),
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
+					n.enc ? null : viewButton(),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
 			// No allow-scripts: nothing in the note can run. allow-same-origin only so that the note's images load
@@ -514,6 +515,7 @@
 			el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals', src: base + 'note/' + n.id }),
 		);
 		shareBar();
+		applyView();
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
 	}
@@ -1042,18 +1044,130 @@
 		return s;
 	}
 
-	// The Markdown editor: a title field and a text field (the WYSIWYG editor of a later stage replaces this part only).
-	function markdownEditor(j, onChange) {
+	// ---- The editor of the text (0.5, W): formatted (editor.js, Milkdown + safe mode) or Markdown (textarea) ----
+	// editor.js and editor.css are loaded only when a note is edited (the page's policy allows exactly these URLs).
+	// The formatted editor writes back every block the user did not touch byte for byte; a note it cannot show
+	// without a change opens in the Markdown mode with a notice. Either way the saver gets the note's Markdown.
+	const W = L.wys || {};
+	let editorLoad = null, cssLoad = null;
+	/** editor.css: the formatted editor and the view settings panel (also in the read view). */
+	function loadCss() {
+		if (!cssLoad) {
+			cssLoad = new Promise((ok, no) => {
+				const css = el('link', { rel: 'stylesheet', href: base + 'editor.css' });
+				css.addEventListener('load', ok); css.addEventListener('error', () => { css.remove(); cssLoad = null; no(new Error('editor.css')); });
+				document.head.append(css);
+			});
+		}
+		return cssLoad;
+	}
+	function loadEditor() {
+		if (window.Note4ALLEditor) return loadCss().then(() => window.Note4ALLEditor);
+		if (!editorLoad) {
+			editorLoad = Promise.all([loadCss(), new Promise((ok, no) => {
+				const js = el('script', { src: base + 'editor.js' });
+				js.addEventListener('load', () => (window.Note4ALLEditor ? ok() : no(new Error('editor.js'))));
+				js.addEventListener('error', () => { js.remove(); no(new Error('editor.js')); });
+				document.head.append(js);
+			})]).then(() => window.Note4ALLEditor);
+			editorLoad.catch(() => { editorLoad = null; });
+		}
+		return editorLoad;
+	}
+	const resUrl = id => base + 'res/' + id;
+	function noteEditor(j, onChange) {
 		const title = el('input', { type: 'text', cls: 'title', id: 'edit-title', autocomplete: 'off', spellcheck: 'true' });
 		title.value = j.title;
 		const body = el('textarea', { cls: 'md', id: 'edit-body', 'aria-label': L.eBody, spellcheck: 'true' });
 		body.value = j.body;
 		for (const f of [title, body]) f.addEventListener('input', onChange);
-		return {
-			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title, body],
-			getContent: () => ({ title: title.value, body: body.value }),
-			focus: () => body.focus(),
+		const host = el('div', { cls: 'n4a-wys', id: 'edit-wys', hidden: 'hidden' });
+		const note = el('div', { cls: 'wysnote', id: 'edit-wys-note', role: 'status' });
+		const bWys = el('button', { type: 'button', id: 'edit-mode-wys', 'aria-pressed': 'false', text: W.modeWys });
+		const bMd = el('button', { type: 'button', id: 'edit-mode-md', 'aria-pressed': 'false', text: W.modeMd });
+		const modes = el('div', { cls: 'n4a-mode', role: 'group', 'aria-label': W.modeGroup }, bWys, bMd);
+		let mode = 'md', wys = null, gone = false;
+		const show = m => {
+			mode = m;
+			host.hidden = m !== 'wys'; body.hidden = m === 'wys';
+			bWys.setAttribute('aria-pressed', String(m === 'wys')); bMd.setAttribute('aria-pressed', String(m === 'md'));
 		};
+		const say = t => { note.textContent = t || ''; };
+		/** Into the formatted editor with the current text; false: stays Markdown (with the reason). */
+		const toWys = async () => {
+			const text = body.value;
+			body.readOnly = true;
+			if (!wys) say(W.loading);
+			let ok = false;
+			try {
+				const N = await loadEditor();
+				if (gone) return false;
+				if (!wys) wys = await N.mount(host, { body: text, L: W, resUrl, onChange });
+				const info = wys.info ?? wys.open(text);
+				wys.info = null;
+				if (info.markdownOnly) say(info.why === 'toolarge' ? W.tooLarge : W.mdOnly);
+				else { say(info.raw ? W.protNote : ''); show('wys'); ok = true; }
+			} catch { say(W.loadFail); }
+			body.readOnly = false;
+			return ok;
+		};
+		const toMd = () => { if (wys && mode === 'wys') body.value = wys.getBody(); say(''); show('md'); };
+		bWys.addEventListener('click', async () => { if (mode === 'wys') return; if (await toWys()) { save({ editor: 'wysiwyg' }).catch(() => {}); prefs.editor = 'wysiwyg'; wys.focus(); } });
+		bMd.addEventListener('click', () => { if (mode === 'md') return; toMd(); save({ editor: 'markdown' }).catch(() => {}); prefs.editor = 'markdown'; body.focus(); });
+		show('md');
+		const ready = prefs.editor === 'markdown' ? Promise.resolve(false) : toWys().then(ok => { if (ok && document.activeElement === document.body) wys.focus(); return ok; });
+		return {
+			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
+				el('div', { cls: 'modes' }, modes, viewButton()), note, host, body],
+			getContent: () => ({ title: title.value, body: mode === 'wys' && wys ? wys.getBody() : body.value }),
+			focus: () => (mode === 'wys' && wys ? wys.focus() : body.focus()),
+			mode: () => mode,
+			ready,
+			dispose: () => { gone = true; wys?.destroy(); wys = null; },
+		};
+	}
+
+	// ---- View settings of the account (0.5, W; D-c8f): line spacing, font size, font, width. Display only. ----
+	const VIEW = { lh: ['s', 'm', 'l', 'xl'], fs: ['s', 'm', 'l', 'xl'], ff: ['sans', 'serif', 'mono'], w: ['narrow', 'normal', 'wide', 'full'] };
+	const VIEW_CSS = { lh: { s: '1.3', m: '', l: '1.85', xl: '2.2' }, fs: { s: '13px', m: '', l: '17px', xl: '20px' },
+		ff: { sans: '', serif: 'Georgia,"Times New Roman",serif', mono: 'ui-monospace,SFMono-Regular,Menlo,monospace' }, w: { narrow: '38em', normal: '52em', wide: '72em', full: '' } };
+	let vset = { lh: 'm', fs: 'm', ff: 'sans', w: 'full', ...(prefs.view || {}) };
+	/** The note document (same origin, no script of its own): styles set through the CSSOM, allowed by its policy. */
+	function viewNote(fr) {
+		const b = fr?.contentDocument?.body;
+		if (!b) return;
+		b.style.lineHeight = VIEW_CSS.lh[vset.lh] || ''; b.style.fontSize = VIEW_CSS.fs[vset.fs] || ''; b.style.fontFamily = VIEW_CSS.ff[vset.ff] || '';
+		const w = VIEW_CSS.w[vset.w] || '';
+		b.style.maxWidth = w; b.style.marginLeft = w ? 'auto' : ''; b.style.marginRight = w ? 'auto' : '';
+	}
+	function applyView() {
+		const fr = document.querySelector('#reader iframe');
+		if (fr) { viewNote(fr); if (!fr.dataset.view) { fr.dataset.view = '1'; fr.addEventListener('load', () => viewNote(fr)); } }
+		const e = document.querySelector('#reader .edit');
+		if (e) e.className = 'edit n4a-view ' + Object.entries(vset).map(([k, v]) => k + '-' + v).join(' ');
+	}
+	function viewButton() {
+		const b = el('button', { type: 'button', cls: 'btn', id: 'view-btn', 'aria-expanded': 'false', 'aria-haspopup': 'dialog', title: W.viewT }, el('span', { text: 'Aa', 'aria-hidden': 'true' }), el('span', { text: ' ' + W.view }));
+		b.addEventListener('click', () => viewPanel(b));
+		return b;
+	}
+	function viewPanel(b) {
+		if ($('view-dlg')) { $('view-dlg').remove(); b.setAttribute('aria-expanded', 'false'); return; }
+		loadCss().catch(() => {});
+		const close = el('button', { type: 'button', cls: 'btn', id: 'view-close', text: W.close });
+		const box = el('div', { cls: 'viewdlg', id: 'view-dlg', role: 'dialog', 'aria-label': W.viewT },
+			...Object.entries(VIEW).map(([k, vals]) => el('fieldset', {}, el('legend', { text: W[k] }),
+				...vals.map(v => { const r = el('input', { type: 'radio', name: 'view-' + k, id: 'view-' + k + '-' + v, value: v });
+					r.checked = vset[k] === v;
+					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); save({ view: { [k]: v } }).catch(() => {}); });
+					return el('label', { for: 'view-' + k + '-' + v }, r, ' ' + W[k + '_' + v]); }))),
+			el('p', { cls: 'hint', text: W.viewHint }), close);
+		const end = () => { box.remove(); b.setAttribute('aria-expanded', 'false'); b.focus(); };
+		close.addEventListener('click', end);
+		box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
+		b.setAttribute('aria-expanded', 'true');
+		b.insertAdjacentElement('afterend', box);
+		box.querySelector('input:checked')?.focus();
 	}
 
 	const isDirty = () => !!ed && (ed.saver.dirty() || ed.saver.busy());
@@ -1118,7 +1232,7 @@
 			bSave.focus();
 		});
 	}
-	function closeEditor() { ed?.saver.dispose(); clearInterval(ed?.tick); ed = null; }
+	function closeEditor() { ed?.saver.dispose(); ed?.dispose?.(); clearInterval(ed?.tick); ed = null; }
 
 	function editButton(n) {
 		if (!EDIT) return null;
@@ -1183,7 +1297,9 @@
 		const actions = el('span', { cls: 'acts' });
 		const foot = el('div', { cls: 'foot' });
 		const cur = { n, opened, saving: false };
-		const editor = markdownEditor(j, () => cur.saver?.changed());
+		const editor = noteEditor(j, () => cur.saver?.changed());
+		cur.dispose = editor.dispose;
+		cur.editor = editor;
 		const keys = e => { // Ctrl+S anywhere in the editor (fields, switch, buttons)
 			if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's')) return;
 			e.preventDefault();
@@ -1271,6 +1387,7 @@
 				whyBox()));
 		editBox.addEventListener('keydown', keys);
 		bar();
+		applyView();
 		editor.focus();
 	}
 

@@ -72,6 +72,59 @@ class OnlineSettings {
 		}
 	}
 
+	/** Editor of the online view (0.5, W): 'wysiwyg' (formatted, the default) or 'markdown'; kept for the account. */
+	public const EDITOR_KEY = 'online_editor';
+	public const EDITOR_MODES = ['wysiwyg', 'markdown'];
+
+	public function editorMode(string $uid): string {
+		return $this->config->getUserValue($uid, self::APP, self::EDITOR_KEY, '') === 'markdown' ? 'markdown' : 'wysiwyg';
+	}
+
+	public function setEditorMode(string $uid, string $mode): void {
+		if ($mode === 'markdown') {
+			$this->config->setUserValue($uid, self::APP, self::EDITOR_KEY, 'markdown');
+		} else {
+			$this->config->deleteUserValue($uid, self::APP, self::EDITOR_KEY);
+		}
+	}
+
+	/**
+	 * View settings of the account (0.5, W; D-c8f): line spacing, font size, font, width of the text, for reading and
+	 * editing. Display only: never written into a note.
+	 */
+	public const VIEW_KEY = 'online_view';
+	public const VIEW_OPTIONS = ['lh' => ['s', 'm', 'l', 'xl'], 'fs' => ['s', 'm', 'l', 'xl'], 'ff' => ['sans', 'serif', 'mono'], 'w' => ['narrow', 'normal', 'wide', 'full']];
+	public const VIEW_DEFAULT = ['lh' => 'm', 'fs' => 'm', 'ff' => 'sans', 'w' => 'full'];
+
+	/** Known keys with allowed values only, at least one; merged into $base (default: VIEW_DEFAULT). Else null. */
+	public static function normalizeView(mixed $in, ?array $base = null): ?array {
+		if (!is_array($in) || $in === [] || array_diff_key($in, self::VIEW_OPTIONS) !== []) {
+			return null;
+		}
+		$out = $base ?? self::VIEW_DEFAULT;
+		foreach ($in as $k => $v) {
+			if (!is_string($v) || !in_array($v, self::VIEW_OPTIONS[$k], true)) {
+				return null;
+			}
+			$out[$k] = $v;
+		}
+		return $out;
+	}
+
+	public function view(string $uid): array {
+		$v = json_decode($this->config->getUserValue($uid, self::APP, self::VIEW_KEY, ''), true);
+		return (is_array($v) && $v !== [] ? self::normalizeView($v) : null) ?? self::VIEW_DEFAULT;
+	}
+
+	public function setView(string $uid, mixed $in): bool {
+		$v = self::normalizeView($in, $this->view($uid));
+		if ($v === null) {
+			return false;
+		}
+		$this->config->setUserValue($uid, self::APP, self::VIEW_KEY, (string)json_encode($v));
+		return true;
+	}
+
 	public const TEXT_PART_KEY = 'online_text_part_max';
 	public const EDIT_KEY = 'edit_enabled';
 

@@ -44,6 +44,8 @@ async function login(ctx, u) {
 	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
 	// The 0.4 flow (Speichern / Abbrechen) first: autosave off for this account; the autosave checks (A1) come later.
 	occ('user:setting', U[0].user, 'note4all', 'online_autosave', 'off');
+	// The Markdown text field of 0.4 (the formatted editor of 0.5 has its own check, check-editor-browser.js).
+	occ('user:setting', U[0].user, 'note4all', 'online_editor', 'markdown');
 	const page = await login(ctx, U[0]);
 	const dialogs = [];
 	const consoleMsgs = [];
@@ -417,7 +419,9 @@ async function login(ctx, u) {
 	await page.keyboard.press('Control+s');
 	await page.waitForTimeout(1000);
 	check('(A1) Ctrl+S (focus on the switch): saved at once', sentFor(M.uiauto3).length === n4 + 1 && disk(U[0].user, M.uiauto3).includes('Mit Strg+S'));
-	occ('user:setting', U[0].user, 'note4all', 'online_autosave', 'off'); // the phone checks below use Speichern
+	occ('user:setting', U[0].user, 'note4all', 'online_autosave', 'off');
+	// The Markdown text field of 0.4 (the formatted editor of 0.5 has its own check, check-editor-browser.js).
+	occ('user:setting', U[0].user, 'note4all', 'online_editor', 'markdown'); // the phone checks below use Speichern
 
 	// ---- Admin switch off: no button at all ----
 	occ('config:app:set', 'note4all', 'edit_enabled', '--value=no');

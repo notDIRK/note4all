@@ -19,13 +19,16 @@ tests/test-checks.sh >/dev/null
 tests/check-syntax.sh release/*.sh webapp-build/*.sh
 tests/test-release.sh >/dev/null
 tests/test-git-isolation.sh >/dev/null
-for f in tests/*.js tests/online/*.js tests/share/*.js app/note4all/bridge/bridge.js app/note4all/online/online.js; do node --check "$f"; done
+for f in tests/*.js tests/online/*.js tests/share/*.js app/note4all/bridge/bridge.js app/note4all/online/online.js app/note4all/online/editor.js editor-build/*.js; do node --check "$f"; done
 node tests/check-bridge.js >/dev/null
 python3 tests/check-l10n.py >/dev/null
 python3 tests/check-store.py >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done
 tests/check-infoxml.sh
 tests/check-private.sh
+# The formatted editor (0.5): supply chain + reproducible bundle; with PW and CHROME its safe mode over the 432-sample corpus.
+tests/check-editor-build.sh
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then node tests/online/check-editor-corpus.js; fi
 # Online view: parser/sanitizer/renderer units (XSS corpus), editing (JoplinFormat, NoteWriter), read-only code, vendored licences; shared links: units.
 php tests/online/unit.php >/dev/null
 php tests/online/unit-locks.php >/dev/null

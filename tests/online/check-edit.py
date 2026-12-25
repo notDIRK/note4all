@@ -45,6 +45,30 @@ def gen(out, manifest):
     note('empty', 'Edit empty', '')
     for k in ('ui', 'uiconflict', 'uibusy', 'uiguard', 'uiphone', 'uiauto', 'uiauto2', 'uiauto3'):  # browser checks (check-edit-browser.js)
         note(k, f'Edit {k}', f'Text of {k}\n\nwith a blank line')
+    # The formatted editor (0.5, W; tests/online/check-editor-browser.js): one PNG attachment and notes in Joplin's Markdown.
+    import struct, zlib
+    raw = b''.join(b'\x00' + bytes((230, 120, 30)) * 160 for _ in range(90))
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 160, 90, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+    rid = '%032x' % random.getrandbits(128)
+    os.makedirs(f'{out}/.resource', exist_ok=True)
+    open(f'{out}/.resource/{rid}', 'wb').write(png)
+    t0 = '2026-12-16T23:12:10.924Z'
+    open(f'{out}/{rid}.md', 'w').write(f"bild.png\n\nid: {rid}\nmime: image/png\nfilename: \ncreated_time: {t0}\nupdated_time: {t0}\nuser_created_time: {t0}\n"
+        f"user_updated_time: {t0}\nfile_extension: png\nencryption_cipher_text: \nencryption_applied: 0\nencryption_blob_encrypted: 0\nsize: {len(png)}\n"
+        f"is_shared: 0\nshare_id: \nmaster_key_id: \nuser_data: \nblob_updated_time: 0\nocr_text: \nocr_details: \nocr_status: 0\nocr_error: \nocr_driver_id: 1\nis_locked: 0\ntype_: 4")
+    ids['res'] = rid
+    rich = (f'# Wochenplan\n\nMontag *Team* und **Kunde**, ==wichtig==, H~2~O, x^2^, ++neu++ und $E=mc^2$.\n\n'
+            f'* [ ] Angebot schreiben\n* [X] Rechnung prüfen\n* [ ] Termin\n\n'
+            f'| Tag | Ort |\n|---|---|\n| Mo | Büro |\n\n'
+            f'![pic](:/{rid})\n\n<img src=":/{rid}" width="80"/>\n\n'
+            f'```mermaid\ngraph TD\n  A-->B\n```\n\n'
+            f'Siehe Fußnote[^1].\n\n[^1]: Die Fußnote.\n\n'
+            f'Link: [https://example.com/sehr/lange/adresse/mit/vielen/teilen/und/tracking?utm_source=x&utm_medium=y](https://example.com/a)\n\n'
+            f'Letzte Zeile')
+    for k in ('wys', 'wyskbd', 'wysimg', 'wysmd', 'wysview', 'wyspaste', 'wysphone', 'wysprot'):
+        note(k, f'Edit {k}', rich)
+    note('wysbig', 'Edit wysbig', ('Absatz mit Text. ' * 30 + '\n\n') * 900)
     open(f'{out}/info.json', 'w').write('{"version":3,"e2ee":{"value":false,"updatedTime":0},"activeMasterKeyId":{"value":"","updatedTime":0},"masterKeys":[],"ppk":{"value":null,"updatedTime":0},"appMinVersion":"3.0.0"}')
     os.makedirs(f'{out}/locks', exist_ok=True)
     os.makedirs(f'{out}/temp', exist_ok=True)

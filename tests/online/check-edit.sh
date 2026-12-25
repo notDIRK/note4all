@@ -50,10 +50,15 @@ for i in 1 2 3 4 5; do
 	occ files:scan "$u" >/dev/null 2>&1; occ files:scan "$u" >/dev/null 2>&1   # the first run may only create the home
 done
 occ group:adduser admin "${P}4" >/dev/null || { echo "FAIL setup: admin user" >&2; exit 1; }
-NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/manifest.json FX=$FX python3 tests/online/check-edit.py; rc=$?
-# Browser checks of the edit UI and the home screen web app (optional: PW = playwright-core folder, CHROME = Chromium).
+if [[ ${EDIT_BROWSER_ONLY:-} == editor ]]; then rc=0; else
+	NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/manifest.json FX=$FX python3 tests/online/check-edit.py; rc=$?
+fi
+# Browser checks of the edit UI, the formatted editor and the home screen web app (optional: PW = playwright-core folder, CHROME = Chromium).
+# EDIT_BROWSER_ONLY=editor: only the formatted editor's browser check after the setup (development).
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then
 	mkdir -p "$tmp/shots"
-	NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/manifest.json OUT=${SHOTS:-$tmp/shots} node tests/online/check-edit-browser.js || rc=1
+	[[ ${EDIT_BROWSER_ONLY:-} == editor ]] || NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/manifest.json OUT=${SHOTS:-$tmp/shots} node tests/online/check-edit-browser.js || rc=1
+	# the formatted editor (0.5, W)
+	NC=$NC CONTAINER=$C DATA=$DATA MANIFEST=$tmp/manifest.json OUT=${SHOTS:-$tmp/shots} node tests/online/check-editor-browser.js || rc=1
 fi
 exit $rc
