@@ -47,6 +47,8 @@ class TestController extends Controller {
 
 	/** Most notes in one export. */
 	private const MAX_NOTES = 5000;
+	/** Largest export (bytes; built in PHP's temporary stream, i.e. on the server's temp disk). */
+	private const MAX_ZIP = 1073741824;
 	/** Largest note read for the export (bytes). */
 	private const MAX_NOTE = 16777216;
 
@@ -146,11 +148,12 @@ class TestController extends Controller {
 				$skipped++;
 				continue;
 			}
+			preg_match_all('/:\/([0-9a-f]{32})/', $item['body'], $m);
+			$item['body'] = null; // read again when written: the export never holds all the texts (critic 0.5 M3)
 			$dir = $format === 'md' ? '' : $dirOf((string)$items[$nid]['p']);
 			$file = Export::unique($used, $dir, Export::fileName($item['title'], $untitled), $item['markup'] === 1 ? '.md' : '.html');
 			$plan[$nid] = [$dir, $file, $item];
 			$paths[$nid] = $dir . $file;
-			preg_match_all('/:\/([0-9a-f]{32})/', $item['body'], $m);
 			foreach (array_unique($m[1]) as $rid) {
 				$r = $items[$rid] ?? null;
 				if (($r['t'] ?? 0) === SyncItem::RESOURCE && !($r['f'] & 5) && empty($r['be']) && !isset($resources[$rid])) {
@@ -162,9 +165,15 @@ class TestController extends Controller {
 			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
 		}
 		$withFm = $fm === '1' && $format !== 'ncnotes';
-		$text = function (string $nid) use ($plan, &$paths, $tags, $withFm): string { // $paths by reference: the attachments are added below
+		$text = function (string $nid) use ($plan, &$paths, $tags, $withFm, $uid): ?string { // $paths by reference: the attachments are added below
 			[$dir, , $item] = $plan[$nid];
-			$body = $item['markup'] === 1 ? Export::links($item['body'], $dir, $paths) : $item['body'];
+			$raw = $this->index->readNote($uid, $nid, self::MAX_NOTE + 1);
+			$again = $raw === null || strlen($raw) > self::MAX_NOTE ? null : SyncItem::parse($raw);
+			unset($raw);
+			if ($again === null || $again['id'] !== $nid || $again['encrypted']) {
+				return null; // changed meanwhile beyond reading: left out (counted)
+			}
+			$body = $item['markup'] === 1 ? Export::links($again['body'], $dir, $paths) : $again['body'];
 			return ($withFm && $item['markup'] === 1 ? Export::frontMatter($item['title'], $item['props'], $tags[$nid] ?? []) : '') . $body;
 		};
 		if ($format === 'md') {
@@ -172,7 +181,11 @@ class TestController extends Controller {
 				return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Attachments: export as ZIP');
 			}
 			$nid = array_key_first($plan);
-			$r = new OnlineResponse($text($nid), $plan[$nid][2]['markup'] === 1 ? 'text/markdown; charset=utf-8' : 'application/octet-stream', "default-src 'none'; frame-ancestors 'none'; sandbox");
+			$md = $text($nid);
+			if ($md === null) {
+				return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
+			}
+			$r = new OnlineResponse($md, $plan[$nid][2]['markup'] === 1 ? 'text/markdown; charset=utf-8' : 'application/octet-stream', "default-src 'none'; frame-ancestors 'none'; sandbox");
 			$r->addHeader('Content-Disposition', 'attachment; filename*=UTF-8\'\'' . rawurlencode($plan[$nid][1]));
 			$r->addHeader('X-Note4ALL-Skipped', (string)$skipped);
 			return $r;
@@ -189,9 +202,14 @@ class TestController extends Controller {
 			return OnlineResponse::text(Http::STATUS_INTERNAL_SERVER_ERROR, 'Error');
 		}
 		try {
-			$zip = new ZipWriter($out);
+			$zip = new ZipWriter($out, self::MAX_ZIP);
 			foreach (array_keys($plan) as $nid) {
-				$zip->addString(($format === 'ncnotes' ? 'Notes/' : '') . $plan[$nid][0] . $plan[$nid][1], $text($nid));
+				$md = $text($nid);
+				if ($md === null) {
+					$skipped++;
+					continue;
+				}
+				$zip->addString(($format === 'ncnotes' ? 'Notes/' : '') . $plan[$nid][0] . $plan[$nid][1], $md);
 			}
 			foreach (array_keys($resources) as $rid) {
 				$open = $this->index->openResource($uid, $rid);

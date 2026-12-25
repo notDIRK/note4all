@@ -496,6 +496,8 @@ class NoteWriter {
 
 	/** Largest item file changed by its properties (a note of up to this size can be moved or put into the trash). */
 	public const MAX_ITEM = 16777216;
+	/** Most items one notebook trash or restore changes (each is written and read back; more would run into timeouts). */
+	public const MAX_TREE = 2000;
 	/** Own locks of the current stage C operation (released in finally, or at shutdown). */
 	private array $ownLocks = [];
 
@@ -516,7 +518,7 @@ class NoteWriter {
 			}
 			$r = $this->create($root, $id, $content);
 			return $r['code'] === 'ok' ? ['code' => 'ok', 'id' => $id, 'ver' => $r['ver']] : $r;
-		});
+		}, true); // the tree lock: never into a notebook going into the trash meanwhile (critic 0.5 M1)
 	}
 
 	/**
@@ -535,7 +537,7 @@ class NoteWriter {
 			}
 			$r = $this->create($root, $id, $content);
 			return $r['code'] === 'ok' ? ['code' => 'ok', 'id' => $id] : $r;
-		});
+		}, true);
 	}
 
 	/**
@@ -554,10 +556,10 @@ class NoteWriter {
 				if ($item['deleted']) {
 					return ['code' => 'refused', 'reason' => 'trash'];
 				}
-				return $from === $folderId ? null : JoplinFormat::setProps($bytes, SyncItem::NOTE, ['parent_id' => $folderId], self::now());
+				return $from === $folderId ? false : JoplinFormat::setProps($bytes, SyncItem::NOTE, ['parent_id' => $folderId], self::now());
 			});
-			return $r['code'] === 'ok' ? ['code' => 'ok', 'from' => $from] : $r;
-		});
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'from' => $from, 'ver' => $r['ver'] ?? ''] : $r;
+		}, true);
 	}
 
 	/**
@@ -586,7 +588,7 @@ class NoteWriter {
 				if ($item['deleted']) {
 					return ['code' => 'refused', 'reason' => 'trash'];
 				}
-				return $from === $parentId ? null : JoplinFormat::setProps($bytes, SyncItem::FOLDER, ['parent_id' => $parentId], self::now());
+				return $from === $parentId ? false : JoplinFormat::setProps($bytes, SyncItem::FOLDER, ['parent_id' => $parentId], self::now());
 			});
 			return $r['code'] === 'ok' ? ['code' => 'ok', 'from' => $from] : $r;
 		}, true);
@@ -609,7 +611,11 @@ class NoteWriter {
 			if ($note['deleted']) {
 				return ['code' => 'refused', 'reason' => 'trash'];
 			}
-			$items = $this->items($uid);
+			// a tag by name needs the complete index: else an existing tag of that name could be missed (critic 0.5 L4)
+			$items = $title !== null ? $this->items($uid, true) : $this->items($uid);
+			if ($items === null) {
+				return ['code' => 'busy'];
+			}
 			if ($title !== null) {
 				$title = JoplinFormat::cleanName($title);
 				if ($title === null) {
@@ -794,7 +800,7 @@ class NoteWriter {
 	 */
 	public function trashNote(string $uid, string $id): array {
 		return $this->op($uid, $id, fn (Folder $root): array => $this->change($root, $id, SyncItem::NOTE,
-			fn (array $item, string $bytes) => $item['deleted'] ? null
+			fn (array $item, string $bytes) => $item['deleted'] ? false
 				: JoplinFormat::setProps($bytes, SyncItem::NOTE, ['deleted_time' => JoplinFormat::NOW], self::now())));
 	}
 
@@ -817,10 +823,10 @@ class NoteWriter {
 				} elseif ($this->folderReason($root, $to) !== null) {
 					return ['code' => 'refused', 'reason' => 'parent'];
 				}
-				return !$item['deleted'] && !isset($set['parent_id']) ? null : JoplinFormat::setProps($bytes, SyncItem::NOTE, $set, self::now());
+				return !$item['deleted'] && !isset($set['parent_id']) ? false : JoplinFormat::setProps($bytes, SyncItem::NOTE, $set, self::now());
 			});
 			return $r['code'] === 'ok' ? ['code' => 'ok', 'folder' => $to] : $r;
-		});
+		}, true);
 	}
 
 	/**
@@ -850,11 +856,14 @@ class NoteWriter {
 					return ['code' => 'refused', 'reason' => 'encrypted'];
 				}
 			}
+			if (count($folders) + count($notes) > self::MAX_TREE) {
+				return ['code' => 'refused', 'reason' => 'toomany', 'max' => self::MAX_TREE];
+			}
 			$t = (string)self::now();
 			$count = ['notes' => 0, 'folders' => 0];
 			$steps = array_merge(array_map(fn ($n) => [$n, SyncItem::NOTE], $notes), array_map(fn ($f) => [$f, SyncItem::FOLDER], array_reverse($folders)));
 			foreach ($steps as [$cid, $type]) {
-				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => $item['deleted'] ? null
+				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => $item['deleted'] ? false
 					: JoplinFormat::setProps($bytes, $type, ['deleted_time' => $t], self::now()), self::MAX_ITEM, true);
 				if ($r['code'] === 'ok' && empty($r['same'])) {
 					$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
@@ -863,7 +872,7 @@ class NoteWriter {
 				}
 			}
 			// the notebook itself under the operation's own lock (taken in op())
-			$r = $this->change($root, $id, SyncItem::FOLDER, fn (array $item, string $bytes) => $item['deleted'] ? null
+			$r = $this->change($root, $id, SyncItem::FOLDER, fn (array $item, string $bytes) => $item['deleted'] ? false
 				: JoplinFormat::setProps($bytes, SyncItem::FOLDER, ['deleted_time' => $t], self::now()));
 			return $r['code'] === 'ok' ? ['code' => 'ok'] + $count : $r + $count;
 		}, true);
@@ -888,6 +897,9 @@ class NoteWriter {
 			if (!$top['deleted']) {
 				return ['code' => 'ok', 'notes' => 0, 'folders' => 0, 'top' => false];
 			}
+			if (array_sum(array_map('count', self::below($items, $id))) > self::MAX_TREE) {
+				return ['code' => 'refused', 'reason' => 'toomany', 'max' => self::MAX_TREE];
+			}
 			$toTop = $top['parent_id'] !== '' && $this->folderReason($root, $top['parent_id']) !== null;
 			$set = ['deleted_time' => '0'] + ($toTop ? ['parent_id' => ''] : []);
 			$r = $this->change($root, $id, SyncItem::FOLDER, fn (array $item, string $bytes) => JoplinFormat::setProps($bytes, SyncItem::FOLDER, $set, self::now()));
@@ -898,7 +910,7 @@ class NoteWriter {
 			$count = ['notes' => 0, 'folders' => 0];
 			$steps = array_merge(array_map(fn ($f) => [$f, SyncItem::FOLDER], $folders), array_map(fn ($n) => [$n, SyncItem::NOTE], $notes));
 			foreach ($steps as [$cid, $type]) {
-				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => !$item['deleted'] || ($item['props']['deleted_time'] ?? '') !== $t ? null
+				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => !$item['deleted'] || ($item['props']['deleted_time'] ?? '') !== $t ? false
 					: JoplinFormat::setProps($bytes, $type, ['deleted_time' => '0'], self::now()), self::MAX_ITEM, true);
 				if ($r['code'] === 'ok' && empty($r['same'])) {
 					$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
@@ -966,7 +978,7 @@ class NoteWriter {
 
 	/**
 	 * Changes one item file: Nextcloud's shared lock, the current bytes, $change(item, bytes) gives the new content
-	 * (null: nothing to change, an array: a refusal), checked, written, read back. 'same' marks "nothing changed".
+	 * (false: nothing to change, an array: a refusal, null: the builder refused = error format), checked, written, read back. 'same' marks "nothing changed".
 	 * @return array{code: string, reason?: string, ver?: string, same?: bool}
 	 */
 	private function change(Folder $root, string $id, int $type, callable $change, int $max = self::MAX_ITEM, bool $lockEach = false): array {
@@ -1003,8 +1015,12 @@ class NoteWriter {
 			if (is_array($new)) {
 				return $new;
 			}
-			if ($new === null) {
+			if ($new === false) {
 				return ['code' => 'ok', 'same' => true, 'ver' => JoplinFormat::version((string)$file->getEtag(), $bytes)];
+			}
+			if (!is_string($new)) { // the builder could not make a valid item (never "ok" without writing; critic 0.5 H1)
+				$this->logger->warning('Note4ALL write: a change could not be built for an item (format)');
+				return ['code' => 'error', 'reason' => 'format'];
 			}
 			if (!$file->isUpdateable()) {
 				return ['code' => 'refused', 'reason' => 'readonly'];

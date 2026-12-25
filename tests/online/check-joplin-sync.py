@@ -473,7 +473,7 @@ st, j = s.post(f'note/{NN}/attach', raw=JPG, ctype='application/octet-stream', q
 R1 = j.get('id', '')
 st2, j2 = s.post(f'note/{NN}/attach', raw=JPG, ctype='application/octet-stream', query={'name': 'ohne Ort.jpg', 'keep': '0', 'append': '1'})
 R2 = j2.get('id', '')
-st3, j3 = s.post(f'note/{NN}/attach', raw='Liste\nzwei\n'.encode(), ctype='application/octet-stream', query={'name': 'liste.txt', 'append': '1'})
+st3, j3 = s.post(f'note/{NN}/attach', raw='Liste\nzwei\n'.encode(), ctype='application/octet-stream', query={'keep': '1', 'name': 'liste.txt', 'append': '1'})
 R3 = j3.get('id', '')
 check('6c three attachments (photo kept, photo cleaned, text file): 200', st == 200 and st2 == 200 and st3 == 200, f'{st} {j} {st2} {j2} {st3} {j3}')
 others_same(before, {NN + '.md'} | {f'{r}.md' for r in (R1, R2, R3)} | {f'.resource/{r}' for r in (R1, R2, R3)}, '6c attach')

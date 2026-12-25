@@ -110,10 +110,15 @@ final class Upload {
 		};
 	}
 
+	/** Extensions the operating system runs when opened: such a binary file is stored as .bin (the name stays). */
+	private const RUNS = ['exe', 'com', 'bat', 'cmd', 'scr', 'pif', 'cpl', 'msi', 'msp', 'dll', 'lnk', 'url', 'reg', 'hta', 'jar', 'js', 'jse',
+		'vbs', 'vbe', 'wsf', 'wsh', 'ps1', 'psm1', 'sh', 'command', 'app', 'desktop', 'appimage', 'run', 'deb', 'rpm', 'pkg', 'dmg', 'xml', 'html', 'svg'];
+
 	/** Text (no NUL byte, valid UTF-8 apart from a cut last character) unless it starts like HTML/SVG; else binary. */
 	private static function text(string $h, string $ext): array {
 		if (str_contains($h, "\0")) {
-			return ['mime' => 'application/octet-stream', 'ext' => $ext !== '' ? $ext : 'bin', 'image' => false];
+			// Joplin opens an attachment by its file_extension: never one that runs a program or script (critic 0.5 L2)
+			return ['mime' => 'application/octet-stream', 'ext' => $ext !== '' && !in_array($ext, self::RUNS, true) ? $ext : 'bin', 'image' => false];
 		}
 		$t = strtolower(ltrim(str_starts_with($h, "\xEF\xBB\xBF") ? substr($h, 3) : $h, " \t\r\n\x0C"));
 		if (str_starts_with($t, '<?xml')) {

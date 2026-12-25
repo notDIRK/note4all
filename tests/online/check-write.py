@@ -197,7 +197,7 @@ check('switch off: settles (Nextcloud keeps app config in APCu for a few seconds
 for path, data in ROUTES:
     st, j = s.post(path, data)
     check(f'{path}: admin switch off: 403 disabled', st == 403 and j.get('reason') == 'disabled', f'{st} {j}')
-st, j = s.post(f'note/{NOTE_MD}/attach', raw=b'hello', ctype='application/octet-stream', query={'name': 'a.txt'})
+st, j = s.post(f'note/{NOTE_MD}/attach', raw=b'hello', ctype='application/octet-stream', query={'name': 'a.txt', 'keep': '1'})
 check('attach: admin switch off: 403 disabled', st == 403 and j.get('reason') == 'disabled', f'{st} {j}')
 occ('config:app:delete', 'note4all', 'edit_enabled')
 check('switch on again: settles', settle(lambda: (lambda r: (r[0], r[1].get('reason')))(s.post('create/folder', {'parent': 'a' * 32, 'title': 'x'})), (403, 'notfolder')))
@@ -253,7 +253,8 @@ before = sums(u1)
 old = text(u1, NEW)
 st, j = s.post(f'note/{NEW}/move', {'folder': SUBF})
 m = joplin_read(text(u1, NEW))
-check('move note: 200, from = the old notebook', st == 200 and j.get('from') == BOOK_TOP, f'{st} {j}')
+check('move note: 200, from = the old notebook, the new version (for an open editor)', st == 200 and j.get('from') == BOOK_TOP
+      and isinstance(j.get('ver'), str) and len(j['ver']) > 8, f'{st} {j}')
 check('move note: parent_id changed, title/text/user_updated_time as before', m['props']['parent_id'] == SUBF and m['title'] == joplin_read(old)['title']
       and m['body'] == joplin_read(old)['body'] and m['props']['user_updated_time'] == joplin_read(old)['props']['user_updated_time'], m)
 check('move note: only parent_id and updated_time lines differ', sorted(set(text(u1, NEW).split('\n')) ^ set(old.split('\n'))).__len__() == 4)
@@ -335,11 +336,11 @@ for name, data, want, reason in (('formular.html', b'<p>x</p>', 415, 'type'), ('
     st, j = s.post(f'note/{NEW}/attach', raw=data, ctype='application/octet-stream', query={'name': name, 'keep': '0'})
     check(f'attach {name}: {want} {reason}', st == want and j.get('reason') == reason, f'{st} {j}')
 big = b'\0' * (20 * 1024 * 1024 + 1)
-st, j = s.post(f'note/{NEW}/attach', raw=big, ctype='application/octet-stream', query={'name': 'big.bin'})
+st, j = s.post(f'note/{NEW}/attach', raw=big, ctype='application/octet-stream', query={'keep': '1', 'name': 'big.bin'})
 check('attach 20 MiB + 1 byte: 413 toolarge, max 20 MiB', st == 413 and j.get('reason') == 'toolarge' and j.get('max') == 20 * 1024 * 1024, f'{st} {j}')
-st, j = s.post(f'note/{HTML}/attach', raw=b'hello', ctype='application/octet-stream', query={'name': 'a.txt', 'append': '1'})
+st, j = s.post(f'note/{HTML}/attach', raw=b'hello', ctype='application/octet-stream', query={'keep': '1', 'name': 'a.txt', 'append': '1'})
 check('attach to an HTML note: 403 html', st == 403 and j.get('reason') == 'html', f'{st} {j}')
-st, j = s.post(f'note/{NEW}/attach', raw=b'x', ctype='multipart/form-data; boundary=x', query={'name': 'a.txt'})
+st, j = s.post(f'note/{NEW}/attach', raw=b'x', ctype='multipart/form-data; boundary=x', query={'keep': '1', 'name': 'a.txt'})
 check('attach as a form: 400', st == 400, st)
 unchanged(u1, before, set(), 'refused attachments')
 st, j = s.post(f'note/{NEW}/attach', raw=b'%PDF-1.4\n%signed\n', ctype='application/octet-stream', query={'name': 'Vertrag.pdf', 'keep': '0', 'append': '1'})
@@ -395,6 +396,32 @@ st, j = s.post(f'note/{NEW}/move', {'folder': SUBF})
 check('move a trashed note: 403 trash', st == 403 and j.get('reason') == 'trash', f'{st} {j}')
 st, j = s.post(f'note/{NEW}/untrash', {})
 check('untrash note: back in its notebook', st == 200 and j.get('folder') == BOOK_TOP and joplin_read(text(u1, NEW))['props']['deleted_time'] == '0', f'{st} {j}')
+st, _ = s.post(f'note/{NEW}/attach', raw=JPG, ctype='application/octet-stream', query={'name': 'IMG 2041.jpg', 'append': '0'})
+check('attach: without keep (photo data) refused (400), no silent default', st == 400, st)
+st, j = s.post(f'note/{NEW}/attach', raw=b'MZ\x90\x00\x03\x00\x00\x00', ctype='application/octet-stream', query={'name': 'setup.exe', 'keep': '1', 'append': '0'})
+ri = joplin_read(text(u1, j.get('id', 'x'))) if st == 200 else None
+check('attach: a program keeps its name but is stored as .bin (Joplin opens by extension)', st == 200 and ri is not None
+      and ri['props']['file_extension'] == 'bin' and ri['title'] == 'setup.exe' and disk(u1, '.resource/' + j['id']) == b'MZ\x90\x00\x03\x00\x00\x00', f'{st} {j}')
+# items Joplin wrote before 2.15 have no deleted_time line; a CR in the text (pasted): trash and move must really write
+ALT_A = s.post('create/folder', {'parent': '', 'title': 'Alt Test A'})[1].get('id', '')
+ALT_B = s.post('create/folder', {'parent': '', 'title': 'Alt Test B'})[1].get('id', '')
+for label, fix in (('old format (no deleted_time)', lambda t: re.sub(r'(?m)^deleted_time: 0\n', '', t)),
+                   ('CR in the text', lambda t: t.replace('\n\nx\n\nid: ', '\n\nZeile A\r\nZeile B\r\n\nid: ', 1))):
+    st, j = s.post('create/note', {'folder': ALT_A, 'title': 'Alt ' + label, 'body': 'x'})
+    oid = j.get('id', '')
+    dexec('sh', '-c', f'cat > {root(u1)}/{oid}.md', input_=fix(text(u1, oid)).encode())
+    occ('files:scan', '--path', f'/{u1}/files/Joplin/{oid}.md')
+    s.json('tree')
+    o0 = joplin_read(text(u1, oid))
+    st, j = s.post(f'note/{oid}/trash', {})
+    o1 = joplin_read(text(u1, oid))
+    check(f'trash, {label}: really in the trash, text unchanged', st == 200 and o1['props'].get('deleted_time', '0') not in ('', '0') and o1['body'] == o0['body']
+          and ('deleted_time' in o0['props']) == (label == 'CR in the text'), f'{st} {j} {o1["props"].get("deleted_time")}')
+    st, j = s.post(f'note/{oid}/untrash', {})
+    st2, j2 = s.post(f'note/{oid}/move', {'folder': ALT_B})
+    o2 = joplin_read(text(u1, oid))
+    check(f'restore and move, {label}: written', st == 200 and st2 == 200 and o2['props']['deleted_time'] == '0' and o2['props']['parent_id'] == ALT_B
+          and o2['body'] == o0['body'], f'{st} {j} {st2} {j2}')
 # a notebook with a sub-notebook and notes
 st, j = s.post('create/note', {'folder': TOPF, 'title': 'In Messe', 'body': 'a'})
 N_TOP = j.get('id', '')

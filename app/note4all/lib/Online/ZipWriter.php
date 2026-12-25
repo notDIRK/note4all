@@ -6,7 +6,7 @@ namespace OCA\Note4All\Online;
 
 /**
  * A ZIP file written into a stream (0.5 D1 export): text entries deflated, attachments stored as they are (pictures
- * and PDFs are compressed already) with a data descriptor, so that an attachment is copied in parts and never held
+ * and PDFs gain little, but deflating keeps the ZIP readable everywhere) with a data descriptor, so that an attachment is copied in parts and never held
  * whole. UTF-8 names (flag 11). No ZIP64: the export refuses more than MAX bytes. Names are relative paths without
  * "..", "." or an empty part, and without a leading slash or backslash.
  */
@@ -17,7 +17,8 @@ final class ZipWriter {
 	private int $offset = 0;
 
 	/** @param resource $out */
-	public function __construct(private $out) {
+	public function __construct(private $out, private int $max = self::MAX) {
+		$this->max = min($max, self::MAX);
 	}
 
 	public function addString(string $name, string $data): void {
@@ -28,13 +29,16 @@ final class ZipWriter {
 		$this->write($deflated);
 	}
 
-	/** @param resource $in read to its end, in parts */
+	/** @param resource $in read to its end, in parts; deflated as a stream (a data descriptor after it: valid for deflated
+	 * entries in every reader, unlike a stored one, e.g. Java's ZipInputStream; critic 0.5 L5) */
 	public function addStream(string $name, $in): void {
 		$this->checkName($name);
 		$start = $this->offset;
-		$this->entry($name, 0, 0, 0, 0, 8);
+		$this->entry($name, 8, 0, 0, 0, 8);
 		$ctx = hash_init('crc32b');
+		$z = deflate_init(ZLIB_ENCODING_RAW, ['level' => 6]);
 		$size = 0;
+		$csize = 0;
 		while (!feof($in)) {
 			$part = fread($in, 1048576);
 			if ($part === false || $part === '') {
@@ -42,11 +46,16 @@ final class ZipWriter {
 			}
 			hash_update($ctx, $part);
 			$size += strlen($part);
-			$this->write($part);
+			$c = (string)deflate_add($z, $part, ZLIB_NO_FLUSH);
+			$csize += strlen($c);
+			$this->write($c);
 		}
+		$c = (string)deflate_add($z, '', ZLIB_FINISH);
+		$csize += strlen($c);
+		$this->write($c);
 		$crc = (int)hexdec(hash_final($ctx));
-		$this->write(pack('VVVV', 0x08074b50, $crc, $size, $size));
-		$this->central[count($this->central) - 1] = [$name, 0, $crc, $size, $size, 8, $start];
+		$this->write(pack('VVVV', 0x08074b50, $crc, $csize, $size));
+		$this->central[count($this->central) - 1] = [$name, 8, $crc, $csize, $size, 8, $start];
 	}
 
 	/** Writes the central directory; returns the size of the whole ZIP. */
@@ -71,7 +80,7 @@ final class ZipWriter {
 	}
 
 	private function write(string $s): void {
-		if ($this->offset + strlen($s) > self::MAX) {
+		if ($this->offset + strlen($s) > $this->max) {
 			throw new \LengthException('export too large');
 		}
 		fwrite($this->out, $s);

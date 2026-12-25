@@ -366,7 +366,7 @@ class JoplinFormat {
 	 * item of that type, a property is missing or not there exactly once, or the result would not read back as meant.
 	 */
 	public static function setProps(string $current, int $type, array $set, int $now): ?string {
-		if (str_contains($current, "\r") || isset($set['updated_time']) || $set === []) {
+		if (isset($set['updated_time']) || $set === []) {
 			return null;
 		}
 		$old = SyncItem::parse($current);
@@ -396,7 +396,14 @@ class JoplinFormat {
 				$lines[$i] = $k . ': ' . $set[$k];
 			}
 		}
-		if ($start === null || array_unique($seen) !== [array_key_first($seen) => 1]) {
+		// Joplin before 2.15 wrote no deleted_time line, and it never rewrites an untouched item: added before type_
+		// (the last line; Joplin reads the properties by name). No other property is ever added.
+		if (($seen['deleted_time'] ?? 1) === 0 && $start !== null && self::key((string)end($lines)) === 'type_') {
+			array_splice($lines, count($lines) - 1, 0, ['deleted_time: ' . $set['deleted_time']]);
+			$seen['deleted_time'] = 1;
+		}
+		// a CR is fine in the text (unchanged lines) but never in the property block
+		if ($start === null || array_unique($seen) !== [array_key_first($seen) => 1] || str_contains(implode("\n", array_slice($lines, $start)), "\r")) {
 			return null;
 		}
 		$new = implode("\n", $lines);

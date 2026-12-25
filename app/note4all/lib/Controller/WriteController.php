@@ -88,7 +88,7 @@ class WriteController extends Controller {
 		if (!self::id($folder)) {
 			return self::bad();
 		}
-		return self::result($this->writer->moveNote($user->getUID(), $id, $folder), ['from']);
+		return self::result($this->writer->moveNote($user->getUID(), $id, $folder), ['from', 'ver']); // ver: an open editor goes on with it (critic 0.5 M4)
 	}
 
 	/** C2: JSON {parent: id|''} -> {ok, from}; 403 cycle. */
@@ -137,7 +137,7 @@ class WriteController extends Controller {
 			return $user;
 		}
 		$name = $this->request->getParam('name', '');
-		$keep = $this->request->getParam('keep', '1');
+		$keep = $this->request->getParam('keep'); // required: never a silent default for location data (critic 0.5 L1)
 		$append = $this->request->getParam('append', '0');
 		if (!is_string($name) || strlen($name) > 1024 || !in_array($keep, ['0', '1'], true) || !in_array($append, ['0', '1'], true)
 			|| str_starts_with(strtolower((string)$this->request->getHeader('Content-Type')), 'multipart/')) {
@@ -224,7 +224,8 @@ class WriteController extends Controller {
 		return match (true) {
 			$code === 'busy' => self::status(['busy' => true], Http::STATUS_LOCKED),
 			$code === 'notfound' => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),
-			$code === 'refused' && $reason === 'toolarge' => self::status(['reason' => 'toolarge', 'max' => Upload::MAX], Http::STATUS_REQUEST_ENTITY_TOO_LARGE),
+			$code === 'refused' && $reason === 'toolarge' => self::status(['reason' => 'toolarge', 'max' => min(Upload::MAX, self::phpLimit())], Http::STATUS_REQUEST_ENTITY_TOO_LARGE),
+			$code === 'refused' && $reason === 'toomany' => self::status(['reason' => 'toomany', 'max' => $r['max'] ?? 0], Http::STATUS_REQUEST_ENTITY_TOO_LARGE),
 			$code === 'refused' && $reason === 'type' => self::status(['reason' => 'type', 'kind' => $r['kind'] ?? ''], Http::STATUS_UNSUPPORTED_MEDIA_TYPE),
 			$code === 'refused' && $reason === 'clean' => self::status(['reason' => 'clean'], Http::STATUS_UNPROCESSABLE_ENTITY),
 			$code === 'refused' && $reason === 'quota' => self::status(['reason' => 'quota'], Http::STATUS_INSUFFICIENT_STORAGE),

@@ -574,7 +574,7 @@ check('hidden note: out of search, tag counts', titles(q='aufgabe') == ['Aufgabe
 check('hidden tag: out of the tag list, listed apart, notes stay', [t['title'] for t in th['tags']] == ['wichtig'] and [t['id'] for t in th.get('hiddenTags', [])] == [xid] and 'Seite Kind' in [n['title'] for n in lst['notes']])
 check('hidden tag: no chip at notes, no search hit on its name', all(xid not in n['tags'] for n in lst['notes']) and titles(q='onerror') == [])
 st, _, body = prefs({'hidden': [], 'hiddenNotes': [], 'hiddenTags': []})
-check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
+check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'keepMeta': True, 'maps': 'osm', 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
 st, loc = u2.set_folder('Joplin')
 
 # --- Incremental: unchanged etag = no parse; folder untouched by the view ---

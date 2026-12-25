@@ -127,6 +127,25 @@ eq('trash: deleted_time = the new updated_time in ms', [(string)$now, $iso], [$p
 eq('trash: SyncItem sees it deleted', true, $p['deleted'] ?? null);
 $back = J::setProps((string)$tr, SyncItem::NOTE, ['deleted_time' => '0'], $now + 5);
 eq('restore: not deleted', false, SyncItem::parse((string)$back)['deleted'] ?? null);
+// items Joplin wrote before 2.15 have no deleted_time line (Joplin never rewrites an untouched item): trash adds it
+// before type_ (Joplin reads the properties by name); only deleted_time may be added, nothing else
+$oldf = (string)preg_replace('/^deleted_time: 0\n/m', '', $src);
+check('old format: fixture without deleted_time', !str_contains($oldf, 'deleted_time') && SyncItem::parse($oldf) !== null);
+$tr2 = J::setProps($oldf, SyncItem::NOTE, ['deleted_time' => J::NOW], $now);
+$p2 = $tr2 === null ? null : SyncItem::parse($tr2);
+eq('old format: trash adds deleted_time', [(string)$now, true], [$p2['props']['deleted_time'] ?? null, $p2['deleted'] ?? null]);
+check('old format: added right before type_, title and text unchanged', $tr2 !== null && str_contains($tr2, "deleted_time: $now\ntype_: 1")
+	&& $p2['title'] === 'Titel' && $p2['body'] === "Text mit\n\nLeerzeile\n");
+eq('old format: restore of an item without deleted_time', true, J::setProps($oldf, SyncItem::NOTE, ['deleted_time' => '0'], $now) !== null);
+eq('old format: another missing property is not added', null, J::setProps((string)preg_replace('/^parent_id: .*\n/m', '', $src), SyncItem::NOTE, ['parent_id' => $pid], $now));
+// a CR in the text (pasted, web clipper) does not stop moving or trashing; the text stays byte for byte
+$crlf = (string)J::newNote($nid, $id, 'Titel', 'x', 1735700000000);
+$crlf = str_replace("Titel\n\nx\n", "Titel\n\nZeile 1\r\nZeile 2\r\n\r\nEnde\r\n", $crlf);
+$mv = J::setProps($crlf, SyncItem::NOTE, ['parent_id' => $pid], $now);
+check('CR in the text: the bytes before the properties unchanged', $mv !== null && substr($mv, 0, (int)strpos($mv, "\nid: ")) === substr($crlf, 0, (int)strpos($crlf, "\nid: ")));
+eq('CR in the text: move works, text unchanged', [SyncItem::parse($crlf)['body'], $pid],
+	[$mv === null ? null : SyncItem::parse($mv)['body'], $mv === null ? null : SyncItem::parse($mv)['props']['parent_id']]);
+eq('CR in a property line: refused', null, J::setProps(str_replace("\ntype_: 1", "\r\ntype_: 1", $src), SyncItem::NOTE, ['parent_id' => $pid], $now));
 eq('setProps: wrong type', null, J::setProps($src, SyncItem::FOLDER, ['parent_id' => $pid], $now));
 eq('setProps: unknown property', null, J::setProps($src, SyncItem::NOTE, ['nope' => '1'], $now));
 eq('setProps: value with a line break', null, J::setProps($src, SyncItem::NOTE, ['parent_id' => "a\nb"], $now));
