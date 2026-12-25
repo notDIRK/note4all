@@ -71,6 +71,26 @@ const check = (name, ok, detail = '') => { n++; console.log((ok ? 'PASS ' : 'FAI
 		}
 		return out;
 	}, corpus);
+	// An edited block must not change the meaning of its neighbour: blocks joined by a single line break (a heading and
+	// a following "---" or "===", a code block and a paragraph) get a blank line between them once one side changes.
+	const NB = await page.evaluate(() => {
+		const host = document.createElement('div'); document.body.append(host);
+		return Note4ALLEditor.mount(host, { body: '', L: {}, resUrl: id => '/res/' + id, onChange: () => {} }).then(api => {
+			const v = api.core.view, R = Note4ALLEditor.check.render, out = [];
+			const cases = [['# Title\n---\nmore\n', 'Title\n\n---\nmore\n'], ['# T\n===\n', 'T\n\n===\n'],
+				['```\nx\n```\nText\n', 'x\n\nText\n'], ['Vorher\n# Kopf\nNachher\n', 'Vorher\n\nKopf\n\nNachher\n', 1],
+				['# A\n\n# B\n---\nc\n', '# A\n\nB\n\n---\nc\n', 1]];
+			for (const [md, want, k = 0] of cases) {
+				api.open(md);
+				let at = 0; for (let i = 0; i < k; i++) at += v.state.doc.child(i).nodeSize;
+				const n = v.state.doc.child(k);
+				v.dispatch(v.state.tr.replaceWith(at, at + n.nodeSize, v.state.schema.nodes.paragraph.create(null, v.state.schema.text(n.textContent))));
+				const got = api.getBody();
+				out.push({ md, got, ok: R(got) === R(want) });
+			}
+			return out;
+		});
+	});
 	const csp = await page.evaluate(() => window.CSPV);
 	await browser.close();
 	server.close();
@@ -89,6 +109,8 @@ const check = (name, ok, detail = '') => { n++; console.log((ok ? 'PASS ' : 'FAI
 	check(`corpus: a new block changes nothing else (${f(x => x.insertLocal)}/${ins})`, ins >= 400 && f(x => x.insertLocal) === ins, bad(x => 'insertLocal' in x, x => x.insertLocal));
 	const tasks = f(x => 'taskOne' in x);
 	check(`corpus: checking a task changes exactly one character (${f(x => x.taskOne)}/${tasks})`, tasks >= 8 && f(x => x.taskOne) === tasks, bad(x => 'taskOne' in x, x => x.taskOne));
+	check(`neighbours: an edited block does not change the meaning of the block next to it (${NB.filter(x => x.ok).length}/${NB.length})`, NB.every(x => x.ok),
+		NB.filter(x => !x.ok).map(x => JSON.stringify(x.md) + ' -> ' + JSON.stringify(x.got)).join(' | '));
 	check('corpus: no policy violation (strict CSP, no inline script/style, no eval)', csp.length === 0, csp.slice(0, 3).join(' | '));
 	const i = process.argv.indexOf('--json');
 	if (i > 0) fs.writeFileSync(process.argv[i + 1], JSON.stringify({ samples: r.length, opened, mdOnly, blocks, raw, results: r }, null, 1));

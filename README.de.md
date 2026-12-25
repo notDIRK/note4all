@@ -259,6 +259,20 @@ Der Text steht beim Bearbeiten nur im Arbeitsspeicher der Seite (kein Entwurfssp
 wenn der Tab zugeht; mit Automatisch speichern versucht die Seite ihn noch zu senden, wenn der Tab verdeckt oder
 geschlossen wird). Auf geteilten Links gibt es kein *Bearbeiten*.
 
+**Formatierter Editor (0.5):** *Bearbeiten* öffnet die Notiz formatiert wie in einer Textverarbeitung (Umschalter
+*Formatiert* / *Markdown* jederzeit; bleibt für dein Konto gespeichert). Werkzeugleiste und Kürzel wie in OneNote
+(Strg+1 Aufgabe / abhaken, Strg+Alt+1–3 Überschriften, Strg+B/I/U, Strg+K Link), Kästchen abhaken, Bildgröße am
+Griff (gespeichert als Joplins HTML-Bildtag mit `width="N"`), Tabellen. *Ansicht* stellt Zeilenabstand, Schriftgröße,
+Schriftart und Textbreite für Lesen und Bearbeiten ein (nur die Anzeige; die Notiz ändert sich nicht). **Ziel:** Die
+Notiz bleibt Joplin-Markdown, und nur was du änderst, ändert sich. Jeder Block, den du nicht anfasst, wird Byte für
+Byte zurückgeschrieben; ein Block, den der Editor nicht ohne Änderung zeigen kann (Formeln, Mermaid-Diagramme, HTML,
+Kopfdaten, Fußnoten und Referenzlinks, seltenes Markdown), ist ein *geschützter Teil*: Vorschau mit gestricheltem
+Rahmen und *Quelle bearbeiten*; eine Notiz, die beim Öffnen nicht Byte für Byte zurückkommt, öffnet im
+Markdown-Modus mit Hinweis. **Grenzen:** Ein geänderter Block wird im Markdown-Stil des Editors geschrieben (z. B.
+Aufzählung mit `-`, aufgefüllte Tabellenzellen); fremde Bilder in einer Notiz werden nicht geladen (nur ihre eigenen
+Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst bei *Bearbeiten*; fremder Code und Lizenzen:
+`online/editor.js.LICENSES.txt`, Bau: `editor-build/` (reproduzierbar, feste Versionen, keine Installationsskripte).
+
 **Schützt vor:**
 - *Überschreiben fremder Änderungen:* Direkt vor dem Schreiben vergleicht der Server die Datei mit der geöffneten
   Fassung (Nextclouds ETag **und** ein SHA-256 der Bytes, damit zählt auch eine Änderung auf der Platte, die Nextcloud

@@ -38,8 +38,11 @@ off; editing stays as it was.
   list, checklist, indent/outdent, quote, code, table (row/column add/delete), link (only http(s), mailto, note
   links), horizontal line, undo/redo; one tab stop with arrow keys (WAI-ARIA toolbar). Shortcuts as in OneNote:
   Ctrl+1 task / check, Ctrl+Alt+1–3 headings, Ctrl+B/I/U, Ctrl+Alt+H highlight, Ctrl+K link, Ctrl+. and Ctrl+/
-  lists; AltGr characters (² ³ { @ €) are typed, never shortcuts. Pasted HTML keeps text and safe links only (no
-  raw HTML, no external images, no `javascript:`). The autosave and conflict handling of A1 are unchanged (the
+  lists (Ctrl+/ also as Ctrl+Shift+7 on German keyboards); AltGr characters (² ³ { @ €) are typed, never shortcuts; Tab
+  in the last table cell adds a row; the table/image row keeps its place (the text does not jump). A changed block
+  next to an unchanged one gets a blank line between them where a single line break would join the two (e.g. a
+  heading turned into text above `---`). Pasted HTML keeps text and safe links only (no raw HTML, no external
+  images, no `javascript:`, also not around an image). The autosave and conflict handling of A1 are unchanged (the
   editor gives "content changed" / "get content"). Tests: `tests/online/check-editor-corpus.js` (432 samples:
   unedited byte for byte, an edit stays in its block, a new block changes nothing else, a checkbox one character,
   no CSP violation), `tests/online/check-editor-browser.js`, a step of the real Joplin client sync test
@@ -47,7 +50,7 @@ off; editing stays as it was.
   scripts, reproducible bundle, licence list `online/editor.js.LICENSES.txt`).
 - View settings per account (W, D-c8f): *View* in the note and in the editor: line spacing, font size, font (sans
   serif, serif, monospace), text width; for reading and editing; display only, never in the note (`online_view`,
-  `api/prefs` `view`).
+  `api/prefs` `view`; a click outside closes the panel).
 - Share links: switch *Share location data* per link (off by default, also for existing links; column `geo`,
   migration 0.5). Off: JPEG, PNG, WebP and GIF are delivered without EXIF/GPS/XMP/IPTC/comments (segments removed
   from a copy, no re-encoding, only the orientation kept; `lib/Online/ImageMeta.php`); images that cannot be cleaned

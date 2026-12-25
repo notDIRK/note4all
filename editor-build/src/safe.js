@@ -63,20 +63,24 @@ export async function createEditor(root, o) {
 	} } })));
 	// Paste and drop: only what the note may hold. HTML snippets become text, links only http(s)/mailto/note links,
 	// images only the note's own attachments (others become their description).
-	const LINK_OK = /^(https?:\/\/|mailto:|:\/[0-9a-f]{32}|#)/i;
+	const LINK_OK = /^(https?:\/\/[^\s]*$|mailto:[^\s]*$|:\/[0-9a-f]{32}(?:[?#][^\s]*)?$|#[^\s]*$)/i;
 	const clean = (frag, schema) => {
 		const out = [];
 		frag.forEach(n => {
 			if (n.type.name === 'html') { if (n.attrs.value) out.push(schema.text(n.attrs.value, n.marks)); return; }
 			if (n.type.name === 'image' && !RES.test(n.attrs.src)) { if (n.attrs.alt) out.push(schema.text(n.attrs.alt, n.marks)); return; }
-			if (n.isText) { out.push(n.mark(n.marks.filter(m => m.type.name !== 'link' || LINK_OK.test(m.attrs.href || '')))); return; }
-			out.push(n.copy(clean(n.content, schema)));
+			const marks = n.marks.filter(m => m.type.name !== 'link' || LINK_OK.test(m.attrs.href || ''));
+			if (n.isText) { out.push(n.mark(marks)); return; }
+			out.push(n.copy(clean(n.content, schema)).mark(marks));
 		});
 		return Fragment.fromArray(out);
 	};
 	plugins.push($prose(() => new Plugin({ props: { transformPasted: (slice, view) => new Slice(clean(slice.content, view.state.schema), slice.openStart, slice.openEnd) } })));
 	// AltGr (= Ctrl+Alt on Windows) types characters such as ² ³ { @ €: never a shortcut.
 	plugins.push($prose(() => new Plugin({ props: { handleKeyDown(view, e) {
+		// the physical keys Ctrl+Alt+1..3 (no AltGr key) stay the heading shortcuts, also where they give "²" or "³"
+		const altGr = e.getModifierState ? e.getModifierState('AltGraph') : false;
+		if (!altGr && /^Digit[1-3]$/.test(e.code)) return false;
 		if (e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1 && !/^[a-z0-9]$/i.test(e.key)) {
 			view.dispatch(view.state.tr.insertText(e.key).scrollIntoView()); return true;
 		}
@@ -191,18 +195,23 @@ export async function createEditor(root, o) {
 			if (q - p - 1 === e - k) for (let j = k; j < e; j++) slot[j] = p + 1 + (j - k);
 			k = e;
 		}
-		const out = []; let last = -1, top = -1;
+		const out = []; let last = -1, top = -1, lastChanged = false;
 		nodes.forEach((n, k) => {
 			const i = slot[k];
 			if (i > top) top = i;
-			if (k === 0) out.push(idx[0] === 0 || (i === 0 && P.length) ? md.slice(0, P[0].start) : '');
-			else out.push(i >= 0 && last >= 0 && i === last + 1 ? md.slice(P[last].end, P[i].start) : '\n\n');
 			let text;
 			if (idx[k] >= 0) text = md.slice(P[idx[k]].start, P[idx[k]].end);
 			else if (n.type.name === 'n4a_raw') text = n.attrs.src;
 			else text = (i >= 0 ? patchTasks(n, i) : null) ?? serBlock([n]);
+			const changed = !(i >= 0 && text === md.slice(P[i].start, P[i].end));
+			if (k === 0) out.push(idx[0] === 0 || (i === 0 && P.length) ? md.slice(0, P[0].start) : '');
+			else {
+				const sep = i >= 0 && last >= 0 && i === last + 1 ? md.slice(P[last].end, P[i].start) : '\n\n';
+				// next to a changed block a single line break could join the two ("Title" + "---" = a heading): blank line
+				out.push((changed || lastChanged) && !/\n[ \t]*\n/.test(sep) ? '\n\n' : sep);
+			}
 			out.push(text);
-			last = i;
+			last = i; lastChanged = changed;
 		});
 		// the note's end as it was (blank lines, final newline) if its last block is still there, else one newline as before
 		if (P.length && top === P.length - 1) out.push(md.slice(P[top].end)); else if (md.endsWith('\n')) out.push('\n');
@@ -327,7 +336,7 @@ function rawView(node, view, getPos, o) {
 		done.addEventListener('click', () => finish(true));
 		cancel.addEventListener('click', () => finish(false));
 		ta.addEventListener('keydown', e => {
-			if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+			if (e.key === 'Escape') { e.preventDefault(); finish(true); } // leaves the field, keeps the text ("Abbrechen" undoes)
 			else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); finish(true); }
 		});
 		t.textContent = L.editingSource || '';

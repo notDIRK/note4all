@@ -8,7 +8,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT=../app/note4all/online
 [[ ${1:-} == --check ]] && OUT=$(mktemp -d)
-[[ -d node_modules/@milkdown/kit && node_modules/.package-lock.json -nt package-lock.json ]] || npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+# --check always installs fresh from the lockfile (a changed node_modules must not pass); a normal build reuses it.
+if [[ ${1:-} == --check || ! -d node_modules/@milkdown/kit || ! node_modules/.package-lock.json -nt package-lock.json ]]; then
+	npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+fi
 META=$(mktemp)
 trap 'rm -f "$META"' EXIT
 node_modules/.bin/esbuild src/ui.js --bundle --format=iife --target=es2020 --minify --legal-comments=eof \

@@ -51,7 +51,8 @@ async function login(ctx) {
 	const pm = page.locator('#n4a-pm');
 	const openNote = async id => {
 		await page.goto(ONLINE + '#note=' + id);
-		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 });
+		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 })
+			.catch(e => { console.log('page errors:', errors.concat(msgs).slice(0, 5).join(' | ')); throw e; });
 	};
 	const edit = async id => {
 		await openNote(id);
@@ -117,7 +118,7 @@ async function login(ctx) {
 			prot: [...r.querySelectorAll('.n4a-prot')].every(p => p.getAttribute('role') === 'group' && p.getAttribute('aria-label')),
 			mode: document.querySelector('.n4a-mode')?.getAttribute('role') + '/' + document.querySelector('.n4a-mode')?.getAttribute('aria-label') };
 	});
-	check('screen reader: text field role=textbox, multi-line, labelled', a11y.role === 'textbox' && a11y.multi === 'true' && a11y.label === 'Text', JSON.stringify(a11y));
+	check('screen reader: text field role=textbox, multi-line, labelled', a11y.role === 'textbox' && a11y.multi === 'true' && a11y.label === 'Notiztext', JSON.stringify(a11y));
 	check('screen reader: toolbar labelled, every button labelled, toggles with aria-pressed, one tab stop', a11y.tb === 'Formatierung' && a11y.unlabelled === 0
 		&& a11y.buttons >= 20 && ['h1', 'bold', 'italic', 'mark', 'ul', 'task'].every(c => a11y.pressed.includes(c)) && a11y.tabStops === 1, JSON.stringify(a11y));
 	check('screen reader: checkboxes named by their task, protected parts are labelled groups, mode switch a labelled group',
@@ -160,6 +161,11 @@ async function login(ctx) {
 	await tb('link');
 	await page.locator('#n4a-link-url').fill('javascript:alert(1)'); await page.keyboard.press('Enter');
 	const refused = await page.locator('#n4a-link-url').isVisible();
+	for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
+	const trapped = await page.evaluate(() => !!document.activeElement.closest('.n4a-dlg'));
+	await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab');
+	const trapped2 = await page.evaluate(() => !!document.activeElement.closest('.n4a-dlg'));
+	await page.locator('#n4a-link-url').focus();
 	await page.locator('#n4a-link-url').fill('https://example.org/'); await page.keyboard.press('Enter');
 	await page.keyboard.press('End');
 	// table: insert, add a row and a column, delete one column
@@ -177,6 +183,13 @@ async function login(ctx) {
 	await page.keyboard.press('Tab'); // next cell (column 2): that column is deleted
 	await page.locator('.n4a-tb2 button[data-cmd="col-"]').click();
 	const cells = await page.evaluate(() => { const t = [...document.querySelectorAll('#n4a-pm table')].pop(); return [t.rows.length, t.rows[0].cells.length]; });
+	const ctxTop = await page.evaluate(() => document.querySelector('.n4a-tb2').offsetHeight);
+	await page.locator('#n4a-pm table').last().locator('tr').last().locator('td,th').last().click(); // the last cell
+	await page.keyboard.press('Tab'); await page.keyboard.type('Neu'); // Tab there: a new row, the cursor in its first cell
+	const tabRow = await page.evaluate(() => { const t = [...document.querySelectorAll('#n4a-pm table')].pop(); return [t.rows.length, t.rows[t.rows.length - 1].textContent]; });
+	await page.keyboard.press('Control+End'); // leave the table: the text below does not move (the table toolbar keeps its place)
+	await page.waitForTimeout(200);
+	const ctxTop2 = await page.evaluate(() => document.querySelector('.n4a-tb2').offsetHeight);
 	await page.screenshot({ path: path.join(OUT, 'wys-2-toolbar-table.png') });
 	body = await saved(M.wys, base);
 	if (!body.includes('| Z1')) console.log('DEBUG table', JSON.stringify(body.slice(-400)));
@@ -188,7 +201,10 @@ async function login(ctx) {
 	check('toolbar: everything before the new text is unchanged byte for byte', body.startsWith(base + '\n\n'), JSON.stringify(body.slice(0, 120)));
 	check('toolbar: undo and redo', undone && redone && !body.includes('Tippfehler'));
 	check('link dialog: a javascript: address is refused', refused && !body.includes('javascript:'));
+	check('link dialog: Tab and Shift+Tab stay inside the dialog', trapped && trapped2);
 	check('table: own toolbar inside a table; row and column added, column deleted (4 rows, 4 columns)', ctxShown && cells[0] === 4 && cells[1] === 4, JSON.stringify(cells));
+	check('table: Tab in the last cell adds a row (as in OneNote)', tabRow[0] === 5 && tabRow[1] === 'Neu', JSON.stringify(tabRow));
+	check('table: leaving the table does not move the text (the table toolbar keeps its place)', ctxTop > 20 && ctxTop === ctxTop2, `${ctxTop} ${ctxTop2}`);
 	await leave();
 
 	// ---- D: shortcuts, AltGr, keyboard only ----
@@ -213,17 +229,22 @@ async function login(ctx) {
 		await page.keyboard.press(k); await page.keyboard.type(w); await page.keyboard.press(k); await page.keyboard.type(' ');
 	}
 	await page.keyboard.press('Enter'); await page.keyboard.type('Liste'); await page.keyboard.press('Control+.');
-	await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('Zahl'); await page.keyboard.press('Control+/');
+	await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('Zahl');
+	// German layout: "/" is Shift+7
+	await page.evaluate(() => document.getElementById('n4a-pm').dispatchEvent(new KeyboardEvent('keydown', { key: '/', code: 'Digit7', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })));
 	await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.type('Ziel'); await page.keyboard.press('Shift+Home');
 	await page.keyboard.press('Control+k'); await page.locator('#n4a-link-url').waitFor({ timeout: 5000 });
 	await page.keyboard.type('https://example.net/'); await page.keyboard.press('Enter'); await page.keyboard.press('End');
 	// AltGr (Ctrl+Alt on Windows) types characters: never a shortcut
 	await page.keyboard.press('Enter'); await page.keyboard.type('Fläche m');
-	await page.evaluate(() => document.getElementById('n4a-pm').dispatchEvent(new KeyboardEvent('keydown', { key: '²', code: 'Digit2', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })));
+	await page.evaluate(() => document.getElementById('n4a-pm').dispatchEvent(new KeyboardEvent('keydown', { key: '²', code: 'Digit2', ctrlKey: true, altKey: true, modifierAltGraph: true, bubbles: true, cancelable: true })));
+	// German Windows: the physical keys Ctrl+Alt+3 give "³" as key (no AltGr key held): still heading 3
+	await page.keyboard.press('Enter'); await page.keyboard.type('Drei');
+	await page.evaluate(() => document.getElementById('n4a-pm').dispatchEvent(new KeyboardEvent('keydown', { key: '³', code: 'Digit3', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })));
 	body = await saved(M.wyskbd, kbdBase);
-	const wantK = ['## Zwischen', '- [ ] Erledigen', '- [x] Fertig', '**dick**', '*kursiv*', '++linie++', '==hell==', '- Liste', '1. Zahl', '[Ziel](https://example.net/)', 'Fläche m²'];
+	const wantK = ['## Zwischen', '- [ ] Erledigen', '- [x] Fertig', '**dick**', '*kursiv*', '++linie++', '==hell==', '- Liste', '1. Zahl', '[Ziel](https://example.net/)', 'Fläche m²', '### Drei'];
 	const missK = wantK.filter(w => !body.includes(w));
-	check('shortcuts: Ctrl+Alt+2, Ctrl+1 (task, again = checked), Ctrl+B/I/U, Ctrl+Alt+H, Ctrl+., Ctrl+/, Ctrl+K; AltGr types ²', missK.length === 0 && body.startsWith(kbdBase + '\n\n'),
+	check('shortcuts: Ctrl+Alt+2/3 (also as ³ on German Windows), Ctrl+1 (task, again = checked), Ctrl+B/I/U, Ctrl+Alt+H, Ctrl+., Ctrl+/ (also Shift+7), Ctrl+K; AltGr types ²', missK.length === 0 && body.startsWith(kbdBase + '\n\n'),
 		'missing ' + JSON.stringify(missK) + ' in ' + JSON.stringify(body.slice(kbdBase.length)));
 	await leave();
 
@@ -286,8 +307,10 @@ async function login(ctx) {
 	await page.screenshot({ path: path.join(OUT, 'wys-5-edit-source.png') });
 	check('"Quelle bearbeiten": the text field holds the block\'s Markdown', await src.inputValue() === '```mermaid\ngraph TD\n  A-->B\n```');
 	await src.fill('```mermaid\ngraph TD\n  A-->B\n  B-->C\n```');
-	await prot.locator('.n4a-prot-b.pri').click();
+	await src.press('Escape'); // Escape leaves the field and keeps what was typed
+	const gone = await src.count() === 0 || !(await src.isVisible());
 	body = await saved(M.wysprot, RICH);
+	check('"Quelle bearbeiten": Escape closes the field and keeps the text', gone);
 	check('"Quelle bearbeiten": only that block changed, exactly as typed', body === RICH.replace('  A-->B\n```', '  A-->B\n  B-->C\n```'), JSON.stringify(body.slice(200, 330)));
 	await leave();
 
@@ -295,14 +318,14 @@ async function login(ctx) {
 	await edit(M.wyspaste);
 	await pm.waitFor({ timeout: 15000 });
 	await toEnd(); await page.keyboard.press('Enter');
-	await page.evaluate(() => {
+	await page.evaluate(rid => {
 		const dt = new DataTransfer();
-		dt.setData('text/html', '<p>vorher <a href="javascript:alert(1)">böse</a> <img src="https://tracker.invalid/p.gif" alt="Pixel" onerror="alert(2)">'
+		dt.setData('text/html', '<p><a href="javascript:alert(6)"><img src=":/' + rid + '" alt="i"></a> <a href=":/' + rid + 'x\njavascript:alert(7)">n</a> vorher <a href="javascript:alert(1)">böse</a> <img src="https://tracker.invalid/p.gif" alt="Pixel" onerror="alert(2)">'
 			+ ' <span data-type="html" data-value="<script>alert(3)</script>">h</span> <a href="https://ok.example/">gut</a>'
 			+ ' <pre class="n4a-raw">&lt;iframe src=x&gt;</pre> <b onclick="alert(4)">laut</b></p><script>alert(5)</script>');
 		dt.setData('text/plain', 'vorher böse gut');
 		document.getElementById('n4a-pm').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
-	});
+	}, RID);
 	body = await saved(M.wyspaste, RICH);
 	const tail = body.slice(RICH.length);
 	const unfenced = tail.replace(/```[\s\S]*?```/g, '');
@@ -321,7 +344,8 @@ async function login(ctx) {
 	await page.screenshot({ path: path.join(OUT, 'wys-6-view-settings.png') });
 	const rv = await page.evaluate(() => { const b = document.querySelector('#reader iframe').contentDocument.body, s = getComputedStyle(b); return [s.fontSize, s.lineHeight, s.fontFamily, s.maxWidth]; });
 	await page.keyboard.press('Escape');
-	const stored = occ('user:setting', U.user, 'note4all', 'online_view').trim();
+	let stored = '';
+	for (let t = 0; t < 20; t++) { stored = occ('user:setting', U.user, 'note4all', 'online_view').trim(); if (/narrow/.test(stored)) break; await page.waitForTimeout(250); }
 	check('view settings: applied to the read view (font size, line spacing, serif, narrow)', rv[0] === '20px' && rv[1] === '37px' && /Georgia|serif/.test(rv[2]) && rv[3] !== 'none', JSON.stringify(rv));
 	check('view settings: kept for the account', JSON.stringify(JSON.parse(stored)) === JSON.stringify({ lh: 'l', fs: 'xl', ff: 'serif', w: 'narrow' }), stored);
 	await page.locator('#edit-note').click();
@@ -352,16 +376,22 @@ async function login(ctx) {
 	await pp.waitForTimeout(500);
 	const ph = await pp.evaluate(() => {
 		const tb = document.querySelector('.n4a-tb'), bs = [...tb.querySelectorAll('button')].filter(b => b.offsetParent);
-		return { pageOverflow: document.documentElement.scrollWidth > innerWidth + 1, tbScroll: tb.scrollWidth > tb.clientWidth, oneRow: tb.getBoundingClientRect().height < 60,
-			minH: Math.min(...bs.map(b => b.getBoundingClientRect().height)), minW: Math.min(...bs.map(b => b.getBoundingClientRect().width)) };
+		const r = tb.getBoundingClientRect(), hid = bs.filter(b => { const q = b.getBoundingClientRect(); return q.left < r.left - 1 || q.right > r.right + 1; }).map(b => b.dataset.cmd);
+		const box = document.querySelector('#n4a-pm input.milkdown-task-checkbox').getBoundingClientRect();
+		const over = (a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return x.width && y.width && x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom; };
+		const st = document.getElementById('edit-dirty'), done = document.getElementById('edit-done');
+		return { pageOverflow: document.documentElement.scrollWidth > innerWidth + 1, hidden: hid, rows: Math.round(r.height),
+			minH: Math.min(...bs.map(b => b.getBoundingClientRect().height)), minW: Math.min(...bs.map(b => b.getBoundingClientRect().width)),
+			box: Math.round(Math.min(box.width, box.height)), doneOverStatus: !!(st && done && over(st, done)) };
 	});
-	check('phone: no sideways scrolling of the page; the toolbar is one row that scrolls; buttons at least 44 px', !ph.pageOverflow && ph.tbScroll && ph.oneRow && ph.minH >= 44 && ph.minW >= 44, JSON.stringify(ph));
+	check('phone: no sideways scrolling; every toolbar button in sight (rows, no hidden scrolling); buttons at least 44 px', !ph.pageOverflow && ph.hidden.length === 0 && ph.minH >= 44 && ph.minW >= 44, JSON.stringify(ph));
+	check('phone: task checkboxes at least 24 px; "Fertig" does not cover the save status', ph.box >= 24 && !ph.doneOverStatus, JSON.stringify(ph));
 	await pp.locator('#n4a-pm input.milkdown-task-checkbox').nth(2).tap();
 	const pbody = await (async () => { const t0 = Date.now(); for (;;) { const b = bodyOf(disk(M.wysphone)); if (b !== RICH || Date.now() - t0 > 20000) return b; await pp.waitForTimeout(400); } })();
 	check('phone: tapping a checkbox saves exactly that one character', diffChars(pbody, RICH) === 1 && pbody.includes('* [x] Termin'));
 	await pp.screenshot({ path: path.join(OUT, 'wys-8-phone.png') });
-	await pp.locator('.n4a-tb').first().evaluate(e => { e.scrollLeft = e.scrollWidth; });
-	await pp.screenshot({ path: path.join(OUT, 'wys-9-phone-toolbar-end.png') });
+	await pp.locator('#n4a-pm table td').first().tap(); await pp.waitForTimeout(300);
+	await pp.screenshot({ path: path.join(OUT, 'wys-9-phone-table.png') });
 	check('phone: no CSP violation', perr.length === 0, perr.slice(0, 2).join(' | '));
 	await pc.close();
 

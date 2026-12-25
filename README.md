@@ -244,6 +244,19 @@ The text exists only in the page's memory while you edit (no draft store: unsave
 with autosave on, the page still tries to send it when the tab is hidden or closed).
 On shared links there is no *Edit*.
 
+**Formatted editor (0.5):** *Edit* opens the note formatted, as in a word processor (switch *Formatted* / *Markdown*
+at any time; kept for your account). Toolbar and shortcuts as in OneNote (Ctrl+1 checklist / tick, Ctrl+Alt+1–3
+headings, Ctrl+B/I/U, Ctrl+K link), ticking a checkbox, image size by its handle (stored as Joplin's
+HTML image tag with `width="N"`), tables. *View* sets line spacing, font size, font and text width for reading and
+editing (only the display; the note does not change). **Goal:** the note stays Joplin Markdown and only what you
+change changes. Every block you did not touch is written back byte for byte; a block the editor cannot show without
+changing it (formulas, Mermaid diagrams, HTML, front matter, footnotes and reference links, rare Markdown) is a
+*protected part*: a preview with a dashed frame and *Edit source*; a note that does not come back byte for byte when
+opened opens in the Markdown mode with a notice. **Limits:** a block you change is written in the editor's own
+Markdown style (e.g. `-` bullets, table cells padded); external images in a note are not loaded (only its own
+attachments). The editor (about 640 KB, 210 KB compressed) is loaded only on *Edit*; its third-party code and
+licences: `online/editor.js.LICENSES.txt`, build: `editor-build/` (reproducible, pinned, no install scripts).
+
 **Protects against:**
 - *Overwriting someone else's change:* right before writing, the server compares the file with the version you
   opened (Nextcloud's ETag **and** a SHA-256 of the bytes, so a change on the disk that Nextcloud has not seen yet
@@ -570,10 +583,17 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
+    PW=.. CHROME=.. node tests/online/check-editor-corpus.js
+                                     # 9: the formatted editor's safe mode over 432 Markdown samples (Joplin + CommonMark
+                                     # spec): unedited byte for byte, an edit stays in its block, a checkbox = one character,
+                                     # neighbours keep their meaning, strict CSP (no Nextcloud needed; also in run.sh)
+    tests/check-editor-build.sh      # editor bundle: exact versions, lockfile integrity, no install scripts, rebuilt byte
+                                     # for byte, licence list (also in run.sh and CI)
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
-                                     # 49, slow, opt-in (run.sh: JOPLIN_SYNC=1): a real Joplin client (Nextcloud target)
+                                     # 56, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
                                      # against the edit routes in its own throwaway container: takes the edit, Joplin's own
-                                     # conflict note, conflict copy as a normal note, second client, E2EE refused
+                                     # conflict note, conflict copy as a normal note, second client, an edit with the
+                                     # formatted editor read byte for byte outside it, E2EE refused
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: index lock after a fatal error and after SIGKILL (stale take-over),
                                                  # races of 8 claims (normal and after SIGKILL): one winner; heartbeat renewal;
                                                  # heartbeat gone on disk = busy, not a server error

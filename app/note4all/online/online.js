@@ -1083,8 +1083,8 @@
 		for (const f of [title, body]) f.addEventListener('input', onChange);
 		const host = el('div', { cls: 'n4a-wys', id: 'edit-wys', hidden: 'hidden' });
 		const note = el('div', { cls: 'wysnote', id: 'edit-wys-note', role: 'status' });
-		const bWys = el('button', { type: 'button', id: 'edit-mode-wys', 'aria-pressed': 'false', text: W.modeWys });
-		const bMd = el('button', { type: 'button', id: 'edit-mode-md', 'aria-pressed': 'false', text: W.modeMd });
+		const bWys = el('button', { type: 'button', id: 'edit-mode-wys', 'aria-pressed': 'false', title: W.modeWysT, text: W.modeWys });
+		const bMd = el('button', { type: 'button', id: 'edit-mode-md', 'aria-pressed': 'false', title: W.modeMdT, text: W.modeMd });
 		const modes = el('div', { cls: 'n4a-mode', role: 'group', 'aria-label': W.modeGroup }, bWys, bMd);
 		let mode = 'md', wys = null, gone = false;
 		const show = m => {
@@ -1159,10 +1159,13 @@
 			...Object.entries(VIEW).map(([k, vals]) => el('fieldset', {}, el('legend', { text: W[k] }),
 				...vals.map(v => { const r = el('input', { type: 'radio', name: 'view-' + k, id: 'view-' + k + '-' + v, value: v });
 					r.checked = vset[k] === v;
-					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); save({ view: { [k]: v } }).catch(() => {}); });
+					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); save({ view: vset }).catch(() => {}); /* all four: two quick changes must not undo each other */ });
 					return el('label', { for: 'view-' + k + '-' + v }, r, ' ' + W[k + '_' + v]); }))),
 			el('p', { cls: 'hint', text: W.viewHint }), close);
-		const end = () => { box.remove(); b.setAttribute('aria-expanded', 'false'); b.focus(); };
+		const outside = e => { if (!box.contains(e.target) && e.target !== b) { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); } };
+		const off = () => document.removeEventListener('pointerdown', outside, true);
+		const end = () => { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); b.focus(); };
+		document.addEventListener('pointerdown', outside, true); // a click or tap outside closes it
 		close.addEventListener('click', end);
 		box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
 		b.setAttribute('aria-expanded', 'true');

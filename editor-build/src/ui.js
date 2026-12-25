@@ -13,7 +13,7 @@ import { toggleStrikethroughCommand, toggleTaskListCommand, toggleTaskCheckedCom
 import { undoCommand, redoCommand } from '@milkdown/kit/plugin/history';
 import { toggleMark } from '@milkdown/kit/prose/commands';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
-import { addRowAfter, addColumnAfter, deleteRow, deleteColumn, deleteTable, isInTable } from '@milkdown/kit/prose/tables';
+import { addRowAfter, addColumnAfter, deleteRow, deleteColumn, deleteTable, isInTable, goToNextCell } from '@milkdown/kit/prose/tables';
 import { createEditor, setImageWidth, MAX_WYSIWYG } from './safe.js';
 import { render } from './oracle.js';
 
@@ -86,7 +86,7 @@ export async function mount(host, o) {
 		['italic', 'I', L.italic + ' (' + key('Ctrl+I') + ')', () => run(toggleEmphasisCommand), () => markActive('emphasis')],
 		['ins', 'U', L.underline + ' (' + key('Ctrl+U') + ')', mark('n4a_ins'), () => markActive('n4a_ins')],
 		['strike', 'S', L.strike + ' (' + key('Ctrl+Alt+X') + ')', () => run(toggleStrikethroughCommand), () => markActive('strike_through')],
-		['mark', 'M', L.mark + ' (' + key('Ctrl+Alt+H') + ')', mark('n4a_mark'), () => markActive('n4a_mark')],
+		['mark', 'ab', L.mark + ' (' + key('Ctrl+Alt+H') + ')', mark('n4a_mark'), () => markActive('n4a_mark')],
 		'|',
 		['ul', '•', L.bullet + ' (' + key('Ctrl+.') + ')', () => run(toggleBulletListCommand), () => fmt().list === 'bullet'],
 		['ol', '1.', L.numbered + ' (' + key('Ctrl+/') + ')', () => run(toggleOrderedListCommand), () => fmt().list === 'ordered'],
@@ -156,20 +156,26 @@ export async function mount(host, o) {
 	roving(bar, () => buttons);
 	roving(ctxbar, () => [...tb2, imgSel]);
 
+	let tiDoc = null, tiHas = false;
 	const refresh = () => {
 		if (!E) return;
 		for (const [b, on] of states) { let v = false; try { v = !!on(); } catch {} if (b.getAttribute('aria-pressed') !== String(v)) b.setAttribute('aria-pressed', String(v)); }
 		const st = E.view.state, inT = isInTable(st);
 		const sel = st.selection instanceof NodeSelection && /^(image|n4a_img)$/.test(st.selection.node.type.name);
-		tb2.forEach(b => { b.hidden = !inT; });
+		tb2.forEach(b => { b.hidden = sel && !inT; }); // idle (neither): the table buttons hold the row's height, invisible
 		imgGroup.hidden = !sel;
-		ctxbar.hidden = !inT && !sel;
+		// The row keeps its place while the note has a table or an image (the text does not jump when the cursor
+		// enters or leaves one); without any it takes no room.
+		if (st.doc !== tiDoc) { tiDoc = st.doc; tiHas = false; st.doc.descendants(n => { if (!tiHas && /^(table|image|n4a_img)$/.test(n.type.name)) tiHas = true; return !tiHas; }); }
+		ctxbar.hidden = !tiHas && !inT && !sel;
+		ctxbar.classList.toggle('idle', !inT && !sel);
+		ctxbar.setAttribute('aria-hidden', String(!inT && !sel));
 	};
 
 	// Link dialog (Ctrl+K): address; with an empty selection also the text. Empty address removes the link.
 	let dlg = null;
 	function linkDialog() {
-		if (dlg) return;
+		if (dlg) { dlg.querySelector('input')?.focus(); return; }
 		const v = E.view, st = v.state, lt = st.schema.marks.link;
 		let { from, to } = st.selection;
 		const $f = st.doc.resolve(from);
@@ -193,7 +199,7 @@ export async function mount(host, o) {
 		const close = () => { dlg?.remove(); dlg = null; v.focus(); };
 		const apply = () => {
 			const href = url.value.trim();
-			if (href && !/^(https?:\/\/|mailto:|:\/[0-9a-f]{32}|#)/i.test(href)) { url.setCustomValidity(L.linkBad || 'http(s)'); url.reportValidity(); return; }
+			if (href && !/^(https?:\/\/\S*|mailto:\S*|:\/[0-9a-f]{32}(?:[?#]\S*)?|#\S*)$/i.test(href)) { url.setCustomValidity(L.linkBad || 'http(s)'); url.reportValidity(); return; }
 			let tr = v.state.tr;
 			if (!href) tr = tr.removeMark(from, to, lt);
 			else if (from === to) { const t = txt.value || href; tr = tr.insert(from, st.schema.text(t, [lt.create({ href })])); }
@@ -205,6 +211,10 @@ export async function mount(host, o) {
 		no.addEventListener('click', close);
 		rm?.addEventListener('click', () => { v.dispatch(v.state.tr.removeMark(from, to, lt)); close(); });
 		dlg.addEventListener('keydown', e => {
+			if (e.key === 'Tab') { // Tab stays inside the dialog
+				const f = [...dlg.querySelectorAll('input,button')], i = f.indexOf(document.activeElement);
+				e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+			}
 			if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
 			else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); apply(); }
 		});
@@ -215,10 +225,22 @@ export async function mount(host, o) {
 	// OneNote-like shortcuts where the browser leaves them free (Ctrl+B/I and Ctrl+Z/Y come with the editor).
 	const keymap = e => {
 		const mod = isMac ? e.metaKey : e.ctrlKey;
-		if (!mod || e.shiftKey) return false;
-		const k = e.key.toLowerCase(), digit = /^Digit[1-3]$/.test(e.code) && /^[1-3]$/.test(e.key);
+		// Tab in the last cell of a table: a new row (as in OneNote)
+		if (e.key === 'Tab' && !e.shiftKey && !mod && !e.altKey && isInTable(E.view.state) && !goToNextCell(1)(E.view.state)) {
+			e.preventDefault();
+			prose(addRowAfter); prose(goToNextCell(1));
+			return true;
+		}
+		if (!mod) return false;
+		const k = e.key.toLowerCase();
+		if (e.shiftKey) { // only Ctrl+/ (Shift+7 on German keyboards)
+			if (k !== '/' || e.altKey) return false;
+			e.preventDefault(); run(toggleOrderedListCommand); return true;
+		}
+		const altGr = e.getModifierState ? e.getModifierState('AltGraph') : false;
+		const digit = /^Digit[1-3]$/.test(e.code) && !altGr && (/^[1-3]$/.test(e.key) || e.altKey);
 		let f = null;
-		if (e.altKey && digit) f = heading(Number(e.key));
+		if (e.altKey && digit) f = heading(Number(e.code.slice(5)));
 		else if (e.altKey && k === 'h') f = mark('n4a_mark');
 		else if (!e.altKey && e.code === 'Digit1' && e.key === '1') f = task(true);
 		else if (!e.altKey && k === 'u') f = mark('n4a_ins');

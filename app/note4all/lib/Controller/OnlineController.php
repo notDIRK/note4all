@@ -161,7 +161,7 @@ class OnlineController extends Controller {
 		. '.edit .foot{font-size:12px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 14px}'
 		. '.edit .st{font-size:13px}.edit .ago{color:var(--muted)}#leave-dlg ul{margin:0;padding-left:18px;display:grid;gap:4px}#leave-dlg p{margin:0}'
 		. '.edit .bar .sp{flex:1}.edit .st{flex:none;white-space:nowrap}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
-		. '@media (max-width:760px){.edit .bar .btn,.dlg .ft .btn,.sw,#edit-slot .lnk{min-height:44px}#edit-slot .lnk{display:inline-flex;align-items:center}.sw{padding:0 4px}}'
+		. '@media (max-width:760px){.edit .st{white-space:normal;flex:1 1 9em;min-width:0}.edit .bar .btn,.dlg .ft .btn,.sw,#edit-slot .lnk{min-height:44px}#edit-slot .lnk{display:inline-flex;align-items:center}.sw{padding:0 4px}}'
 		. '.spin{width:12px;height:12px;border:2px solid #fff8;border-top-color:#fff;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-2px;animation:n4spin .8s linear infinite}@keyframes n4spin{to{transform:rotate(360deg)}}'
 		. 'details.why{margin:8px 0 0;border:1px solid var(--line);border-radius:6px;background:var(--bg2);font-size:12.5px;flex:none;max-height:45vh;overflow:auto}'
 		. 'details.why summary{cursor:pointer;padding:6px 10px;font-weight:600}details.why .in{padding:0 12px 8px}details.why dt{font-weight:700;margin-top:6px}details.why dd{margin:2px 0 0}details.why ul{margin:2px 0;padding-left:18px}'

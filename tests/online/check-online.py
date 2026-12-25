@@ -166,8 +166,9 @@ st, h, body = u1.get(APP)
 page = body.decode()
 check('page 200 with its own script and translated texts', st == 200 and '/online/app.js"' in page and 'data-l10n="' in page, str(st))
 csp = h.get('Content-Security-Policy', '')
-check('page CSP: only its script, no inline script, images only data: (notebook icons) and the web app icons, no forms, not framed', "script-src " + APP + "app.js;" in csp and "'unsafe" not in csp
-      and "img-src data: " + APP + "icon/;" in csp and "manifest-src " + APP + "manifest.webmanifest;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
+check('page CSP: only its script (+ the editor, loaded on Edit), no inline script, images only data: (notebook icons), the web app icons and attachments (editor), no forms, not framed',
+      "script-src " + APP + "app.js " + APP + "editor.js;" in csp and "'unsafe" not in csp
+      and "img-src data: " + APP + "icon/ " + APP + "res/;" in csp and re.search(r"style-src 'sha256-[A-Za-z0-9+/=]+' " + re.escape(APP + 'editor.css') + ";", csp) and "manifest-src " + APP + "manifest.webmanifest;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
 
 # --- First index in steps (D-bbb): each request reads a few files, the background job does the rest ---
 occ('config:app:set', 'note4all', 'online_index_step', '--value=50')
@@ -574,7 +575,7 @@ check('hidden note: out of search, tag counts', titles(q='aufgabe') == ['Aufgabe
 check('hidden tag: out of the tag list, listed apart, notes stay', [t['title'] for t in th['tags']] == ['wichtig'] and [t['id'] for t in th.get('hiddenTags', [])] == [xid] and 'Seite Kind' in [n['title'] for n in lst['notes']])
 check('hidden tag: no chip at notes, no search hit on its name', all(xid not in n['tags'] for n in lst['notes']) and titles(q='onerror') == [])
 st, _, body = prefs({'hidden': [], 'hiddenNotes': [], 'hiddenTags': []})
-check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
+check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'editor': 'wysiwyg', 'view': {'lh': 'm', 'fs': 'm', 'ff': 'sans', 'w': 'full'}, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
 st, loc = u2.set_folder('Joplin')
 
 # --- Incremental: unchanged etag = no parse; folder untouched by the view ---
