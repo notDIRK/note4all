@@ -1,4 +1,4 @@
-// Browser check of the notes address (D-b83) and of the modes without one (D-b89), in a real browser.
+// Browser check of the notes address and of the modes without one, in a real browser.
 // - notes address: opened from the Nextcloud menu the web app lands there, isolated, synced; its login is an
 //   HttpOnly cookie of the notes address only; the Nextcloud session cookies never reach the notes address (also
 //   when it is a subdomain of the same site); the notes address's cookies open no Nextcloud API; a page cannot plant

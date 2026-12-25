@@ -28,7 +28,7 @@ sed -i 's/^window.__DEV__ = .*/window.__DEV__ = false;/' "$DST.tmp/environment.j
 grep -q '^window.__DEV__ = false;' "$DST.tmp/environment.js"
 # Note4ALL logo instead of the Joplin logo.
 patches/replace-logos.sh "$DST.tmp"
-# Note4ALL as the app name in the browser and as an installed app (D-b9d); attribution and licences unchanged.
+# Note4ALL as the app name in the browser and as an installed app; attribution and licences unchanged.
 patches/rename-app.sh "$DST.tmp"
 # Sandboxed frames as their own document with their own policy (the main document needs no inline script, no eval).
 patches/patch-sandbox-frame.sh "$DST.tmp"

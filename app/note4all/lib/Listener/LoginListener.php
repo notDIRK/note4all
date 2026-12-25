@@ -16,7 +16,7 @@ use OCP\User\Events\UserLoggedInWithCookieEvent;
 use Sabre\DAV\Exception\NotAuthenticated;
 
 /**
- * No Nextcloud login on the notes address (D-b83): the web app runs there, and a Nextcloud session in its origin
+ * No Nextcloud login on the notes address: the web app runs there, and a Nextcloud session in its origin
  * would give a script in it the whole account again. Every login there is stopped:
  * - before it happens (BeforeUserLoggedInEvent): login page, password on WebDAV/OCS, and single sign-on apps that log
  *   in through Nextcloud's Apache backend path (user_saml and others), which fire no PostLoginEvent;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static check of the test features' gate (D-c8a): every route named test#… is below /online/api/test/ and goes to
+"""Static check of the test features' gate: every route named test#… is below /online/api/test/ and goes to
 TestController; every public method of TestController starts with the gate (`$user = $this->gate->user();` and the
 early return of its answer); no other controller uses the URL prefix; TestGate answers 404 for notes address, no
 login and test features off. Exit code 0 = ok. (The HTTP side: check-edit.py, section "Test features".)"""

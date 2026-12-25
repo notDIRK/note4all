@@ -67,7 +67,7 @@ class OnlineController extends Controller {
 
 	/**
 	 * Look of the page: Nextcloud's light/dark colours (own variables, the page is not a Nextcloud template), accent
-	 * as the approved mockup (.planning, D-bbf). Three columns with draggable separators; narrow screens show one level
+	 * as the approved mockup (.planning). Three columns with draggable separators; narrow screens show one level
 	 * at a time (data-level) with a back button.
 	 */
 	private const PAGE_CSS = ':root{--due:var(--danger);--fresh:var(--note)}'
@@ -121,7 +121,7 @@ class OnlineController extends Controller {
 		. '@media (max-width:760px){main{display:block}.split{display:none}.pane{width:100%!important;height:100%}'
 		. '#n4o[data-level="1"] #p2,#n4o[data-level="1"] #p3,#n4o[data-level="2"] #p1,#n4o[data-level="2"] #p3,#n4o[data-level="3"] #p1,#n4o[data-level="3"] #p2{display:none}'
 		. '#n4o.c1 #p1,#n4o.c2 #p2{display:block}.collapse,.showall,header .ro{display:none!important}.back{display:inline}header{flex-wrap:wrap}header input{flex:1 1 100%}}'
-		// Share by link (0.3): icons, marks, pill, dialog, toast, overview "Shared" (mockup D-c36, icons D-c37)
+		// Share by link (0.3): icons, marks, pill, dialog, toast, overview "Shared" (mockup, icons)
 		. '.sprite{position:absolute;width:0;height:0;overflow:hidden}'
 		. '.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}'
 		. '.shm{display:inline-flex;color:var(--link);flex:none}.t .shm{margin-left:4px;vertical-align:-2px}.shm.soon{color:#f76b15}.shm.off{color:var(--muted)}'
@@ -150,7 +150,7 @@ class OnlineController extends Controller {
 		. '.sts{font-size:11px;padding:1px 8px;border-radius:9px;background:var(--chip);color:var(--muted);white-space:nowrap}.sts.a{background:#e6f6ec;color:#1f7a3f}'
 		. '@media (max-width:760px){#n4o.shared #p3{display:flex}table.sh thead{display:none}table.sh,table.sh tbody,table.sh tr,table.sh td{display:block;width:auto}'
 		. 'table.sh tr{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:4px}table.sh td{border:0;padding:4px 8px}}'
-		// Editing a note (0.4, mockup D-c69 states a-g) and the home screen hint (PWA stage 1, state h)
+		// Editing a note (0.4, mockup states a-g) and the home screen hint (PWA stage 1, state h)
 		. '.btns{flex-wrap:wrap;align-items:center}.btns .btn{display:inline-flex;align-items:center;gap:2px}#edit-why{font-size:12px;color:var(--muted);flex-basis:100%}'
 		. '.msg{margin:0 22px 10px;display:flex;gap:8px;align-items:flex-start;font-size:13px}.msg>div{flex:1;overflow-wrap:anywhere}.msg .ic{margin-top:1px}'
 		. '.msg a{color:inherit;font-weight:600}.msg .lnk{all:unset;cursor:pointer;font-weight:600;text-decoration:underline}.msg .lnk:focus-visible,.msg .x:focus-visible{outline:2px solid var(--ring)}'
@@ -228,7 +228,7 @@ class OnlineController extends Controller {
 		. '@media (max-width:760px){.hlp{width:44px;height:44px}.hpop{left:8px!important;right:8px;width:auto}.hpop .x,.hpop a{min-height:44px;display:inline-flex;align-items:center}}';
 
 	/**
-	 * Icons of "share by link" (0.3): own line icons in the Fluent style of the approved mockup (D-c37: own SVGs, no
+	 * Icons of "share by link" (0.3): own line icons in the Fluent style of the approved mockup (own SVGs, no
 	 * Microsoft graphics), used by the page script as <svg><use href="#i-…">. A constant: nothing from a user.
 	 */
 	private const ICONS = '<svg class="sprite" aria-hidden="true" focusable="false">'
@@ -473,7 +473,7 @@ class OnlineController extends Controller {
 			'hiddenNotes' => $this->l->t('%s notes hidden · show', ['%s']),
 			'hiddenTags' => $this->l->t('%s tags hidden · show', ['%s']),
 
-			// Editing a note (0.4, D-c69) and the home screen hint (PWA stage 1, D-c6a)
+			// Editing a note (0.4) and the home screen hint (PWA stage 1)
 			'edit' => $this->l->t('Edit note'),
 			'editTitle' => $this->l->t('Change title and text of this note (only this note is written)'),
 			'eHead' => $this->l->t('Editing'),
@@ -767,7 +767,7 @@ class OnlineController extends Controller {
 		$css = Theme::css($fonts) . self::PAGE_CSS;
 		$html = '<!DOCTYPE html><html lang="' . $e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $e($title) . '</title>'
-			// Home screen web app (PWA stage 1, D-c6a): manifest and icons only, no service worker, nothing offline.
+			// Home screen web app (PWA stage 1): manifest and icons only, no service worker, nothing offline.
 			. '<link rel="manifest" href="' . $e($manifest) . '"><meta name="theme-color" content="' . self::THEME . '">'
 			. '<link rel="apple-touch-icon" href="' . $e($this->origins->app('online/icon/apple-180.png')) . '">'
 			. '<style>' . $css . '</style></head><body>' . self::ICONS . '<div id="n4o" data-level="1" data-base="' . $e($this->origins->app('online/')) . '"'
@@ -850,7 +850,7 @@ class OnlineController extends Controller {
 	}
 
 	/**
-	 * Web app manifest of the online view (PWA stage 1, D-c6a): "add to home screen" opens the online view in its own
+	 * Web app manifest of the online view (PWA stage 1): "add to home screen" opens the online view in its own
 	 * window. Public (browsers fetch the manifest and its icons without credentials) and the same for everyone: no
 	 * user data. No service worker belongs to it (Chrome 108+ on Android, 112+ on desktop install from the menu without
 	 * one; Safari on iOS never needs one), so nothing of the notes is kept for offline use. Not on the notes address.
@@ -1205,7 +1205,7 @@ class OnlineController extends Controller {
 			);
 			$renderer = new Renderer($sanitizer);
 			$size = strlen($item['body']);
-			// "Show formatted" (D-bc4): only for this request, only up to Renderer::MAX_FORMATTED, one at a time per user.
+			// "Show formatted": only for this request, only up to Renderer::MAX_FORMATTED, one at a time per user.
 			$askFormatted = $formatted === '1' && !$large && $size <= Renderer::MAX_FORMATTED;
 			$claimed = $askFormatted && $this->store->claimFormatted($uid);
 			try {
@@ -1251,7 +1251,7 @@ class OnlineController extends Controller {
 	}
 
 	/**
-	 * B1 (0.5, D-c86): the earlier versions Nextcloud keeps of a note's file (app files_versions), newest first; READ
+	 * B1 (0.5): the earlier versions Nextcloud keeps of a note's file (app files_versions), newest first; READ
 	 * ONLY. 200 {versions: [{rev, time, size, current, label}]}, 200 {available: false} when Nextcloud keeps none
 	 * (the app is off), 403 {reason: encrypted} (Joplin E2EE: no key on the server), 404, 503 {error}.
 	 */
@@ -1333,7 +1333,7 @@ class OnlineController extends Controller {
 	}
 
 	/**
-	 * B2 (0.5, D-c88): "Linked from (n)" below the note: the notes that link to it, among those the owner's lists show
+	 * B2 (0.5): "Linked from (n)" below the note: the notes that link to it, among those the owner's lists show
 	 * (no conflict, not in the trash, not hidden), with their notebook; a link opens the note in the online view.
 	 */
 	private function backlinks(string $uid, array $items, string $id): string {
@@ -1516,7 +1516,7 @@ class OnlineController extends Controller {
 	}
 
 	/**
-	 * C4 (0.5, D-c80; mockup img): below each attachment picture of the note (the sanitized HTML's img elements of
+	 * C4 (0.5; mockup img): below each attachment picture of the note (the sanitized HTML's img elements of
 	 * online/res/<id>), a line with its capture time and a place link to the user's map service (from the picture's
 	 * Exif, read from its first 256 KiB; the text names that service, which gets the coordinates), a link to choose the
 	 * service and, if the note can be edited, "Remove from the note". Both links open the online view's page at the

@@ -5,7 +5,7 @@
 #     shares the folder Geteilt-Joplin read only with user 3
 #   2 sync target with end-to-end encryption on (info.json e2ee true)
 #   3 online view folder = the read-only share of user 1
-#   4 Nextcloud admin (admin page: the switch "allow editing", D-c76)
+#   4 Nextcloud admin (admin page: the switch "allow editing")
 #   5 gets user 1's sync folder Joplin shared writable (two users saving the same note at once)
 # Changes the app config of the whole instance for a moment (edit_enabled, notes address) and restores it; takes the
 # lock /tmp/note4all-config-test.lock in the container (as check-online.sh).

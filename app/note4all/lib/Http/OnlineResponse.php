@@ -10,7 +10,7 @@ use OCP\AppFramework\Http\IOutput;
 use OCP\AppFramework\Http\Response;
 
 /**
- * Response of the online view (spike D-bb9): content or a stream with a policy of its own, never stored by the browser
+ * Response of the online view (spike): content or a stream with a policy of its own, never stored by the browser
  * (`Cache-Control: no-store`, so no note content, list or attachment ends up in the HTTP cache), not sniffed, not
  * readable or embeddable by other sites (CORP same-origin), no referrer. Nextcloud's own CSP is replaced in getHeaders().
  */

@@ -16,7 +16,7 @@ use OCP\IConfig;
  * - Per instance (occ, tests and very large collections): `online_index_step` = how many sync files one request reads
  *   at most while the index is built or updated (default 1000; 0 = no limit, only the time budget);
  *   `online_lock_stale` = seconds after which the index lock of a killed process is taken over (default 300).
- * - Per instance, admin page (D-c76): `edit_enabled` = whether users may edit notes in the online view (default yes;
+ * - Per instance, admin page: `edit_enabled` = whether users may edit notes in the online view (default yes;
  *   `occ config:app:set note4all edit_enabled --value=no` switches it off).
  */
 class OnlineSettings {
@@ -42,7 +42,7 @@ class OnlineSettings {
 	) {
 	}
 
-	/** The home screen hint of the online view (PWA stage 1, D-c6a): shown on phones until the user turns it off. */
+	/** The home screen hint of the online view (PWA stage 1): shown on phones until the user turns it off. */
 	public const PWA_HINT_KEY = 'online_pwa_hint';
 
 	public function pwaHint(string $uid): bool {
@@ -57,7 +57,7 @@ class OnlineSettings {
 		}
 	}
 
-	/** Autosave in the online editor (A1, D-c7f): on unless the user switched it off; kept for the account. */
+	/** Autosave in the online editor (A1): on unless the user switched it off; kept for the account. */
 	public const AUTOSAVE_KEY = 'online_autosave';
 
 	public function autosave(string $uid): bool {
@@ -72,7 +72,7 @@ class OnlineSettings {
 		}
 	}
 
-	/** Attachments (0.5 C4, D-c80): keep the photo data (capture time, place, camera) of uploaded images; on unless off. */
+	/** Attachments (0.5 C4): keep the photo data (capture time, place, camera) of uploaded images; on unless off. */
 	public const KEEP_META_KEY = 'online_keep_meta';
 
 	public function keepMeta(string $uid): bool {
@@ -121,7 +121,7 @@ class OnlineSettings {
 	}
 
 	/**
-	 * View settings of the account (0.5, W; D-c8f): line spacing, font size, font, width of the text, for reading and
+	 * View settings of the account (0.5, W): line spacing, font size, font, width of the text, for reading and
 	 * editing. Display only: never written into a note.
 	 */
 	public const VIEW_KEY = 'online_view';
@@ -189,7 +189,7 @@ class OnlineSettings {
 	}
 
 	/**
-	 * Test features (D-c8a): unfinished functions, only where the admin allows them (app config test_features = yes,
+	 * Test features: unfinished functions, only where the admin allows them (app config test_features = yes,
 	 * off by default) AND the user opted in (user setting test_features = on). Off, their server routes answer 404
 	 * (TestGate), not just a hidden button.
 	 */
@@ -224,7 +224,7 @@ class OnlineSettings {
 		return $this->testAllowed() && $this->testOptIn($uid);
 	}
 
-	/** Editing notes in the online view is allowed (admin switch, D-c76; on unless set to no). */
+	/** Editing notes in the online view is allowed (admin switch; on unless set to no). */
 	public function editEnabled(): bool {
 		return !in_array(strtolower($this->appConfig->getValueString(self::APP, self::EDIT_KEY, 'yes')), ['no', '0', 'false'], true);
 	}

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OCA\Note4All\Online;
 
 /**
- * Writing Joplin's sync item format for "edit a note in the online view" (0.4, D-c69): pure functions, no file access
+ * Writing Joplin's sync item format for "edit a note in the online view" (0.4): pure functions, no file access
  * (NoteWriter does the reading and writing).
  *
  * Format as @joplin/lib 3.7 `BaseItem.serialize()` writes it (models/BaseItem.ts 464-503): the title, then (only if
@@ -199,7 +199,7 @@ class JoplinFormat {
 	 * Why the sync target allows no editing at all, from its info.json (null: none or unreadable), or null if it
 	 * allows it. Fail-closed: 'format' (not Joplin's sync target version 3, which this writer knows, or the E2EE state
 	 * is not stated or not in the known form), 'e2ee' (end-to-end encryption on, or a master key set up: the server
-	 * would write plain text into a target that is or was meant to be encrypted, D-c73). Joplin 3.7 writes `e2ee`,
+	 * would write plain text into a target that is or was meant to be encrypted). Joplin 3.7 writes `e2ee`,
 	 * `activeMasterKeyId` and `masterKeys` into every info.json (Synchronizer, syncInfoUtils.ts).
 	 */
 	public static function targetReason(?string $info): ?string {
@@ -221,7 +221,7 @@ class JoplinFormat {
 
 	/**
 	 * Whether one of the files of `locks/` is an active Joplin lock: a sync or exclusive lock of an old client (both
-	 * refuse, D-c72) whose file is younger than 3 minutes. Joplin 3.7 writes none (LockHandler is disabled).
+	 * refuse) whose file is younger than 3 minutes. Joplin 3.7 writes none (LockHandler is disabled).
 	 * @param list<array{0: string, 1: int}> $files name and mtime (Unix seconds)
 	 */
 	public static function activeLock(array $files, int $now): bool {
@@ -234,7 +234,7 @@ class JoplinFormat {
 	}
 
 	/**
-	 * The copy of the user's version when the note changed meanwhile (§4.3, D-c71): a normal note (is_conflict 0) with
+	 * The copy of the user's version when the note changed meanwhile (§4.3): a normal note (is_conflict 0) with
 	 * a new id in notebook $parent (NoteWriter gives the original's notebook, '' if that one is in the trash), the
 	 * props of the current file (if it is still a readable note; else Joplin's note fields with defaults), with: new
 	 * id; created and updated times now; not shared (as Note.createConflictNote: is_shared, share_id removed);

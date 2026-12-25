@@ -112,7 +112,7 @@ const NOT_SHARED = 'Nicht mitgeteilt: Tags und Multitool-Marken, ausgeblendete N
 	check('dialog: "Erzeugen" makes a visible password of 16+ characters', gen.length >= 16 && await dlg.locator('#sh-pw').getAttribute('type') === 'text', String(gen.length));
 	check('dialog: display name shown by default', await dlg.locator('#sh-name').isChecked());
 	const geo = dlg.locator('#sh-geo');
-	check('dialog: switch "Standortdaten mitteilen", off by default (D-c81)', await geo.getAttribute('role') === 'switch' && await geo.getAttribute('aria-checked') === 'false'
+	check('dialog: switch "Standortdaten mitteilen", off by default', await geo.getAttribute('role') === 'switch' && await geo.getAttribute('aria-checked') === 'false'
 		&& (await geo.innerText()).includes('Standortdaten mitteilen'), await geo.innerText().catch(() => ''));
 	check('dialog: location switch described (what off and on mean)', await geo.getAttribute('aria-describedby') === 'sh-geo-h'
 		&& /Aus \(Standard\):/.test(await dlg.locator('#sh-geo-h').innerText()) && /An:/.test(await dlg.locator('#sh-geo-h').innerText()), await dlg.locator('#sh-geo-h').innerText().catch(() => ''));

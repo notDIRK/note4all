@@ -184,7 +184,7 @@ for bad in ('Other.woff2', 'Montserrat.ttf', '..%2Finfo.xml'):
     st, _, _ = anon.get(FONT + bad)
     check(f'font route refuses {bad}', st == 404, str(st))
 
-# --- First index in steps (D-bbb): each request reads a few files, the background job does the rest ---
+# --- First index in steps: each request reads a few files, the background job does the rest ---
 occ('config:app:set', 'note4all', 'online_index_step', '--value=50')
 first = None
 for _ in range(40):  # Nextcloud caches app config for a few seconds per process
@@ -412,7 +412,7 @@ st, _, body = u3.get(APP + 'note/' + E['Aufgabenliste'])
 check('edge: 6.7 MB task list shown as plain text with the notice', 'n4a-notice' in body.decode() and '<pre' in body.decode() and '- [ ] eine Aufgabe' in body.decode())
 st, _, body = u3.get(APP + 'note/' + E['Klein'])
 check('edge: small note still formatted', '<h1>Kleine Notiz</h1>' in body.decode() and '<strong>Text</strong>' in body.decode(), body.decode()[-300:])
-# Show formatted (D-bc4): Markdown over 256 KB is plain text with a button (a link to ?formatted=1, the note document
+# Show formatted: Markdown over 256 KB is plain text with a button (a link to ?formatted=1, the note document
 # runs no script); asked for, it is formatted with the same brake and limits; over 4 MB no button.
 FMT = '?formatted=1'
 st, _, body = u3.get(APP + 'note/' + E['Mittel'])
@@ -555,10 +555,10 @@ for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, 
 page = u2.get(APP)[2].decode()
 check('page: home screen hint on by default', '&quot;pwaHint&quot;:true' in page)
 st, _, body = prefs({'pwaHint': False})
-check('prefs: home screen hint switched off (D-c6a)', st == 200 and json.loads(body).get('pwaHint') is False, body[:200])
+check('prefs: home screen hint switched off', st == 200 and json.loads(body).get('pwaHint') is False, body[:200])
 page = u2.get(APP)[2].decode()
 check('page carries the hint setting', '&quot;pwaHint&quot;:false' in page)
-check('page: autosave on by default (A1, D-c7f)', '&quot;autosave&quot;:true' in page)
+check('page: autosave on by default (A1)', '&quot;autosave&quot;:true' in page)
 st, _, body = prefs({'autosave': False})
 check('prefs: autosave off, kept for the account', st == 200 and json.loads(body).get('autosave') is False, body[:200])
 check('page carries autosave off', '&quot;autosave&quot;:false' in u2.get(APP)[2].decode())

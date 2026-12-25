@@ -143,8 +143,8 @@ class ShareController extends Controller {
 		if ($row['geo'] === 1) {
 			return $resp->withStream($h, $size);   // the owner shares location data: the file as it is
 		}
-		// D-c81: images without location and photo data (a cleaned copy; the file in the sync folder stays as it is);
-		// what cannot be cleaned is withheld; everything else (PDFs: signatures, D-c84 B) goes out byte for byte.
+		// images without location and photo data (a cleaned copy; the file in the sync folder stays as it is);
+		// what cannot be cleaned is withheld; everything else (PDFs: signatures) goes out byte for byte.
 		$head = '';
 		while (strlen($head) < ImageMeta::HEAD && !feof($h)) {
 			$part = fread($h, ImageMeta::HEAD - strlen($head));

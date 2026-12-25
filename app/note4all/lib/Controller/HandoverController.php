@@ -20,13 +20,13 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 
 /**
- * Hand-over from the Nextcloud address to the notes address (D-b83).
+ * Hand-over from the Nextcloud address to the notes address.
  *
  * The entry page on the Nextcloud address (PageController::index) posts a one-time code to redeem() on the notes
  * address; redeem() turns it into the web app's token there: a session cookie `__Host-n4a_session` (https:
  * Secure, Path=/, no Domain, HttpOnly, SameSite=Strict); `n4a_session` on http, which only test setups allow.
  *
- * Threat model (SECURITY.md, .planning/HAERTUNG-D-b80.md "D-b83"):
+ * Threat model (SECURITY.md):
  * - The code never appears in a URL (POST body), so not in history, logs or a Referer; it is 256 bit, valid 60 s,
  *   and used up by the first attempt to use it, also a failed one, so a code seen once is worthless. (No brute
  *   force throttle: guessing 256 bit is hopeless, and failed posts from other sites would only slow the user down.)

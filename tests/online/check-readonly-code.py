@@ -14,7 +14,7 @@ file API (IRootFolder -> user folder -> Node), never past it.
   (besides the exceptions NotFound/NotPermitted/GenericFile).
 - All online view routes are GET, except the one POST that stores the page's settings (online#savePrefs): that
   method touches nothing but the user's settings (no index, no file).
-- Editing (0.4, D-c69): NoteWriter is the ONLY class that writes users' files. It may call exactly one putContent (the
+- Editing (0.4): NoteWriter is the ONLY class that writes users' files. It may call exactly one putContent (the
   note) and one newFile (the conflict copy), one shared lock/unlock of the note file (Nextcloud's file lock from the
   read to the write, stage B), and its own lock (`$this->locks->acquireLock/releaseLock`, key prefix
   n4a-edit/, and n4a-copies/ per user for the copy limit), nothing else of the write list, no PHP file function, no storage/view/cache, and reaches the files only

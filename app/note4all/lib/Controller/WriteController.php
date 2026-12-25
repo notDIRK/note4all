@@ -19,7 +19,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 
 /**
- * The write types of 0.5 stage C (D-c7b, D-c7c): create notes and notebooks, move, tags, attachments, trash.
+ * The write types of 0.5 stage C: create notes and notebooks, move, tags, attachments, trash.
  * Protection exactly as editing (EditController): only the logged-in owner, the own sync folder (NoteWriter takes it
  * from the session's user, there is no parameter for a user or a path), header X-Note4ALL, Sec-Fetch-Site not
  * cross-site/same-site, Nextcloud's CSRF check (POST, header requesttoken; no #[NoCSRFRequired]), never on the notes

@@ -24,7 +24,7 @@ env = conf('webapp-build/webapp.conf')
 rel = conf(os.environ.get('RELEASE_CONF', 'release/release.conf'))
 bundle = read('app.bundle.js').decode()
 check('sync preset from the source patch in the bundle', 'preset Nextcloud sync target' in bundle)
-# Attachments on demand (D-bb5): upstream sets sync.resourceDownloadMode to auto on the web app's first start only
+# Attachments on demand: upstream sets sync.resourceDownloadMode to auto on the web app's first start only
 # (never on an existing profile); Note4ALL relies on it (README, Usage), so an upstream change must show here.
 import re
 check('attachments on demand: upstream sets sync.resourceDownloadMode=auto on first start (web) only',

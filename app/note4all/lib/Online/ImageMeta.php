@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OCA\Note4All\Online;
 
 /**
- * Location and photo data out of images on shared links (0.5, D-c81): a link whose owner has not switched on "Share
+ * Location and photo data out of images on shared links (0.5): a link whose owner has not switched on "Share
  * location data" gets a cleaned copy of every image, made while it is sent; the file in the sync folder is never
  * changed. Pure PHP, no re-encoding: the picture's coded data are copied byte for byte, only metadata blocks are left
  * out (an allowlist per format: whatever is not known to be picture data is dropped).
@@ -29,7 +29,7 @@ namespace OCA\Note4All\Online;
  * original). Image formats that can carry location data but are not cleaned here (TIFF and camera raw files based on
  * it, HEIC/HEIF, AVIF, JPEG XL, JPEG 2000, unknown image types) are withheld (classify); so are videos (0.5: MP4, MOV,
  * 3GP and other ISO media files, also M4A audio, Matroska/WebM, AVI, anything declared video/*): phones write the place
- * into them. Everything else, PDFs above all (a signed PDF must stay byte for byte, D-c84 B), is passed on unchanged.
+ * into them. Everything else, PDFs above all (a signed PDF must stay byte for byte), is passed on unchanged.
  */
 final class ImageMeta {
 	public const CLEAN = 'clean';
@@ -500,7 +500,7 @@ final class ImageMeta {
 	}
 
 
-	// ---- Photo data for the image info line (0.5 C4, D-c80): capture time and place, read only ----
+	// ---- Photo data for the image info line (0.5 C4): capture time and place, read only ----
 
 	/**
 	 * Capture time ('YYYY-MM-DD HH:MM', as the camera wrote it, no time zone) and place (decimal degrees, south and west

@@ -1,6 +1,6 @@
 #!/bin/bash
 # HTTP checks of the Nextcloud app against a test instance, with the web app on the Nextcloud address (shared
-# origin, admin opt-in, D-b89; the notes address: tests/check-origin.sh).
+# origin, admin opt-in; the notes address: tests/check-origin.sh).
 # Usage: [CONTAINER=nc-v33] NC=http://127.0.0.1:8181 ENVFILE=<file with NC_USER/NC_PASS> tests/check-http.sh
 # With CONTAINER the check switches the app to the shared origin itself (occ); without, it must be set already.
 # The password is read from ENVFILE and never printed.

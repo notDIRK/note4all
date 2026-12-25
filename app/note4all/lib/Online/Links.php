@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OCA\Note4All\Online;
 
 /**
- * Links between notes (backlinks, 0.5 B2, D-c88): from the index's link list of each note (row 'l', the `:/<id>` in its
+ * Links between notes (backlinks, 0.5 B2): from the index's link list of each note (row 'l', the `:/<id>` in its
  * body; Index reads all of a large note for it). Pure functions of the index rows; no file access.
  * - A note links to another note if its list holds the id of a note that is not in the trash. Attachments are no
  *   links here. A note does not link to itself.

@@ -19,7 +19,7 @@ use OCP\IL10N;
 use OCP\IRequest;
 
 /**
- * Test features of the online view (D-c8a), routes below /online/api/test/. Every method passes TestGate first
+ * Test features of the online view, routes below /online/api/test/. Every method passes TestGate first
  * (tests/online/check-testgate.py). ping only shows that the gate is open (for the checks); export (0.5 D1) is the first
  * test feature: read only (through Index, like the online view), the result is only downloaded.
  */
@@ -53,7 +53,7 @@ class TestController extends Controller {
 	private const MAX_NOTE = 16777216;
 
 	/**
-	 * D1 (0.5, D-c83; mockup ex): notes as Markdown files, read only. scope note (id), folder (id, sub=1 with the
+	 * D1 (0.5; mockup ex): notes as Markdown files, read only. scope note (id), folder (id, sub=1 with the
 	 * notebooks below), selection (ids, comma separated) or all; format zip (folders = notebooks, `_resources/`),
 	 * ncnotes (the same without Front Matter, for Nextcloud Notes) or md (one note without attachments); fm=0 leaves the
 	 * Front Matter out. Encrypted notes (no key on the server) are left out and counted (header X-Note4ALL-Skipped),

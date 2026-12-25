@@ -23,7 +23,7 @@ use Psr\Log\LoggerInterface;
  *   link itself stays valid. A database dump alone reveals no link.
  * - Expiry: every link has one (no "never"), 1 day up to the admin's maximum, which is itself capped at 90 days (F7);
  *   enforced here, not only in the dialog. Extending is possible at any time (again up to the maximum from now). A
- *   maximum lowered later ends a link at its last change + the new maximum (effectiveExpiry, D-c54).
+ *   maximum lowered later ends a link at its last change + the new maximum (effectiveExpiry).
  * - Password: only IHasher's hash; after the right password the page sets a cookie bound to the link (cookieValue).
  *   After MAX_FAILS wrong passwords the link is locked for LOCK_SECONDS (shown in the owner's list). Nothing is logged
  *   while a link is visited: Nextcloud adds the request's URL, and so the token, to every log entry.
@@ -90,7 +90,7 @@ class Shares {
 
 	/**
 	 * End of a link under the admin's current maximum: its own end, but at most the maximum after its last change
-	 * (creation, or a change by its owner). A maximum lowered later so ends existing links early (D-c54); setting the
+	 * (creation, or a change by its owner). A maximum lowered later so ends existing links early; setting the
 	 * expiry again (within the maximum) brings the link back.
 	 */
 	public static function effectiveExpiry(int $expires, int $created, int $changed, int $maxDays): int {
@@ -204,7 +204,7 @@ class Shares {
 		return $this->change($uid, $id, ['show_name' => $show ? 1 : 0], 'name display changed');
 	}
 
-	/** "Share location data" (0.5, D-c81): on, images go out as they are; off (default), without location and photo data. */
+	/** "Share location data" (0.5): on, images go out as they are; off (default), without location and photo data. */
 	public function setGeo(string $uid, int $id, bool $geo): bool {
 		return $this->change($uid, $id, ['geo' => $geo ? 1 : 0], $geo ? 'location data shared' : 'location data not shared');
 	}
@@ -347,7 +347,7 @@ class Shares {
 
 	/**
 	 * All links (the admin's "Delete all links"). Not on disabling or removing the app: Nextcloud runs an app's uninstall
-	 * steps on both and cannot tell them apart, and links survive disabling (D-c53).
+	 * steps on both and cannot tell them apart, and links survive disabling.
 	 */
 	public function deleteAll(): void {
 		$this->db->getQueryBuilder()->delete(self::TABLE)->executeStatement();

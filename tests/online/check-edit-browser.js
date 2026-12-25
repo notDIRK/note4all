@@ -90,7 +90,7 @@ async function login(ctx, u) {
 	check('(b) source fetched on the click', requests.filter(r => r.startsWith('GET ') && r.includes('/api/note/' + M.ui + '/source')).length === 1);
 	check('(b) title field and Markdown text field filled from the server', await page.locator('#edit-title').inputValue() === 'Edit ui'
 		&& await page.locator('#edit-body').inputValue() === 'Text of ui\n\nwith a blank line');
-	check('(b) Speichern / Abbrechen, no preview toggle (D-c74)', await page.locator('#edit-save').innerText() === 'Speichern'
+	check('(b) Speichern / Abbrechen, no preview toggle', await page.locator('#edit-save').innerText() === 'Speichern'
 		&& await page.locator('#edit-cancel').innerText() === 'Abbrechen' && await page.locator('#reader', { hasText: 'Vorschau' }).count() === 0);
 	check('(b) no changes yet', (await page.locator('#edit-dirty').innerText()).includes('Keine Änderungen'));
 	const autoSw = page.locator('#edit-auto');

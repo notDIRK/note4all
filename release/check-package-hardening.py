@@ -10,9 +10,9 @@ archive itself (no Nextcloud needed) and checks:
   sandbox frame (patch-sandbox-frame.sh: frame document, versioned URL in the bundle), service worker
   (patch-serviceworker.sh: policy on every answer), __DEV__ off, sync preset, bridge in the entry page,
   source offer (add-source-notice.sh);
-- logos (D-b95): every icon of the manifest and the favicon are Note4ALL's own files (images/), no upstream
+- logos: every icon of the manifest and the favicon are Note4ALL's own files (images/), no upstream
   logo file is shipped, and the Joplin Cloud logo drawn by the bundle (replace-logos.sh) is gone;
-- app name (D-b9d, rename-app.sh): manifest name/short_name, page titles and the home screen name are Note4ALL,
+- app name (rename-app.sh): manifest name/short_name, page titles and the home screen name are Note4ALL,
   "Joplin Web" is nowhere the app's name, and the origin (based on the Joplin web app, Laurent Cozic) is still named;
 - app code: every file git tracks under app/note4all is in the archive byte for byte (content policy
   WebAppFileResponse.php, hand-over to the notes address, bridge.js, ...), and the hardening files exist.
@@ -20,7 +20,7 @@ Exit 0 = all pass; each check prints PASS or FAIL.
 """
 import base64, gzip, hashlib, json, os, subprocess, sys, tarfile
 
-# Files of the hardening (D-b80/D-b83) that must be in every release.
+# Files of the hardening that must be in every release.
 HARDENING = [
     'lib/Http/WebAppFileResponse.php', 'lib/Http/PageResponse.php', 'lib/Controller/HandoverController.php',
     'lib/Controller/DavController.php', 'lib/Service/Origins.php', 'lib/Service/Tokens.php',
@@ -81,7 +81,7 @@ def main(archive, root):
           and '<script src="./nd/bridge.js"></script>' in idx)
     check('source offer shipped (add-source-notice.sh)', 'source.html' in files and 'third-party-licenses.txt' in files)
 
-    # --- logos (D-b95) ---
+    # --- logos ---
     ours = {}
     for d in ('images', 'images/webapp-icons'):
         for f in os.listdir(os.path.join(root, d)):
@@ -98,7 +98,7 @@ def main(archive, root):
     check('no other image under icons/ (upstream logo files)', not upstream_icons, ', '.join(upstream_icons))
     check('Joplin Cloud logo not drawn by the bundle (replace-logos.sh)', not any(k in bundle for k in JOPLIN_CLOUD_LOGO))
 
-    # --- app name (D-b9d) ---
+    # --- app name ---
     check('manifest name and short_name are Note4ALL (rename-app.sh)',
           manifest.get('name') == 'Note4ALL' and manifest.get('short_name') == 'Note4ALL',
           f"name={manifest.get('name')!r} short_name={manifest.get('short_name')!r}")

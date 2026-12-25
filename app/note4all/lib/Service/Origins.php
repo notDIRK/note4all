@@ -9,7 +9,7 @@ use OCP\IRequest;
 use OCP\IURLGenerator;
 
 /**
- * Where the web app runs (D-b83, D-b89).
+ * Where the web app runs.
  *
  * - Notes address (`notes_origin`, e.g. https://notes.example.com): a second name of this Nextcloud, used only for
  *   the web app. The web app runs there with its own login (Tokens), never with the Nextcloud session; on the

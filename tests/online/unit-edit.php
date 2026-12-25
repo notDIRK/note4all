@@ -195,7 +195,7 @@ eq('reason: HTML note', 'html', J::noteReason($item("H\n\n<b>x</b>\n\n" . props(
 eq('reason: locked note', 'locked', J::noteReason($item("L\n\nx\n\n" . props($id, $pid, '2025-01-02T03:04:05.678Z', ['is_locked' => '1'])), $id));
 eq('reason: trash', 'trash', J::noteReason($item("P\n\nx\n\n" . props($id, $pid, '2025-01-02T03:04:05.678Z', ['deleted_time' => '1735862400000'])), $id));
 
-// ---- Sync target (§8, D-c73: E2EE target = no editing at all; unknown format = no editing) ----
+// ---- Sync target (§8, E2EE target = no editing at all; unknown format = no editing) ----
 eq('target: version 3, no E2EE', null, J::targetReason('{"version":3,"e2ee":{"value":false,"updatedTime":0}}'));
 eq('target: E2EE on', 'e2ee', J::targetReason('{"version":3,"e2ee":{"value":true,"updatedTime":1}}'));
 eq('target: no info.json', 'format', J::targetReason(null));
@@ -212,11 +212,11 @@ eq('target: masterKeys not a list', 'format', J::targetReason('{"version":3,"e2e
 eq('target: activeMasterKeyId of another type', 'format', J::targetReason('{"version":3,"e2ee":{"value":false},"activeMasterKeyId":{"value":5}}'));
 eq('target: e2ee not a boolean', 'format', J::targetReason('{"version":3,"e2ee":{"value":"yes"}}'));
 
-// ---- Joplin's lock files (§5, D-c72: sync and exclusive locks of old clients refuse) ----
+// ---- Joplin's lock files (§5, sync and exclusive locks of old clients refuse) ----
 $t = 1766000000;
 eq('locks: none', false, J::activeLock([], $t));
 eq('locks: fresh exclusive lock', true, J::activeLock([['2_1_abc123.json', $t - 10]], $t));
-eq('locks: fresh sync lock (D-c72)', true, J::activeLock([['1_2_abc123.json', $t - 10]], $t));
+eq('locks: fresh sync lock', true, J::activeLock([['1_2_abc123.json', $t - 10]], $t));
 eq('locks: CLI client', true, J::activeLock([['1_3_X9.json', $t]], $t));
 eq('locks: 3 minutes old = expired', false, J::activeLock([['2_1_abc.json', $t - 180]], $t));
 eq('locks: just under 3 minutes', true, J::activeLock([['2_1_abc.json', $t - 179]], $t));
@@ -224,7 +224,7 @@ eq('locks: 4 minutes old', false, J::activeLock([['2_1_abc.json', $t - 240]], $t
 eq('locks: other files ignored', false, J::activeLock([['readme.txt', $t], ['3_1_abc.json', $t], ['2_4_abc.json', $t], ['2_1_a-b.json', $t], ['2_1_abc.json.part', $t]], $t));
 eq('locks: one active among old ones', true, J::activeLock([['2_1_old.json', $t - 999], ['1_1_new.json', $t - 1]], $t));
 
-// ---- Conflict copy (§4.3, §7, D-c71: a normal note in the same notebook) ----
+// ---- Conflict copy (§4.3, §7, a normal note in the same notebook) ----
 $newId = str_repeat('d', 32);
 $src = "Alt\n\nalter Text\n\n" . props($id, $pid, '2025-01-02T03:04:05.678Z', ['is_shared' => '1', 'share_id' => 'abc', 'is_todo' => '1', 'order' => '42']);
 $copy = J::conflictCopy($src, $newId, 'Meine Fassung (Kopie)', "mein\nText", $id, $pid, $now);
@@ -233,7 +233,7 @@ eq('copy: new id', $newId, $c['id'] ?? null);
 eq('copy: title', 'Meine Fassung (Kopie)', $c['title'] ?? null);
 eq('copy: text', "mein\nText", $c['body'] ?? null);
 eq('copy: same notebook', $pid, $c['parent_id'] ?? null);
-eq('copy: a normal note (D-c71)', '0', $c['props']['is_conflict'] ?? null);
+eq('copy: a normal note', '0', $c['props']['is_conflict'] ?? null);
 eq('copy: original named', $id, $c['props']['conflict_original_id'] ?? null);
 eq('copy: not shared', '0', $c['props']['is_shared'] ?? null);
 eq('copy: no share id', '', $c['props']['share_id'] ?? null);

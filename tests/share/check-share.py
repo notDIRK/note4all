@@ -334,7 +334,7 @@ check('copied link points to the notes address', helper(op='url', token=gtok)['o
 occ('config:app:delete', 'note4all', 'notes_origin')
 occ('config:app:delete', 'note4all', 'test_insecure')
 
-# ---- app disabled (Nextcloud runs the uninstall steps): links kept (D-c53), dead while disabled; enabled again: work ----
+# ---- app disabled (Nextcloud runs the uninstall steps): links kept, dead while disabled; enabled again: work ----
 lid, ltok = create('note', TOMATEN, days=1)
 before = helper(op='count')['ok']
 occ('app:disable', 'note4all')

@@ -165,7 +165,7 @@ g = {x['id']: x for x in r['shares']}.get(gid, {})
 check('list: the new link with object title and kind', g.get('title') == 'Garten' and g.get('kind') == 'folder' and g.get('withSub') is True, str(g))
 check('list: password set, active, display name shown, 0 views', g.get('password') is True and g.get('active') is True
       and g.get('showName') is True and g.get('hits') == 0, str(g))
-check('list: location data not shared unless chosen (0.5, D-c81)', g.get('geo') is False, str(g))
+check('list: location data not shared unless chosen (0.5)', g.get('geo') is False, str(g))
 check('list: number of notes the link shows', g.get('count') == 4 and g.get('available') is True, str(g))
 check('list: expiry 14 days from now', abs(g.get('expires', 0) - time.time() - 14 * 86400) < 120, str(g.get('expires')))
 check('list: no token, no hash, no password hash', gtok not in json.dumps(r) and 'token' not in json.dumps(r).lower()

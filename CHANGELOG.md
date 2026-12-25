@@ -12,7 +12,7 @@ without location, time and camera data (the owner can switch "Share location dat
 off; editing stays as it was.
 
 ### Added
-- Online editor, save automatically (A1, D-c7f; mockup 0.5 as1–as4): switch *Save automatically* above the text, on by
+- Online editor, save automatically (A1; mockup 0.5 as1–as4): switch *Save automatically* above the text, on by
   default, a setting of the account (`online_autosave`, `api/prefs` `autosave`). On: about 2 s after typing stops (at
   most one save every 5 s, never per key), on another note, *Back*, leaving the page (`keepalive`) and when the tab is
   hidden; *Saving …* / *Saved · x s ago* / *Unsaved*; *Done* closes the editor; "Joplin is syncing" is retried
@@ -23,7 +23,7 @@ off; editing stays as it was.
   an emptied note or one that lost more than half of a longer text without *Save anyway*; one write at a time, each
   with the version of the one before; Ctrl+S anywhere in the editor; screen readers hear "Saved" at most every 30 s
   (critics 0.5).
-- Formatted editor (W, D-c8e/D-c8f/D-c93): *Edit* opens the note formatted as in a word processor (Milkdown 7.25 on
+- Formatted editor (W): *Edit* opens the note formatted as in a word processor (Milkdown 7.25 on
   ProseMirror, loaded only on *Edit*: `online/editor.js` + `editor.css`, the page's policy allows exactly these
   URLs). The note stays Joplin Markdown and is written with a **safe mode**: every block the user did not touch is
   written back byte for byte; a block the editor could not save unchanged (or that depends on other blocks:
@@ -48,7 +48,7 @@ off; editing stays as it was.
   no CSP violation), `tests/online/check-editor-browser.js`, a step of the real Joplin client sync test
   (`check-joplin-sync.py` 6w), `tests/check-editor-build.sh` (exact versions, lockfile with integrity, no install
   scripts, reproducible bundle, licence list `online/editor.js.LICENSES.txt`).
-- View settings per account (W, D-c8f): *View* in the note and in the editor: line spacing, font size, font (sans
+- View settings per account (W): *View* in the note and in the editor: line spacing, font size, font (sans
   serif, serif, monospace), text width; for reading and editing; display only, never in the note (`online_view`,
   `api/prefs` `view`; a click outside closes the panel).
 - Formatted editor + stage C together (merge of W into 0.5): *Attach file* in the editor's toolbar opens the
@@ -72,12 +72,12 @@ off; editing stays as it was.
   reason). Videos (MP4, MOV, 3GP and other ISO media files, also M4A; Matroska/WebM, AVI, anything declared
   `video/*`) are not delivered either: phones write the place into them. On: as stored. PDFs (also signed ones) and
   all other files are always delivered byte for byte; the originals never change.
-- Test features basis (D-c8a): admin switch *Allow test features* (off) plus a per-user opt-in in the personal
+- Test features basis: admin switch *Allow test features* (off) plus a per-user opt-in in the personal
   settings; while closed every route below `online/api/test/` answers 404 (`TestGate`, also on the notes address and
   without login); `tests/online/check-testgate.py` checks statically that every test route passes the gate first
   and that no non-GET test route skips the CSRF check.
   First test feature: the export (below).
-- New write types in the online view (stage C, D-c7b/D-c7c; mockup nw/mv/tg/mn/up/img/del): all of them behind the
+- New write types in the online view (stage C; mockup nw/mv/tg/mn/up/img/del): all of them behind the
   admin switch *Allow editing*, only on the own sync folder, refused for a sync target with end-to-end encryption, with
   the same protection as editing (login, CSRF token, own header, same origin, never on the notes address), and the same
   data safety: `NoteWriter` stays the only class that writes users' files (one `putContent`, one `newFile`, one
@@ -113,13 +113,13 @@ off; editing stays as it was.
 - List *Recently edited* (`api/notes?view=recent`: changed in the last 14 days, at most 50).
 - Home screen web app: shortcut *New note*; on Android *Share → Note4ALL* (share target by GET: the page opens a new
   note filled in, saved only when the user saves).
-- Test feature *Export* (D1, D-c83; behind the test switch): a note, a notebook (with or without the ones below), a
+- Test feature *Export* (D1; behind the test switch): a note, a notebook (with or without the ones below), a
   selection or everything as a ZIP in Joplin's *Markdown + Front Matter* layout (folders = notebooks, attachments in
   `_resources/`, relative links; Joplin's importer reads it back), as a folder for Nextcloud Notes (no Front Matter),
   or one note as `.md`; read only, only downloaded, at most 5000 notes and 1 GiB; encrypted notes are left out and
   counted (header `X-Note4ALL-Skipped`).
 - Admin page and edit view say whether Nextcloud keeps file versions (app *Versions*; H3, critic 0.4).
-- Page history (B1, D-c86; mockup vh1–vh4): *Page history* lists the earlier versions Nextcloud keeps of a note's
+- Page history (B1; mockup vh1–vh4): *Page history* lists the earlier versions Nextcloud keeps of a note's
   file (`GET api/note/{id}/versions`, `…/versions/{rev}`; `lib/Online/Versions.php`, read only: Nextcloud's version
   manager is only asked to list and read, never to roll back or change a version), compares one with now (line diff
   in the page, + / − by sign and colour) or shows it whole (`note/{id}?version=`, the note's document policy).
@@ -128,7 +128,7 @@ off; editing stays as it was.
   between = conflict copy, nothing overwritten; `copy: true` makes a note of its own "<title> (version of <date, time>)"
   next to it (copy limit, never into the trash). Only with editing on, Markdown versions, not for encrypted notes;
   without the app *Versions* the history says so.
-- Links between notes (B2, D-c88; mockup bl): *Linked from (n)* below the note (server-rendered, only notes the list
+- Links between notes (B2; mockup bl): *Linked from (n)* below the note (server-rendered, only notes the list
   could show), sidebar section *Links* with *Links to "…"* (`api/notes?link=<id>`) and *Without links*
   (`view=unlinked`, count in the tree), search term `link:"…"`/`link:<id>`; on shared links only notes inside the
   share (`lib/Online/Links.php`). The index now reads the links of a large note (over 256 KB) from the whole file in
@@ -181,7 +181,7 @@ settings → Note4ALL → *Allow editing notes in the online view* (or `occ conf
 read only.
 
 ### Added
-- Online view, edit a note (0.4, D-c69; mockup states a–g): button *Edit* next to *Open in Joplin*; title field and
+- Online view, edit a note (0.4; mockup states a–g): button *Edit* next to *Open in Joplin*; title field and
   Markdown text field, *Save* / *Cancel* on top, "unsaved changes" mark, a question before leaving with unsaved changes
   (also `beforeunload`), "Saving …" (no double save), "Saved – shows up in Joplin after the next sync" only after the
   server's read-back, then the note is shown again from the server; a conflict shows the newer version and a link to
@@ -190,9 +190,9 @@ read only.
   sync target, HTML, locked, in the trash, over 1 MB, shared read only, switched off by the admin). Collapsible box
   "What happens when you edit" (goal, protects against, does not protect against: no atomic write in Nextcloud, a
   window of milliseconds, file versions as the safety net). Phone layout: full width, buttons above the keyboard. No
-  preview yet (D-c74: 0.4.1). Never on shared links. After saving, the list shows the change (a conflict copy marked
+  preview yet (0.4.1). Never on shared links. After saving, the list shows the change (a conflict copy marked
   *new*); while the index is still being read the list asks again (`api/notes` says `updating`).
-- Online view on the home screen (PWA stage 1, D-c6a): web app manifest `online/manifest.webmanifest` (*Note4ALL
+- Online view on the home screen (PWA stage 1): web app manifest `online/manifest.webmanifest` (*Note4ALL
   Online*, standalone, start URL = the online view) with icons from the app logo (192, 512, maskable 512,
   apple-touch-icon 180); a one-time hint "Add to home screen" on phones (*Don't show again* is a Nextcloud user
   setting). No service worker, nothing offline. Page CSP: `manifest-src` the manifest, `img-src` also `online/icon/`.
@@ -206,10 +206,10 @@ read only.
 - NoteWriter, the only class that writes users' files: Joplin 3.7 format as `BaseItem.serialize` (all property lines
   kept byte for byte, `updated_time` = `user_updated_time` = max(now, old + 1 ms)), version check right before writing,
   read-back check after it; a note changed meanwhile is never overwritten: the text is saved as a new note "… (copy
-  from the online view)" in the same notebook (D-c71). Refuses with "busy" (423) on active lock files of old Joplin
-  clients (D-c72) or Nextcloud's file lock; no editing at all on end-to-end encrypted sync targets (D-c73); not for
+  from the online view)" in the same notebook. Refuses with "busy" (423) on active lock files of old Joplin
+  clients or Nextcloud's file lock; no editing at all on end-to-end encrypted sync targets; not for
   encrypted, HTML, locked, trashed notes or notes over 1 MiB.
-- Admin page: switch "Allow editing notes in the online view" (default on, D-c76; `edit_enabled`).
+- Admin page: switch "Allow editing notes in the online view" (default on; `edit_enabled`).
 - Tests: `tests/online/unit-edit.php` (format, golden files of the Joplin CLI), `unit-writer.php` (own lock, file lock,
   read-back, copy never over an existing file), `check-edit.sh` (HTTP, own test users, round trip with SyncItem);
   `check-readonly-code.py` keeps every reader strict and allows only NoteWriter its two write calls.
@@ -357,7 +357,7 @@ The online view (read only).
   of `<b x=i><!--</b>-->` needed 1.7 GB; 2 MB of `</p>` ran out of memory). Broken HTML may look different from
   Joplin. Worst of 121 hostile cases: about 2 s and
   104 MB. Notes over 8 MB open with their beginning (before: "Not found").
-- Online view: notes shown as plain text for their size (Markdown over 256 KB, HTML over 2 MB) up to 4 MB have a button "Show formatted" (D-bc4): the
+- Online view: notes shown as plain text for their size (Markdown over 256 KB, HTML over 2 MB) up to 4 MB have a button "Show formatted": the
   note is formatted for that request only, with the same brake and limits; too complex stays plain text with a
   notice. One formatted render per user at a time (a loop on the button gets plain text).
 - Online view: notebook parent loops in broken data appear at the top level (before: hidden, counts multiplied, the
@@ -487,7 +487,7 @@ First published release. The tag 0.1.0 was never released: its release build sto
 ## [0.1.0] - 2026-12-16
 
 ### Added
-- Notes address (D-b83): the web app runs at a second name of the Nextcloud (admin setting, also `occ`), with its
+- Notes address: the web app runs at a second name of the Nextcloud (admin setting, also `occ`), with its
   own login there (one-time code handed over from the Nextcloud address, HttpOnly cookie of the notes address,
   valid only for the sync passthrough); it never sees the Nextcloud session. A Nextcloud login on the notes address
   stops it with a notice. "Sign out of Note4ALL in all browsers" in personal settings; password change, user
@@ -512,7 +512,7 @@ First published release. The tag 0.1.0 was never released: its release build sto
   notes address (own `ErrorDocument` lines, host with any port) and is checked by `tests/check-vhost.sh`; a server
   answering 502/503/504 counts as offline in the bridge; SECURITY.md names what a script in the app can still do
   with the hand-over mark and that used-up codes block app starts for up to 10 minutes.
-- Shared origin only as admin opt-in (D-b89), with a warning in the app (own frame in the top layer, cannot be hidden
+- Shared origin only as admin opt-in, with a warning in the app (own frame in the top layer, cannot be hidden
   by the app's CSS); without a notes address and without the
   opt-in the web app does not start (setup notice).
 - Tests: `tests/check-origin.sh` (HTTP: modes, hand-over one-time/expiry/origin/replay, token scope, revocation,
@@ -594,10 +594,10 @@ First published release. The tag 0.1.0 was never released: its release build sto
   (also in CI; location configurable with `WEBAPP_URL`). The sync preset is now a source patch
   (`webapp-build/patches/`) instead of a patch of the minified bundle. Build script, patch and how to rebuild:
   `webapp-build/`.
-- No upstream logo is shipped (D-b95): besides the icon files, the Joplin Cloud logo that the sync wizard draws
+- No upstream logo is shipped: besides the icon files, the Joplin Cloud logo that the sync wizard draws
   from the bundle is removed (`patches/replace-logos.sh`). The release build checks the signed archive for the
   hardened app and the patched web app (`release/check-package-hardening.py`, run by `release/build-release.sh`).
-- The web app is called Note4ALL in the browser and as an installed app (D-b9d, `patches/rename-app.sh`): web
+- The web app is called Note4ALL in the browser and as an installed app (`patches/rename-app.sh`): web
   manifest `name`/`short_name`, page titles, home screen name, page descriptions ("based on the Joplin web app"),
   the closed and one-tab pages, the due-date notice. Copyright, licence notices, the attribution and the source
   offer are unchanged; texts translated through the catalogs and the welcome notes still say Joplin. Checked in

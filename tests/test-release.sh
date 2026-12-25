@@ -699,7 +699,7 @@ for b in unpinned-action secret-in-run no-environment branch-trigger no-cleanup 
 sed 's/nextcloud: \[.33., .34., .35.\]/nextcloud: ['"'"'33'"'"', '"'"'34'"'"', '"'"'35'"'"', '"'"'36'"'"']/' "$root/.github/workflows/ci.yml" > "$tmp/ci-more.yml"
 cmp -s "$tmp/ci-more.yml" "$root/.github/workflows/ci.yml" && bad "ci.yml breaker (Nextcloud 36) does not apply" || \
 	refuse_with "release.yml rules catch: CI job not in release/ci-required.txt" "HTTP checks on Nextcloud 36" python3 -I "$here/check-workflows.py" "$root/.github/workflows/release.yml" "$tmp/ci-more.yml"
-# D-c6b: a tag push starts no second CI run; the release gate takes the green CI of the same commit on main.
+# a tag push starts no second CI run; the release gate takes the green CI of the same commit on main.
 sed '0,/^    branches: \[.\*\*.\]$/s//&\n    tags: ['"'"'v*'"'"']/' "$root/.github/workflows/ci.yml" > "$tmp/ci-tags.yml"
 cmp -s "$tmp/ci-tags.yml" "$root/.github/workflows/ci.yml" && bad "ci.yml breaker (tag trigger) does not apply" || \
 	refuse_with "ci.yml rules catch: CI runs again on the tag push" "tag push" python3 -I "$here/check-workflows.py" "$root/.github/workflows/release.yml" "$tmp/ci-tags.yml"
@@ -721,12 +721,12 @@ chmod +x "$tmp/fakephp"; touch "$tmp/occsrv/occ"
 check "sign-app: relative key and certificate paths work although occ changes its folder" \
 	env -C "$tmp" NC_SERVER_DIR="$tmp/occsrv" PHP="$tmp/fakephp" "$root/release/sign-app.sh" relapp k.key c.crt
 
-# App Store categories (D-baa): listed under "Office & text" and "Organization", where note apps are searched for.
+# App Store categories: listed under "Office & text" and "Organization", where note apps are searched for.
 cats=$(grep -o '<category>[a-z-]*</category>' "$root/app/note4all/appinfo/info.xml" | sed 's/<[^>]*>//g' | sort | tr '\n' ' ')
 [[ $cats == "office organization " ]] && ok "info.xml: App Store categories office + organization" || bad "info.xml: App Store categories office + organization (got: $cats)"
 
 
-# CI pulls the official Nextcloud image through Google's public Docker Hub mirror (D-baf: Docker Hub refused the
+# CI pulls the official Nextcloud image through Google's public Docker Hub mirror (Docker Hub refused the
 # GitHub runners on 16.12.); a plain "nextcloud:" reference would go to Docker Hub again.
 grep -q '"mirror.gcr.io/library/nextcloud:$V-apache"' "$root/tests/ci-integration.sh" && ! grep -qE '"nextcloud:\$V' "$root/tests/ci-integration.sh" \
 	&& ok "ci-integration: Nextcloud image from mirror.gcr.io" || bad "ci-integration: Nextcloud image from mirror.gcr.io"

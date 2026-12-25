@@ -582,7 +582,7 @@
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
 	}
-	// ---- Page history (0.5 B1, D-c86; mockup vh1-vh4): Nextcloud's earlier versions of the note's file ----
+	// ---- Page history (0.5 B1; mockup vh1-vh4): Nextcloud's earlier versions of the note's file ----
 	// The list on the right; an earlier version in place of the note: its changes against now (line diff, + and −
 	// marked by sign and colour) or the whole version (rendered by the server like a note). Restoring asks first and
 	// writes the old text as a new current version (the server's conditional write; the current one stays in the
@@ -1117,7 +1117,7 @@
 		// display name
 		const name = el('input', { type: 'checkbox', id: 'sh-name' });
 		bd.append(el('div', {}, el('label', {}, name, ' ', L.shName)));
-		// location and photo data of pictures (0.5, D-c81): off by default
+		// location and photo data of pictures (0.5): off by default
 		const geo = el('button', { type: 'button', cls: 'sw', id: 'sh-geo', role: 'switch', 'aria-checked': 'false', 'aria-describedby': 'sh-geo-h', text: L.shGeo });
 		geo.addEventListener('click', () => geo.setAttribute('aria-checked', String(geo.getAttribute('aria-checked') !== 'true')));
 		bd.append(el('div', { cls: 'geo' }, geo, el('div', { cls: 'hint', id: 'sh-geo-h' }, el('b', { text: L.shGeoOffL }), ' ', L.shGeoOff,
@@ -1284,14 +1284,14 @@
 			el('td', {}, act));
 	}
 
-	// ---- Editing a note (0.4, D-c69; mockup states a-g) ----
+	// ---- Editing a note (0.4; mockup states a-g) ----
 	// Only here, in the owner's online view: shared pages (/s/...) are the server's own documents without this script.
 	// Nothing is loaded before "Edit"; the text lives only in this page's memory (no draft store, no storage). The
 	// server writes only that note's file and only if it is unchanged since it was opened; else it saves the text as
 	// a new note (conflict copy). Server values go into the page as text or input values, never as HTML.
 	const REASON = { encrypted: L.rEncrypted, e2ee: L.rE2ee, html: L.rHtml, locked: L.rLocked, trash: L.rTrash, readonly: L.rReadonly,
 		toolarge: L.rToolarge, format: L.rFormat, disabled: L.rDisabled };
-	// Saving (0.4 + autosave 0.5, A1, D-c7f; mockup 0.5 states as1-as4). The editing widget and the saving are apart:
+	// Saving (0.4 + autosave 0.5, A1; mockup 0.5 states as1-as4). The editing widget and the saving are apart:
 	// an editor (markdownEditor below; a WYSIWYG editor later) only gives getContent() -> {title, body} and calls
 	// changed(); the saver decides when to write, keeps the version for the next write and stops on a conflict.
 	// - Autosave on (default, a setting of the account): written 2 s after the last change, at most every 5 s (never
@@ -1468,7 +1468,7 @@
 		};
 	}
 
-	// ---- View settings of the account (0.5, W; D-c8f): line spacing, font size, font, width. Display only. ----
+	// ---- View settings of the account (0.5, W): line spacing, font size, font, width. Display only. ----
 	const VIEW = { lh: ['s', 'm', 'l', 'xl'], fs: ['s', 'm', 'l', 'xl'], ff: ['sans', 'serif', 'mono'], w: ['narrow', 'normal', 'wide', 'full'] };
 	const VIEW_CSS = { lh: { s: '1.3', m: '', l: '1.85', xl: '2.2' }, fs: { s: '13px', m: '', l: '17px', xl: '20px' },
 		ff: { sans: '', serif: 'Georgia,"Times New Roman",serif', mono: 'ui-monospace,SFMono-Regular,Menlo,monospace' }, w: { narrow: '38em', normal: '52em', wide: '72em', full: '' } };
@@ -2310,7 +2310,7 @@
 			EDIT ? { label: L.trMenu, icon: 'trash', cls: 'red', run: () => trashNoteDialog(n) } : null,
 		], b);
 	}
-	async function exportNote(n) { // test feature (D-c8a): the note as a ZIP download (nothing changes in the sync folder)
+	async function exportNote(n) { // test feature: the note as a ZIP download (nothing changes in the sync folder)
 		try {
 			const r = await fetch(base + 'api/test/export?' + new URLSearchParams({ scope: 'note', id: n.id, format: 'zip', fm: '1' }), { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
 			if (!r.ok) { toast(r.status === 404 ? L.exNone : fmt(L.error, 'HTTP ' + r.status)); return; }
@@ -2715,7 +2715,7 @@
 		return r;
 	}
 
-	// ---- Home screen (PWA stage 1, D-c6a; mockup state h): a hint in narrow browser windows, not in the installed app ----
+	// ---- Home screen (PWA stage 1; mockup state h): a hint in narrow browser windows, not in the installed app ----
 	function pwaHint() {
 		if (!prefs.pwaHint || !matchMedia('(max-width:760px)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
 		const how = el('ol', { hidden: 'hidden' }, el('li', { text: L.pwaAndroid }), el('li', { text: L.pwaIos }));

@@ -1,6 +1,6 @@
 // Addresses and browser options shared by the browser checks.
-// NC: the Nextcloud address users log in at. NOTES (optional): the notes address of the web app (D-b83); without it
-// the checks expect the shared origin (admin opt-in, D-b89). Test names below .test resolve to 127.0.0.1 inside the
+// NC: the Nextcloud address users log in at. NOTES (optional): the notes address of the web app; without it
+// the checks expect the shared origin (admin opt-in). Test names below .test resolve to 127.0.0.1 inside the
 // browser (no change to /etc/hosts); such http addresses count as secure contexts there, as https would in real use
 // (service worker, cross-origin isolation). https test addresses go to tests/tls-proxy.js, whose certificate is
 // self-signed: only then the browser ignores certificate errors.

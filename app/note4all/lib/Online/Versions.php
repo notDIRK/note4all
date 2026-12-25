@@ -15,7 +15,7 @@ use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 
 /**
- * Version history of a note (0.5 B1, D-c86): the earlier states Nextcloud keeps of its file (app files_versions),
+ * Version history of a note (0.5 B1): the earlier states Nextcloud keeps of its file (app files_versions),
  * READ ONLY. Lists them and reads one; it never restores, deletes, labels or creates a version (restoring goes through
  * NoteWriter: the old text is written as a new current version, the current one stays in the history).
  *

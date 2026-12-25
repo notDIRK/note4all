@@ -20,7 +20,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 
 /**
- * Edit a note in the online view (0.4, D-c69): the routes below online/api/note/ (BEARBEITEN-0.4.md §3); 0.5 B1 adds
+ * Edit a note in the online view (0.4): the routes below online/api/note/ (BEARBEITEN-0.4.md §3); 0.5 B1 adds
  * restoring an earlier version (read through Versions, written through NoteWriter like a save).
  * Only the logged-in owner, for a note of the own sync folder (there is no parameter for a user or a path: NoteWriter
  * takes the sync folder of the session's user and `<id>.md` with a checked id). Protection as the online view's
@@ -101,7 +101,7 @@ class EditController extends Controller {
 	}
 
 	/**
-	 * B1 (0.5, D-c86; mockup vh4): restores an earlier version (JSON {rev, ver, copy}). copy false: its title and text
+	 * B1 (0.5; mockup vh4): restores an earlier version (JSON {rev, ver, copy}). copy false: its title and text
 	 * are saved as a new current version through the same conditional write as editing (ver = the current version the
 	 * page compared with; the current text stays in Nextcloud's version history; changed meanwhile = the old text as
 	 * a conflict copy, nothing overwritten). copy true: a note of its own "<title> (version of <date>)" next to it.

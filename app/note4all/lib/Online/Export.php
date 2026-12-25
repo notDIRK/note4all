@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OCA\Note4All\Online;
 
 /**
- * Export of notes (0.5 D1, D-c83; a test feature): the pure parts. Layout as Joplin's exporter "Markdown + Front
+ * Export of notes (0.5 D1; a test feature): the pure parts. Layout as Joplin's exporter "Markdown + Front
  * Matter" (@joplin/lib InteropService_Exporter_Md_frontmatter, measured with the terminal app 3.7.1 on 25.12.2026), so
  * that Joplin can read it back: one folder per notebook (sub-notebooks inside), one `<title>.md` per note, attachments
  * in `_resources/` at the top, links to attachments and to exported notes as relative paths. Front Matter: title,

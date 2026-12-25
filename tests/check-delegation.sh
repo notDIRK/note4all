@@ -1,5 +1,5 @@
 #!/bin/bash
-# Delegated administration (D-bb0): an account of a group the admin delegated the Note4ALL admin setting to
+# Delegated administration: an account of a group the admin delegated the Note4ALL admin setting to
 # (Administration settings > Administration privileges, or `occ admin-delegation:add`) is treated as an admin of
 # Note4ALL exactly there: the setup notice links it to the settings, it can open and save them. An account without
 # that right sees neither. The opt-in to the Nextcloud address itself (shared origin, weaker isolation) stays with

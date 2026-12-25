@@ -1,5 +1,5 @@
 #!/bin/bash
-# HTTP checks of the notes address (own origin for the web app, D-b83) and of the modes without one (D-b89).
+# HTTP checks of the notes address (own origin for the web app) and of the modes without one.
 # Usage: CONTAINER=nc-v33 NC=http://127.0.0.1:8183 NOTES=http://notes.n4a.test:8183 \
 #        ENVFILE=<file with NC_USER/NC_PASS> ADMINENV=<file with ADMIN_PASS> tests/check-origin.sh
 # NC is the Nextcloud address users log in at, NOTES a second name of the same Nextcloud (in trusted_domains).

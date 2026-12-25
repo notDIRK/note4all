@@ -266,7 +266,7 @@ namespace {
 	final class Out implements \OCP\Migration\IOutput {}
 	$schema = new Schema();
 	(new Version000300Date20261223000000())->changeSchema(new Out(), fn () => $schema, []);
-	// 0.5: "share location data" per link (D-c81), a column added to the table of 0.3; existing links: off
+	// 0.5: "share location data" per link, a column added to the table of 0.3; existing links: off
 	$tbl0 = $schema->tables['note4all_shares'] ?? null;
 	check('0.3 table has no geo column yet (calibration)', $tbl0 !== null && !isset($tbl0->cols['geo']));
 	$r5 = (new Version000500Date20261225000000())->changeSchema(new Out(), fn () => $schema, []);

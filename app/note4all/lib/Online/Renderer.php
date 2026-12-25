@@ -24,12 +24,12 @@ class Renderer {
 	public const MAX_MARKDOWN = 262144;
 	/**
 	 * U+FFFC OBJECT REPLACEMENT CHARACTER: imports (e.g. from rich text) left it where line breaks were; browsers show
-	 * it as a box "OBJ". Shown as a line break; the note file is not changed (D-c66).
+	 * it as a box "OBJ". Shown as a line break; the note file is not changed.
 	 */
 	public const OBJ = "\u{FFFC}";
 	public const MAX_HTML = 2097152;
 	public const MAX_PLAIN = 8388608; // = what the note view reads at most
-	/** Asked for explicitly ("Show formatted", D-bc4): notes up to this size are formatted, same brake and limits. */
+	/** Asked for explicitly ("Show formatted"): notes up to this size are formatted, same brake and limits. */
 	public const MAX_FORMATTED = 4194304;
 	private const MAX_MARKERS = 20;
 	/** Budget of Parsedown (SafeParsedown): over it, plain text. */

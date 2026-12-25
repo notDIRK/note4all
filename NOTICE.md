@@ -19,7 +19,7 @@ build: notDIRK modified it as listed below. Upstream source: commit `20301fdae66
 | 2026-12-15 | Sandboxed frames as a document of their own with their own security policy | `patches/patch-sandbox-frame.sh` |
 | 2026-12-15 | Source offer: page `source.html`, `third-party-licenses.txt`, link "Note4ALL: source code and licences" in Configuration > More info | `patches/add-source-notice.sh` |
 | 2026-12-15 | Files stored compressed with a file list, entry page carries the bridge script | `patches/pack-webapp.sh` |
-| 2026-12-16 | Joplin Cloud logo drawn by the bundle in the sync wizard removed (the component draws nothing); no upstream logo is shipped (D-b95) | `patches/replace-logos.sh` |
+| 2026-12-16 | Joplin Cloud logo drawn by the bundle in the sync wizard removed (the component draws nothing); no upstream logo is shipped | `patches/replace-logos.sh` |
 | 2026-12-16 | Note4ALL as the app name in the browser and as an installed app: manifest `name`/`short_name` and screenshot labels, page titles, home screen name, page descriptions ("based on the Joplin web app"), the closed/one-tab pages, the due-date notice; attribution, licences and translated texts unchanged | `patches/rename-app.sh` |
 | 2026-12-16 | No welcome notebook and welcome notes when the app is opened from Note4ALL (upstream's setting `welcome.enabled` off); existing items untouched | source patch `webapp-build/patches/0002-no-welcome-notes.py` |
 | 2026-12-16 | Sync progress "Fetched items: x/y" with the total number of items from the first page of the basic delta (WebDAV); display only | source patch `webapp-build/patches/0003-fetch-progress-total.py` |
