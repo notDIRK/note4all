@@ -68,6 +68,7 @@ def gen(out, manifest):
             f'Letzte Zeile')
     for k in ('wys', 'wyskbd', 'wysimg', 'wysmd', 'wysview', 'wyspaste', 'wysphone', 'wysprot'):
         note(k, f'Edit {k}', rich)
+    note('wysmath', 'Edit wysmath', 'Formel:\n\n$$\nB = h \\times r\n$$\n\nEnde')
     note('wysbig', 'Edit wysbig', ('Absatz mit Text. ' * 30 + '\n\n') * 900)
     open(f'{out}/info.json', 'w').write('{"version":3,"e2ee":{"value":false,"updatedTime":0},"activeMasterKeyId":{"value":"","updatedTime":0},"masterKeys":[],"ppk":{"value":null,"updatedTime":0},"appMinVersion":"3.0.0"}')
     os.makedirs(f'{out}/locks', exist_ok=True)

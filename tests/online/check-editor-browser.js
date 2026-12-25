@@ -314,6 +314,15 @@ async function login(ctx) {
 	check('"Quelle bearbeiten": only that block changed, exactly as typed', body === RICH.replace('  A-->B\n```', '  A-->B\n  B-->C\n```'), JSON.stringify(body.slice(200, 330)));
 	await leave();
 
+	// ---- G2: a protected formula block shows its label "Formel", not the "$" marks of inline math ----
+	await edit(M.wysmath);
+	await pm.waitFor({ timeout: 15000 });
+	const fm = page.locator('#n4a-pm .n4a-prot[data-why=math] .n4a-prot-p pre.n4a-math');
+	await fm.waitFor({ timeout: 10000 }).catch(() => {});
+	const marks = await fm.evaluate(e => [getComputedStyle(e, '::before').content, getComputedStyle(e, '::after').content]).catch(() => []);
+	check('protected formula: label "Formel" above, no "$" before or after the source', marks[0] === '"Formel"' && !/\$/.test(marks[1] || '') && (await fm.innerText()) === 'B = h \\times r', JSON.stringify(marks));
+	await leave();
+
 	// ---- H: pasted HTML ----
 	await edit(M.wyspaste);
 	await pm.waitFor({ timeout: 15000 });
