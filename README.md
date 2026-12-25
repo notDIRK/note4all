@@ -542,9 +542,9 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                                  # (with a differential fuzz against \Dom\HTMLDocument on PHP 8.4+), renderer,
                                                  # folder setting, renderer limits (each hostile case in its own process, memory_limit=512M)
     php tests/online/unit-locks.php              # every lock key fits oc_file_locks.key (varchar(64))
-    php tests/online/unit-edit.php               # 248: editing: Joplin format (golden files of the Joplin CLI), time rule, input,
+    php tests/online/unit-edit.php               # 260: editing: Joplin format (golden files of the Joplin CLI), time rule, input,
                                                  # lock files, E2EE/format of info.json, conflict copy
-    php tests/online/unit-writer.php             # 31: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites
+    php tests/online/unit-writer.php             # 53: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
@@ -553,7 +553,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
-                                     # 144 HTTP (+ 70 browser with PW/CHROME: edit UI states, phone, home screen
+                                     # 156 HTTP (+ 70 browser with PW/CHROME: edit UI states, phone, home screen
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
