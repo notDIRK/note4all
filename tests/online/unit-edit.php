@@ -227,7 +227,7 @@ eq('locks: one active among old ones', true, J::activeLock([['2_1_old.json', $t 
 // ---- Conflict copy (§4.3, §7, D-c71: a normal note in the same notebook) ----
 $newId = str_repeat('d', 32);
 $src = "Alt\n\nalter Text\n\n" . props($id, $pid, '2025-01-02T03:04:05.678Z', ['is_shared' => '1', 'share_id' => 'abc', 'is_todo' => '1', 'order' => '42']);
-$copy = J::conflictCopy($src, $newId, 'Meine Fassung (Kopie)', "mein\nText", $id, '', $now);
+$copy = J::conflictCopy($src, $newId, 'Meine Fassung (Kopie)', "mein\nText", $id, $pid, $now);
 $c = $copy === null ? null : SyncItem::parse($copy);
 eq('copy: new id', $newId, $c['id'] ?? null);
 eq('copy: title', 'Meine Fassung (Kopie)', $c['title'] ?? null);
@@ -244,9 +244,24 @@ eq('copy: other props kept (to-do)', '1', $c['props']['is_todo'] ?? null);
 eq('copy: other props kept (order)', '42', $c['props']['order'] ?? null);
 eq('copy: same props in the same order', array_keys(SyncItem::parse($src)['props']), array_keys($c['props'] ?? []));
 eq('copy: Joplin reads it', "mein\nText", joplinRead((string)$copy)['body'] ?? null);
+// The notebook is the one NoteWriter gives (the original's, or '' if that notebook is in the trash).
+$pid2 = str_repeat('e', 32);
+eq('copy: in the notebook given', $pid2, SyncItem::parse((string)J::conflictCopy($src, $newId, 'T', 'x', $id, $pid2, $now))['parent_id'] ?? null);
+eq('copy: top level if given none', '', SyncItem::parse((string)J::conflictCopy($src, $newId, 'T', 'x', $id, '', $now))['parent_id'] ?? null);
+// H1: a copy of a locked note is not locked (the user's text must be editable).
+$lockedSrc = "L\n\nx\n\n" . props($id, $pid, '2025-01-02T03:04:05.678Z', ['is_locked' => '1']);
+$lc = SyncItem::parse((string)J::conflictCopy($lockedSrc, $newId, 'T', 'x', $id, $pid, $now));
+eq('copy of a locked note: not locked', '0', $lc['props']['is_locked'] ?? null);
+eq('copy of a locked note: editable', null, J::noteReason($lc, $newId));
 // From a note in the trash: not in the trash any more.
 $trashed = "P\n\nx\n\n" . props($id, $pid, '2025-01-02T03:04:05.678Z', ['deleted_time' => '1735862400000']);
-eq('copy of a note in the trash: not in the trash', '0', SyncItem::parse((string)J::conflictCopy($trashed, $newId, 'T', 'x', $id, '', $now))['props']['deleted_time'] ?? null);
+$tc = SyncItem::parse((string)J::conflictCopy($trashed, $newId, 'T', 'x', $id, $pid, $now));
+eq('copy of a note in the trash: not in the trash', '0', $tc['props']['deleted_time'] ?? null);
+eq('copy of a note in the trash: editable', null, J::noteReason($tc, $newId));
+// A note without an is_locked line (older client): the copy gets none either, and is editable.
+$noLock = preg_replace('/\nis_locked: 0/', '', "N\n\nx\n\n" . props($id, $pid));
+$nc = SyncItem::parse((string)J::conflictCopy($noLock, $newId, 'T', 'x', $id, $pid, $now));
+eq('copy of a note without is_locked: kept the props pattern', array_keys(SyncItem::parse($noLock)['props']), array_keys($nc['props'] ?? []));
 // The original is gone or no longer readable: a fixed set of note props, the notebook from the fallback.
 foreach (['gone' => null, 'encrypted now' => "id: $id\nparent_id: $pid\nencryption_applied: 1\nencryption_cipher_text: JED01\ntype_: 1", 'garbage' => 'x'] as $name => $cur) {
 	$copy = J::conflictCopy($cur, $newId, 'T', 'mein Text', $id, $pid, $now);

@@ -217,32 +217,38 @@ class JoplinFormat {
 
 	/**
 	 * The copy of the user's version when the note changed meanwhile (§4.3, D-c71): a normal note (is_conflict 0) with
-	 * a new id in the same notebook, the props of the current file (if it is still a readable note; else Joplin's note
-	 * fields with defaults, notebook $parentFallback), with: new id; created and updated times now; not shared (as
-	 * Note.createConflictNote: is_shared, share_id removed); conflict_original_id = the original; not in the trash.
+	 * a new id in notebook $parent (NoteWriter gives the original's notebook, '' if that one is in the trash), the
+	 * props of the current file (if it is still a readable note; else Joplin's note fields with defaults), with: new
+	 * id; created and updated times now; not shared (as Note.createConflictNote: is_shared, share_id removed);
+	 * conflict_original_id = the original; not in the trash; not locked (the copy must be editable).
 	 * Null if the input cannot be written safely.
 	 */
 	public static function conflictCopy(?string $current, string $newId, string $title, string $body, string $originalId,
-		string $parentFallback, int $now): ?string {
+		string $parent, int $now): ?string {
 		if (!preg_match(SyncItem::ID, $newId) || !preg_match(SyncItem::ID, $originalId) || !self::safe($title, $body)) {
 			return null;
 		}
+		if ($parent !== '' && !preg_match(SyncItem::ID, $parent)) {
+			return null;
+		}
 		$t = self::isoTime($now);
-		$set = ['id' => $newId, 'created_time' => $t, 'updated_time' => $t, 'user_created_time' => $t, 'user_updated_time' => $t,
+		$set = ['id' => $newId, 'parent_id' => $parent, 'created_time' => $t, 'updated_time' => $t, 'user_created_time' => $t, 'user_updated_time' => $t,
 			'is_conflict' => '0', 'is_shared' => '0', 'share_id' => '', 'conflict_original_id' => $originalId, 'deleted_time' => '0'];
 		$old = $current === null || str_contains($current, "\r") ? null : SyncItem::parse($current);
 		$parts = $current === null ? null : self::split($current);
 		$lines = [];
 		if ($old !== null && $parts !== null && self::noteReason($old, $originalId) !== 'notfound' && !$old['encrypted']
 			&& $old['markup'] === 1 && array_diff_key($set, $old['props']) === []) {
+			if (array_key_exists('is_locked', $old['props'])) {
+				$set['is_locked'] = '0';
+			}
 			foreach ($parts[1] as $line) {
 				$k = self::key($line);
 				$lines[] = array_key_exists($k, $set) ? $k . ': ' . $set[$k] : $line;
 			}
 			$want = array_merge($old['props'], $set);
 		} else {
-			$parent = $old !== null && $old['parent_id'] !== '' ? $old['parent_id'] : $parentFallback;
-			$want = array_merge(self::NOTE_PROPS, $set, ['parent_id' => preg_match(SyncItem::ID, $parent) ? $parent : '']);
+			$want = array_merge(self::NOTE_PROPS, $set);
 			foreach ($want as $k => $v) {
 				$lines[] = $k . ': ' . $v;
 			}

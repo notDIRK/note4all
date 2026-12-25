@@ -27,9 +27,10 @@ use OCP\IUserSession;
  * so that a missing login gets 401 here instead of a redirect to the login page. Shared links (/s/…) have no route
  * here and never get one.
  *
- * Answers (JSON, Cache-Control: no-store): source 200 {title, body, ver, editable: true} or 403 {editable: false,
- * reason}; save 200 {ok, ver}, 409 {conflict, copyId, copyTitle} (the text was saved as a new note), 423 {busy}
- * (Joplin or Nextcloud is writing; nothing written), 403 {reason}, 400 (bad input), 404, 500 {error, reason}.
+ * Answers (JSON, Cache-Control: no-store): source 200 {title, body, ver, editable: true}, 403 {editable: false,
+ * reason}, 503 {editable: false, error, reason} (storage not available), 404 (no such note); save 200 {ok, ver}, 409 {conflict, copyId, copyTitle} (the text was saved as a new note), 423 {busy}
+ * (Joplin or Nextcloud is writing; nothing written), 403 {reason}, 400 (bad input), 404 (no such note, also no copy for
+ * an id that never existed), 500 {error, reason}.
  */
 class EditController extends Controller {
 	/** A version token as source gives it: Nextcloud's ETag (no colon), ":", SHA-256 in hex; at most 200 bytes. */
@@ -59,6 +60,7 @@ class EditController extends Controller {
 			'ok' => OnlineResponse::json(['title' => $r['title'], 'body' => $r['body'], 'ver' => $r['ver'], 'editable' => true]),
 			'refused' => self::status(['editable' => false, 'reason' => $r['reason']], Http::STATUS_FORBIDDEN),
 			'busy' => self::status(['editable' => false, 'busy' => true], Http::STATUS_LOCKED),
+			'error' => self::status(['editable' => false, 'error' => true, 'reason' => $r['reason'] ?? ''], Http::STATUS_SERVICE_UNAVAILABLE),
 			default => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),
 		};
 	}

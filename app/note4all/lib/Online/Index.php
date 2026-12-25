@@ -215,6 +215,16 @@ class Index {
 		return $this->memo[$uid] = $index + ['complete' => $index['pending'] === []];
 	}
 
+	/**
+	 * The items of the stored index of this sync folder as it was last saved (no file read, no update, no lock; for the
+	 * conflict copy of NoteWriter: the notebook of a note whose file is gone), [] if there is none.
+	 * @return array<string, array>
+	 */
+	public function storedItems(string $uid, int $folderId): array {
+		$idx = $this->memo[$uid] ?? $this->store->read($uid, self::VERSION);
+		return is_array($idx) && ($idx['folder'] ?? null) === $folderId && is_array($idx['items'] ?? null) ? $idx['items'] : [];
+	}
+
 	/** Forget the per-request result (the background job loads repeatedly). */
 	public function reset(): void {
 		$this->memo = [];

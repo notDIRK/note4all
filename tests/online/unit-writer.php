@@ -98,6 +98,8 @@ namespace {
 		public array $readBack = [];
 		public bool $writeLocked = false;
 		public ?MemFolder $locks = null;
+		public int $fid = 7;
+		public function getId(): int { return $this->fid; }
 		public function get(string $name) {
 			if ($name === 'locks' && $this->locks !== null) {
 				return $this->locks;
@@ -117,8 +119,11 @@ namespace {
 		}
 	}
 	class FakeIndex extends Index {
+		/** @var array<string, array> what the stored index knows (id => row) */
+		public array $items = [];
 		public function __construct(public ?MemFolder $folder) {}
 		public function syncFolder(string $uid, bool &$missing = false): ?\OCP\Files\Folder { return $this->folder; }
+		public function storedItems(string $uid, int $folderId): array { return $folderId === ($this->folder?->fid) ? $this->items : []; }
 		public function reset(): void {}
 	}
 	class FakeSettings extends OnlineSettings {
@@ -181,11 +186,18 @@ namespace {
 	check('own lock held by another save: busy', $r['code'] === 'busy', json_encode($r));
 	check('own lock held: nothing written', !preg_grep('/^(write|new) /', $log) && $f->files[$id . '.md'][0] === $note, implode(', ', $log));
 	check('own lock held: the other save keeps its lock', isset($locks->held[substr($key, 5)]));
-	// Another user's save of the same note id: not the same lock.
+	// m2: another user on the same sync folder (a writable share): the same lock, busy (never two writers at once).
 	[$f, $locks, $w] = setup($note, $info);
 	$locks->held[substr($key, 5)] = 2;
 	$r = $w->save('v', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
-	check('own lock is per user', $r['code'] === 'ok', json_encode($r));
+	check('own lock is per file: another user on the same folder gets busy', $r['code'] === 'busy', json_encode($r));
+	check('another user on the same folder: nothing written', $f->files[$id . '.md'][0] === $note);
+	// The same note id in another sync folder (another user's own copy): another lock.
+	[$f, $locks, $w] = setup($note, $info);
+	$locks->held[substr($key, 5)] = 2;
+	$f->fid = 8;
+	$r = $w->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
+	check('own lock: the same id in another folder is not blocked', $r['code'] === 'ok', json_encode($r));
 
 	// Nextcloud's file lock while writing: busy, own lock released, file unchanged.
 	[$f, $locks, $w] = setup($note, $info);
@@ -276,6 +288,88 @@ namespace {
 	$r = $w->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
 	check('switch off: refused disabled', $r['code'] === 'refused' && $r['reason'] === 'disabled', json_encode($r));
 	check('switch off: nothing read', $log === [], implode(', ', $log));
+
+	// m1: an id that never existed (no file, not in the stored index): 404, no copy.
+	[$f, $locks, $w] = setup($note, $info);
+	$unknown = str_repeat('c', 32);
+	$r = $w->save('u', $unknown, 'X', 'x', JoplinFormat::version('e1', 'other'), 'X (Kopie)');
+	check('unknown id: notfound', $r['code'] === 'notfound', json_encode($r));
+	check('unknown id: nothing created', !preg_grep('/^(write|new) /', $log), implode(', ', $log));
+	$r = $w->open('u', $unknown);
+	check('unknown id, open: notfound', $r['code'] === 'notfound', json_encode($r));
+	// m1: the note file is gone but the index knew it: the copy goes to its notebook.
+	$fi = new FakeIndex(null);
+	$mk = function (array $items) use ($note, $info, &$fi) {
+		global $id;
+		$f = new MemFolder();
+		$f->files = ['info.json' => [$info, time(), 'e0']];
+		$fi = new FakeIndex($f);
+		$fi->items = $items;
+		return [$f, new NoteWriter($fi, new FakeSettings(), new MemLocks(), new NullLogger())];
+	};
+	$parentOf = function (MemFolder $f, array $r): ?string {
+		$c = $f->files[($r['copyId'] ?? '') . '.md'][0] ?? null;
+		return $c === null ? null : (\OCA\Note4All\Online\SyncItem::parse($c)['parent_id'] ?? null);
+	};
+	[$f, $w] = $mk([$id => ['t' => 1, 'p' => $pid, 'f' => 0], $pid => ['t' => 2, 'p' => '', 'f' => 0]]);
+	$r = $w->save('u', $id, 'Weg', 'gerettet', $ver, 'Weg (Kopie)');
+	check('file gone, known to the index: conflict copy', $r['code'] === 'conflict', json_encode($r));
+	check('file gone: the copy is in the notebook the index knew', $parentOf($f, $r) === $pid, var_export($parentOf($f, $r), true));
+	// The notebook is in the trash: the copy goes to the top level (never into the trash).
+	[$f, $w] = $mk([$id => ['t' => 1, 'p' => $pid, 'f' => 1], $pid => ['t' => 2, 'p' => '', 'f' => 1]]);
+	$r = $w->save('u', $id, 'Weg', 'gerettet', $ver, 'Weg (Kopie)');
+	check('notebook in the trash: copy at the top level', $r['code'] === 'conflict' && $parentOf($f, $r) === '', json_encode($r) . ' ' . var_export($parentOf($f, $r), true));
+	// The file still exists (changed meanwhile): the copy is in the file's notebook, not in the index's (moved).
+	[$f, $locks, $w] = setup($note, $info);
+	$r = $w->save('u', $id, 'Meins', 'mein', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)');
+	check('conflict: copy in the notebook of the current file', $parentOf($f, $r) === $pid, var_export($parentOf($f, $r), true));
+	// Garbage in the note file (not parsable): notebook from the index.
+	[$f, $w] = $mk([$id => ['t' => 1, 'p' => $pid, 'f' => 0], $pid => ['t' => 2, 'p' => '', 'f' => 0]]);
+	$f->files[$id . '.md'] = ['kaputt', time(), 'e9'];
+	$r = $w->save('u', $id, 'K', 'k', $ver, 'K (Kopie)');
+	check('note file garbage: copy in the notebook the index knew', $r['code'] === 'conflict' && $parentOf($f, $r) === $pid, json_encode($r));
+
+	// m4: Nextcloud refuses or the storage is offline while opening: a fixed answer, never an exception.
+	foreach (['NotPermittedException' => ['refused', 'readonly'], 'StorageNotAvailableException' => ['error', 'storage']] as $ex => [$code, $reason]) {
+		foreach (['get', 'fopen'] as $where) {
+			[$f, $locks, $w] = setup($note, $info);
+			$cls = '\\OCP\\Files\\' . $ex;
+			$bad = new class extends MemFolder {
+				public string $ex = '';
+				public string $where = '';
+				public function get(string $name) {
+					if ($name !== 'info.json' && $name !== 'locks') {
+						if ($this->where === 'get') {
+							throw new $this->ex($name);
+						}
+						$ex = $this->ex;
+						return new class($this, $name, $ex) extends MemFile {
+							public function __construct(MemFolder $d, string $name, public string $ex) { parent::__construct($d, $name); }
+							public function fopen(string $mode) { throw new $this->ex($this->name); }
+						};
+					}
+					return parent::get($name);
+				}
+			};
+			$bad->ex = $cls;
+			$bad->where = $where;
+			$bad->files = $f->files;
+			$wb = new NoteWriter(new FakeIndex($bad), new FakeSettings(), $locks, new NullLogger());
+			try {
+				$r = $wb->open('u', $id);
+				check("open, $ex at $where: $code $reason", $r['code'] === $code && ($r['reason'] ?? '') === $reason, json_encode($r));
+			} catch (\Throwable $e) {
+				check("open, $ex at $where: $code $reason", false, 'threw ' . get_class($e));
+			}
+			try {
+				$r = $wb->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
+				check("save, $ex at $where: $code $reason, no copy", $r['code'] === $code && ($r['reason'] ?? '') === $reason && !preg_grep('/^new /', $log), json_encode($r));
+			} catch (\Throwable $e) {
+				check("save, $ex at $where: $code $reason", false, 'threw ' . get_class($e));
+			}
+			check("$ex at $where: own lock released", $locks->held === []);
+		}
+	}
 
 	echo "$n checks, $fail failed\n";
 	exit($fail === 0 ? 0 : 1);

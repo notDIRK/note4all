@@ -36,7 +36,7 @@ def gen(out, manifest):
         parts = [title] + ([body] if body else []) + ['\n'.join(f'{k}: {v}' for k, v in p.items())]
         open(f'{out}/{nid}.md', 'w', encoding='utf-8').write('\n\n'.join(parts))
         ids[key] = nid
-    for k in ('save', 'conflict', 'dav', 'disk', 'lock', 'nclock', 'race', 'input', 'off', 'share', 'notes', 'gone'):
+    for k in ('save', 'conflict', 'dav', 'disk', 'lock', 'nclock', 'race', 'input', 'off', 'share', 'notes', 'gone', 'race2'):
         note(k, f'Edit {k}', f'Text of {k}\n\nwith a blank line')
     note('future', 'Edit future', 'clock', t='2030-01-01T00:00:00.000Z')
     note('conflictnote', 'Edit conflict note', 'x', {'is_conflict': '1', 'conflict_original_id': MD})
@@ -62,8 +62,8 @@ M = json.load(open(os.environ['MANIFEST']))
 FX = os.environ['FX']
 APP = NC + '/index.php/apps/note4all/'
 ONLINE = APP + 'online/'
-U = [os.environ[f'USER_{i}'] for i in (1, 2, 3, 4)]
-PW = {U[i]: os.environ[f'PASS_{i + 1}'] for i in range(4)}
+U = [os.environ[f'USER_{i}'] for i in (1, 2, 3, 4, 5)]
+PW = {U[i]: os.environ[f'PASS_{i + 1}'] for i in range(5)}
 fails = 0
 checks = 0
 
@@ -227,10 +227,10 @@ for name, nid in (('unknown id', 'f' * 32), ('folder', FOLDER), ('tag', TAG)):
     check(f'source {name}: 404', st == 404, str(st))
     st, _, j = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': 'a:b'})
     check(f'save {name} with a malformed version: 400', st == 400, f'{st} {j}')
-    if name != 'unknown id':
-        st, _, j = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': WELL})
-        check(f'save {name}: 404, no copy', st == 404, f'{st} {j}')
-        check(f'save {name}: file unchanged', disk(U[0], nid) == b)
+    cnt0 = dexec('sh', '-c', f'ls {DATA}/{U[0]}/files/Joplin | wc -l').strip()
+    st, _, j = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': WELL})
+    check(f'save {name}: 404, no copy', st == 404, f'{st} {j}')
+    check(f'save {name}: file unchanged, no new file', disk(U[0], nid) == b and dexec('sh', '-c', f'ls {DATA}/{U[0]}/files/Joplin | wc -l').strip() == cnt0)
 for nid in ('..%2F..%2Fx', 'ABCDEF' + '0' * 26, '0' * 31, '0' * 33):
     st, _, _ = u1.source(nid)
     check(f'source id {nid!r}: 404', st == 404, str(st))
@@ -253,6 +253,8 @@ def real_ver(uid_auth, uid, nid, folder='Joplin'):
 
 
 # --- Notes that cannot be edited (§8) ---
+# The page opens the list before a note (the stored index knows the notes: notebook of a copy, m1).
+u1.req(ONLINE + 'api/notes?' + urllib.parse.urlencode({'folder': FOLDER}), headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'})
 for name, nid, reason in (('encrypted note', ENCRYPTED, 'encrypted'), ('HTML note', HTML, 'html'), ('note in the trash', TRASHED, 'trash'),
                           ('locked note', M['locked'], 'locked'), ('note over 1 MiB', M['big'], 'toolarge')):
     b = disk(U[0], nid)
@@ -261,9 +263,16 @@ for name, nid, reason in (('encrypted note', ENCRYPTED, 'encrypted'), ('HTML not
     st, _, j = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': real_ver(AUTH1, U[0], nid)})
     if reason == 'toolarge':  # no version is ever handed out for it: a save means it grew after opening -> copy
         check(f'save {name}: 409, the text kept as a copy', st == 409 and j.get('conflict') is True, f'{st} {j}')
+        check(f'save {name}: the copy is in the same notebook', (syncitem(U[0], j.get('copyId', '0' * 32)) or {}).get('parent_id') == FOLDER, f'{j}')
     else:
         check(f'save {name} with its current version: 403 {reason}', st == 403 and j.get('reason') == reason, f'{st} {j}')
     check(f'save {name}: file unchanged', disk(U[0], nid) == b)
+# H1: a locked note changed meanwhile (old version): the copy is not locked, it can be edited.
+st, _, j = u1.save(M['locked'], {'title': 'Gesperrt', 'body': 'meins', 'ver': WELL})
+c = syncitem(U[0], j.get('copyId', '0' * 32)) or {}
+check('locked note with an old version: 409, the copy is not locked', st == 409 and c.get('props', {}).get('is_locked') == '0' and c.get('parent_id') == FOLDER, f'{st} {j} {str(c)[:200]}')
+st, _, j = u1.source(j.get('copyId', '0' * 32))
+check('the copy of a locked note can be edited', st == 200 and j.get('editable') is True, f'{st} {j}')
 st, _, j = u1.source(M['conflictnote'])
 check('source of a conflict note: editable', st == 200 and j.get('editable') is True, f'{st} {j}')
 
@@ -365,10 +374,12 @@ st, _, j = u1.source(M['notes'])
 v = j.get('ver', '')
 dexec('sed', '-i', 's/^deleted_time: 0$/deleted_time: 1797462744549/', path(U[0], M['notes']))
 st, _, j = u1.save(M['notes'], {'title': 'Papierkorb', 'body': 'b', 'ver': v})
-check('note moved to the trash meanwhile: 409 with a copy not in the trash', st == 409 and (syncitem(U[0], j.get('copyId', '0' * 32)) or {}).get('deleted') is False, f'{st} {j}')
+c = syncitem(U[0], j.get('copyId', '0' * 32)) or {}
+check('note moved to the trash meanwhile: 409 with a copy not in the trash', st == 409 and c.get('deleted') is False and c.get('parent_id') == FOLDER, f'{st} {j}')
 
-# The note file was deleted meanwhile (Joplin emptied its trash): the text is kept as a new note; the notebook is not
-# known any more (top level).
+# The note file was deleted meanwhile (Joplin emptied its trash): the text is kept as a new note in the notebook the
+# stored index last knew (m1). The list is opened first, as the page does (the index knows the note).
+u1.req(ONLINE + 'api/notes?' + urllib.parse.urlencode({'folder': FOLDER}), headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'})
 st, _, j = u1.source(M['gone'])
 v = j.get('ver', '')
 st, _, _ = S().req(NC + f'/remote.php/dav/files/{U[0]}/Joplin/{M["gone"]}.md', headers={'Authorization': auth}, method='DELETE')
@@ -376,6 +387,7 @@ check('gone setup: deleted by WebDAV', st == 204, str(st))
 st, _, j = u1.save(M['gone'], {'title': 'Weg', 'body': 'gerettet', 'ver': v})
 c = syncitem(U[0], j.get('copyId', '0' * 32)) or {}
 check('note deleted meanwhile: 409, the text saved as a new note', st == 409 and c.get('body') == 'gerettet' and c.get('type') == 1, f'{st} {j} {c}'[:300])
+check('note deleted meanwhile: the copy is in the notebook the index knew', c.get('parent_id') == FOLDER, str(c.get('parent_id')))
 check('note deleted meanwhile: the original is not created again', disk(U[0], M['gone']) == '')
 
 # --- Joplin's lock files of old clients (§5, D-c72) and Nextcloud's file lock (§11.3.7) ---
@@ -443,6 +455,54 @@ for rnd in range(4):
 check('saves at once from 4 sessions, 4 rounds: exactly one 200 each, the others 409 or 423',
       all(r.count(200) == 1 and all(x in (200, 409, 423) for x in r) for r in rounds), str(rounds))
 
+# --- Two users with a writable share of the same sync folder save at once (m2): exactly one writes, never silently both ---
+st, _, b = S().req(NC + '/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json', data=urllib.parse.urlencode(
+    {'path': '/Joplin', 'shareType': 0, 'shareWith': U[4], 'permissions': 31}).encode(), headers={'Authorization': AUTH1, 'OCS-APIRequest': 'true'})
+check('writable share setup (user 1 -> user 5)', st == 200, f'{st} {b[:200]}')
+nid = M['race2']
+u5 = S(U[4])
+st, _, j = u5.source(nid)
+check('writable share: user 5 can open the note for editing', st == 200 and j.get('editable') is True, f'{st} {j}')
+# Deterministic (the race above may miss the window): while a save of user 1 holds the note's edit lock, user 5's save
+# of the same file gets 423 and writes nothing. The holder takes the lock as NoteWriter does (key from the file: sync
+# folder's file id and note id), in another process.
+EDITHOLD = r'''require "/var/www/html/lib/base.php";
+$f = \OC::$server->get(\OCP\Files\IRootFolder::class)->getUserFolder($argv[1])->get("Joplin");
+$key = "n4a-edit/" . substr(hash("sha256", $f->getId() . "/" . $argv[2]), 0, 40);
+$l = \OC::$server->get(\OCP\Lock\ILockingProvider::class);
+$l->acquireLock($key, \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);
+echo "locked\n"; fflush(STDOUT); sleep(6);
+$l->releaseLock($key, \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE);'''
+st, _, j = u5.source(nid)
+b5 = disk(U[0], nid)
+holder = subprocess.Popen(['docker', 'exec', '-u', 'www-data', C, 'php', '-r', EDITHOLD, U[0], nid], stdout=subprocess.PIPE, text=True)
+check('edit lock of user 1 held (setup)', holder.stdout.readline().strip() == 'locked')
+st, _, j2 = u5.save(nid, {'title': 'Nutzer 5', 'body': 'b', 'ver': j.get('ver', '')})
+check("user 5 saves while user 1's save holds the file: 423 busy", st == 423 and j2.get('busy') is True, f'{st} {j2}')
+holder.wait()
+check("user 5 while locked: the file unchanged", disk(U[0], nid) == b5)
+pair = [S(U[0]), S(U[0]), S(U[4]), S(U[4])]
+rounds2 = []
+for rnd in range(6):
+    st, _, j = u1.source(nid)
+    v = j.get('ver', '')
+    res = []
+    gate = threading.Barrier(len(pair))
+    pre = [(s0, s0.token()) for s0 in pair]
+
+    def one2(i, s0, tok):
+        h = {'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Note4ALL': '1', 'requesttoken': tok}
+        data = json.dumps({'title': f'Runde {rnd} Nutzer {i}', 'body': f'Fassung {i}', 'ver': v}).encode()
+        gate.wait()
+        res.append(s0.req(ONLINE + f'api/note/{nid}', data=data, headers=h, method='POST')[0])
+
+    ts = [threading.Thread(target=one2, args=(i, s0, tok)) for i, (s0, tok) in enumerate(pre)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    rounds2.append(sorted(res))
+check('two users at once on a shared folder, 6 rounds: exactly one 200 each, the others 409 or 423',
+      all(r.count(200) == 1 and all(x in (200, 409, 423) for x in r) for r in rounds2), str(rounds2))
+
 # --- Input (§4.2 step 1) ---
 nid = M['input']
 st, _, j = u1.source(nid)
@@ -484,7 +544,7 @@ st, _, _ = u3.source(M['save'])
 check("source of another user's note (only in user 1's own target): 404", st == 404, str(st))
 cnt = dexec('sh', '-c', f'ls {DATA}/{U[0]}/files/Joplin | wc -l').strip()
 st, _, j = u3.save(M['save'], {'title': 'x', 'body': 'y', 'ver': WELL})
-check("save of another user's note: refused (read-only share of user 3)", st == 403, f'{st} {j}')
+check("save of another user's note: 404 (not in user 3's folder, m1), no copy", st == 404, f'{st} {j}')
 check("save of another user's note: no file in user 1's target", dexec('sh', '-c', f'ls {DATA}/{U[0]}/files/Joplin | wc -l').strip() == cnt)
 
 # --- Never on shared links: no route writes (§3, §11.3.2) ---

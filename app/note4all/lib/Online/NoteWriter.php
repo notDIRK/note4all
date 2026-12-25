@@ -30,8 +30,10 @@ use Psr\Log\LoggerInterface;
  * 4. File::putContent(); then read back: the bytes must be exactly the new content.
  * Nextcloud has no atomic conditional write: between step 2 and 4 lies a window of milliseconds; an upload of a
  * Joplin client in exactly that window is overwritten, its version stays in Nextcloud's file versions (if the app
- * files_versions is on) and as the client's own note. Two saves of one user on the same note never run at once (own
- * lock n4a-edit/…).
+ * files_versions is on) and as the client's own note. Two saves of the same note file never run at once, also not of
+ * two users with a writable share of one sync folder (own lock n4a-edit/…, keyed by the sync folder's file id and the
+ * note id). Not covered: the same files reached through two separate mounts (e.g. each user mounts the same SMB share
+ * with own credentials): Nextcloud sees two storages there.
  *
  * Results: ['code' => 'ok'|'conflict'|'busy'|'refused'|'notfound'|'error', ...]; 'refused' carries 'reason'
  * (disabled, e2ee, format, readonly, encrypted, html, locked, trash, toolarge).
@@ -63,6 +65,10 @@ class NoteWriter {
 			[$file, $bytes] = $this->read($folder, $id);
 		} catch (LockedException $e) {
 			return ['code' => 'busy'];
+		} catch (NotPermittedException $e) {
+			return ['code' => 'refused', 'reason' => 'readonly'];
+		} catch (StorageNotAvailableException|StorageInvalidException $e) {
+			return ['code' => 'error', 'reason' => 'storage'];
 		}
 		if ($file === null) {
 			return ['code' => 'notfound'];
@@ -97,21 +103,28 @@ class NoteWriter {
 		if (is_array($folder)) {
 			return $folder;
 		}
-		// One save per user and note at a time (two tabs): the second one waits for nothing, it gets "busy".
-		$key = 'n4a-edit/' . substr(hash('sha256', $uid . '/' . $id), 0, 40);
+		// One save per note file at a time (two tabs, two devices, two users of a shared sync folder): the second one
+		// waits for nothing, it gets "busy". The key is the file, not the user (m2): the sync folder's file id is the
+		// same for every user who reaches it through a share or a group folder.
 		try {
+			$key = 'n4a-edit/' . substr(hash('sha256', $folder->getId() . '/' . $id), 0, 40);
 			$this->locks->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL edit');
 		} catch (LockedException $e) {
 			return ['code' => 'busy'];
+		} catch (\Exception $e) {
+			$this->logger->warning('Note4ALL edit: no lock: ' . get_class($e));
+			return ['code' => 'error', 'reason' => 'storage'];
 		}
 		$this->held = $key;
 		register_shutdown_function(fn () => $this->release());
 		try {
-			return $this->saveLocked($folder, $id, $title, $body, $ver, $copyTitle);
+			return $this->saveLocked($uid, $folder, $id, $title, $body, $ver, $copyTitle);
 		} catch (LockedException $e) {
 			return ['code' => 'busy'];
 		} catch (NotPermittedException $e) {
 			return ['code' => 'refused', 'reason' => 'readonly'];
+		} catch (StorageNotAvailableException|StorageInvalidException $e) {
+			return ['code' => 'error', 'reason' => 'storage'];
 		} catch (\Exception $e) { // e.g. GenericFileException of putContent: an error, never "saved"
 			$this->logger->warning('Note4ALL edit: saving failed: ' . get_class($e));
 			return ['code' => 'error', 'reason' => 'write'];
@@ -134,7 +147,7 @@ class NoteWriter {
 		}
 	}
 
-	private function saveLocked(Folder $folder, string $id, string $title, string $body, string $ver, string $copyTitle): array {
+	private function saveLocked(string $uid, Folder $folder, string $id, string $title, string $body, string $ver, string $copyTitle): array {
 		if ($this->joplinLocked($folder)) {
 			return ['code' => 'busy'];
 		}
@@ -145,7 +158,19 @@ class NoteWriter {
 		}
 		$current = $file !== null && $bytes !== null ? JoplinFormat::version((string)$file->getEtag(), $bytes) : null;
 		if ($current === null || !hash_equals($current, $ver)) {
-			return $this->conflict($folder, $id, $bytes, $title, $body, $copyTitle);
+			// m1: the notebook of the copy: the current file's, else the one the stored index last knew; an id that
+			// never existed (no file, not in the index) is not found: no copy.
+			$items = $this->index->storedItems($uid, $folder->getId());
+			$row = $items[$id] ?? null;
+			if ($file === null && (!is_array($row) || ($row['t'] ?? null) !== SyncItem::NOTE)) {
+				return ['code' => 'notfound'];
+			}
+			$parent = $item !== null ? $item['parent_id'] : (is_array($row) ? (string)($row['p'] ?? '') : '');
+			$prow = $items[$parent] ?? null;
+			if (is_array($prow) && ($prow['t'] ?? null) === SyncItem::FOLDER && (((int)($prow['f'] ?? 0)) & 1) === 1) {
+				$parent = ''; // the notebook is in the trash: the copy must not be in it (H1)
+			}
+			return $this->conflict($folder, $id, $bytes, $title, $body, $copyTitle, $parent);
 		}
 		$why = JoplinFormat::noteReason($item, $id);
 		if ($why !== null) {
@@ -168,7 +193,7 @@ class NoteWriter {
 	}
 
 	/** The user's text as a new note next to the original (D-c71); never over an existing file. */
-	private function conflict(Folder $folder, string $id, ?string $bytes, string $title, string $body, string $copyTitle): array {
+	private function conflict(Folder $folder, string $id, ?string $bytes, string $title, string $body, string $copyTitle, string $parent): array {
 		if (!$folder->isCreatable()) {
 			return ['code' => 'refused', 'reason' => 'readonly'];
 		}
@@ -184,7 +209,8 @@ class NoteWriter {
 		if ($newId === null) {
 			return ['code' => 'error', 'reason' => 'copy'];
 		}
-		$content = JoplinFormat::conflictCopy($bytes, $newId, $copyTitle, $body, $id, '', self::now());
+		$content = JoplinFormat::conflictCopy($bytes, $newId, $copyTitle, $body, $id,
+			preg_match(SyncItem::ID, $parent) ? $parent : '', self::now());
 		if ($content === null) {
 			return ['code' => 'error', 'reason' => 'format'];
 		}
@@ -263,13 +289,14 @@ class NoteWriter {
 
 	/**
 	 * The note file and its bytes: [null, null] if there is no such file, [file, null] if it is larger than
-	 * JoplinFormat::MAX_EDIT. LockedException passes through (Nextcloud is writing the file: busy).
+	 * JoplinFormat::MAX_EDIT. LockedException passes through (Nextcloud is writing the file: busy), so do
+	 * NotPermittedException and StorageNotAvailableException (m4: refused / error, never "no such file").
 	 * @return array{0: ?File, 1: ?string}
 	 */
 	private function read(Folder $folder, string $id): array {
 		try {
 			$file = $folder->get($id . '.md');
-		} catch (NotFoundException|NotPermittedException $e) {
+		} catch (NotFoundException $e) {
 			return [null, null];
 		}
 		if (!$file instanceof File || !$file->isReadable()) {
@@ -288,14 +315,15 @@ class NoteWriter {
 	}
 
 	/**
-	 * read() after a write: a lock (e.g. a Joplin upload starting right after) gives [null, null] (= not confirmed),
-	 * never LockedException, which save() would report as "busy" (= nothing written).
+	 * read() after a write: a lock (e.g. a Joplin upload starting right after), a refusal or an offline storage give
+	 * [null, null] (= not confirmed), never an exception, which save() would report as "busy" or "refused" (= nothing
+	 * written).
 	 * @return array{0: ?File, 1: ?string}
 	 */
 	private function readBack(Folder $folder, string $id): array {
 		try {
 			return $this->read($folder, $id);
-		} catch (LockedException $e) {
+		} catch (LockedException|NotPermittedException|StorageNotAvailableException|StorageInvalidException $e) {
 			return [null, null];
 		}
 	}
