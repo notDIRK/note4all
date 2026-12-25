@@ -4,24 +4,76 @@
 
 **English** · [Deutsch](README.de.md)
 
-**Your Joplin notes in the browser, served by your own Nextcloud — the same notes as on your phone and desktop.**
+**Your Joplin notes in the browser, served by your own Nextcloud — the same notes as on your phone and desktop. Read,
+search, edit and share them online, without a copy in the browser.**
 
 <p align="center"><img src="screenshots/00-store-hero-en.png" alt="Note4ALL: your Joplin notes, served by your own Nextcloud" width="860"></p>
 
-> **Version 0.2.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. New in 0.2.0: the
-> [online view](#online-view) *Note4ALL Online* (read only in 0.2; since 0.4 it can also edit a note). The web app is built
-> from the Joplin source (`webapp-build/`); `fetch-webapp.sh` downloads that build, checks its SHA-256 and patches it.
+**Why Note4ALL**
+
+- **Works with Joplin:** the same notes in Joplin desktop, Android and iOS and in your browser — no export, no second
+  note system.
+- **Nothing to set up for users:** they open it from the Nextcloud menu; sync is pre-configured.
+- **Online view without a copy in the browser:** read, search and edit your notes straight from the server — good for
+  shared devices and very large collections.
+- **Never overwrites:** if a note was changed elsewhere while you edited it, your text is saved as a copy.
+- **Share by link, carefully:** read-only pages with expiry and password; never encrypted, hidden or trashed notes.
+- **Your server, your rules:** notes stay in your Nextcloud; the Joplin web app runs isolated from your Nextcloud login.
+
+> **Version 0.4.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
+> **[User guide](docs/guide.en.md)** · **[Roadmap](ROADMAP.md)** · [Changelog](CHANGELOG.md)
+
+## Features
+
+- **Joplin web app in Nextcloud** — the full Joplin editor in the browser, served from your own server, sync
+  pre-configured with the folder `Joplin/` in your files. It runs on a separate *notes address* with its own login
+  that opens only the sync folder. See [Usage](#usage) and [Notes address](#notes-address-admin).
+- **Online view *Note4ALL Online*** (since 0.2) — your notes like a file explorer: notebooks, sub-notebooks, notes,
+  to-dos, tags, attachments (pictures inline), the colours and order of the Notebook Multitool plugin. Search in title,
+  text and tags, a tag filter across all notebooks, *Open in Joplin*, print. Rendered on the server, nothing kept in the
+  browser; phone layout. See [Online view](#online-view).
+- **Edit in the online view** (since 0.4) — title and Markdown text of a note. The server checks right before writing
+  that the note is unchanged, writes only that one file and reads it back; a note changed meanwhile is never
+  overwritten (your text becomes a copy). Admins can switch editing off. See
+  [Editing](#editing-in-the-online-view), also for what it does not protect against.
+- **Share by link** (since 0.3) — a note, a notebook or a tag as a public, read-only page without login and without
+  JavaScript; expiry, password (required by default), view counter without IP addresses, deactivate, new link, revoke.
+  Off until the admin allows it. See [Share by link](#share-by-link).
+- **On the home screen** (since 0.4) — add the online view to your phone's home screen and open it like an app;
+  nothing is stored on the phone. See [Home screen](#home-screen-web-app).
+- **Plans:** autosave, version history, creating and moving notes, uploads from the phone camera and more are being
+  worked on — see the [roadmap](ROADMAP.md).
+
+## Screenshots
+
+**Online view** (fictitious sample notes)
 
 | | |
 |---|---|
-| **Works with Joplin:** Note4ALL ships the open-source Joplin web app (AGPL-3.0-or-later) and serves it from your own Nextcloud. Notes you write here appear in Joplin desktop, Android and iOS, and the other way round. | <img src="screenshots/20-usp-joplin-en.png" alt="The same notes in Joplin Desktop and in Note4ALL" width="400"> |
-| **No setup for users:** sync is pre-configured. The app syncs with the folder `Joplin/` in your Nextcloud files; users open it from the Nextcloud menu. No server address, no second password, no sync wizard. | <img src="screenshots/21-usp-no-setup-en.png" alt="Sync pre-configured" width="400"> |
-| **Isolated from your Nextcloud login:** the admin gives the notes app a second name of the same Nextcloud (a *notes address*, e.g. `notes.example.com`). There it runs with its own login that opens only the sync folder, never with the Nextcloud session (see [Security](#security) and [SECURITY.md](SECURITY.md)). No extra server; notes and sync data stay on your server (images linked in notes from other sites are still loaded from there). | <img src="screenshots/22-usp-isolated-en.png" alt="The notes address in the admin settings" width="400"> |
-| **Your Nextcloud, your rules:** only logged-in Nextcloud users can open it; each user sees their own notes. | <img src="screenshots/23-usp-your-server-en.png" alt="The sync folder Joplin/ in Nextcloud Files" width="400"> |
-| **Online view:** *Note4ALL Online* shows notebooks, notes, tags and attachments rendered on the server straight from your sync folder, with search and a tag filter, and lets you edit the title and text of a single note. Nothing is copied into the browser, so it suits shared devices and very large collections. See [Online view](#online-view). | <img src="screenshots/30-online-view-en.png" alt="The online view: notebooks, notes and the note" width="400"> |
+| <img src="screenshots/30-online-view-en.png" alt="The online view: notebooks, notes and a note with a picture and a table" width="420"><br>Notebooks, notes, the note | <img src="screenshots/32-online-search-en.png" alt="Search across all notebooks" width="420"><br>Search |
+| <img src="screenshots/39-edit-en.png" alt="Editing a note: title, Markdown text, Save and Cancel, the box What happens when you edit" width="420"><br>Editing, with what it protects against | <img src="screenshots/41-edit-conflict-en.png" alt="Changed elsewhere: your version saved as a copy, nothing overwritten" width="420"><br>Changed elsewhere: your text becomes a copy |
+| <img src="screenshots/35-share-dialog-en.png" alt="Share dialog: expiry, password, display name" width="420"><br>Share by link | <img src="screenshots/38-shared-page-en.png" alt="The shared page the recipient sees, read only" width="420"><br>What the recipient sees |
+| <img src="screenshots/33-online-mobile-en.png" alt="On the phone: notebooks, list, note" width="420"><br>On the phone | <img src="screenshots/43-home-screen-en.png" alt="Tip: add to home screen, with the steps for Android and iPhone" width="420"><br>On the home screen |
+
+**Joplin web app in Nextcloud**
+
+| | |
+|---|---|
+| <img src="screenshots/20-usp-joplin-en.png" alt="The same notes in Joplin Desktop and in Note4ALL" width="420"><br>Works with Joplin | <img src="screenshots/21-usp-no-setup-en.png" alt="Sync pre-configured" width="420"><br>Sync pre-configured |
+| <img src="screenshots/22-usp-isolated-en.png" alt="The notes address in the admin settings" width="420"><br>Isolated: the notes address | <img src="screenshots/23-usp-your-server-en.png" alt="The sync folder Joplin/ in Nextcloud Files" width="420"><br>Notes stay in your Nextcloud |
 
 <details>
 <summary><strong>More screenshots</strong></summary>
+
+**Online view**
+
+| | |
+|---|---|
+| <img src="screenshots/31-online-tags-en.png" alt="Tag filter across all notebooks, context menu of a note" width="420"><br>Tag filter, context menu | <img src="screenshots/34-online-note-image-en.png" alt="A note with a picture" width="420"><br>A note with a picture |
+| <img src="screenshots/36-share-link-en.png" alt="The link was created: copy, view counter, link active, new link, revoke" width="420"><br>Managing a link | <img src="screenshots/37-shared-password-en.png" alt="The password page of a shared link" width="420"><br>Password page for the recipient |
+| <img src="screenshots/40-edit-saved-en.png" alt="Saved – shows up in Joplin after the next sync" width="420"><br>Saved | <img src="screenshots/42-edit-phone-en.png" alt="Editing on the phone, then saved" width="420"><br>Editing on the phone |
+
+**Joplin web app**
 
 | | |
 |---|---|
@@ -166,6 +218,7 @@ the web app).
 | <img src="screenshots/30-online-view-en.png" alt="Notebooks, sub-notebooks and notes, the note" width="420"><br>Three levels | <img src="screenshots/31-online-tags-en.png" alt="Tag filter across all notebooks, context menu" width="420"><br>Tag filter, context menu |
 |---|---|
 | <img src="screenshots/32-online-search-en.png" alt="Search in title, text and tags" width="420"><br>Search: title, text, tags | <img src="screenshots/33-online-mobile-en.png" alt="On a phone: one level at a time" width="420"><br>On a phone |
+| <img src="screenshots/34-online-note-image-en.png" alt="A note with a picture" width="420"><br>A note with a picture | |
 
 - **Like Joplin:** notebook icons (emoji; pictures), to-dos (checkbox, done ones struck through, due date in red when
   open), tags as coloured chips (Joplin has no tag colours: the colour comes from the name), 📎 for notes with
@@ -194,7 +247,7 @@ the web app).
   too much memory, the note stays plain text ("too complex"). One such request per user at a time.
 - **Reading changes nothing:** showing, searching and filtering never change a file in your sync folder (tested:
   files and Nextcloud's file cache are identical before and after).
-- **Edit a note (0.4):** the button *Edit* next to *Open in Joplin* changes title and Markdown text of that note. See
+- **Edit a note (0.4):** the button *Edit note* next to *Open in Joplin* changes title and Markdown text of that note. See
   [Editing](#editing-in-the-online-view) below.
 - **On the home screen (0.4):** on a phone, *Add to home screen* (Android: Chrome menu; iPhone: Safari's share menu)
   opens the online view in its own window like an app. See [Home screen](#home-screen-web-app).
@@ -218,7 +271,7 @@ of your notes in the browser. The server writes only that note's file (`<id>.md`
 Joplin apps take the change at their next sync like a change from another device (the note gets a newer
 `updated_time`; all its other properties stay byte for byte).
 
-**In the page:** *Edit* loads title and text of that one note from the server (nothing is loaded before). A title
+**In the page:** *Edit note* loads title and text of that one note from the server (nothing is loaded before). A title
 field and a Markdown text field, *Save* and *Cancel* on top (on a phone too, above the keyboard), a mark "Unsaved
 changes", and a box *What happens when you edit* with goal, protection and limits. Leaving with unsaved changes
 (*Cancel*, *Back*, another note, closing the tab) asks first. After *Save*:
@@ -230,7 +283,11 @@ changes", and a box *What happens when you edit* with goal, protection and limit
 - Not editable (encrypted note or end-to-end encrypted sync target, HTML note, locked note, in the trash, over 1 MB,
   folder shared read only, switched off by the admin): the button is disabled with the reason in one line.
 The text exists only in the page's memory while you edit (no draft store: unsaved text is lost when the tab closes).
-On shared links there is no *Edit*.
+On shared links there is no *Edit note*.
+
+| <img src="screenshots/39-edit-en.png" alt="Editing: title, Markdown text, Save, Cancel, Unsaved changes, the box What happens when you edit" width="420"><br>Editing | <img src="screenshots/40-edit-saved-en.png" alt="Saved – shows up in Joplin after the next sync" width="420"><br>Saved |
+|---|---|
+| <img src="screenshots/41-edit-conflict-en.png" alt="The note was changed elsewhere: your version saved as a copy, the newer version shown" width="420"><br>Changed elsewhere: a copy, nothing overwritten | <img src="screenshots/42-edit-phone-en.png" alt="Editing on the phone, Save above the keyboard" width="420"><br>On the phone |
 
 **Protects against:**
 - *Overwriting someone else's change:* right before writing, the server compares the file with the version you
@@ -270,6 +327,8 @@ On shared links there is no *Edit*.
 
 ### Home screen (web app)
 
+<p><img src="screenshots/43-home-screen-en.png" alt="The one-time hint Add to home screen, with the steps for Android and iPhone" width="560"></p>
+
 The online view has a web app manifest (`online/manifest.webmanifest`: name *Note4ALL Online*, opens the online view
 in its own window, icons from the app logo in 192 and 512 px, also maskable, and an apple-touch-icon). On a phone the
 page shows a small hint *Add to home screen* once; *Don't show again* is kept as your Nextcloud user setting, not in
@@ -305,6 +364,11 @@ context menu key) and choose *Share …*; the dialog shows how many notes become
 - **Never shared:** tags and Notebook Multitool marks of the notes, notes and notebooks you hid in the online view
   (also when you hide them later), notes with Joplin's end-to-end encryption, conflict copies, the trash. A link
   that is not valid (unknown, expired, deactivated, revoked, its item gone) shows the same "not valid" page.
+
+
+| <img src="screenshots/35-share-dialog-en.png" alt="Share dialog of a notebook: sub-notebooks, what is never shared, expiry, password, display name" width="420"><br>The share dialog | <img src="screenshots/36-share-link-en.png" alt="The link created: copy, views, link active, new link, revoke for good" width="420"><br>The link |
+|---|---|
+| <img src="screenshots/37-shared-password-en.png" alt="The recipient enters the password" width="420"><br>The recipient: password | <img src="screenshots/38-shared-page-en.png" alt="The shared page: list of the shared notes and the note, read only" width="420"><br>The recipient: the shared page |
 
 **For admins:** *Administration settings → Note4ALL*, section *Share by link* (also for a group you delegated the
 Note4ALL setting to): on/off (**off** by default), the groups that may share (none by default), password required
@@ -614,6 +678,16 @@ pinned Chromium plus playwright-core and a prepared Joplin sync folder with note
 version; it is run locally before every release.
 
 How a release is made (release commit, checks on exactly that commit, tag): `RELEASING.md`.
+
+## User guide
+
+Step-by-step help for every feature, in simple words: **[User guide (English)](docs/guide.en.md)** ·
+[Anleitung (Deutsch)](docs/guide.de.md) · [Guía (español, machine translation)](docs/guide.es.md).
+
+## Roadmap
+
+What is available, what is being worked on and what is planned (without dates or promises):
+**[ROADMAP.md](ROADMAP.md)**. Wishes are welcome as [GitHub issues](https://github.com/notDIRK/note4all/issues).
 
 ## Support
 
