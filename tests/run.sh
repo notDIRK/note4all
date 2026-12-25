@@ -32,6 +32,7 @@ php tests/online/unit-locks.php >/dev/null
 php tests/online/unit-edit.php >/dev/null
 php tests/online/unit-writer.php >/dev/null
 php tests/share/unit.php >/dev/null
+php tests/share/unit-image.php >/dev/null
 python3 tests/online/check-readonly-code.py >/dev/null
 python3 tests/online/check-vendor.py >/dev/null
 # Source patches of the web app build on the upstream source (optional: JOPLIN_SRC = clone of the build's tag).

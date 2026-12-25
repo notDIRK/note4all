@@ -40,6 +40,7 @@ php tests/online/unit-locks.php
 php tests/online/unit-edit.php
 php tests/online/unit-writer.php
 php tests/share/unit.php
+php tests/share/unit-image.php
 CONTAINER=$C tests/online/unit-in-container.sh # PHP 8.5 (\Dom\HTMLDocument): renderer limits as on the server
 python3 tests/online/check-readonly-code.py
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-online.sh
