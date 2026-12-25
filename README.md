@@ -603,14 +603,14 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
-                                     # 192 HTTP (+ 107 + 46 browser with PW/CHROME: edit UI states, formatted editor, phone, home screen
+                                     # 205 HTTP (+ 109 + 46 browser with PW/CHROME: edit UI states, formatted editor, phone, home screen
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
                                      # 6: a real WebDAV upload between check and write gets 423, the save is ok
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-history.sh
-                                     # 74 HTTP (+ 37 browser): page history (list, read, whole, restore, as a note,
+                                     # 74 HTTP (+ 42 browser): page history (list, read, whole, restore, as a note,
                                      # refusals, edit off, Versions off), links between notes (Linked from, link:,
                                      # Without links, large notes, a 0.4 index, shared links show no outside title), A6
     PW=.. CHROME=.. node tests/online/check-editor-corpus.js
@@ -619,8 +619,12 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # neighbours keep their meaning, strict CSP (no Nextcloud needed; also in run.sh)
     tests/check-editor-build.sh      # editor bundle: exact versions, lockfile integrity, no install scripts, rebuilt byte
                                      # for byte, licence list (also in run.sh and CI)
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
+                                     # 128 (MOCK: 111): stage C in the browser (new, move, tags, attachments, trash, share target)
+                                     # and with the formatted editor: toolbar attach, paste, drop, photo-data switch, move and
+                                     # trash while editing, a change elsewhere before a move; view settings in every note view
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
-                                     # 56, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
+                                     # 98, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
                                      # against the edit routes in its own throwaway container: takes the edit, Joplin's own
                                      # conflict note, conflict copy as a normal note, second client, an edit with the
                                      # formatted editor read byte for byte outside it, E2EE refused
