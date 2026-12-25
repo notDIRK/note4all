@@ -374,7 +374,7 @@
 				const b = el('button', { type: 'button', cls: 'fmore', id: 'nb-more', title: L.nbActions, 'aria-label': L.nbActions, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'));
 				b.addEventListener('click', () => folderMenu(f, {}, b));
 				b.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); folderMenu(f, {}, b); } });
-				c.append(' ', b);
+				c.append(b); // no text node: the path reads as before
 			}
 		} else if (view.kind === 'link') c.append(L.links + ' › ' + fmt(L.linkedWith, view.title || L.untitled));
 		else if (view.view === 'unlinked') c.append(L.links + ' › ' + L.unlinked);
