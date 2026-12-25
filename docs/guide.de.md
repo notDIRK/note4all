@@ -2,9 +2,10 @@
 
 [English](guide.en.md) · **Deutsch** · [Español](guide.es.md)
 
-Diese Anleitung erklärt jede Funktion von Note4ALL 0.4.0 Schritt für Schritt. Jeder Abschnitt hat einen festen Link
-(zum Beispiel `guide.de.md#edit`), damit Hilfe-Knöpfe direkt dorthin führen können. Admins finden die technischen
-Einzelheiten in der [README](../README.de.md); was als Nächstes kommt, steht in der [Roadmap](../ROADMAP.de.md).
+Diese Anleitung erklärt jede Funktion von Note4ALL 0.5.0 Schritt für Schritt. Jeder Abschnitt hat einen festen Link
+(zum Beispiel `guide.de.md#editor`), damit die Hilfe-Knöpfe (i) in der App direkt dorthin führen. Admins finden die
+technischen Einzelheiten in der [README](../README.de.md); was als Nächstes kommt, steht in der
+[Roadmap](../ROADMAP.de.md).
 
 Die Bilder zeigen erfundene Beispielnotizen.
 
@@ -15,18 +16,37 @@ Die Bilder zeigen erfundene Beispielnotizen.
 - [Die Joplin-Web-App](#web-app)
 - [Dieselben Notizen in den Joplin-Apps](#joplin-apps)
 - [Die Online-Ansicht](#online-view)
+- [Die Hilfe-Knöpfe (i)](#help-icons)
 - [Suchen](#search)
 - [Nach Tags filtern](#tag-filter)
+- [Zuletzt bearbeitet](#recent)
+- [Verweise zwischen Notizen](#backlinks)
 - [Ausblenden und Spalten anordnen](#hide)
+- [Ansicht: Abstand, Schrift, Breite](#view-settings)
 - [In Joplin öffnen, Link kopieren, drucken](#open-in-joplin)
 - [Bilder, Anhänge und große Notizen](#attachments)
+- [Kartenlinks unter Fotos](#map-links)
+- [Das Menü „Mehr“](#more-menu)
+- [Notizen und Notizbücher anlegen](#create)
 - [Eine Notiz bearbeiten](#edit)
+- [Der formatierte Editor](#editor)
+- [Automatisch speichern](#autosave)
 - [Was die Meldungen beim Speichern bedeuten](#edit-messages)
+- [Seitenverlauf: frühere Fassungen](#history)
+- [Notizen und Notizbücher verschieben](#move)
+- [Ein Notizbuch umbenennen](#rename)
+- [Tags hinzufügen und entfernen](#tags-edit)
+- [Bilder und Dateien hinzufügen](#attachments-upload)
+- [Der Papierkorb](#trash)
+- [Tastenkürzel](#shortcuts)
 - [Teilen per Link](#share)
+- [Standortdaten auf geteilten Seiten](#share-location)
 - [Deine Links verwalten](#share-manage)
 - [Was der Empfänger sieht](#share-recipient)
 - [Auf dem Handy](#phone)
 - [Auf dem Startbildschirm](#home-screen)
+- [Aus anderen Apps an Note4ALL teilen](#share-target)
+- [Testfunktionen](#test-features)
 - [Was wo bleibt (Datenschutz)](#privacy)
 - [Für Admins](#admin)
 - [Probleme und Hilfe](#help)
@@ -39,10 +59,11 @@ Computer und Handy; sie legt deine Notizen als Dateien in einem Ordner deiner Ne
 Note4ALL zeigt dieselben Notizen im Browser, auf zwei Arten:
 
 - **Note4ALL** – die Joplin-Web-App: der volle Joplin-Editor im Browser.
-- **Note4ALL Online** – die Online-Ansicht: Notizen direkt vom Server lesen, suchen, bearbeiten und teilen, ohne
-  Kopie im Browser.
+- **Note4ALL Online** – die Online-Ansicht: Notizen direkt vom Server lesen, suchen, bearbeiten, ordnen und teilen,
+  ohne Kopie im Browser.
 
-Deine Notizen bleiben auf deinem eigenen Server. Nichts wird an andere geschickt – außer du teilst selbst einen Link.
+Deine Notizen bleiben auf deinem eigenen Server. Nichts wird an andere geschickt – außer du teilst selbst einen Link
+oder öffnest einen Kartenlink (siehe [Kartenlinks](#map-links)).
 
 <a id="start"></a>
 ## Note4ALL öffnen
@@ -89,7 +110,8 @@ Damit du dieselben Notizen auf Computer und Handy hast, installiere dort Joplin 
 3. Hänge `Joplin` an und füge die Adresse in Joplin ein.
 
 Nimm deinen Nextcloud-Benutzernamen und dein Passwort (oder ein App-Passwort). Änderungen laufen dann in beide
-Richtungen: Was du in Joplin schreibst, erscheint in Note4ALL, und umgekehrt.
+Richtungen: Was du in Joplin schreibst, erscheint in Note4ALL, und umgekehrt. Alles, was du in der Online-Ansicht
+änderst, erreicht deine Joplin-Apps beim nächsten Sync.
 
 <a id="online-view"></a>
 ## Die Online-Ansicht
@@ -98,11 +120,14 @@ Richtungen: Was du in Joplin schreibst, erscheint in Note4ALL, und umgekehrt.
 
 **Note4ALL Online** zeigt deine Notizen in drei Spalten, wie ein Datei-Explorer:
 
-1. **Notizbücher** (links): *Alle Notizen*, deine Notizbücher mit ihren Unter-Notizbüchern und deine Tags. Mit dem
-   kleinen Pfeil klappst du ein Notizbuch auf oder zu.
+1. **Notizbücher** (links): *Alle Notizen*, *Zuletzt bearbeitet*, deine Notizbücher mit ihren Unter-Notizbüchern,
+   der Bereich *Verweise*, deine Tags und der *Papierkorb*. Mit dem kleinen Pfeil klappst du ein Notizbuch auf oder
+   zu.
 2. **Inhalt** (Mitte): die Unter-Notizbücher und Notizen des gewählten Notizbuchs. Der Pfad oben (zum Beispiel
-   *Arbeit › Projekte › Projekt Nordlicht*) führt dich wieder nach oben.
-3. **Notiz** (rechts): die gewählte Notiz.
+   *Arbeit › Projekte › Projekt Nordlicht*) führt dich wieder nach oben; der Knopf **⋯** daneben öffnet das Menü
+   dieses Notizbuchs (*Notizbuch-Aktionen*). **+ Neu** legt Notizen und Notizbücher an (siehe [Anlegen](#create)).
+3. **Notiz** (rechts): die gewählte Notiz mit ihren Knöpfen darüber: **Bearbeiten**, **In Joplin öffnen**, **Link
+   kopieren**, **Seitenverlauf**, **Ansicht**, **Anhang** und **Mehr**.
 
 Was die Zeichen bedeuten:
 
@@ -112,25 +137,50 @@ Was die Zeichen bedeuten:
 - Farben, Emoji und ★ neben Notizbüchern: in Joplin mit dem Plugin Notebook Multitool gesetzt,
 - ein Personen-Symbol: per Link geteilt (siehe [Teilen per Link](#share)).
 
-Die Online-Ansicht liest deine Notizen auf dem Server und zeigt sie nur an. Durch Ansehen ändert sich nie eine Notiz.
-Beim ersten Mal liest der Server alle Notizen einmal; bei einer großen Sammlung siehst du ein paar Minuten lang einen
-Fortschritt.
+Durch Ansehen ändert sich nie eine Notiz; geschrieben wird nur, was du bewusst tust (bearbeiten, anlegen,
+verschieben, Tags, Anhänge, Papierkorb). Beim ersten Mal liest der Server alle Notizen einmal; bei einer großen
+Sammlung siehst du ein paar Minuten lang einen Fortschritt.
+
+**Hell und dunkel:** Die Online-Ansicht folgt dem hellen oder dunklen Modus deines Geräts oder Browsers.
+
+<img src="../screenshots/66-online-dark-de.png" alt="Die Online-Ansicht im dunklen Modus" width="720">
+
+Manche Knöpfe gibt es nur, wenn dein Admin das Bearbeiten in der Online-Ansicht erlaubt (siehe [Für Admins](#admin)).
+
+<a id="help-icons"></a>
+## Die Hilfe-Knöpfe (i)
+
+<img src="../screenshots/64-help-de.png" alt="Ein geöffnetes Hilfe-Fenster neben seinem Knopf (i), mit einem kurzen Text und dem Link Mehr in der Anleitung" width="720">
+
+Neben den wichtigsten Funktionen steht ein kleines rundes **(i)**: neben *Bearbeiten*, *Automatisch speichern*,
+*Seitenverlauf*, *Ansicht*, *Mehr*, am Eintrag *Verweise auf „…“* (bei geöffneter Notiz) und in den Dialogen zum Verschieben, Umbenennen, für Tags,
+Anhänge, den Kartendienst, den Papierkorb und das Teilen.
+
+- Klicke darauf: Ein kleines Fenster erklärt in zwei, drei Sätzen, was die Funktion tut.
+- **Mehr in der Anleitung** öffnet den passenden Abschnitt dieser Anleitung in einem neuen Tab (in der Sprache deiner
+  Nextcloud: Deutsch, Englisch oder Spanisch).
+- **Schließen** mit ✕, der Escape-Taste oder einem Klick daneben. Mit der Tastatur: Tab bis zum (i) und Enter; der
+  Fokus springt in das Fenster, Tab geht weiter zu ✕ und zum Link.
 
 <a id="search"></a>
 ## Suchen
 
-<img src="../screenshots/32-online-search-de.png" alt="Suche nach Lissabon: zwei Notizen über alle Notizbücher gefunden" width="720">
+<img src="../screenshots/32-online-search-de.png" alt="Eine Suche über alle Notizbücher mit zwei gefundenen Notizen" width="720">
 
-1. Klicke oben in das Suchfeld (*Titel, Text und Tags suchen*).
+1. Klicke oben in das Suchfeld (*Titel, Text, Tags (#tag) und Verweise (link:) suchen*).
 2. Tippe ein Wort. Die Liste zeigt alle Notizen aus allen Notizbüchern, deren Titel, Text oder Tags es enthalten.
 3. Klicke auf eine Notiz, um sie zu öffnen.
 
-Tipp: Tippe `#` und einen Tag-Namen (zum Beispiel `#reise`), um nur Notizen mit diesem Tag zu sehen.
+Tipps:
+
+- Tippe `#` und einen Tag-Namen (zum Beispiel `#reise`), um nur Notizen mit diesem Tag zu sehen.
+- Tippe `link:` und einen Notiztitel in Anführungszeichen (zum Beispiel `link:"Einkaufsliste"`), um die Notizen zu
+  finden, die auf diese Notiz verweisen (siehe [Verweise zwischen Notizen](#backlinks)).
 
 <a id="tag-filter"></a>
 ## Nach Tags filtern
 
-<img src="../screenshots/31-online-tags-de.png" alt="Filter nach dem Tag vegetarisch; vorne das Menü einer Notiz (Rechtsklick)" width="720">
+<img src="../screenshots/31-online-tags-de.png" alt="Ein Filter nach einem Tag; vorne das Menü einer Notiz (Rechtsklick)" width="720">
 
 1. Klicke links auf einen Tag. Die mittlere Spalte zeigt alle Notizen mit diesem Tag, aus allen Notizbüchern.
 2. Klicke weitere Tags an, um sie zu kombinieren. Wähle, ob eine Notiz **alle davon** oder **eines davon** haben
@@ -141,6 +191,33 @@ Tipp: Tippe `#` und einen Tag-Namen (zum Beispiel `#reise`), um nur Notizen mit 
 
 Mit einem Rechtsklick auf einen Tag (auf dem Handy: lange drücken, siehe [Auf dem Handy](#phone)) gibt es mehr:
 *Nach diesem Tag filtern*, *Notizen mit diesem Tag ausschließen*, *Nur diesen Tag*, *Tag ausblenden*.
+
+<a id="recent"></a>
+## Zuletzt bearbeitet
+
+<img src="../screenshots/63-recent-de.png" alt="Die Liste Zuletzt bearbeitet: die zuletzt geänderten Notizen, die neueste zuerst" width="720">
+
+**Zuletzt bearbeitet** oben in der linken Spalte zeigt die Notizen, die in den letzten 14 Tagen geändert wurden, die
+neueste zuerst (höchstens 50). Es zählen Änderungen von überall: aus der Online-Ansicht, der Web-App und deinen
+Joplin-Apps (nach deren Sync).
+
+<a id="backlinks"></a>
+## Verweise zwischen Notizen
+
+<img src="../screenshots/55-backlinks-de.png" alt="Unter einer Notiz die Liste Verlinkt von mit den Notizen, die auf sie verweisen; links der Bereich Verweise" width="720">
+
+In Joplin kannst du eine Notiz mit einer anderen verlinken. Die Online-Ansicht zeigt diese Verweise in beide
+Richtungen:
+
+- **Verlinkt von (n)** unter einer Notiz zeigt die Notizen, die auf sie verweisen, mit ihrem Notizbuch. Ein Klick
+  öffnet sie.
+- Der Bereich **Verweise** in der linken Spalte hat:
+  - **Verweise auf „…“**: die Notizen, die auf die gerade offene Notiz verweisen,
+  - **Ohne Verweise**: Notizen, die auf keine andere Notiz verweisen und auf die keine andere verweist.
+- In der Suche findet `link:"Titel"` die Notizen, die auf eine Notiz mit diesem Titel verweisen.
+
+Es zählen nur Notizen, die du sehen darfst: keine Konfliktkopien, nichts aus dem Papierkorb und nichts, was du
+ausgeblendet hast.
 
 <a id="hide"></a>
 ## Ausblenden und Spalten anordnen
@@ -154,6 +231,23 @@ sind.
 - **Spalte einklappen:** der Knopf « oben in der Spalte.
 
 Diese Einstellungen werden in deinem Nextcloud-Konto gespeichert, du findest sie also auf jedem Gerät wieder.
+
+<a id="view-settings"></a>
+## Ansicht: Abstand, Schrift, Breite
+
+<img src="../screenshots/52-view-settings-de.png" alt="Das geöffnete Feld Ansicht mit Zeilenabstand, Schriftgröße, Schriftart und Textbreite" width="720">
+
+**Ansicht** (der Knopf *Aa Ansicht* über der Notiz und im Editor) ändert, wie Notizen aussehen, zum Lesen und zum
+Bearbeiten:
+
+- **Zeilenabstand:** Eng, Normal, Locker, Sehr locker,
+- **Schriftgröße:** Klein, Normal, Groß, Sehr groß,
+- **Schriftart:** Ohne Serifen, Mit Serifen, Feste Breite,
+- **Textbreite:** Schmal, Mittel, Breit, Volle Breite.
+
+Die Änderung wirkt sofort. Sie ändert **nur die Anzeige, nie die Notiz**. Sie ist eine Einstellung deines Kontos und
+gilt deshalb auf jedem Gerät. Sie gilt auch für frühere Fassungen im Seitenverlauf und für Notizen im Papierkorb.
+**Schließen**, Escape oder ein Klick daneben schließt das Feld.
 
 <a id="open-in-joplin"></a>
 ## In Joplin öffnen, Link kopieren, drucken
@@ -169,38 +263,96 @@ Diese Einstellungen werden in deinem Nextcloud-Konto gespeichert, du findest sie
 <a id="attachments"></a>
 ## Bilder, Anhänge und große Notizen
 
-<img src="../screenshots/34-online-note-image-de.png" alt="Eine Notiz mit dem Bild eines Beetplans" width="720">
+<img src="../screenshots/34-online-note-image-de.png" alt="Eine Notiz mit einem Bild" width="720">
 
 - **Bilder** erscheinen direkt in der Notiz. Andere Dateien (PDF, Dokumente) erscheinen als Links zum Herunterladen.
 - **Bilder von anderen Webseiten** werden nicht geladen (zum Schutz deiner Privatsphäre); sie werden zu Links.
+- **Bilddaten:** Unter einem Foto siehst du eventuell, wann es aufgenommen wurde, und einen Link zu seinem Ort auf
+  einer Karte (siehe [Kartenlinks](#map-links)).
 - **Nicht gezeichnet:** Matheformeln, Diagramme (Mermaid) und Plugin-Inhalte erscheinen als einfacher Text.
 - **Große Notizen** erscheinen zuerst als einfacher Text. Bis 4 MB gibt es den Knopf *Formatiert anzeigen*.
 - **Verschlüsselte Notizen** (Joplins Ende-zu-Ende-Verschlüsselung) können hier nicht angezeigt werden; du siehst
   einen Hinweis. Den Schlüssel haben nur deine Joplin-Apps.
+- **Signierte PDFs** und andere Dateien verändert Note4ALL nie.
+
+Wie du selbst Bilder und Dateien hinzufügst, steht unter [Bilder und Dateien hinzufügen](#attachments-upload).
+
+<a id="map-links"></a>
+## Kartenlinks unter Fotos
+
+<img src="../screenshots/62-map-links-de.png" alt="Der Dialog Kartendienst wählen mit OpenStreetMap, Google Maps und Apple Karten" width="720">
+
+Enthält ein Foto in einer Notiz den Ort, an dem es aufgenommen wurde, steht darunter *Ort: … – auf OpenStreetMap
+öffnen ↗* und *(Koordinaten gehen an OpenStreetMap)*.
+
+- Die Koordinaten gehen **erst beim Klick auf den Link** an den Kartendienst. Das Anzeigen der Notiz schickt nichts
+  irgendwohin.
+- **Kartendienst wählen** (unter dem Foto) legt fest, wohin der Link führt: **OpenStreetMap** (Standard), **Google
+  Maps** oder **Apple Karten**; dazu **Nextcloud Maps**, wenn diese App auf deiner Nextcloud installiert ist. Klicke
+  auf **Speichern**. Das ist eine Einstellung deines Kontos.
+
+Willst du den Ort gar nicht in deinen Fotos haben, schalte beim Hochladen *Bilddaten behalten* aus (siehe
+[Bilder und Dateien hinzufügen](#attachments-upload)).
+
+<a id="more-menu"></a>
+## Das Menü „Mehr“
+
+Der Knopf **Mehr** (⋯) über einer Notiz sammelt, was du mit ihr tun kannst:
+
+- **Verschieben …** – in ein anderes Notizbuch (siehe [Verschieben](#move)),
+- **Tags bearbeiten** – siehe [Tags](#tags-edit),
+- **Anhang einfügen …** – siehe [Bilder und Dateien hinzufügen](#attachments-upload),
+- **Seitenverlauf** – siehe [Seitenverlauf](#history),
+- **Exportieren …** – nur bei eingeschalteten Testfunktionen, mit *Test* gekennzeichnet (siehe
+  [Testfunktionen](#test-features)),
+- **In den Papierkorb …** – siehe [Der Papierkorb](#trash).
+
+Das Menü eines Notizbuchs (Rechtsklick darauf oder der Knopf **⋯** neben dem Pfad oben in der mittleren Spalte) hat:
+*Neues Unter-Notizbuch …*, *Verschieben …*, *Umbenennen …*, *In den Papierkorb …*, dazu Ausblenden und Teilen. Das
+Rechtsklick-Menü einer Notiz in der Liste hat ebenfalls *Verschieben …* und *In den Papierkorb …*.
+
+Diese Einträge gibt es nur, wenn dein Admin das Bearbeiten in der Online-Ansicht erlaubt; verschlüsselte Notizen
+haben weniger davon.
+
+<a id="create"></a>
+## Notizen und Notizbücher anlegen
+
+<img src="../screenshots/56-new-note-de.png" alt="Das Menü des Knopfs Neu: Neue Notiz, Neues Notizbuch, Neues Unter-Notizbuch" width="720">
+
+Klicke oben in der mittleren Spalte auf **+ Neu**:
+
+- **Neue Notiz** – eine neue Notiz im Notizbuch, in dem du gerade bist. Sie öffnet sich im Editor, der Cursor steht
+  im Titel. Angelegt wird die Notiz beim ersten Speichern (siehe [Automatisch speichern](#autosave)); bis dahin zeigt
+  die Liste *jetzt · noch nicht gespeichert*.
+- **Neues Notizbuch …** – tippe unter **Name** den Namen, wähle unter **Wo?** den Ort (oberste Ebene oder in einem anderen Notizbuch) und
+  klicke auf **Anlegen**.
+- **Neues Unter-Notizbuch** – ein neues Notizbuch in dem, in dem du gerade bist.
+
+Eine neue Notiz braucht ein Notizbuch: Hast du noch keines, lege zuerst eines an. Neue Notizen und Notizbücher
+erscheinen in deinen Joplin-Apps nach deren nächstem Sync.
 
 <a id="edit"></a>
 ## Eine Notiz bearbeiten
 
-<img src="../screenshots/39-edit-de.png" alt="Die Notiz Einkaufsliste bearbeiten: Speichern, Abbrechen, Ungespeicherte Änderungen, das Textfeld, das Feld Was beim Bearbeiten passiert" width="720">
+<img src="../screenshots/39-edit-de.png" alt="Eine Notiz im Editor: die Leiste mit Automatisch speichern, der Titel, der Schalter Formatiert / Markdown und der Text" width="720">
 
 1. Öffne die Notiz.
 2. Klicke auf **Bearbeiten**.
-3. Ändere den **Titel** oder den **Text**. Der Text ist Markdown, wie in Joplin: `- ` beginnt einen Listenpunkt,
-   `**fett**` macht fetten Text. Bilder stehen als `![…](:/…)` im Text – lass diese Zeilen, wie sie sind.
-4. Klicke auf **Speichern**. Oder auf **Abbrechen**, um deine Änderungen zu verwerfen.
-
-Während du bearbeitest, erinnert *Ungespeicherte Änderungen* daran, dass noch nichts gespeichert ist. Willst du die
-Seite verlassen (andere Notiz, *Zurück*, Tab schließen), fragt sie vorher nach.
+3. Ändere den **Titel** oder den **Text**. Der Text öffnet sich im [formatierten Editor](#editor), wie in einer
+   Textverarbeitung; oder schalte auf **Markdown** um, dann siehst du den reinen Text mit seinen Formatierungszeichen.
+4. Ist **Automatisch speichern** an (Standard), werden deine Änderungen von selbst gespeichert; klicke auf
+   **Fertig**, wenn du fertig bist. Ist es aus, klicke auf **Speichern** oder auf **Abbrechen**, um deine Änderungen
+   zu verwerfen. Siehe [Automatisch speichern](#autosave).
 
 Gut zu wissen:
 
 - Speichern ändert **nur diese eine Notiz**. Deine Joplin-Apps bekommen die Änderung beim nächsten Sync.
-- Dein Text steht nur in der Seite, solange du tippst. Schließt du das Fenster oder bricht die Verbindung vor dem
-  Speichern ab, ist der Text weg.
-- Das Feld **Was beim Bearbeiten passiert** erklärt, was geschützt ist und was nicht. Kurz gesagt: Eine Notiz, die
-  woanders geändert wurde, wird nie überschrieben (siehe nächster Abschnitt). Eine winzige Lücke von Millisekunden
-  bleibt; für diesen Fall hebt Nextcloud die ältere Fassung in seinen Dateiversionen auf (wenn die App *Versions*
-  eingeschaltet ist).
+- Eine Notiz, die woanders geändert wurde, wird nie überschrieben (siehe [die Meldungen](#edit-messages)).
+- Noch nicht gespeicherter Text steht nur in der Seite. Bei eingeschaltetem automatischem Speichern versucht die
+  Seite ihn trotzdem zu speichern, wenn du sie verlässt oder der Tab in den Hintergrund geht; ohne Verbindung ist er
+  beim Schließen des Fensters weg.
+- Das Feld **Was beim Bearbeiten passiert** erklärt, was geschützt ist und was nicht. Nextcloud hebt ältere Fassungen
+  deiner Notizen auf, wenn seine App *Versionen* eingeschaltet ist; du findest sie im [Seitenverlauf](#history).
 
 **Eine Notiz lässt sich hier nicht bearbeiten?** Bei verschlüsselten Notizen ist **Bearbeiten** sofort ausgegraut.
 Bei anderen Notizen, die hier nicht bearbeitet werden können, wird der Knopf beim Klicken grau, und eine kurze Zeile
@@ -208,26 +360,280 @@ daneben sagt, warum: eine HTML-Notiz, in Joplin gesperrt oder im Papierkorb, gr�
 Lesen mit dir geteilt ist, oder ein Sync-Ordner mit Joplins Ende-zu-Ende-Verschlüsselung. Solche Notizen bearbeitest
 du in Joplin. Hat dein Admin das Bearbeiten abgeschaltet, gibt es den Knopf **Bearbeiten** gar nicht.
 
+<a id="editor"></a>
+## Der formatierte Editor
+
+<img src="../screenshots/50-editor-de.png" alt="Der formatierte Editor mit seiner Werkzeugleiste über dem Text" width="720">
+
+**Bearbeiten** öffnet die Notiz formatiert: Überschriften, fetter Text, Listen, Kästchen, Tabellen und Bilder sehen
+aus wie beim Lesen. Die Notiz bleibt eine normale Joplin-Notiz in Markdown.
+
+**Der Schalter Formatiert / Markdown** über dem Text wechselt den Editor jederzeit. *Markdown* zeigt den reinen Text
+mit seinen Formatierungszeichen (`# Überschrift`, `**fett**`), für Fortgeschrittene. Deine Wahl wird für dein Konto
+gespeichert.
+
+**Die Werkzeugleiste** (auf dem Handy eine Zeile, die du seitlich schiebst):
+
+- **Überschrift 1**, **Überschrift 2**, **Überschrift 3**; **Fett**, **Kursiv**, **Unterstrichen**,
+  **Durchgestrichen**, **Hervorheben**,
+- **Aufzählung**, **Nummerierte Liste**, **Checkliste**, **Einzug verkleinern**, **Einzug vergrößern**,
+- **Zitat**, **Code**, **Tabelle einfügen**, **Link**, **Trennlinie**, **Datei anhängen**,
+- **Rückgängig**, **Wiederholen**.
+
+In einer Tabelle erscheint eine zweite Zeile: **Zeile einfügen**, **Spalte einfügen**, **Zeile löschen**, **Spalte
+löschen**, **Tabelle löschen**. Ein Bild machst du mit seinem Griff (*Ziehen ändert die Größe*) oder mit
+**Bildgröße** kleiner oder größer. Ein Klick auf ein Kästchen hakt es ab oder wieder aus. Links können zu
+Webadressen (`https://…`), E-Mail (`mailto:…`) und anderen Notizen führen. Fährst du mit der Maus über einen Knopf,
+siehst du sein Tastenkürzel (siehe [Tastenkürzel](#shortcuts)).
+
+**Sicherer Modus – nur was du änderst, ändert sich.** Beim Speichern wird jeder Teil der Notiz, den du nicht
+angefasst hast, genau so zurückgeschrieben, wie er war, Byte für Byte. Nur die Absätze, Listen oder Tabellen, die du
+geändert hast, werden neu geschrieben.
+
+<img src="../screenshots/51-editor-protected-de.png" alt="Ein geschützter Teil mit gestricheltem Rahmen und dem Knopf Quelle bearbeiten" width="720">
+
+**Geschützte Teile.** Manches kann der Editor nicht anzeigen, ohne es zu verändern: Matheformeln, Diagramme
+(Mermaid), HTML, Kopfdaten (Front Matter) am Anfang einer Notiz, Fußnoten und Referenz-Links sowie seltenes Markdown.
+Diese Stellen erscheinen als **Geschützter Teil** mit **gestricheltem Rahmen** und einer Vorschau und bleiben genau
+so, wie sie geschrieben sind. Um einen zu ändern, klicke auf **Quelle bearbeiten**: Du bearbeitest das Markdown
+dieses Teils, und es wird genau so gespeichert, wie du es schreibst.
+
+**Notizen, die als Markdown öffnen.** Kann der Editor eine Notiz nicht ohne Änderungen anzeigen, öffnet sie als
+Markdown mit dem Hinweis *Diese Notiz wird als Markdown bearbeitet: Der formatierte Editor kann sie nicht ohne
+Änderungen anzeigen. Es wurde nichts verändert.* Das Gleiche gilt für sehr große Notizen und wenn der Editor nicht
+geladen werden konnte.
+
+Grenzen: Ein Absatz oder eine Liste, die du änderst, wird im eigenen Markdown-Stil des Editors geschrieben (zum
+Beispiel `-` für Aufzählungen). Bilder von anderen Webseiten lädt auch der Editor nicht; eingefügter Text behält nur
+seinen Text und sichere Links.
+
+<a id="autosave"></a>
+## Automatisch speichern
+
+<img src="../screenshots/53-autosave-de.png" alt="Die Leiste des Editors mit dem Schalter Automatisch speichern und dem Status Gespeichert" width="720">
+
+Der Schalter **Automatisch speichern** steht in der Leiste über dem Text. Er ist standardmäßig **an** und eine
+Einstellung deines Kontos (auf jedem Gerät gleich).
+
+**An:** Die Notiz wird etwa 2 Sekunden nach deiner letzten Eingabe gespeichert, außerdem wenn du eine andere Notiz
+öffnest, *Zurück* gehst oder die Seite verlässt. Die Leiste zeigt *Speichert …*, *Gespeichert · vor 5 s* oder
+*Ungespeichert*. Mit **Fertig** schließt du den Editor. Strg+S speichert sofort. Denk daran: Jeder gespeicherte
+Stand erreicht beim nächsten Sync alle deine Geräte, auch halbe Sätze.
+
+**Angehalten, wenn die Notiz woanders geändert wurde.** Wurde die Notiz inzwischen geändert (auf einem anderen Gerät
+oder in Joplin), hört das Speichern auf: *Angehalten – nicht gespeichert*. Nichts wird überschrieben und keine Kopie
+angelegt, bis du wählst:
+
+- **Meine Fassung als Kopie speichern** – dein Text wird eine neue Notiz daneben; oder
+- **Neuere Fassung laden** – deine Änderungen gehen dann verloren.
+
+**Schutz vor Versehen.** Wurde die Notiz geleert oder hat sie mehr als die Hälfte eines längeren Texts verloren, wird
+sie nicht von selbst gespeichert: *Viel Text gelöscht – automatisch speichern wartet.*, und die Leiste zeigt *Nicht gespeichert – bitte bestätigen*.
+Klicke auf **Trotzdem speichern**, wenn du das so wolltest.
+
+**Aus:** Geschrieben wird erst, wenn du auf **Speichern** klickst; **Abbrechen** verwirft deine Änderungen. Verlässt
+du die Notiz mit ungespeicherten Änderungen, fragt Note4ALL nach: **Speichern** (schreibt die Notiz, dann geht es
+weiter), **Verwerfen** (deine Änderungen gehen verloren) oder **Abbrechen** (zurück zum Text).
+
 <a id="edit-messages"></a>
 ## Was die Meldungen beim Speichern bedeuten
 
-<img src="../screenshots/41-edit-conflict-de.png" alt="Die Notiz wurde inzwischen woanders geändert: deine Fassung wurde als Kopie gespeichert" width="720">
+<img src="../screenshots/41-edit-conflict-de.png" alt="Die Meldung, dass die Notiz woanders geändert und deine Fassung als Kopie gespeichert wurde" width="720">
 
-- **Gespeichert – erscheint in Joplin nach dem nächsten Sync.** Alles erledigt. Der Server hat die Notiz geschrieben
+- **Gespeichert – erscheint in Joplin nach dem nächsten Sync.** (bei ausgeschaltetem automatischem Speichern; sonst
+  zeigt die Leiste nur *Gespeichert*) Alles erledigt. Der Server hat die Notiz geschrieben
   und geprüft.
-- **Die Notiz wurde inzwischen woanders geändert.** Jemand (oder eine deiner Joplin-Apps) hat die Notiz geändert,
-  während du bearbeitet hast. Nichts wurde überschrieben: Dein Text wurde als **neue Notiz** mit *(Kopie aus der
-  Online-Ansicht)* im Titel gespeichert, im selben Notizbuch (ohne Tags), in der Liste mit *neu* markiert. Du siehst jetzt die
-  andere Fassung. Vergleiche beide, übernimm, was du brauchst, in eine davon und lösche danach die Kopie in Joplin.
-- **Joplin synchronisiert gerade – bitte gleich noch einmal.** Nichts wurde gespeichert; dein Text steht
-  noch im Feld. Warte kurz und klicke auf **Noch einmal speichern**.
+- **Angehalten – nicht gespeichert** (bei automatischem Speichern): Die Notiz wurde inzwischen woanders geändert.
+  Siehe [Automatisch speichern](#autosave).
+- **Die Notiz wurde inzwischen woanders geändert.** (bei ausgeschaltetem automatischem Speichern, wenn du auf
+  *Speichern* klickst): Jemand (oder eine deiner Joplin-Apps) hat die Notiz geändert, während du bearbeitet hast.
+  Nichts wurde überschrieben: Dein Text wurde als **neue Notiz** mit *(Kopie aus der Online-Ansicht)* im Titel
+  gespeichert, im selben Notizbuch (ohne Tags), in der Liste mit *neu* markiert. Du siehst jetzt die andere Fassung.
+  Vergleiche beide, übernimm, was du brauchst, in eine davon und lösche danach die Kopie.
+- **Joplin synchronisiert gerade – bitte gleich noch einmal.** Nichts wurde gespeichert; dein Text steht noch im
+  Feld. Warte kurz und klicke auf **Noch einmal speichern** (bei automatischem Speichern versucht es die Seite von
+  selbst erneut).
 - **Speichern nicht bestätigt** oder **Nicht gespeichert.** Dein Text steht noch im Feld. Sieh dir die Notiz in Joplin
   an. Kopiere deinen Text an einen sicheren Ort, wenn du unsicher bist.
+
+<a id="history"></a>
+## Seitenverlauf: frühere Fassungen
+
+<img src="../screenshots/54-history-de.png" alt="Der Seitenverlauf: eine Liste früherer Fassungen und die Änderungen einer Fassung gegenüber jetzt" width="720">
+
+Nextcloud hebt frühere Fassungen deiner Notizdateien auf (seine App *Versionen*): eine bei jeder Änderung, ob durch
+eine Joplin-App oder in der Online-Ansicht. **Seitenverlauf** (über der Notiz oder unter **Mehr**) zeigt sie.
+
+1. Klicke auf **Seitenverlauf**. Die Liste rechts zeigt die Fassungen mit Datum und Uhrzeit; *aktuell* steht bei der
+   Notiz, wie sie jetzt ist.
+2. Klicke auf eine Fassung. **Änderungen** zeigt, was sich von jetzt unterscheidet (*+ hinzugekommen seit damals*,
+   *− seitdem entfernt*); **Ganze Fassung** zeigt die Fassung als Notiz.
+3. Um sie zurückzuholen, klicke auf **Als neue Fassung wiederherstellen** und bestätige mit **Wiederherstellen**.
+   Titel und Text von damals werden die aktuelle Fassung; Notizbuch, Tags und Anhänge bleiben, wie sie jetzt sind.
+   Der aktuelle Text geht nicht verloren: Er bleibt im Seitenverlauf.
+4. Oder hake in diesem Dialog **Stattdessen als eigene Notiz anlegen** an: Dann wird die alte Fassung eine neue Notiz
+   daneben, mit Datum und Uhrzeit der Fassung im Titel (**Als Notiz anlegen**).
+
+Wurde die Notiz inzwischen woanders geändert, wird nichts überschrieben: Die alte Fassung wird dann eine eigene
+Notiz.
+
+Gut zu wissen: Verglichen wird nur der Text, Anhänge sind nicht Teil des Verlaufs. Nextcloud dünnt alte Fassungen mit
+der Zeit aus (zum Beispiel eine pro Tag nach einem Tag, eine pro Woche nach 30 Tagen) und löscht sie, wenn der Platz
+knapp wird. Wiederherstellen geht nur, solange das Bearbeiten erlaubt ist; HTML-Fassungen lassen sich nicht wiederherstellen.
+Verschlüsselte Notizen haben keinen Seitenverlauf. Ist die App *Versionen* auf deiner Nextcloud aus, sagt der Seitenverlauf das;
+bitte deinen Admin, sie einzuschalten.
+
+<a id="move"></a>
+## Notizen und Notizbücher verschieben
+
+<img src="../screenshots/57-move-de.png" alt="Der Dialog Verschieben mit einem Suchfeld und der Liste der Notizbücher" width="720">
+
+**Über das Menü:** **Mehr → Verschieben …** über einer Notiz oder *Verschieben …* im Menü einer Notiz oder eines
+Notizbuchs (Rechtsklick oder der Knopf **⋯** neben dem Pfad).
+
+1. Such das Ziel in der Liste oder tippe einen Teil des Namens in **Notizbuch suchen**.
+2. Wähle es aus und klicke auf **Nach „…“ verschieben**. Ein Notizbuch kann auch auf die **Oberste Ebene (in keinem
+   anderen Notizbuch)**.
+
+**Durch Ziehen** (am Computer mit Maus): Zieh eine Notiz oder ein Notizbuch auf ein Notizbuch in der linken Spalte.
+Lege ein Notizbuch auf der Überschrift *Notizbücher* ab, um es auf die oberste Ebene zu bringen. Auf dem Handy geht
+Ziehen nicht; nimm dort das Menü.
+
+Nur das Notizbuch ändert sich; Text, Tags, Anhänge und Verweise bleiben. Ein Notizbuch zieht mit allem um, was darin
+ist. Ein Notizbuch kann nicht in sich selbst oder eines seiner Unter-Notizbücher.
+
+**Rückgängig:** Direkt danach hat die Meldung *„…“ nach „…“ verschoben* einen Knopf **Rückgängig** (auch Strg+Z,
+solange die Meldung zu sehen ist). Deine Joplin-Apps zeigen die Änderung nach ihrem nächsten Sync.
+
+<a id="rename"></a>
+## Ein Notizbuch umbenennen
+
+<img src="../screenshots/58-rename-de.png" alt="Der Dialog Notizbuch umbenennen mit dem Namensfeld" width="720">
+
+1. Öffne das Menü des Notizbuchs: Rechtsklick darauf oder der Knopf **⋯** neben dem Pfad oben in der mittleren
+   Spalte.
+2. Wähle **Umbenennen …**, tippe den neuen **Namen** und klicke auf **Umbenennen**.
+
+Seine Notizen und Unter-Notizbücher bleiben, wie sie sind. Direkt danach bietet die Meldung **Rückgängig** an. Wurde
+der Name inzwischen woanders geändert, wird nichts geschrieben; versuch es noch einmal. Deine Joplin-Apps zeigen den
+neuen Namen nach ihrem nächsten Sync.
+
+Eine Notiz benennst du um, indem du im [Editor](#edit) ihren Titel änderst.
+
+<a id="tags-edit"></a>
+## Tags hinzufügen und entfernen
+
+<img src="../screenshots/59-tags-edit-de.png" alt="Das Tag-Feld unter dem Titel: vorgeschlagene Tags und ein neuer Tag zum Anlegen" width="720">
+
+1. Klicke unter dem Notiztitel auf **＋ Tag** (oder **Mehr → Tags bearbeiten**).
+2. Tippe einen Namen. Die Liste zeigt **Vorgeschlagene Tags**; Enter fügt den ersten hinzu. Bei einem Namen, den es
+   noch nicht gibt, steht **Neuen Tag „…“ anlegen**.
+3. Um einen Tag von dieser Notiz zu entfernen, klicke auf das **×** an seinem Etikett. Der Tag bleibt für deine
+   anderen Notizen.
+
+Gibt es schon einen Tag mit demselben Namen (egal in welcher Groß- und Kleinschreibung), wird dieser genommen statt
+eines zweiten.
+
+**Vorsicht:** Hast du einen Tag per Link geteilt, wird jede Notiz, der du diesen Tag **später** gibst, über diesen
+Link ebenfalls sichtbar.
+
+<a id="attachments-upload"></a>
+## Bilder und Dateien hinzufügen
+
+<img src="../screenshots/61-attach-de.png" alt="Der Dialog Anhang einfügen mit dem Ablagefeld und dem Schalter Bilddaten behalten" width="720">
+
+Es gibt mehrere Wege, einer Notiz Bilder und Dateien hinzuzufügen:
+
+- **Anhang** über der Notiz (oder **Mehr → Anhang einfügen …**): Zieh Dateien in das Feld (*Dateien hierher ziehen*)
+  oder klicke auf **Dateien wählen** – auch mehrere auf einmal. Die Dateien kommen ans Ende der Notiz.
+- **Im Editor:** **Datei anhängen** in der Werkzeugleiste, einen Screenshot mit Strg+V **einfügen** oder eine Datei
+  per **Ziehen und Ablegen** in den Text bringen. Die Datei kommt an die Stelle des Cursors.
+- **Auf dem Handy:** **Foto aufnehmen** (die Kamera), **Aus Fotos** (deine Fotomediathek) oder **Datei wählen (auch
+  mehrere)**.
+
+**Bilddaten behalten (Aufnahmezeit, Ort)** – dieser Schalter entscheidet, was mit den Daten in Fotos passiert:
+
+- **An** (Standard): Aufnahmezeit, Ort und Kamera bleiben in der Bilddatei und werden unter dem Bild gezeigt. Sie
+  erreichen mit dem Sync alle deine Joplin-Geräte, und jeder, dem du die Datei schickst, kann den Ort sehen.
+- **Aus:** Note4ALL entfernt diese Daten vor dem Speichern. Das Foto auf deinem Gerät bleibt, wie es ist. Formate,
+  die sich nicht bereinigen lassen (zum Beispiel HEIC oder Video), werden dann abgelehnt; schalte den Schalter ein
+  oder wandle die Datei um.
+
+Deine Wahl wird für das nächste Mal gemerkt. Geteilte Links zeigen den Ort nur, wenn du dort *Standortdaten
+mitteilen* einschaltest (siehe [Standortdaten auf geteilten Seiten](#share-location)).
+
+Grenzen: höchstens **20 MB je Datei**. **HTML- und SVG-Dateien werden nicht angenommen**, weil sie Programmcode
+enthalten können – Tipp: als PDF speichern. Jede Datei wird für sich geschrieben und geprüft; *Übrige Dateien
+abbrechen* stoppt nur die, die noch warten. Eine neue Notiz muss zuerst gespeichert sein (tippe einen Titel oder
+Text), dann kannst du Anhänge hinzufügen.
+
+**Einen Anhang entfernen:** Unter einem Bild nimmt *Aus der Notiz entfernen* nur den Verweis aus dem Text (bei
+anderen Dateien: den Link im Editor löschen). Die Datei selbst
+räumt Joplin später auf; bis dahin kannst du den Schritt im [Seitenverlauf](#history) rückgängig machen.
+
+<a id="trash"></a>
+## Der Papierkorb
+
+<img src="../screenshots/60-trash-de.png" alt="Der Papierkorb mit Notizen, einem Notizbuch und einer Zeile für Einträge, die zusammen in den Papierkorb gegangen sind" width="720">
+
+**In den Papierkorb …** (unter **Mehr** oder im Menü einer Notiz oder eines Notizbuchs) legt eine Notiz – oder ein
+Notizbuch mit allem darin – in **Joplins Papierkorb**. Nichts wird endgültig gelöscht. Nach dem nächsten Sync liegt
+es auch im Papierkorb deiner Joplin-Apps. Direkt danach bietet die Meldung **Rückgängig** an.
+
+**Papierkorb** unten in der linken Spalte zeigt, was darin liegt. Eine Notiz im Papierkorb kann nur gelesen werden.
+
+- **Wiederherstellen** legt es dorthin zurück, wo es war. Gibt es das Notizbuch einer Notiz nicht mehr oder liegt es
+  selbst im Papierkorb, wählst du, wohin die Notiz kommt; ein Notizbuch, dessen übergeordnetes Notizbuch fehlt, kommt
+  auf die oberste Ebene.
+- **Zusammen in den Papierkorb gegangen: …** ist eine Zeile für Einträge, die im selben Moment ohne ihr Notizbuch in
+  den Papierkorb gegangen sind – zum Beispiel, wenn das Verschieben eines Notizbuchs in den Papierkorb mittendrin
+  abbrach. **Wiederherstellen** legt alle zurück, wo sie waren; du kannst auch jeden Eintrag einzeln
+  wiederherstellen.
+
+**Endgültig löscht nur Joplin:** wenn du dort den Papierkorb leerst, oder automatisch nach der in Joplin eingestellten
+Frist (Standard 90 Tage). Note4ALL löscht nie endgültig.
+
+<a id="shortcuts"></a>
+## Tastenkürzel
+
+Auf dem Mac nimmst du ⌘ statt Strg (und ⌥ statt Alt).
+
+**Im Editor:**
+
+| Tasten | Wirkung |
+|---|---|
+| Strg+S | sofort speichern |
+| Strg+1 | Checkliste; auf einer Checklisten-Zeile: abhaken oder wieder aushaken |
+| Strg+Alt+1, 2, 3 | Überschrift 1, 2, 3 (noch einmal: zurück zu normalem Text) |
+| Strg+B, Strg+I, Strg+U | fett, kursiv, unterstrichen |
+| Strg+Alt+X | durchgestrichen |
+| Strg+Alt+H | hervorheben |
+| Strg+E | Code |
+| Strg+K | Link |
+| Strg+. | Aufzählung |
+| Strg+/ (deutsche Tastatur: Strg+Umschalt+7) | nummerierte Liste |
+| Tab, Umschalt+Tab | Listenpunkt einrücken, ausrücken; Tab in der letzten Zelle einer Tabelle fügt eine Zeile an |
+| Strg+Z, Strg+Y (Mac: ⌘Z, ⌘⇧Z) | rückgängig, wiederholen |
+
+In der Werkzeugleiste wechseln die Pfeiltasten zwischen den Knöpfen, Escape führt zurück in den Text. In *Quelle
+bearbeiten* beendet Escape oder Strg+Enter die Eingabe. Zeichen, die du mit AltGr tippst (etwa ² ³ { @ €), werden
+immer getippt, nie als Tastenkürzel verstanden.
+
+**Sonst:**
+
+| Tasten | Wirkung |
+|---|---|
+| Strg+Z | Verschieben, Umbenennen oder Papierkorb rückgängig machen, solange die Meldung zu sehen ist (nicht im Editor oder in einem Textfeld) |
+| Umschalt+F10 oder die Menütaste | Menü einer Notiz, eines Notizbuchs oder Tags in der Liste öffnen |
+| Pfeil nach unten auf *Mehr* oder *⋯* | dieses Menü öffnen |
+| Pfeiltasten auf einer Spaltenlinie | Spaltenbreite ändern |
+| Escape | Dialog, Menü, Hilfe-Fenster oder Seitenverlauf schließen |
+| Enter in einem Namensfeld | bestätigen (anlegen, umbenennen) |
 
 <a id="share"></a>
 ## Teilen per Link
 
-<img src="../screenshots/35-share-dialog-de.png" alt="Der Teilen-Dialog für das Notizbuch Rezepte" width="720">
+<img src="../screenshots/35-share-dialog-de.png" alt="Der Teilen-Dialog für ein Notizbuch" width="720">
 
 Du kannst eine Notiz, ein ganzes Notizbuch oder alle Notizen mit einem Tag jemandem ohne Nextcloud-Konto zeigen. Die
 Person bekommt einen Link auf eine Seite, die sie **nur lesen** kann.
@@ -239,7 +645,8 @@ Person bekommt einen Link auf eine Seite, die sie **nur lesen** kann.
    - **mit Unter-Notizbüchern** (bei einem Notizbuch),
    - **Läuft ab nach** … Tagen – jeder Link endet,
    - ein **Passwort** (**Erzeugen** macht ein gutes; dein Admin kann eines vorschreiben),
-   - ob dein Anzeigename gezeigt wird.
+   - ob dein Anzeigename gezeigt wird,
+   - **Standortdaten mitteilen** – standardmäßig aus (siehe [Standortdaten](#share-location)).
 4. Klicke auf **Link erstellen**, dann auf **Kopieren**, und schicke den Link.
 5. Schicke das Passwort **auf einem anderen Weg** als den Link (zum Beispiel den Link per E-Mail, das Passwort per
    Telefon).
@@ -248,13 +655,28 @@ Person bekommt einen Link auf eine Seite, die sie **nur lesen** kann.
 verschlüsselte Notizen, Konflikte und der Papierkorb. **Vorsicht bei Tags:** Ein Link auf einen Tag zeigt auch jede
 Notiz, der du diesen Tag **später** gibst.
 
-**Vorsicht bei Fotos und Dateien:** Der Empfänger kann die Anhänge der geteilten Notizen öffnen und herunterladen.
-Fotos werden unverändert weitergegeben, mit allen Standortdaten, die die Kamera darin gespeichert hat (das Entfernen
-ist geplant, siehe [Roadmap](../ROADMAP.de.md)). Ist dir das wichtig, entferne den Standort aus dem Foto, bevor du es
-anhängst.
+**Anhänge:** Der Empfänger kann die Anhänge der geteilten Notizen öffnen und herunterladen. Fotos werden ohne ihre
+Standortdaten weitergegeben, außer du schaltest sie ein (siehe nächster Abschnitt).
 
 Steht im Menü *Teilen – vom Admin nicht freigegeben* (oder dass das Element verschlüsselt oder ausgeblendet ist),
 lässt es sich nicht teilen. Ein Element, das schon geteilt ist, zeigt stattdessen **Freigabe verwalten …**.
+
+<a id="share-location"></a>
+## Standortdaten auf geteilten Seiten
+
+Handys speichern in jedem Foto, wo und wann es aufgenommen wurde – oft ist das deine Wohnadresse. Deshalb lassen
+geteilte Seiten diese Daten standardmäßig weg:
+
+- **Standortdaten mitteilen aus** (Standard): Fotos (JPEG, PNG, WebP, GIF) erscheinen ohne Ort, Aufnahmezeit und
+  Kameradaten; Note4ALL entfernt die Daten beim Senden aus einer Kopie, deine Originale bleiben unverändert. Bilder,
+  die sich nicht bereinigen lassen (HEIC, TIFF, AVIF, über 20 MB), und **Videos** werden gar nicht gezeigt, weil
+  Handys den Ort auch in sie schreiben.
+- **An:** Bilder und Videos werden so ausgeliefert, wie sie gespeichert sind, mit ihren Standortdaten.
+- **PDFs und andere Dateien** werden immer unverändert ausgeliefert, mit ihren eigenen Metadaten. Signierte PDFs
+  bleiben intakt.
+
+Der Schalter gilt je Link, im Teilen-Dialog und unter **Ändern** in *Geteilt*; er wirkt mit **Speichern** oder **Link
+erstellen**. Links, die vor Note4ALL 0.5.0 erstellt wurden, haben ihn nach dem Update **aus**.
 
 <a id="share-manage"></a>
 ## Deine Links verwalten
@@ -267,7 +689,7 @@ und **Endgültig widerrufen**. Später findest du alle Links an einer Stelle:
 Klicke links oben auf **Geteilt**. Du siehst alle deine Links mit Status, Ablaufdatum und Zahl der Abrufe. Für jeden
 Link:
 
-- **Ändern** – Ablaufdatum, Passwort oder die Anzeige deines Namens ändern,
+- **Ändern** – Ablaufdatum, Passwort, die Anzeige deines Namens und *Standortdaten mitteilen* ändern,
 - **Kopieren** – den Link noch einmal kopieren,
 - **Deaktivieren** / **Aktivieren** – den Link pausieren (er zeigt dann „ungültig“) und wieder einschalten,
 - **Neuer Link** – der alte Link funktioniert sofort nicht mehr; schicke den neuen,
@@ -278,15 +700,16 @@ Der Abrufzähler speichert keine IP-Adressen. Abgelaufene Links werden 30 Tage n
 <a id="share-recipient"></a>
 ## Was der Empfänger sieht
 
-<img src="../screenshots/38-shared-page-de.png" alt="Die geteilte Seite: die Liste der geteilten Rezepte und die Notiz Kürbissuppe" width="720">
+<img src="../screenshots/38-shared-page-de.png" alt="Die geteilte Seite: die Liste der geteilten Notizen und eine Notiz" width="720">
 
 1. Der Empfänger öffnet den Link in einem beliebigen Browser – ohne Konto, ohne App.
 2. Gibt es ein Passwort, tippt er es einmal ein; dieser Browser merkt es sich bis zu 12 Stunden.
-3. Er sieht die Liste der geteilten Notizen und kann sie durchklicken. Bilder der geteilten Notizen werden angezeigt.
+3. Er sieht die Liste der geteilten Notizen und kann sie durchklicken. Bilder der geteilten Notizen werden angezeigt
+   (ohne Standortdaten, außer du hast sie eingeschaltet).
 
 Der Empfänger kann die Seite nicht ändern, Suchmaschinen finden sie nicht, und sie führt keine Skripte aus. Links auf
-Notizen, die nicht geteilt sind, erscheinen als „(nicht geteilte Notiz)“. Nach 10 falschen Passwörtern ist der Link
-15 Minuten gesperrt.
+Notizen, die nicht geteilt sind, erscheinen als „(nicht geteilte Notiz)“; *Verlinkt von* zeigt nur Notizen aus
+demselben Link. Nach 10 falschen Passwörtern ist der Link 15 Minuten gesperrt.
 
 <a id="phone"></a>
 ## Auf dem Handy
@@ -296,11 +719,17 @@ Notizen, die nicht geteilt sind, erscheinen als „(nicht geteilte Notiz)“. Na
 Auf einem kleinen Bildschirm zeigt die Online-Ansicht immer eine Spalte: Notizbücher → Notizen → die Notiz. **Zurück**
 oben führt einen Schritt zurück.
 
-Das Menü eines Elements (teilen, ausblenden, filtern) öffnet sich am Computer mit einem Rechtsklick. Auf dem Handy
-drückst du das Element lange: Das klappt in Chrome auf Android; Safari auf dem iPhone öffnet das Menü möglicherweise
-nicht (noch nicht getestet).
+Das Menü eines Elements (teilen, ausblenden, filtern, verschieben) öffnet sich am Computer mit einem Rechtsklick. Auf
+dem Handy drückst du das Element lange: Das klappt in Chrome auf Android; Safari auf dem iPhone öffnet das Menü
+möglicherweise nicht (noch nicht getestet). Der Knopf **⋯** neben dem Pfad und der Knopf **Mehr** über einer Notiz
+funktionieren überall.
 
-Bearbeiten geht auch auf dem Handy; **Speichern** und **Abbrechen** bleiben oben, über der Tastatur.
+<img src="../screenshots/65-editor-phone-de.png" alt="Der formatierte Editor auf dem Handy, mit der Werkzeugleiste in einer Zeile" width="720">
+
+Bearbeiten geht auch auf dem Handy: Die Werkzeugleiste ist eine Zeile, die du seitlich schiebst, und die Knöpfe
+bleiben oben, über der Tastatur. **Foto aufnehmen** und **Aus Fotos** fügen Bilder direkt vom Handy ein (siehe
+[Bilder und Dateien hinzufügen](#attachments-upload)). Verschieben durch Ziehen geht auf dem Handy nicht; nimm
+**Verschieben …**.
 
 <a id="home-screen"></a>
 ## Auf dem Startbildschirm
@@ -313,21 +742,59 @@ erscheint ein Tipp, bis du *Nicht mehr zeigen* drückst. Tippe auf **So geht's**
 - **Android (Chrome):** Menü ⋮ → *Zum Startbildschirm hinzufügen* oder *App installieren*.
 - **iPhone (Safari):** Teilen □↑ → *Zum Home-Bildschirm*.
 
-Von deinen Notizen wird nichts auf dem Handy gespeichert, deshalb
-braucht das Symbol eine Internetverbindung. Eventuell musst du dich im neuen Fenster einmal an Nextcloud anmelden.
-(Getestet in Chrome; noch nicht auf einem echten iPhone.)
+Von deinen Notizen wird nichts auf dem Handy gespeichert, deshalb braucht das Symbol eine Internetverbindung.
+Eventuell musst du dich im neuen Fenster einmal an Nextcloud anmelden. (Getestet in Chrome; noch nicht auf einem
+echten iPhone.)
+
+<a id="share-target"></a>
+## Aus anderen Apps an Note4ALL teilen
+
+Liegt die Online-Ansicht auf dem Startbildschirm eines Android-Handys (aus Chrome installiert):
+
+- **Teilen → Note4ALL:** Wähle in einer anderen App (Browser, Messenger) *Teilen* und dann **Note4ALL**. Die
+  Online-Ansicht öffnet eine **neue Notiz**, gefüllt mit dem geteilten Titel, Text oder der Adresse.
+- **Neue Notiz** als Verknüpfung: Drück lange auf das Note4ALL-Symbol auf dem Startbildschirm und wähle **New note**
+  (*Neue Notiz*).
+
+Die neue Notiz kommt in das Notizbuch der zuletzt geänderten Notiz. **Aus einer anderen App geteilter Text wird nie
+automatisch gespeichert**, auch nicht bei eingeschaltetem *Automatisch speichern*: Klicke auf **Speichern**. Verlässt
+du die Notiz, fragt Note4ALL nach *Speichern* / *Verwerfen* / *Abbrechen*. Eine über die Verknüpfung *New note*
+geöffnete Notiz folgt wie gewohnt dem Schalter. Eine neue Notiz braucht ein Notizbuch: Hast du noch keines, lege
+zuerst eines an. (Nur Android: Safari auf dem iPhone bietet
+das Teilen an Web-Apps nicht an.)
+
+<a id="test-features"></a>
+## Testfunktionen
+
+<img src="../screenshots/69-test-features-de.png" alt="Die persönlichen Einstellungen mit dem Schalter für Testfunktionen und das Menü Mehr mit Exportieren, gekennzeichnet als Test" width="720">
+
+Testfunktionen sind unfertige Funktionen, die du früh ausprobieren kannst. Sie kommen **ohne Zusage**: Sie können sich
+in der nächsten Version ändern oder wegfallen.
+
+- Zuerst muss dein **Admin** sie erlauben (*Testfunktionen erlauben*).
+- Dann schaltest **du** sie unter *Persönliche Einstellungen → Note4ALL → Testfunktionen* ein.
+- In der Online-Ansicht sind sie mit **Test** gekennzeichnet.
+
+**Exportieren** (die erste Testfunktion): **Mehr → Exportieren …** lädt die offene Notiz als ZIP-Datei in Markdown
+herunter (mit Kopfdaten und ihren Anhängen). An deinen Notizen ändert sich nichts. Verschlüsselte Notizen lassen sich
+nicht exportieren. Es läuft immer nur ein Export je Benutzer; startest du währenddessen einen zweiten, bittet dich die
+Seite zu warten, bis der erste Download fertig ist.
 
 <a id="privacy"></a>
 ## Was wo bleibt (Datenschutz)
 
 - **Online-Ansicht:** Von deinen Notizen bleibt nichts im Browser (keine Datenbank, kein Cache). Gut für gemeinsam
-  genutzte Computer. Deine Ansichts-Einstellungen (Spaltenbreiten, Ausgeblendetes) liegen in deinem Nextcloud-Konto.
+  genutzte Computer. Deine Einstellungen (Spaltenbreiten, Ausgeblendetes, automatisches Speichern, Editor-Modus,
+  Ansicht, Kartendienst) liegen in deinem Nextcloud-Konto.
 - **Joplin-Web-App:** legt in jedem Browser, in dem du sie öffnest, eine **unverschlüsselte Kopie** deiner Notizen
   ab, auch wenn du Joplins Verschlüsselung nutzt. Das Abmelden von Nextcloud löscht diese Kopie **nicht**. Auf einem
   Computer, den auch andere benutzen, nimm ein privates Fenster oder lösche danach die Website-Daten in den
   Browser-Einstellungen. Auf deinen eigenen Geräten schützen Gerätesperre und Festplattenverschlüsselung die Kopie.
+- **Fotos, die du hochlädst:** behalten Ort und Aufnahmezeit, außer du schaltest *Bilddaten behalten* aus.
 - **Geteilte Links:** Wer den Link (und gegebenenfalls das Passwort) hat, kann lesen, was du geteilt hast, und die
-  Anhänge herunterladen (Fotos samt darin gespeicherter Standortdaten) – bis der Link abläuft oder du ihn widerrufst.
+  Anhänge herunterladen – bis der Link abläuft oder du ihn widerrufst. Standortdaten von Fotos nur, wenn du sie
+  eingeschaltet hast.
+- **Kartenlinks:** Die Koordinaten eines Fotos gehen erst beim Klick auf den Link an den Kartendienst.
 - **Deine Notizen bleiben auf deinem Server.** Die Online-Ansicht stellt sie auf deinem Nextcloud-Server dar; nichts
   wird anderswohin geschickt.
 
@@ -338,13 +805,17 @@ Unter *Administrationseinstellungen → Note4ALL*:
 
 - **Notizadresse** – ein zweiter Name deiner Nextcloud für die Joplin-Web-App (nötig, bevor die Web-App startet,
   außer du lässt sie bewusst auf der Nextcloud-Adresse laufen). Siehe [README](../README.de.md#notizadresse-admin).
-- **Bearbeiten von Notizen in der Online-Ansicht erlauben** – standardmäßig an; schaltest du es ab, kann niemand in
-  der Online-Ansicht bearbeiten.
+- **Bearbeiten von Notizen in der Online-Ansicht erlauben** – standardmäßig an. Es gilt für Bearbeiten, Anlegen,
+  Verschieben, Umbenennen, Tags, Anhänge, Wiederherstellen aus dem Seitenverlauf und den Papierkorb. Schaltest du es
+  ab, liest die Online-Ansicht nur noch.
+- **Versionen:** Die Seite zeigt, ob Nextcloud Dateiversionen aufhebt (App *Versionen*). Ohne sie gibt es keinen
+  Seitenverlauf und kein Sicherheitsnetz für ältere Stände einer Notiz.
+- **Testfunktionen** – standardmäßig aus. *Testfunktionen erlauben (jeder Benutzer schaltet sie selbst ein)*.
 - **Teilen per Link** – standardmäßig aus. Wähle die Gruppen, die teilen dürfen, ob ein Passwort vorgeschrieben ist
   (standardmäßig ja), die voreingestellte und die längste Laufzeit (in Tagen), ob Notizbücher und Tags geteilt werden
   dürfen und die Höchstzahl aktiver Links je Benutzer. *Alle Links löschen* (mit angehakter Bestätigung) entfernt
-  jeden Link. Die Teilen-Regeln von Nextcloud gelten zusätzlich; die strengere
-  gewinnt.
+  jeden Link. Die Teilen-Regeln von Nextcloud gelten zusätzlich; die strengere gewinnt. Nach dem Update auf 0.5.0
+  teilen bestehende Links keine Standortdaten.
 
 Bevor du die App endgültig entfernst, klicke auf *Alle Links löschen*. Einzelheiten: [README](../README.de.md) und
 [SECURITY.md](../SECURITY.md) (Englisch).
@@ -355,6 +826,12 @@ Bevor du die App endgültig entfernst, klicke auf *Alle Links löschen*. Einzelh
 - **„Es gibt keinen Ordner Joplin in deinen Dateien“** – dein Joplin-Ordner heißt anders oder liegt woanders. Stelle
   ihn unter *Persönliche Einstellungen → Note4ALL* ein.
 - **Eine neue Notiz aus Joplin fehlt** – warte, bis Joplin synchronisiert hat, und lade die Seite neu.
+- **Das Speichern hat aufgehört (*Angehalten*)** – die Notiz wurde woanders geändert; wähle *Meine Fassung als Kopie
+  speichern* oder *Neuere Fassung laden* (siehe [Automatisch speichern](#autosave)).
+- **Ein Teil einer Notiz hat einen gestrichelten Rahmen** – er ist geschützt; nimm *Quelle bearbeiten* (siehe
+  [Der formatierte Editor](#editor)).
+- **„Dein Nextcloud-Speicher ist voll“** – nichts wurde geschrieben; lösche Dateien in Nextcloud oder bitte deinen
+  Admin um mehr Speicher.
 - **Die Web-App hängt bei „Loading“** – schließe den Tab und öffne Note4ALL erneut aus dem Nextcloud-Menü.
 - **Die Web-App sagt, du sollst deinen Admin fragen** – die Notizadresse ist noch nicht eingerichtet; das muss dein
   Admin einmal erledigen.

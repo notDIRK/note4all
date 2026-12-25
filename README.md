@@ -16,13 +16,14 @@ search, edit and share them online, without a copy in the browser.**
 - **Nothing to set up for users:** they open it from the Nextcloud menu; sync is pre-configured.
 - **Online view without a copy in the browser:** read, search and edit your notes straight from the server — good for
   shared devices and very large collections.
-- **Never overwrites:** if a note was changed elsewhere while you edited it, your text is saved as a copy.
+- **Never overwrites:** if a note was changed elsewhere while you edited it, saving pauses or your text is saved as a
+  copy; a formatted edit changes only the parts you touched.
 - **Share by link, carefully:** read-only pages with expiry and password; never encrypted, hidden or trashed notes
   (attachments are passed on as they are, see [Share by link](#share-by-link)).
 - **Your server, your rules:** notes stay in your Nextcloud; the Joplin web app runs on its own notes address,
   isolated from your Nextcloud login.
 
-> **Version 0.4.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
+> **Version 0.5.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
 > **[User guide](docs/guide.en.md)** · **[Roadmap](ROADMAP.md)** · [Changelog](CHANGELOG.md)
 
 ## Features
@@ -34,17 +35,27 @@ search, edit and share them online, without a copy in the browser.**
   to-dos, tags, attachments (pictures inline), the colours and order of the Notebook Multitool plugin. Search in title,
   text and tags, a tag filter across all notebooks, *Open in Joplin*, print. Rendered on the server, nothing kept in the
   browser; phone layout. See [Online view](#online-view).
-- **Edit in the online view** (since 0.4) — title and Markdown text of a note. The server checks right before writing
-  that the note is unchanged, writes only that one file and reads it back; a note changed meanwhile is never
-  overwritten (your text becomes a copy). Admins can switch editing off. See
-  [Editing](#editing-in-the-online-view), also for what it does not protect against.
+- **Edit in the online view** (since 0.4) — title and text of a note, since 0.5 in a
+  [formatted editor](docs/guide.en.md#editor) (or Markdown) that writes back every untouched part byte for byte, and
+  [saved automatically](docs/guide.en.md#autosave) (a switch). The server checks right before writing that the note is
+  unchanged, writes only that one file and reads it back; a note changed meanwhile is never overwritten. Admins can
+  switch editing off. See [Editing](#editing-in-the-online-view), also for what it does not protect against.
+- **Organise in the browser** (since 0.5) — [create](docs/guide.en.md#create) notes and notebooks,
+  [move](docs/guide.en.md#move) them (menu or drag and drop), [rename notebooks](docs/guide.en.md#rename),
+  [tags](docs/guide.en.md#tags-edit), [attachments](docs/guide.en.md#attachments-upload) (upload, paste, drop, phone camera;
+  a switch keeps or removes photo data) and [Joplin's trash](docs/guide.en.md#trash) with restore — nothing is deleted for
+  good. [Page history](docs/guide.en.md#history) with restore, [links between notes](docs/guide.en.md#backlinks),
+  [recently edited](docs/guide.en.md#recent), [view settings](docs/guide.en.md#view-settings),
+  [map links](docs/guide.en.md#map-links), [keyboard shortcuts](docs/guide.en.md#shortcuts) and a help (i) next to each
+  function ([help](docs/guide.en.md#help-icons)). Admins can switch writing off.
 - **Share by link** (since 0.3) — a note, a notebook or a tag as a public, read-only page without login and without
   JavaScript; expiry, password (required by default), view counter without IP addresses, deactivate, new link, revoke.
   Off until the admin allows it. See [Share by link](#share-by-link).
 - **On the home screen** (since 0.4) — add the online view to your phone's home screen and open it like an app;
   nothing is stored on the phone. See [Home screen](#home-screen-web-app).
-- **Plans:** autosave, version history, creating and moving notes, uploads from the phone camera and more are being
-  worked on — see the [roadmap](ROADMAP.md).
+- **Test features** (since 0.5) — unfinished things to try early, behind an admin switch and a per-user opt-in; the
+  first is an export of a note as ZIP. See [Test features](docs/guide.en.md#test-features). What comes next: the
+  [roadmap](ROADMAP.md).
 
 ## Screenshots
 
@@ -53,7 +64,7 @@ search, edit and share them online, without a copy in the browser.**
 | | |
 |---|---|
 | <img src="screenshots/30-online-view-en.png" alt="The online view: notebooks, notes and a note with a picture and a table" width="420"><br>Notebooks, notes, the note | <img src="screenshots/32-online-search-en.png" alt="Search across all notebooks" width="420"><br>Search |
-| <img src="screenshots/39-edit-en.png" alt="Editing a note: title, Markdown text, Save and Cancel, the box What happens when you edit" width="420"><br>Editing, with what it protects against | <img src="screenshots/41-edit-conflict-en.png" alt="Changed elsewhere: your version saved as a copy, nothing overwritten" width="420"><br>Changed elsewhere: your text becomes a copy |
+| <img src="screenshots/39-edit-en.png" alt="Editing a note in the formatted editor" width="420"><br>Editing, with what it protects against | <img src="screenshots/41-edit-conflict-en.png" alt="Changed elsewhere: your version saved as a copy, nothing overwritten" width="420"><br>Changed elsewhere: your text becomes a copy |
 | <img src="screenshots/35-share-dialog-en.png" alt="Share dialog: expiry, password, display name" width="420"><br>Share by link | <img src="screenshots/38-shared-page-en.png" alt="The shared page the recipient sees, read only" width="420"><br>What the recipient sees |
 | <img src="screenshots/33-online-mobile-en.png" alt="On the phone: notebooks, list, note" width="420"><br>On the phone | <img src="screenshots/43-home-screen-en.png" alt="Tip: add to home screen, with the steps for Android and iPhone" width="420"><br>On the home screen |
 
@@ -212,8 +223,10 @@ ends, but the copy in the browser stays.
 ## Online view
 
 **Note4ALL Online** (its own entry in the Nextcloud menu) shows your Joplin notes like a file explorer, rendered on
-the server straight from your sync folder: notebooks | the chosen notebook's sub-notebooks and notes | the note. It
-reads; a single note can be edited on request (title and Markdown text, see [Editing](#editing-in-the-online-view)). Nothing is copied into the browser (no database, no cache, no service worker), so it suits shared
+the server straight from your sync folder: notebooks | the chosen notebook's sub-notebooks and notes | the note.
+Reading changes nothing; what you do on purpose writes: edit a note (formatted or Markdown, see
+[Editing](#editing-in-the-online-view)), create, move, rename, tag, attach and trash (see
+[Organise](#organise-in-the-online-view-05) below). Nothing is copied into the browser (no database, no cache, no service worker), so it suits shared
 devices and very large collections. It works with any Joplin client that syncs to your Nextcloud (desktop, mobile,
 the web app).
 
@@ -222,10 +235,10 @@ the web app).
 | <img src="screenshots/32-online-search-en.png" alt="Search in title, text and tags" width="420"><br>Search: title, text, tags | <img src="screenshots/33-online-mobile-en.png" alt="On a phone: one level at a time" width="420"><br>On a phone |
 | <img src="screenshots/34-online-note-image-en.png" alt="A note with a picture" width="420"><br>A note with a picture | |
 
-- **Help:** a small (i) next to each main function (edit, autosave, page history, links, move, trash, tags,
-  attachments and photo data, map service, share, export, view settings) opens a short explanation with a link to the
+- **Help:** a small (i) next to each main function (edit, autosave, page history, links, move, rename, trash, tags,
+  attachments and photo data, map service, share, the menu *More*, view settings) opens a short explanation with a link to the
   matching section of the [user guide](docs/guide.en.md) (German, English or Spanish, by your Nextcloud language).
-  Works with the keyboard (Escape closes it) and on a phone.
+  Works with the keyboard (Escape closes it) and on a phone. See [Help buttons](docs/guide.en.md#help-icons).
 - **Languages:** English, German (`de` says *du*, `de_DE` says *Sie*, as in Nextcloud) and Spanish. The Spanish texts
   are a **machine translation**; corrections are welcome.
 - **Look:** the notDIRK style in light and dark mode (dark header with the logo, cyan buttons, contrast checked against
@@ -257,13 +270,13 @@ the web app).
   too much memory, the note stays plain text ("too complex"). One such request per user at a time.
 - **Reading changes nothing:** showing, searching and filtering never change a file in your sync folder (tested:
   files and Nextcloud's file cache are identical before and after).
-- **Links between notes (0.5):** below a note, *Linked from (n)* lists the notes that link to it (title and
+- **[Links between notes](docs/guide.en.md#backlinks) (0.5):** below a note, *Linked from (n)* lists the notes that link to it (title and
   notebook; only notes you can see: no conflict copies, nothing from the trash or hidden by you). The first column has
   a section *Links*: *Links to "…"* (the notes linking to the open note) and *Without links* (notes with no link to
   or from another note). In the search box `link:"Kickoff Nordlicht"` (or `link:word`, or `link:<note id>`) finds the
   notes linking to such a note; it combines with words and `#tag`. The links of large notes (over 256 KB) are read
   from the whole file; an index built by 0.4 picks them up when the sync folder next changes.
-- **Page history (0.5):** *Page history* next to *Copy link* lists the earlier versions Nextcloud keeps of the note's
+- **[Page history](docs/guide.en.md#history) (0.5):** *Page history* next to *Copy link* lists the earlier versions Nextcloud keeps of the note's
   file (Nextcloud's app *Versions*: every upload from a Joplin app and every save in the online view leaves one;
   Nextcloud thins them out over time). Pick one to see its changes against now (+ added since then, − removed since
   then, also marked by sign) or the whole version. *Restore as new version* saves the old title and text as the new
@@ -272,8 +285,8 @@ the web app).
   Or tick *Instead, create it as a note of its own* (its title carries the date and time of the version). Restoring needs editing switched on; it brings back title and
   text only (notebook, tags, attachments stay as they are now); HTML versions and encrypted notes cannot be restored.
   Without the app *Versions* the page history says so (and so does the edit view and the admin page).
-- **Edit a note (0.4):** the button *Edit* next to *Open in Joplin* changes title and Markdown text of that note. See
-  [Editing](#editing-in-the-online-view) below.
+- **Edit a note (0.4, formatted since 0.5):** the button *Edit note* next to *Open in Joplin* changes title and text
+  of that note. See [Editing](#editing-in-the-online-view) below and the [user guide](docs/guide.en.md#edit).
 - **On the home screen (0.4):** on a phone, *Add to home screen* (Android: Chrome menu; iPhone: Safari's share menu)
   opens the online view in its own window like an app. See [Home screen](#home-screen-web-app).
 - It runs on the Nextcloud address with your Nextcloud login (also with two-factor authentication), never on the
@@ -289,6 +302,36 @@ with Redis, as Nextcloud recommends, makes it much faster. `occ config:app:set n
 server with Xdebug in develop mode (`xdebug.max_nesting_level`), a deeply nested note is shown as plain text with the
 notice instead of formatted; without Xdebug this does not happen.
 
+### Organise in the online view (0.5)
+
+All of these need editing switched on by the admin, work only in your own sync folder, are refused for a sync target
+with end-to-end encryption, and use the same checked write as editing (version check under the file lock, read back,
+a new file never replaces one). Your Joplin apps take each change at their next sync. Step by step: the
+[user guide](docs/guide.en.md).
+
+- **[Create](docs/guide.en.md#create):** *+ New* → *New note*, *New notebook …*, *New sub-notebook*; a new note is created on
+  its first save.
+- **[Move](docs/guide.en.md#move):** *More → Move …*, the notebook menu (*⋯ Notebook actions*), or drag and drop onto a
+  notebook (mouse only). The message offers *Undo* (also Ctrl+Z).
+- **[Rename a notebook](docs/guide.en.md#rename):** *⋯ Notebook actions → Rename …*, with *Undo*; a name changed elsewhere
+  meanwhile is never overwritten.
+- **[Tags](docs/guide.en.md#tags-edit):** *＋ Tag* below the title: add, create, remove (the tag stays for other notes).
+- **[Attachments](docs/guide.en.md#attachments-upload):** *Attachment* above the note, *Attach file* in the editor, paste a
+  screenshot (Ctrl+V) or drop files into the text; *Take photo* / *From photos* on phones. At most 20 MiB per file,
+  the type is read from the bytes, HTML and SVG are refused (tip: save as PDF). *Keep photo data* (on by default,
+  remembered): off removes Exif/GPS/XMP from JPEG, PNG, WebP and GIF before writing.
+- **[Trash](docs/guide.en.md#trash):** *Move to trash …* puts a note or a notebook with everything in it into Joplin's trash;
+  the *Trash* view restores it (items that went into the trash together are one entry). Nothing is deleted for good:
+  only Joplin empties its trash.
+- **[Map links](docs/guide.en.md#map-links):** below photos with a place; OpenStreetMap by default, Google Maps, Apple Maps or
+  Nextcloud Maps; the coordinates go there only on a click.
+- **[Recently edited](docs/guide.en.md#recent)**, **[view settings](docs/guide.en.md#view-settings)** (line spacing, font size, font,
+  width; display only) and **[keyboard shortcuts](docs/guide.en.md#shortcuts)**.
+- **[Share into Note4ALL](docs/guide.en.md#share-target):** with the online view on an Android home screen, *Share →
+  Note4ALL* opens a new note filled in (saved only when you save); the icon has a shortcut *New note*.
+- **[Test features](docs/guide.en.md#test-features):** an admin switch *Allow test features* plus a per-user opt-in;
+  marked *Test*, without any promise. First: *More → Export …* (a note as ZIP in Markdown).
+
 ### Editing in the online view
 
 **Goal:** change the title and Markdown text of a single note on the server, without a Joplin app and without a copy
@@ -296,8 +339,8 @@ of your notes in the browser. The server writes only that note's file (`<id>.md`
 Joplin apps take the change at their next sync like a change from another device (the note gets a newer
 `updated_time`; all its other properties stay byte for byte).
 
-**In the page:** *Edit* loads title and text of that one note from the server (nothing is loaded before). A title
-field and a Markdown text field, and a box *What happens when you edit* with goal, protection and limits. A switch
+**In the page:** *Edit note* loads title and text of that one note from the server (nothing is loaded before). A title
+field, the text in the [formatted editor](docs/guide.en.md#editor) or as Markdown, and a box *What happens when you edit* with goal, protection and limits. A switch
 *Save automatically* sits above the text (0.5, on by default, kept for your account on all devices):
 - **On:** about 2 s after you stop typing (at most one save every 5 s, never per key), when you switch to another
   note, go back or leave the page, the server writes the note (same checks as *Save*: only if unchanged since you
@@ -320,13 +363,13 @@ field and a Markdown text field, and a box *What happens when you edit* with goa
   folder shared read only, switched off by the admin): the button is disabled with the reason in one line.
 The text exists only in the page's memory while you edit (no draft store: unsaved text is lost when the tab closes;
 with autosave on, the page still tries to send it when the tab is hidden or closed).
-On shared links there is no *Edit*.
+On shared links there is no *Edit note*.
 
-| <img src="screenshots/39-edit-en.png" alt="Editing: title, Markdown text, Save, Cancel, Unsaved changes, the box What happens when you edit" width="420"><br>Editing | <img src="screenshots/40-edit-saved-en.png" alt="Saved – shows up in Joplin after the next sync" width="420"><br>Saved |
+| <img src="screenshots/39-edit-en.png" alt="Editing: the editor bar with Save automatically, the title and the text" width="420"><br>Editing | <img src="screenshots/40-edit-saved-en.png" alt="Saved – shows up in Joplin after the next sync" width="420"><br>Saved |
 |---|---|
 | <img src="screenshots/41-edit-conflict-en.png" alt="The note was changed elsewhere: your version saved as a copy, the newer version shown" width="420"><br>Changed elsewhere: a copy, nothing overwritten | <img src="screenshots/42-edit-phone-en.png" alt="Editing on the phone, Save above the keyboard" width="420"><br>On the phone |
 
-**Formatted editor (0.5):** *Edit* opens the note formatted, as in a word processor (switch *Formatted* / *Markdown*
+**Formatted editor (0.5):** *Edit note* opens the note formatted, as in a word processor (switch *Formatted* / *Markdown*
 at any time; kept for your account). Toolbar and shortcuts as in OneNote (Ctrl+1 checklist / tick, Ctrl+Alt+1–3
 headings, Ctrl+B/I/U, Ctrl+K link), ticking a checkbox, image size by its handle (stored as Joplin's
 HTML image tag with `width="N"`), tables. *View* sets line spacing, font size, font and text width for reading and
@@ -336,7 +379,7 @@ changing it (formulas, Mermaid diagrams, HTML, front matter, footnotes and refer
 *protected part*: a preview with a dashed frame and *Edit source*; a note that does not come back byte for byte when
 opened opens in the Markdown mode with a notice. **Limits:** a block you change is written in the editor's own
 Markdown style (e.g. `-` bullets, table cells padded); external images in a note are not loaded (only its own
-attachments). The editor (about 640 KB, 210 KB compressed) is loaded only on *Edit*; its third-party code and
+attachments). The editor (about 640 KB, 210 KB compressed) is loaded only on *Edit note*; its third-party code and
 licences: `online/editor.js.LICENSES.txt`, build: `editor-build/` (reproducible, pinned, no install scripts).
 
 **Protects against:**
@@ -412,7 +455,7 @@ context menu key) and choose *Share …*; the dialog shows how many notes become
   can extend it, change the password, show or hide your display name, deactivate and activate the link, make a new
   link (the old one stops) or revoke it for good. A view counter shows how often it was opened (no IP addresses).
   Your links: filter *Shared* at the top of the first column; shared items carry a people icon.
-- **Location data:** per link, *Share location data* is off by default (also for links made before 0.5). Then photos
+- **[Location data](docs/guide.en.md#share-location):** per link, *Share location data* is off by default (also for links made before 0.5). Then photos
   (JPEG, PNG, WebP, GIF) are delivered without EXIF/GPS/XMP data (a cleaned copy; the original never changes);
   images that cannot be cleaned safely (TIFF, HEIC, AVIF, …) and **videos** (MP4, MOV, 3GP, M4A, WebM, AVI) are not
   delivered at all, because phones write the place into them. On: everything as stored. PDFs and other files are

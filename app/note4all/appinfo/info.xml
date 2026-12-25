@@ -3,41 +3,49 @@
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
 	<id>note4all</id>
 	<name>Note4ALL</name>
-	<summary>Your Joplin notes in your Nextcloud: the Joplin web app with sync pre-configured, an online view to read and edit, share links.</summary>
-	<summary lang="de">Deine Joplin-Notizen in deiner Nextcloud: Web-App mit fertigem Sync, Online-Ansicht zum Lesen und Bearbeiten, Teilen per Link.</summary>
-	<description><![CDATA[Your Joplin notes in the browser, served by your own Nextcloud.
+	<summary>Your Joplin notes in your Nextcloud: write, organise, search and share them online, plus the Joplin web app with sync ready.</summary>
+	<summary lang="de">Deine Joplin-Notizen in deiner Nextcloud: online schreiben, ordnen, suchen, teilen – dazu die Joplin-Web-App mit fertigem Sync.</summary>
+	<description><![CDATA[Your Joplin notes in the browser, served by your own Nextcloud — the same notes as on your phone and desktop.
 
-- **Works with Joplin:** Note4ALL ships the open-source Joplin web app (AGPL-3.0-or-later). Notes you write here appear in Joplin desktop, Android and iOS, and the other way round.
-- **No setup for users:** sync is pre-configured to the folder `Joplin/` in the user's Nextcloud files. Users open the app from the Nextcloud menu: no server address, no second password, no sync wizard.
-- **Isolated from the Nextcloud login:** the notes app runs at its own address with its own login that opens only the sync folder, never with the Nextcloud session.
-- **Read and edit online, nothing to load:** "Note4ALL Online" in the Nextcloud menu shows your notebooks and notes straight from the sync folder on the server, with search, tags and attachments. Reading never changes a file. The title and text of a single note can be edited there; it is saved automatically a moment after you stop typing (or switch that off and press Save); the server writes only that one note file, and if the note changed meanwhile nothing is overwritten (autosave pauses and asks, Save keeps your text as a new note). The admin can switch editing off.
-- **Share by link, read only:** from the online view, share a note, a notebook or a tag as a public link for people without an account: a page without JavaScript, with expiry and an optional password (the admin can require one), revocable at any time. Encrypted and hidden notes are never shared. Off until the admin switches it on for chosen groups.
-- **Your Nextcloud, your rules:** only logged-in Nextcloud users can open it; each user sees their own notes. Notes and sync data stay on your server.
+- **Works with Joplin:** the same notes in Joplin desktop, Android and iOS and in the browser. Nothing to convert, no second note format: Note4ALL writes Joplin's own files in the sync folder.
+- **Write like in a word processor:** "Note4ALL Online" in the Nextcloud menu opens notes formatted — headings, lists, checklists, tables, pictures — with a toolbar and shortcuts; Markdown is one click away. Only what you change changes: every untouched part of a note is written back byte for byte, parts the editor cannot show safely stay protected.
+- **Nothing is overwritten, nothing is lost:** it is saved automatically a moment after you stop typing (or switch that off and press Save). The server writes only that one note file, after checking it is unchanged; if the note changed elsewhere meanwhile, nothing is overwritten. Page history from Nextcloud's file versions: compare and restore earlier versions. Deleting only moves things to Joplin's trash, and they can be restored.
+- **Organise in the browser:** create notes and notebooks, move them (also by dragging), rename notebooks, set tags, see which notes link to a note, upload pictures and files — also pasted, dropped or straight from the phone camera, with a switch whether photo data is kept.
+- **Share by link, read only:** share a note, a notebook or a tag with people without an account: a page without JavaScript, with expiry and a password (required by default), revocable at any time. Photos are shared without location data unless you switch it on per link. Encrypted and hidden notes are never shared. Off until the admin switches it on for chosen groups.
+- **On the phone and the home screen:** a phone layout, light and dark mode, the online view on the home screen like an app; on Android, "Share → Note4ALL" starts a note. Help next to every function, in English, German and Spanish.
+- **No setup for users, isolated from the Nextcloud login:** Note4ALL also ships the open-source Joplin web app (AGPL-3.0-or-later), sync pre-configured to the folder `Joplin/` in the user's files — no server address, no second password. It runs at its own address with its own login that opens only the sync folder.
+- **Your Nextcloud, your rules:** only logged-in users can open it (share links are the deliberate exception); each user sees their own notes. Notes stay on your server. The admin can switch editing off.
 
-**Admin setup:** give the notes app a second name of your Nextcloud (a notes address, e.g. notes.example.com; on Hetzner Storage Share the instance's own nx….your-storageshare.de name), served over https, and enter it under Administration settings → Note4ALL. Until a notes address is set, the app does not start, unless the admin opts in to the Nextcloud address (see the security note).
+User guide in English, German and Spanish: https://github.com/notDIRK/note4all/blob/main/docs/guide.en.md · Roadmap (what is available, in progress and planned): https://github.com/notDIRK/note4all/blob/main/ROADMAP.md — wishes welcome as GitHub issues.
+
+**Admin setup:** give the notes app a second name of your Nextcloud (a notes address, e.g. notes.example.com; on Hetzner Storage Share the instance's own nx….your-storageshare.de name), served over https, and enter it under Administration settings → Note4ALL. Until a notes address is set, the web app does not start, unless the admin opts in to the Nextcloud address (see the security note).
 
 **Security note:** without a notes address an admin can allow the notes app on the Nextcloud address itself (opt-in). It then shares the origin with all of Nextcloud: a flaw in the notes app (for example a malicious note or plugin) could act with the user's whole Nextcloud login. Users see a warning. Details: SECURITY.md in the repository.
 
 **Before removing the app:** share links stay when the app is disabled or removed (Nextcloud cannot tell the two apart); press "Delete all links" under Administration settings → Note4ALL first.
 
 Not affiliated with or endorsed by Joplin or Nextcloud; Joplin is a trademark of JOPLIN SAS.]]></description>
-	<description lang="de"><![CDATA[Deine Joplin-Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud.
+	<description lang="de"><![CDATA[Deine Joplin-Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud — dieselben Notizen wie auf Handy und Desktop.
 
-- **Funktioniert mit Joplin:** Note4ALL liefert die quelloffene Joplin-Web-App (AGPL-3.0-or-later) aus. Was du hier schreibst, erscheint in Joplin für Desktop, Android und iOS, und umgekehrt.
-- **Keine Einrichtung für Benutzer:** Die Synchronisation ist auf den Ordner `Joplin/` in den Nextcloud-Dateien vorkonfiguriert. Benutzer starten die App aus dem Nextcloud-Menü: keine Serveradresse, kein zweites Passwort, kein Sync-Assistent.
-- **Getrennt von der Nextcloud-Anmeldung:** Die Notiz-App läuft unter einer eigenen Adresse mit eigener Anmeldung, die nur den Sync-Ordner öffnet, nie mit der Nextcloud-Sitzung.
-- **Online lesen und bearbeiten, ohne Laden:** „Note4ALL Online“ im Nextcloud-Menü zeigt deine Notizbücher und Notizen direkt aus dem Sync-Ordner auf dem Server, mit Suche, Schlagwörtern und Anhängen. Lesen ändert nie eine Datei. Titel und Text einer einzelnen Notiz lassen sich dort bearbeiten; sie wird kurz nach einer Tipp-Pause automatisch gespeichert (oder du schaltest das ab und klickst auf Speichern); der Server schreibt nur diese eine Notizdatei, und wurde die Notiz inzwischen geändert, wird nichts überschrieben (Automatisch speichern hält an und fragt, Speichern legt deinen Text als neue Notiz an). Der Admin kann Bearbeiten abschalten.
-- **Teilen per Link, nur lesen:** Aus der Online-Ansicht teilst du eine Notiz, ein Notizbuch oder ein Schlagwort als öffentlichen Link für Menschen ohne Konto: eine Seite ohne JavaScript, mit Ablaufdatum und wahlweise Passwort (der Admin kann es vorschreiben), jederzeit widerrufbar. Verschlüsselte und ausgeblendete Notizen werden nie geteilt. Aus, bis der Admin es für ausgewählte Gruppen einschaltet.
-- **Deine Nextcloud, deine Regeln:** Nur angemeldete Nextcloud-Benutzer können sie öffnen; jeder sieht seine eigenen Notizen. Notizen und Sync-Daten bleiben auf deinem Server.
+- **Funktioniert mit Joplin:** dieselben Notizen in Joplin für Desktop, Android und iOS und im Browser. Nichts wird umgewandelt, kein zweites Notizformat: Note4ALL schreibt Joplins eigene Dateien im Sync-Ordner.
+- **Schreiben wie in einer Textverarbeitung:** „Note4ALL Online“ im Nextcloud-Menü öffnet Notizen formatiert – Überschriften, Listen, Checklisten, Tabellen, Bilder – mit Werkzeugleiste und Tastenkürzeln; Markdown ist einen Klick entfernt. Nur was du änderst, ändert sich: Jeder unberührte Teil einer Notiz wird Byte für Byte zurückgeschrieben, Teile, die der Editor nicht sicher darstellen kann, bleiben geschützt.
+- **Nichts wird überschrieben, nichts geht verloren:** Gespeichert wird automatisch kurz nach einer Tipp-Pause (oder du schaltest das ab und klickst auf Speichern). Der Server schreibt nur diese eine Notizdatei und prüft vorher, dass sie unverändert ist; wurde die Notiz inzwischen woanders geändert, wird nichts überschrieben. Seitenverlauf aus den Dateiversionen von Nextcloud: frühere Fassungen vergleichen und wiederherstellen. Löschen verschiebt nur in Joplins Papierkorb, von dort lässt sich alles wiederherstellen.
+- **Ordnen im Browser:** Notizen und Notizbücher anlegen, verschieben (auch per Ziehen), Notizbücher umbenennen, Tags setzen, sehen, welche Notizen auf eine Notiz verweisen, Bilder und Dateien hochladen – auch eingefügt, hineingezogen oder direkt von der Handykamera, mit Schalter, ob die Fotodaten bleiben.
+- **Teilen per Link, nur lesen:** eine Notiz, ein Notizbuch oder einen Tag mit Menschen ohne Konto teilen: eine Seite ohne JavaScript, mit Ablaufdatum und Passwort (standardmäßig vorgeschrieben), jederzeit widerrufbar. Fotos werden ohne Standortdaten geteilt, außer du schaltest sie je Link ein. Verschlüsselte und ausgeblendete Notizen werden nie geteilt. Aus, bis der Admin es für ausgewählte Gruppen einschaltet.
+- **Auf dem Handy und dem Startbildschirm:** eine Ansicht fürs Handy, heller und dunkler Modus, die Online-Ansicht wie eine App auf dem Startbildschirm; unter Android startet „Teilen → Note4ALL“ eine Notiz. Hilfe neben jeder Funktion, auf Deutsch, Englisch und Spanisch.
+- **Keine Einrichtung für Benutzer, getrennt von der Nextcloud-Anmeldung:** Note4ALL liefert außerdem die quelloffene Joplin-Web-App (AGPL-3.0-or-later) aus, die Synchronisation auf den Ordner `Joplin/` in den Dateien des Benutzers vorkonfiguriert – keine Serveradresse, kein zweites Passwort. Sie läuft unter einer eigenen Adresse mit eigener Anmeldung, die nur den Sync-Ordner öffnet.
+- **Deine Nextcloud, deine Regeln:** Nur angemeldete Benutzer können sie öffnen (Links zum Teilen sind die bewusste Ausnahme); jeder sieht seine eigenen Notizen. Die Notizen bleiben auf deinem Server. Der Admin kann Bearbeiten abschalten.
 
-**Einrichtung (Admin):** Gib der Notiz-App einen zweiten Namen deiner Nextcloud (eine Notizadresse, z. B. notes.example.com; bei Hetzner Storage Share der eigene Name der Instanz nx….your-storageshare.de), erreichbar über https, und trage ihn unter Administrationseinstellungen → Note4ALL ein. Solange keine Notizadresse gesetzt ist, startet die App nicht, außer der Admin erlaubt per Opt-in die Nextcloud-Adresse (siehe Sicherheitshinweis).
+Anleitung auf Deutsch, Englisch und Spanisch: https://github.com/notDIRK/note4all/blob/main/docs/guide.de.md · Roadmap (was verfügbar, in Arbeit und geplant ist): https://github.com/notDIRK/note4all/blob/main/ROADMAP.de.md — Wünsche gern als GitHub-Issue.
+
+**Einrichtung (Admin):** Gib der Notiz-App einen zweiten Namen deiner Nextcloud (eine Notizadresse, z. B. notes.example.com; bei Hetzner Storage Share der eigene Name der Instanz nx….your-storageshare.de), erreichbar über https, und trage ihn unter Administrationseinstellungen → Note4ALL ein. Solange keine Notizadresse gesetzt ist, startet die Web-App nicht, außer der Admin erlaubt per Opt-in die Nextcloud-Adresse (siehe Sicherheitshinweis).
 
 **Sicherheitshinweis:** Ohne Notizadresse kann ein Admin die Notiz-App unter der Nextcloud-Adresse selbst erlauben (Opt-in). Sie teilt sich dann den Origin mit der ganzen Nextcloud: Ein Fehler in der Notiz-App (zum Beispiel eine bösartige Notiz oder ein Plugin) könnte mit der ganzen Nextcloud-Anmeldung des Benutzers handeln. Benutzer sehen eine Warnung. Details: SECURITY.md im Repository.
 
 **Vor dem Entfernen der App:** Links zum Teilen bleiben beim Deaktivieren und Entfernen erhalten (Nextcloud unterscheidet beides nicht); vorher unter Administrationseinstellungen → Note4ALL „Alle Links löschen“ drücken.
 
 Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine Marke der JOPLIN SAS.]]></description>
-	<version>0.4.0</version>
+	<version>0.5.0</version>
 	<licence>agpl</licence>
 	<author homepage="https://notdirk.de">notDIRK</author>
 	<namespace>Note4All</namespace>
@@ -46,16 +54,16 @@ Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine
 	<website>https://github.com/notDIRK/note4all</website>
 	<bugs>https://github.com/notDIRK/note4all/issues</bugs>
 	<repository type="git">https://github.com/notDIRK/note4all</repository>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/00-store-hero-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/01-notes-in-nextcloud-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/20-usp-joplin-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/21-usp-no-setup-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/22-usp-isolated-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/23-usp-your-server-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/30-online-view-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/31-online-tags-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/07-note-with-image-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.4.0/screenshots/33-online-mobile-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/00-store-hero-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/50-editor-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/30-online-view-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/54-history-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/61-attach-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/55-backlinks-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/35-share-dialog-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/33-online-mobile-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/66-online-dark-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/20-usp-joplin-en.png</screenshot>
 	<dependencies>
 		<nextcloud min-version="33" max-version="35"/>
 	</dependencies>

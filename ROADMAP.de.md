@@ -15,6 +15,17 @@ wünschst – so finden wir leichter die passende Lösung.
 
 Die Einzelheiten jeder Version stehen im [Changelog](CHANGELOG.md) (Englisch).
 
+- **0.5.0** – **Formatierter Editor:** eine Notiz wie in einer Textverarbeitung bearbeiten (Werkzeugleiste,
+  Tastenkürzel, Kästchen, Tabellen, Bilder); was du nicht anfasst, bleibt Byte für Byte erhalten, was der Editor nicht
+  sicher darstellen kann, bleibt geschützt; Markdown ist einen Klick entfernt. **Automatisch speichern**, mit
+  Schalter, und angehalten (nie überschreibend), wenn eine Notiz woanders geändert wurde. **Seitenverlauf:** frühere
+  Fassungen aus Nextcloud vergleichen und wiederherstellen. **Verweise zwischen Notizen** (*Verlinkt von*, Suche mit
+  `link:`). **Ordnen im Browser:** Notizen und Notizbücher anlegen, verschieben, Notizbücher umbenennen, Tags,
+  Anhänge (hochladen, einfügen, hineinziehen, Handykamera; Bilddaten per Schalter behalten oder entfernen), Joplins
+  Papierkorb mit Wiederherstellen – nichts wird je endgültig gelöscht. **Zuletzt bearbeitet**, Kartenlinks unter
+  Fotos, Ansichtseinstellungen, Tastenkürzel, Hilfe (i) neben jeder Funktion, unter Android *Teilen → Note4ALL*.
+  **Geteilte Seiten ohne Standortdaten**, außer du schaltest sie je Link ein. Spanische Texte (maschinelle
+  Übersetzung). **Testfunktionen** hinter einem Schalter.
 - **0.4.0** – **Bearbeiten in der Online-Ansicht:** Titel und Markdown-Text einer Notiz im Browser ändern. Es wird
   nie etwas überschrieben: Wurde die Notiz inzwischen woanders geändert, wird dein Text als Kopie gespeichert. Admins
   können das Bearbeiten abschalten. **Startbildschirm:** die Online-Ansicht auf den Startbildschirm des Handys legen
@@ -35,38 +46,32 @@ Die Einzelheiten jeder Version stehen im [Changelog](CHANGELOG.md) (Englisch).
 
 ## In Arbeit
 
-Angepeilt für das nächste Release, **0.5.0** (ohne Zusage). Was nicht sicher fertig wird, kommt in ein späteres Release.
+Angepeilt für das nächste Release, **0.6** (ohne Zusage). Was nicht sicher fertig wird, kommt in ein späteres Release.
 
-- **Bearbeiten, wie es aussieht:** ein Editor wie in einer Textverarbeitung statt Markdown-Code — Überschriften,
-  Fett, Listen, Häkchen, Tabellen und Bilder sehen schon beim Schreiben so aus wie später. Markdown bleibt verfügbar,
-  und Notizen, die der Editor nicht sicher darstellen kann, öffnen sich in Markdown, damit nichts versehentlich verändert wird.
-- **Automatisch speichern**, mit Schalter: Ist er an, werden Änderungen beim Tippen gespeichert; ist er aus,
-  speicherst du wie bisher selbst.
-- **Geteilte Seiten ohne Standortdaten:** Bilder und Notizen, die über einen Link zu sehen sind, verraten nicht mehr,
-  wo sie entstanden sind – außer du gibst das ausdrücklich frei.
-- **Versionsverlauf:** frühere Fassungen einer Notiz ansehen (aus den Dateiversionen von Nextcloud), vergleichen und
-  eine davon als neue Fassung wiederherstellen.
-- **Rückverweise:** sehen, welche Notizen auf die geöffnete Notiz verlinken.
-- **Ordnen im Browser:** Notizen und Notizbücher anlegen, verschieben, Tags setzen und entfernen, Anhänge hochladen
-  (auch direkt mit der Handykamera) und löschen – immer in Joplins Papierkorb, nie endgültig.
-- **Hilfe in der App** auf Deutsch, Englisch und Spanisch, mit Link zur [Anleitung](docs/guide.de.md).
-- **Testfunktionen** hinter einem Schalter: Neues früh ausprobieren. Der Admin entscheidet, ob sie angeboten werden,
-  und jeder Benutzer, ob er sie einschaltet. Für Testfunktionen gibt es keine Zusage.
+- **Dinge hereinholen:** Import aus anderen Notiz-Apps, damit du ohne Abtippen zu Joplin und Note4ALL wechseln kannst.
+- **Dokumentenscanner mit Texterkennung (OCR):** Papier mit der Handykamera einscannen; der Text wird durchsuchbar.
+- **E-Rechnungen lesbar:** E-Rechnungen (XRechnung, ZUGFeRD) lesbar anzeigen statt als Rohdaten.
+- **Sprachnotizen:** eine Sprachnotiz aufnehmen, mit Abschrift.
+- **Kleine Nacharbeiten:** die Tastenkürzel des Editors auf Windows-Tastaturen mit AltGr prüfen (damit Zeichen wie
+  @ { € nie als Tastenkürzel gelten) und kleinere Korrekturen aus euren Rückmeldungen.
 
 ## Test
 
-Noch keine Testfunktionen. Sobald es welche gibt, stehen sie hier – mit dem, was sie können und was noch nicht.
+Testfunktionen sind unfertig und kommen ohne Zusage: Sie können sich ändern oder wegfallen. Dein Admin muss sie
+erlauben, und du schaltest sie in deinen persönlichen Einstellungen ein (siehe
+[Anleitung](docs/guide.de.md#test-features)).
+
+- **Exportieren:** lädt eine Notiz als ZIP-Datei in Markdown herunter (mit Kopfdaten und ihren Anhängen), über das
+  Menü *Mehr*. An deinen Notizen ändert sich nichts; verschlüsselte Notizen bleiben außen vor. **Noch nicht in der
+  Seite:** ein ganzes Notizbuch, eine Auswahl oder alle Notizen exportieren und ein Format für Nextcloud Notes.
 
 ## Geplant
 
 In dieser Reihenfolge, ohne Termine und ohne Zusage:
 
-- **0.6 – Dinge hereinholen:** Import aus anderen Notiz-Apps; ein Dokumentenscanner mit Texterkennung (OCR), damit
-  eingescanntes Papier durchsuchbar wird; E-Rechnungen (XRechnung, ZUGFeRD) lesbar anzeigen; Sprachnotizen mit
-  Abschrift.
-- **Danach – Aufgaben und Erinnerungen:** Fälligkeiten, an die du erinnert wirst, und eine Übersicht der offenen
+- **0.7 – Aufgaben und Erinnerungen:** Fälligkeiten, an die du erinnert wirst, und eine Übersicht der offenen
   Aufgaben.
-- **Danach – Offline:** in der Online-Ansicht ohne Verbindung weiterarbeiten, mit derselben Sorgfalt für deine Daten
+- **0.8 – Offline:** in der Online-Ansicht ohne Verbindung weiterarbeiten, mit derselben Sorgfalt für deine Daten
   wie heute.
 
 ## Ideen

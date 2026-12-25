@@ -7,190 +7,130 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
 **For admins:** after the update, existing share links do **not** share location data: photos in them are delivered
-without location, time and camera data (the owner can switch "Share location data" on per link). Test features are
-off; editing stays as it was.
+without location, time and camera data, videos not at all (the owner can switch *Share location data* on per link).
+Test features are off. Editing stays as it was; it now also covers creating, moving, renaming, tags, attachments,
+restoring and the trash (*Allow editing notes in the online view*). A note is now saved automatically by default
+(each user can switch that off).
 
 ### Added
-- Online editor, save automatically (A1; mockup 0.5 as1–as4): switch *Save automatically* above the text, on by
-  default, a setting of the account (`online_autosave`, `api/prefs` `autosave`). On: about 2 s after typing stops (at
-  most one save every 5 s, never per key), on another note, *Back*, leaving the page (`keepalive`) and when the tab is
-  hidden; *Saving …* / *Saved · x s ago* / *Unsaved*; *Done* closes the editor; "Joplin is syncing" is retried
-  silently. A change elsewhere stops it: `POST api/note/{id}` with `copy: false` answers 409 `stale` and writes nothing
-  (no copy); the page offers *Save my version as a copy* / *Load the newer version*. Off: *Save* / *Cancel* as in 0.4,
-  leaving asks *Save* / *Discard* / *Cancel* in an own dialog (focus kept, Escape = Cancel). The saving logic is apart
-  from the editing widget (hooks "content changed" / "get content"), ready for another editor. Autosave does not write
-  an emptied note or one that lost more than half of a longer text without *Save anyway*; one write at a time, each
-  with the version of the one before; Ctrl+S anywhere in the editor; screen readers hear "Saved" at most every 30 s
-  (critics 0.5).
-- Formatted editor (W): *Edit* opens the note formatted as in a word processor (Milkdown 7.25 on
-  ProseMirror, loaded only on *Edit*: `online/editor.js` + `editor.css`, the page's policy allows exactly these
-  URLs). The note stays Joplin Markdown and is written with a **safe mode**: every block the user did not touch is
-  written back byte for byte; a block the editor could not save unchanged (or that depends on other blocks:
-  footnotes, reference links; math, Mermaid, HTML, front matter) is a protected part with a rendered preview and
-  *Edit source*; a note that does not come back byte for byte when opened (or is over 400 000 characters) opens in
-  the Markdown mode with a notice. Switch *Formatted* / *Markdown* at any time, kept for the account
-  (`online_editor`). Joplin formats: `- [ ]`/`- [x]` as checkboxes (a click changes exactly that character),
-  ==mark==, ++underline++, ~sub~, ^sup^, $math$ kept as source, images `:/id` through the attachment address
-  (`online/res/`, now in the page's `img-src`), resize by handle or *Image size* menu, stored as Joplin's
-  `<img src=":/id" alt="…" width="N"/>`; long link texts shortened on screen only. Toolbar (desktop; one scrolling
-  row on phones, 44 px targets): headings 1–3, bold, italic, underline, strikethrough, highlight, bulleted/numbered
-  list, checklist, indent/outdent, quote, code, table (row/column add/delete), link (only http(s), mailto, note
-  links), horizontal line, undo/redo; one tab stop with arrow keys (WAI-ARIA toolbar). Shortcuts as in OneNote:
-  Ctrl+1 task / check, Ctrl+Alt+1–3 headings, Ctrl+B/I/U, Ctrl+Alt+H highlight, Ctrl+K link, Ctrl+. and Ctrl+/
-  lists (Ctrl+/ also as Ctrl+Shift+7 on German keyboards); AltGr characters (² ³ { @ €) are typed, never shortcuts; Tab
-  in the last table cell adds a row; the table/image row keeps its place (the text does not jump). A changed block
-  next to an unchanged one gets a blank line between them where a single line break would join the two (e.g. a
-  heading turned into text above `---`). Pasted HTML keeps text and safe links only (no raw HTML, no external
-  images, no `javascript:`, also not around an image). The autosave and conflict handling of A1 are unchanged (the
-  editor gives "content changed" / "get content"). Tests: `tests/online/check-editor-corpus.js` (432 samples:
-  unedited byte for byte, an edit stays in its block, a new block changes nothing else, a checkbox one character,
-  no CSP violation), `tests/online/check-editor-browser.js`, a step of the real Joplin client sync test
-  (`check-joplin-sync.py` 6w), `tests/check-editor-build.sh` (exact versions, lockfile with integrity, no install
-  scripts, reproducible bundle, licence list `online/editor.js.LICENSES.txt`).
-- View settings per account (W): *View* in the note and in the editor: line spacing, font size, font (sans
-  serif, serif, monospace), text width; for reading and editing; display only, never in the note (`online_view`,
-  `api/prefs` `view`; a click outside closes the panel).
-- Formatted editor + stage C together (merge of W into 0.5): *Attach file* in the editor's toolbar opens the
-  attachment dialog (with *Keep photo data*, phone: camera/photos/file); files pasted (a screenshot with Ctrl+V) or
-  dropped into the formatted text are uploaded with the remembered photo-data setting; the server writes only the
-  attachment (`append=0`) and the editor inserts it at the cursor (a picture in a paragraph of its own, inline in
-  lists and tables); the browser's own `blob:`/`data:` pictures never get into the note; a new note says to type
-  first. Moving the note open in the editor waits for a save on its way and no save starts before the move is
-  answered (before, an autosave sent just before a move was taken for a change elsewhere and stopped); the editor
-  names the new notebook. View settings also apply to a version of the page history and a note in the trash.
-- Critic of the merge: a move answers `prev` (the version it moved); the editor goes on with the moved version only if
-  `prev` is its own, else it stops as for any change elsewhere (before, a note changed on another device and then
-  moved while open in the editor was overwritten by the next autosave). Trashing the note open in the editor (or
-  its notebook) leaves the editor first (autosave writes, else Save / Discard / Cancel); before, the typed text
-  vanished and *Edit* stayed dead until a reload. Ctrl+Z on the editor's buttons no longer undoes a move or trash;
-  *View* closes also on a click on its text; a paste during a new note's first save waits for it.
-- Share links: switch *Share location data* per link (off by default, also for existing links; column `geo`,
-  migration 0.5). Off: JPEG, PNG, WebP and GIF are delivered without EXIF/GPS/XMP/IPTC/comments (segments removed
-  from a copy, no re-encoding, only the orientation kept; `lib/Online/ImageMeta.php`); images that cannot be cleaned
-  safely (TIFF, HEIC/HEIF/AVIF, JPEG XL, JPEG 2000, unknown image types, over 20 MiB) are not shown (403 with the
-  reason). Videos (MP4, MOV, 3GP and other ISO media files, also M4A; Matroska/WebM, AVI, anything declared
-  `video/*`) are not delivered either: phones write the place into them. On: as stored. PDFs (also signed ones) and
-  all other files are always delivered byte for byte; the originals never change.
-- Test features basis: admin switch *Allow test features* (off) plus a per-user opt-in in the personal
-  settings; while closed every route below `online/api/test/` answers 404 (`TestGate`, also on the notes address and
-  without login); `tests/online/check-testgate.py` checks statically that every test route passes the gate first
-  and that no non-GET test route skips the CSRF check.
-  First test feature: the export (below).
-- New write types in the online view (stage C; mockup nw/mv/tg/mn/up/img/del): all of them behind the
-  admin switch *Allow editing*, only on the own sync folder, refused for a sync target with end-to-end encryption, with
-  the same protection as editing (login, CSRF token, own header, same origin, never on the notes address), and the same
-  data safety: `NoteWriter` stays the only class that writes users' files (one `putContent`, one `newFile`, one
-  `delete`, each in its own helper, `check-readonly-code.py`); every change is computed from the current bytes under
-  the own lock and Nextcloud's file lock, checked before writing and read back; new files never replace one.
-  - Create notes and notebooks (also below another notebook): `POST api/create/note`, `api/create/folder`; Joplin's
-    format and field order as the Joplin 3.7 apps write it.
-  - Move a note to another notebook, a notebook below another one or to the top (`api/note|folder/{id}/move`; only
-    `parent_id` and `updated_time` change, as in Joplin; a notebook never below itself or its own notebooks).
-  - Tags: add, create (an existing tag of the same name, without case, is used), remove (`api/note/{id}/tags`; removing
-    deletes only that note's tag link item, checked to be exactly that link; the tag stays).
-  - Attachments (`api/note/{id}/attach`, the raw file as the body): at most 20 MiB, the type from the bytes (never
-    from the name alone), HTML and SVG refused (tip: save as PDF); *Keep photo data* per upload (default on, remembered
-    per account): off removes Exif/GPS/XMP from JPEG, PNG, WebP, GIF before writing, formats that cannot be cleaned
-    (HEIC, video, TIFF) are refused then; PDFs stay byte for byte. Written as `.resource/<id>` first, then its item,
-    then (if asked) the link at the end of the note. Remove from the note = only the link (`api/note/{id}/unlink`).
-  - Below photos in the note view: capture time and a place link to the map service of the account (OpenStreetMap by
-    default, Google Maps, Apple Maps, Nextcloud Maps if installed; the link says that the coordinates go there).
-  - Joplin's trash: a note or a notebook with everything in it (one `deleted_time`, as Joplin), nothing is ever deleted
-    for good; restore (a note whose notebook is gone goes into a notebook the user picks; a notebook whose parent is
-    gone to the top); `GET api/trash`, a trashed note read only (`note/{id}?trash=1`).
-  - Old items without a `deleted_time` line (written by Joplin before 2.15) and texts with CR line ends can be moved
-    and put into the trash; a change that cannot be built is an error, never "ok" without writing (critic 0.5).
-    A notebook trash or restore changes at most 2000 items. Attachments with a program or script extension are
-    stored as `.bin` (the name stays). `keep` is required for an upload.
-  - Real Joplin client test for each of them (`check-joplin-sync.sh` step 6c, with sabotage probes), HTTP checks
-    `tests/online/check-write.sh`, units `unit-struct.php`.
-- Online view for the new write types: *+ New* (note, notebook, sub-notebook; a new note opens with the cursor in
-  the title and is created on the first save), drag and drop to move on desktop, *More → Move …* everywhere, a
-  visible *⋯ Notebook actions* button, tag box, attachment dialog (drop zone; camera/photos on phones; paste into
-  the editor), trash dialogs and a *Trash* view with restore; the message after a move or trash offers *Undo*
-  (also Ctrl+Z / ⌘Z while shown; it stays while hovered or focused). Texts in de (du) and de_DE (Sie); critics 0.5.
-- List *Recently edited* (`api/notes?view=recent`: changed in the last 14 days, at most 50).
-- Rename a notebook (stage E): *⋯ Notebook actions → Rename …* (only with editing on), the message offers *Undo*.
-  `POST api/folder/{id}/rename` {title, from}: as Joplin's own rename only the title line, `updated_time` and
-  `user_updated_time` change; `from` must still be the current name, else 403 `conflict` and nothing is written (so
-  neither a rename nor its undo overwrites a name changed elsewhere meanwhile). Real Joplin client test step 6e.
-- Home screen web app: shortcut *New note*; on Android *Share → Note4ALL* (share target by GET: the page opens a new
-  note filled in, saved only when the user saves).
-- Test feature *Export* (D1; behind the test switch): a note, a notebook (with or without the ones below), a
-  selection or everything as a ZIP in Joplin's *Markdown + Front Matter* layout (folders = notebooks, attachments in
-  `_resources/`, relative links; Joplin's importer reads it back), as a folder for Nextcloud Notes (no Front Matter),
-  or one note as `.md`; read only, only downloaded, at most 5000 notes and 1 GiB; encrypted notes are left out and
-  counted (header `X-Note4ALL-Skipped`).
-- Admin page and edit view say whether Nextcloud keeps file versions (app *Versions*; H3, critic 0.4).
-- Page history (B1; mockup vh1–vh4): *Page history* lists the earlier versions Nextcloud keeps of a note's
-  file (`GET api/note/{id}/versions`, `…/versions/{rev}`; `lib/Online/Versions.php`, read only: Nextcloud's version
-  manager is only asked to list and read, never to roll back or change a version), compares one with now (line diff
-  in the page, + / − by sign and colour) or shows it whole (`note/{id}?version=`, the note's document policy).
-  *Restore as new version* (`POST api/note/{id}/restore` {rev, ver, copy}) writes the old title and text through
-  NoteWriter's checked write (lock, version token, read back): the replaced text stays in the history; changed in
-  between = conflict copy, nothing overwritten; `copy: true` makes a note of its own "<title> (version of <date, time>)"
-  next to it (copy limit, never into the trash). Only with editing on, Markdown versions, not for encrypted notes;
-  without the app *Versions* the history says so.
-- Links between notes (B2; mockup bl): *Linked from (n)* below the note (server-rendered, only notes the list
-  could show), sidebar section *Links* with *Links to "…"* (`api/notes?link=<id>`) and *Without links*
-  (`view=unlinked`, count in the tree), search term `link:"…"`/`link:<id>`; on shared links only notes inside the
-  share (`lib/Online/Links.php`). The index now reads the links of a large note (over 256 KB) from the whole file in
-  1 MiB chunks (before: its first 80 KB); a large note indexed by 0.4 is read again once at the next change of the
-  sync folder (no rebuild of the whole index).
+- **Formatted editor:** *Edit note* opens the note as in a word processor (loaded only when you edit). Toolbar
+  (headings 1–3, bold, italic, underline, strikethrough, highlight, bulleted and numbered lists, checklist, indent,
+  quote, code, table with row/column tools, link, horizontal line, attach file, undo/redo; one scrolling row on
+  phones), checkboxes ticked with a click, pictures resized by a handle or *Image size* (stored as Joplin's
+  `<img … width="N"/>`), Joplin's `==mark==`, `++underline++`, `~sub~`, `^sup^`. Switch *Formatted* / *Markdown* at
+  any time, kept for the account.
+- **Safe mode:** the note stays Joplin Markdown; every block you did not touch is written back byte for byte. What the
+  editor cannot keep unchanged (formulas, Mermaid, HTML, front matter, footnotes and reference links, rare Markdown)
+  is a *protected part* with a dashed frame, a preview and *Edit source*. A note that would not come back byte for
+  byte (or is over 400 000 characters) opens in Markdown with a notice.
+- **View settings** per account: line spacing, font size, font, text width; for reading and editing, display only,
+  also for page history versions and notes in the trash.
+- **Save automatically:** a switch in the editor, on by default, kept for the account. Saves about 2 s after typing
+  stops (at most every 5 s), on another note, *Back*, leaving the page and when the tab is hidden; *Saving …* /
+  *Saved · x s ago* / *Unsaved*; *Done* closes the editor; Ctrl+S saves at once. Changed elsewhere: it pauses, writes
+  nothing and makes no copy until you choose *Save my version as a copy* or *Load the newer version*. An emptied note
+  or one that lost more than half of a longer text waits for *Save anyway*. Off: *Save* / *Cancel*, and leaving asks
+  *Save* / *Discard* / *Cancel*.
+- **Page history:** the earlier versions Nextcloud keeps of a note (app *Versions*), compared with now (+ / −) or
+  shown whole; *Restore as new version* (the current text stays in the history) or as a note of its own; changed in
+  between = a copy, nothing overwritten. Read only towards Nextcloud's versions (never rolled back or changed).
+- **Links between notes:** *Linked from (n)* below a note, a sidebar section *Links* with *Links to "…"* and
+  *Without links*, and the search term `link:"title"`; on shared links only notes inside the share.
+- **Create** notes, notebooks and sub-notebooks (*+ New*); a new note is created on its first save.
+- **Move** notes and notebooks (*More → Move …*, the notebook menu, or drag and drop on desktop); the message offers
+  *Undo* (also Ctrl+Z).
+- **Rename a notebook** (*⋯ Notebook actions → Rename …*), with *Undo*; a name changed elsewhere meanwhile is never
+  overwritten.
+- **Tags:** add, create and remove tags of a note (*＋ Tag*); an existing tag of the same name is reused.
+- **Joplin's trash:** move a note or a notebook with everything in it to the trash, a *Trash* view, restore (a note
+  whose notebook is gone goes where you choose); items that went into the trash together, e.g. an interrupted
+  notebook trash, are one entry and are restored together. Nothing is ever deleted for good; only Joplin does that.
+- **Attachments:** upload one or several files, paste a screenshot (Ctrl+V) or drop files into the editor, take a
+  photo or pick one from the library on phones; at most 20 MiB per file, the type is read from the bytes, HTML and SVG
+  are refused (tip: save as PDF). Switch *Keep photo data* (on by default, remembered): off removes Exif/GPS/XMP from
+  JPEG, PNG, WebP and GIF before saving and refuses formats that cannot be cleaned. *Remove from the note* takes out
+  only the link.
+- **Map links** below photos with a place: OpenStreetMap (default), Google Maps, Apple Maps, or Nextcloud Maps if
+  installed; the coordinates go to the service only when you click.
+- **Recently edited:** notes changed in the last 14 days (at most 50).
+- **Keyboard shortcuts** as in OneNote: Ctrl+1 checklist / tick, Ctrl+Alt+1–3 headings, Ctrl+B/I/U, Ctrl+Alt+H
+  highlight, Ctrl+K link, Ctrl+. and Ctrl+/ lists (Ctrl+Shift+7 on German keyboards), Tab in the last table cell adds
+  a row; characters typed with AltGr are never taken as shortcuts.
+- **Home screen:** a shortcut *New note*; on Android *Share → Note4ALL* opens a new note filled in, saved only when
+  you save.
+- **Share links:** switch *Share location data* per link, off by default. Off: photos are delivered without location,
+  time and camera data (a cleaned copy, no re-encoding; the originals never change); pictures that cannot be cleaned
+  safely (TIFF, HEIC/AVIF, JPEG XL, JPEG 2000, over 20 MiB) and videos are not shown. PDFs, also signed ones, and
+  other files are always delivered byte for byte.
+- **Test features:** an admin switch *Allow test features* (off) plus an opt-in per user in the personal settings;
+  marked *Test*, without any promise. First test feature: **Export** of a note as a ZIP in Markdown (Joplin's
+  *Markdown + Front Matter* layout, with attachments); read only.
+- **Help:** a small (i) next to each main function opens a short explanation with a link to the matching section of
+  the new [user guide](https://github.com/notDIRK/note4all/blob/main/docs/guide.en.md) (English, German, Spanish); works with the keyboard and on phones.
+- **Spanish** texts for the online view and the settings (machine translation, corrections welcome). German: `de`
+  says *du*, `de_DE` says *Sie*.
+- **notDIRK style** in light and dark mode, with the fonts Montserrat and Roboto Mono bundled (nothing loaded from
+  elsewhere).
+- The admin page and the editor say whether Nextcloud keeps file versions (app *Versions*).
 
 ### Changed
-- Saving in the online editor holds Nextcloud's file lock from the version check to the write (stage B; critic of
-  stage A): a Joplin upload of the same note in that moment gets 423 and comes again with Joplin's next sync, instead
-  of landing in the gap and being overwritten. The own shared lock is handed over to Nextcloud's write inside its
-  pre-write hook (`BeforeNodeWrittenEvent`), so the file is never unlocked in between; without that hook nothing is
-  written (busy). Not covered: changes past Nextcloud (directly on an external storage). Texts in the editor's info
-  box, on the admin page and in the README say so.
-- German texts: Nextcloud's app is called „Versionen“ everywhere (as Nextcloud names it), a state of a note „Fassung“.
-- At most 30 conflict copies per user per hour (H5, critic 0.4): beyond that, saving answers 429, nothing is
-  written, the text stays in the page; check, copy and count run under one lock per user.
-- A note opened by its link (`#note=`) shows its title and notebook at once (`api/notes?note=<id>`); the notebook
-  tree counts a new conflict copy; the copy, not the original, is highlighted; encrypted notes have no *Copy link*.
-- Store text, README and personal settings: a note is saved automatically (no longer "only when you press Save").
-- Leaving the editor through its dialog (*Discard* or *Save*) puts the focus on what you went to, else on *Edit* of
-  the note shown, never on nothing.
+- Saving holds Nextcloud's file lock from the version check to the write: a Joplin upload of the same note in that
+  moment is refused and comes again with Joplin's next sync, instead of being overwritten.
+- At most 30 conflict copies per user per hour; beyond that nothing is written and the text stays in the page.
+- A note opened by its link shows its title and notebook at once; the copy, not the original, is highlighted after a
+  conflict; encrypted notes have no *Copy link*.
+- Store text, READMEs and settings: a note is saved automatically (no longer only on *Save*).
+- Leaving the editor through its dialog puts the focus on where you went, never on nothing.
+- German texts: Nextcloud's app is called „Versionen“, a state of a note „Fassung“.
+- The search reads the links of a large note (over 256 KB) from the whole file; an index built by 0.4 picks them up
+  at the next change of the sync folder.
 
 ### Fixed
-- Online view: U+FFFC in a tag stays a space also after a `>` inside a quoted attribute value (H2, critic 0.4).
-- A notebook trash that stopped midway (some notes in the trash, the notebook not) is one entry in the trash
-  (*Went into the trash together*) and is restored as a whole (`POST api/trash/restore` {time}), each of them also
-  alone; so is the rest of a restore that stopped midway. Notes whose notebook is gone stay entries of their own. Trashing the notebook again after such a stop gives the items of the first run the new
-  time too (never the older one: Joplin deletes for good by it), so restoring the notebook brings everything back in
-  one step. The index keeps the `deleted_time` of trashed items (`dt`).
-- An attachment whose item file could not be written no longer leaves its bytes behind in `.resource/`: they are
-  removed again (also when writing them stopped partway, or the request ends by a fatal error or timeout), only if
-  there is still no item and the file is still the one written.
-- Test feature *Export*: one export per user at a time; a second one meanwhile gets 429 and the page says so (a
-  request killed hard keeps it until Nextcloud's lock time-out, `filelocking.ttl`, 1 h by default).
-- Read view (A6): a backslash before any ASCII punctuation is an escape as in Joplin (CommonMark): `\<[url](url)\>`
-  from OneNote imports shows "<url>" instead of a visible "\<"; an escaped "<" never opens a tag. An image as the first
-  thing in a list item stands on its own line, the text after it below (no longer pushed to the right of a wide
-  image); also on shared links.
+- A note changed on another device and then moved while open in the editor is no longer overwritten by the next
+  autosave; a save on its way and a move wait for each other.
+- Trashing the note open in the editor (or its notebook) leaves the editor first (autosave writes, otherwise *Save* /
+  *Discard* / *Cancel*); before, the typed text vanished.
+- Ctrl+Z on the editor's buttons no longer undoes a move or a trash.
+- A notebook trash or restore that stopped midway is one entry in the trash and is restored as a whole; trashing the
+  notebook again gives all its items the same time.
+- An attachment whose item could not be written no longer leaves its bytes behind in the sync folder.
+- Export: one export per user at a time; a second one gets a clear message.
+- Read view: a backslash before punctuation is an escape as in Joplin (`\<` from OneNote imports); an image first in a
+  list item stands on its own line; U+FFFC in a tag stays a space also inside quoted attribute values.
 
-### Tests
-- CI (`tests/ci-integration.sh`) now runs every check of `run.sh` (`unit-struct.php`, `unit-export.php`,
-  `check-write.sh`, `check-vendor.py`, `check-lock.sh`, `check-folder-gone.sh`, `check-bad-files.sh` were left out);
-  `test-checks.sh` checks that it stays so. Stage E: check-write (rename, an interrupted notebook trash and restore
-  made by a read-only note file, the export lock), unit-writer (no orphan attachment bytes), check-write-browser
-  (rename, undo, the trash entry), check-joplin-sync step 6e.
-- New: `tests/online/check-history.sh` (HTTP + browser: versions list/read/whole/restore/as a note, refusals, edit
-  off, Versions off; backlinks, `link:`, *Without links*, the large note, a 0.4 index, no leak on shared links; A6
-  layout in the browser); check-joplin-sync step 6b (a real Joplin client fetches a restore as a normal change, the
-  restored copy as a normal note; probe `SABOTAGE=restore`); unit: `Links`, `Search` `link:`, `NoteWriter::saveCopy`;
-  check-readonly-code: only `Versions` uses the version manager, and only to list and read.
-- New: `tests/online/check-filelock.sh` (a real WebDAV upload in the moment between check and write gets 423, the
-  save is ok, the upload goes through afterwards); unit-writer: file lock order, hand-over, a reader at the moment of
-  writing, no pre-write hook; online unit: escapes (A6); share unit-image/check-share-geo: videos withheld.
-- New: `tests/share/unit-image.php` (metadata removal per format, mutations, segment-swallow attacks),
-  `tests/share/check-share-geo.py` (HTTP: cleaned = ImageMeta, on = byte-identical, PDFs and others byte-identical,
-  sync folder unchanged), `tests/online/check-testgate.py`; more checks in check-edit (autosave without copy, copy
-  limit, versions, test gate, autosave and leave dialog in the browser), check-online (autosave setting),
-  check-share-api/-browser (switch), unit-writer, online unit (H2), share unit (migration), check-store (texts).
+### Security
+- Every new write (create, move, rename, tags, attachments, trash, restore) has the same protection as editing: login,
+  CSRF token, own header, same origin, never on the notes address, only in the own sync folder, refused for a sync
+  target with end-to-end encryption; every change is checked before writing and read back, and a new file never
+  replaces one.
+- Attachments: the type comes from the bytes, never from the name alone; HTML and SVG are refused; files with a
+  program or script extension are stored as `.bin`.
+- Pasted HTML keeps text and safe links only (no raw HTML, no external images, no `javascript:`); links in the editor
+  only to http(s), mailto and notes. The editor's code is loaded only from the app's own address allowed by the
+  page's policy.
+- Test features: while switched off, every test route answers 404 (also without login and on the notes address).
+- Share links do not leak location data by default (see above); videos are withheld.
+
+### For admins
+- *Allow test features* (off by default) on the admin page; each user still opts in.
+- Without Nextcloud's app *Versions* there is no page history and no safety net for older states of a note; the admin
+  page says so.
+- A notebook trash or restore changes at most 2000 items at once; larger ones are refused (do them in Joplin).
+
+### Known limits
+- A block you change in the formatted editor is written in the editor's own Markdown style (e.g. `-` bullets, padded
+  table cells); external images in a note are not loaded.
+- Changes past Nextcloud (directly on an external storage) at the moment of saving are not covered by the file lock.
+- After a hard kill of the server process an export lock can block a new export for up to 1 hour (Nextcloud's lock
+  time-out).
+- Old trash entries (from before 0.5.0) are not grouped in the trash until their files change.
+- Notes and notebooks with titles over 300 characters cannot be renamed online.
+- Moving by drag and drop works only with a mouse, not on phones.
+- Android's *Share → Note4ALL* needs the online view installed from Chrome; Safari on the iPhone does not offer it.
+- The Spanish texts are a machine translation.
 
 ## [0.4.0] - 2026-12-25
 

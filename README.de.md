@@ -16,15 +16,15 @@ Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
 - **Nichts einzurichten:** Benutzer öffnen Note4ALL aus dem Nextcloud-Menü; die Synchronisation ist vorkonfiguriert.
 - **Online-Ansicht ohne Kopie im Browser:** Notizen direkt vom Server lesen, suchen und bearbeiten – gut für gemeinsam
   genutzte Geräte und sehr große Sammlungen.
-- **Überschreibt nie:** Wurde eine Notiz woanders geändert, während du sie bearbeitet hast, wird dein Text als Kopie
-  gespeichert.
+- **Überschreibt nie:** Wurde eine Notiz woanders geändert, während du sie bearbeitet hast, hält das Speichern an
+  oder dein Text wird als Kopie gespeichert; eine formatierte Bearbeitung ändert nur die Teile, die du angefasst hast.
 - **Teilen per Link, mit Bedacht:** Seiten nur zum Lesen, mit Ablaufdatum und Passwort; nie verschlüsselte,
   ausgeblendete oder gelöschte Notizen (Anhänge werden unverändert weitergegeben, siehe
   [Teilen per Link](#teilen-per-link)).
 - **Dein Server, deine Regeln:** Die Notizen bleiben in deiner Nextcloud; die Joplin-Web-App läuft auf einer eigenen
   Notizadresse, getrennt von deiner Nextcloud-Anmeldung.
 
-> **Version 0.4.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
+> **Version 0.5.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
 > **[Anleitung](docs/guide.de.md)** · **[Roadmap](ROADMAP.de.md)** · [Changelog](CHANGELOG.md) (Englisch)
 
 ## Funktionen
@@ -37,17 +37,28 @@ Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
   Unter-Notizbücher, Notizen, Aufgaben, Tags, Anhänge (Bilder direkt in der Notiz), Farben und Reihenfolge des Plugins
   Notebook Multitool. Suche in Titel, Text und Tags, ein Tag-Filter über alle Notizbücher, *In Joplin öffnen*, Drucken.
   Auf dem Server dargestellt, nichts bleibt im Browser; Ansicht fürs Handy. Siehe [Online-Ansicht](#online-ansicht).
-- **Bearbeiten in der Online-Ansicht** (seit 0.4) – Titel und Markdown-Text einer Notiz. Der Server prüft direkt vor
-  dem Schreiben, ob die Notiz unverändert ist, schreibt nur diese eine Datei und liest sie zurück; eine inzwischen
-  geänderte Notiz wird nie überschrieben (dein Text wird eine Kopie). Admins können das Bearbeiten abschalten. Siehe
+- **Bearbeiten in der Online-Ansicht** (seit 0.4) – Titel und Text einer Notiz, seit 0.5 in einem
+  [formatierten Editor](docs/guide.de.md#editor) (oder als Markdown), der jeden unberührten Teil Byte für Byte
+  zurückschreibt, und [automatisch gespeichert](docs/guide.de.md#autosave) (mit Schalter). Der Server prüft direkt vor dem
+  Schreiben, ob die Notiz unverändert ist, schreibt nur diese eine Datei und liest sie zurück; eine inzwischen
+  geänderte Notiz wird nie überschrieben. Admins können das Bearbeiten abschalten. Siehe
   [Bearbeiten](#bearbeiten-in-der-online-ansicht), auch dazu, wovor es nicht schützt.
+- **Ordnen im Browser** (seit 0.5) – Notizen und Notizbücher [anlegen](docs/guide.de.md#create),
+  [verschieben](docs/guide.de.md#move) (Menü oder Ziehen), [Notizbücher umbenennen](docs/guide.de.md#rename),
+  [Tags](docs/guide.de.md#tags-edit), [Anhänge](docs/guide.de.md#attachments-upload) (hochladen, einfügen, hineinziehen,
+  Handykamera; ein Schalter behält oder entfernt Bilddaten) und [Joplins Papierkorb](docs/guide.de.md#trash) mit
+  Wiederherstellen – nichts wird endgültig gelöscht. [Seitenverlauf](docs/guide.de.md#history) mit Wiederherstellen,
+  [Verweise zwischen Notizen](docs/guide.de.md#backlinks), [Zuletzt bearbeitet](docs/guide.de.md#recent),
+  [Ansicht](docs/guide.de.md#view-settings), [Kartenlinks](docs/guide.de.md#map-links), [Tastenkürzel](docs/guide.de.md#shortcuts) und
+  ein (i) mit Hilfe neben jeder Funktion ([Hilfe](docs/guide.de.md#help-icons)). Admins können das Schreiben abschalten.
 - **Teilen per Link** (seit 0.3) – eine Notiz, ein Notizbuch oder einen Tag als öffentliche Seite zum Lesen, ohne
   Anmeldung und ohne JavaScript; Ablaufdatum, Passwort (standardmäßig vorgeschrieben), Abrufzähler ohne IP-Adressen,
   deaktivieren, neuer Link, widerrufen. Aus, bis der Admin es erlaubt. Siehe [Teilen per Link](#teilen-per-link).
 - **Auf dem Startbildschirm** (seit 0.4) – die Online-Ansicht auf den Startbildschirm des Handys legen und wie eine
   App öffnen; auf dem Handy wird nichts gespeichert. Siehe [Startbildschirm](#startbildschirm-web-app).
-- **Pläne:** Automatisch speichern, Versionsverlauf, Notizen anlegen und verschieben, Hochladen von der Handykamera
-  und mehr sind in Arbeit – siehe [Roadmap](ROADMAP.de.md).
+- **Testfunktionen** (seit 0.5) – Unfertiges früh ausprobieren, hinter einem Admin-Schalter und einer Zustimmung je
+  Benutzer; die erste ist der Export einer Notiz als ZIP. Siehe [Testfunktionen](docs/guide.de.md#test-features). Was als
+  Nächstes kommt: die [Roadmap](ROADMAP.de.md).
 
 ## Bilder
 
@@ -56,7 +67,7 @@ Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
 | | |
 |---|---|
 | <img src="screenshots/30-online-view-de.png" alt="Die Online-Ansicht: Notizbücher, Notizen und eine Notiz mit Bild und Tabelle" width="420"><br>Notizbücher, Notizen, die Notiz | <img src="screenshots/32-online-search-de.png" alt="Suche über alle Notizbücher" width="420"><br>Suche |
-| <img src="screenshots/39-edit-de.png" alt="Eine Notiz bearbeiten: Titel, Markdown-Text, Speichern und Abbrechen, das Feld Was beim Bearbeiten passiert" width="420"><br>Bearbeiten, mit dem, wovor es schützt | <img src="screenshots/41-edit-conflict-de.png" alt="Woanders geändert: deine Fassung als Kopie gespeichert, nichts überschrieben" width="420"><br>Woanders geändert: dein Text wird eine Kopie |
+| <img src="screenshots/39-edit-de.png" alt="Eine Notiz im formatierten Editor bearbeiten" width="420"><br>Bearbeiten, mit dem, wovor es schützt | <img src="screenshots/41-edit-conflict-de.png" alt="Woanders geändert: deine Fassung als Kopie gespeichert, nichts überschrieben" width="420"><br>Woanders geändert: dein Text wird eine Kopie |
 | <img src="screenshots/35-share-dialog-de.png" alt="Teilen-Dialog: Ablauf, Passwort, Anzeigename" width="420"><br>Teilen per Link | <img src="screenshots/38-shared-page-de.png" alt="Die geteilte Seite, wie der Empfänger sie sieht, nur lesen" width="420"><br>Was der Empfänger sieht |
 | <img src="screenshots/33-online-mobile-de.png" alt="Auf dem Handy: Notizbücher, Liste, Notiz" width="420"><br>Auf dem Handy | <img src="screenshots/43-home-screen-de.png" alt="Tipp: Zum Startbildschirm hinzufügen, mit den Schritten für Android und iPhone" width="420"><br>Auf dem Startbildschirm |
 
@@ -220,8 +231,9 @@ Nextcloud beendet die Anmeldung der Notiz-App, die Kopie im Browser bleibt aber.
 
 **Note4ALL Online** (eigener Eintrag im Nextcloud-Menü) zeigt deine Joplin-Notizen wie ein Datei-Explorer, auf dem
 Server direkt aus deinem Sync-Ordner aufbereitet: Notizbücher | Unter-Notizbücher und Notizen des gewählten
-Notizbuchs | die Notiz. Sie liest; eine einzelne Notiz lässt sich auf Wunsch bearbeiten (Titel und Markdown-Text,
-siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht)). Im Browser bleibt nichts liegen (keine Datenbank, kein Cache, kein Service
+Notizbuchs | die Notiz. Ansehen ändert nichts; geschrieben wird, was du bewusst tust: eine Notiz bearbeiten
+(formatiert oder als Markdown, siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht)), anlegen, verschieben,
+umbenennen, Tags, Anhänge, Papierkorb (siehe [Ordnen](#ordnen-in-der-online-ansicht-05) unten). Im Browser bleibt nichts liegen (keine Datenbank, kein Cache, kein Service
 Worker); das passt für fremde Geräte und sehr große Sammlungen. Es funktioniert mit jedem Joplin, das mit deiner
 Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
 
@@ -231,9 +243,10 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
 | <img src="screenshots/34-online-note-image-de.png" alt="Eine Notiz mit Bild" width="420"><br>Eine Notiz mit Bild | |
 
 - **Hilfe:** Ein kleines (i) neben jeder Hauptfunktion (Bearbeiten, Automatisch speichern, Seitenverlauf, Verweise,
-  Verschieben, Papierkorb, Tags, Anhänge und Fotodaten, Kartendienst, Teilen, Exportieren, Ansicht) öffnet eine kurze
+  Verschieben, Umbenennen, Papierkorb, Tags, Anhänge und Fotodaten, Kartendienst, Teilen, das Menü *Mehr*, Ansicht) öffnet eine kurze
   Erklärung mit Link auf den passenden Abschnitt der [Anleitung](docs/guide.de.md) (Deutsch, Englisch oder Spanisch,
-  nach deiner Nextcloud-Sprache). Geht mit der Tastatur (Escape schließt) und auf dem Handy.
+  nach deiner Nextcloud-Sprache). Geht mit der Tastatur (Escape schließt) und auf dem Handy. Siehe
+  [Hilfe-Knöpfe](docs/guide.de.md#help-icons).
 - **Sprachen:** Englisch, Deutsch (`de` sagt *du*, `de_DE` sagt *Sie*, wie in Nextcloud) und Spanisch. Die spanischen
   Texte sind eine **maschinelle Übersetzung**; Korrekturen sind willkommen.
 - **Aussehen:** der notDIRK-Stil in hell und dunkel (dunkler Kopf mit Logo, cyanfarbene Knöpfe, Kontrast nach WCAG AA
@@ -269,14 +282,14 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   zu lange oder zu viel Speicher, bleibt es beim reinen Text („zu komplex“). Je Benutzer eine solche Anfrage zur Zeit.
 - **Lesen ändert nichts:** Anzeigen, Suchen und Filtern ändern nie eine Datei in deinem Sync-Ordner (geprüft:
   Dateien und Nextclouds Datei-Cache sind vorher und nachher gleich).
-- **Verweise zwischen Notizen (0.5):** Unter einer Notiz zeigt *Verlinkt von (n)* die Notizen, die auf sie verweisen
+- **[Verweise zwischen Notizen](docs/guide.de.md#backlinks) (0.5):** Unter einer Notiz zeigt *Verlinkt von (n)* die Notizen, die auf sie verweisen
   (Titel und Notizbuch; nur Notizen, die du sehen darfst: keine Konfliktkopien, nichts aus dem Papierkorb oder von dir
   Ausgeblendetes). Die erste Spalte hat einen Abschnitt *Verweise*: *Verweise auf „…“* (die Notizen, die auf die
   offene Notiz verweisen) und *Ohne Verweise* (Notizen ohne Verweis zu oder von einer anderen Notiz). Im Suchfeld
   findet `link:"Kickoff Nordlicht"` (oder `link:wort`, oder `link:<Notiz-ID>`) die Notizen, die auf eine solche Notiz
   verweisen; das lässt sich mit Wörtern und `#tag` kombinieren. Bei großen Notizen (über 256 KB) werden die Verweise
   aus der ganzen Datei gelesen; ein Index aus 0.4 holt sie bei der nächsten Änderung im Sync-Ordner nach.
-- **Seitenverlauf (0.5):** *Seitenverlauf* neben *Link kopieren* zeigt die früheren Fassungen, die Nextcloud von der
+- **[Seitenverlauf](docs/guide.de.md#history) (0.5):** *Seitenverlauf* neben *Link kopieren* zeigt die früheren Fassungen, die Nextcloud von der
   Notizdatei aufhebt (Nextcloud-App *Versionen*: Jeder Upload einer Joplin-App und jedes Speichern in der
   Online-Ansicht hinterlässt eine; Nextcloud dünnt sie mit der Zeit aus). Eine Fassung wählen zeigt ihre Änderungen
   gegenüber jetzt (+ seit damals hinzugekommen, − seitdem entfernt, auch am Zeichen erkennbar) oder die ganze
@@ -287,8 +300,8 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   nur Titel und Text zurück (Notizbuch, Tags, Anhänge bleiben wie jetzt); HTML-Fassungen und verschlüsselte Notizen
   lassen sich nicht wiederherstellen. Ohne die App *Versionen* sagt der Seitenverlauf das (ebenso die
   Bearbeiten-Ansicht und die Admin-Seite).
-- **Notiz bearbeiten (0.4):** Der Knopf *Bearbeiten* neben *In Joplin öffnen* ändert Titel und Markdown-Text dieser
-  Notiz. Siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht) unten.
+- **Notiz bearbeiten (0.4, formatiert seit 0.5):** Der Knopf *Bearbeiten* neben *In Joplin öffnen* ändert Titel und
+  Text dieser Notiz. Siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht) unten und die [Anleitung](docs/guide.de.md#edit).
 - **Auf dem Startbildschirm (0.4):** Auf dem Handy öffnet *Zum Startbildschirm hinzufügen* (Android: Chrome-Menü;
   iPhone: Teilen-Menü von Safari) die Online-Ansicht in einem eigenen Fenster wie eine App. Siehe
   [Startbildschirm](#startbildschirm-web-app).
@@ -306,6 +319,39 @@ Datenbank (ohne Redis) dauert der erste Index einer großen Sammlung einige Minu
 (`xdebug.max_nesting_level`) wird eine tief verschachtelte Notiz mit dem Hinweis als reiner Text gezeigt statt
 formatiert; ohne Xdebug kommt das nicht vor.
 
+### Ordnen in der Online-Ansicht (0.5)
+
+All das braucht das vom Admin eingeschaltete Bearbeiten, wirkt nur im eigenen Sync-Ordner, wird für ein Sync-Ziel mit
+Ende-zu-Ende-Verschlüsselung abgelehnt und nutzt dasselbe geprüfte Schreiben wie das Bearbeiten (Versionsprüfung unter
+der Dateisperre, Zurücklesen, eine neue Datei ersetzt nie eine vorhandene). Deine Joplin-Apps übernehmen jede Änderung
+beim nächsten Sync. Schritt für Schritt: die [Anleitung](docs/guide.de.md).
+
+- **[Anlegen](docs/guide.de.md#create):** *+ Neu* → *Neue Notiz*, *Neues Notizbuch …*, *Neues Unter-Notizbuch*; eine neue
+  Notiz entsteht beim ersten Speichern.
+- **[Verschieben](docs/guide.de.md#move):** *Mehr → Verschieben …*, das Notizbuch-Menü (*⋯ Notizbuch-Aktionen*) oder Ziehen
+  auf ein Notizbuch (nur mit Maus). Die Meldung bietet *Rückgängig* an (auch Strg+Z).
+- **[Notizbuch umbenennen](docs/guide.de.md#rename):** *⋯ Notizbuch-Aktionen → Umbenennen …*, mit *Rückgängig*; ein
+  inzwischen woanders geänderter Name wird nie überschrieben.
+- **[Tags](docs/guide.de.md#tags-edit):** *＋ Tag* unter dem Titel: hinzufügen, neu anlegen, entfernen (der Tag bleibt für
+  andere Notizen).
+- **[Anhänge](docs/guide.de.md#attachments-upload):** *Anhang* über der Notiz, *Datei anhängen* im Editor, einen Screenshot
+  einfügen (Strg+V) oder Dateien in den Text ziehen; *Foto aufnehmen* / *Aus Fotos* auf dem Handy. Höchstens 20 MiB je
+  Datei, der Typ wird aus den Bytes gelesen, HTML und SVG werden abgelehnt (Tipp: als PDF speichern). *Bilddaten
+  behalten* (Standard an, gemerkt): aus entfernt Exif/GPS/XMP aus JPEG, PNG, WebP und GIF vor dem Schreiben.
+- **[Papierkorb](docs/guide.de.md#trash):** *In den Papierkorb …* legt eine Notiz oder ein Notizbuch mit allem darin in
+  Joplins Papierkorb; die Ansicht *Papierkorb* stellt es wieder her (was zusammen hineinging, ist ein Eintrag).
+  Nichts wird endgültig gelöscht: Nur Joplin leert seinen Papierkorb.
+- **[Kartenlinks](docs/guide.de.md#map-links):** unter Fotos mit Ort; standardmäßig OpenStreetMap, sonst Google Maps, Apple
+  Karten oder Nextcloud Maps; die Koordinaten gehen erst beim Klick dorthin.
+- **[Zuletzt bearbeitet](docs/guide.de.md#recent)**, **[Ansicht](docs/guide.de.md#view-settings)** (Zeilenabstand, Schriftgröße,
+  Schriftart, Breite; nur die Anzeige) und **[Tastenkürzel](docs/guide.de.md#shortcuts)**.
+- **[An Note4ALL teilen](docs/guide.de.md#share-target):** Liegt die Online-Ansicht auf einem Android-Startbildschirm, öffnet
+  *Teilen → Note4ALL* eine ausgefüllte neue Notiz (gespeichert erst, wenn du speicherst); das Symbol hat die
+  Verknüpfung *New note*.
+- **[Testfunktionen](docs/guide.de.md#test-features):** ein Admin-Schalter *Testfunktionen erlauben* und eine Zustimmung je
+  Benutzer; mit *Test* gekennzeichnet, ohne Zusage. Als Erstes: *Mehr → Exportieren …* (eine Notiz als ZIP in
+  Markdown).
+
 ### Bearbeiten in der Online-Ansicht
 
 **Ziel:** Titel und Markdown-Text einer einzelnen Notiz auf dem Server ändern, ohne Joplin-App und ohne Kopie deiner
@@ -314,7 +360,7 @@ Joplin-Apps übernehmen die Änderung beim nächsten Sync wie eine Änderung von
 eine neuere `updated_time`; alle anderen Eigenschaften bleiben Byte für Byte gleich).
 
 **In der Seite:** *Bearbeiten* lädt Titel und Text genau dieser Notiz vom Server (vorher wird nichts geladen). Ein
-Titelfeld und ein Markdown-Textfeld und ein Kasten *Was beim Bearbeiten passiert* mit Ziel, Schutz und Grenzen. Über
+Titelfeld, der Text im [formatierten Editor](docs/guide.de.md#editor) oder als Markdown und ein Kasten *Was beim Bearbeiten passiert* mit Ziel, Schutz und Grenzen. Über
 dem Text sitzt ein Schalter *Automatisch speichern* (0.5, Standard an, gemerkt für dein Konto auf allen Geräten):
 - **An:** etwa 2 s nach der letzten Eingabe (höchstens alle 5 s, nie je Taste), beim Wechsel zu einer anderen Notiz,
   bei *Zurück* und beim Verlassen der Seite schreibt der Server die Notiz (dieselben Prüfungen wie bei *Speichern*:
@@ -357,7 +403,7 @@ Aufzählung mit `-`, aufgefüllte Tabellenzellen); fremde Bilder in einer Notiz 
 Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst bei *Bearbeiten*; fremder Code und Lizenzen:
 `online/editor.js.LICENSES.txt`, Bau: `editor-build/` (reproduzierbar, feste Versionen, keine Installationsskripte).
 
-| <img src="screenshots/39-edit-de.png" alt="Bearbeiten: Titel, Markdown-Text, Speichern, Abbrechen, Ungespeicherte Änderungen, das Feld Was beim Bearbeiten passiert" width="420"><br>Bearbeiten | <img src="screenshots/40-edit-saved-de.png" alt="Gespeichert – erscheint in Joplin nach dem nächsten Sync" width="420"><br>Gespeichert |
+| <img src="screenshots/39-edit-de.png" alt="Bearbeiten: die Leiste mit Automatisch speichern, der Titel und der Text" width="420"><br>Bearbeiten | <img src="screenshots/40-edit-saved-de.png" alt="Gespeichert – erscheint in Joplin nach dem nächsten Sync" width="420"><br>Gespeichert |
 |---|---|
 | <img src="screenshots/41-edit-conflict-de.png" alt="Die Notiz wurde woanders geändert: deine Fassung als Kopie gespeichert, die neuere Fassung angezeigt" width="420"><br>Woanders geändert: eine Kopie, nichts überschrieben | <img src="screenshots/42-edit-phone-de.png" alt="Bearbeiten auf dem Handy, Speichern über der Tastatur" width="420"><br>Auf dem Handy |
 
@@ -444,7 +490,7 @@ Notizen sichtbar werden.
   wieder aktivieren, einen neuen Link erzeugen (der alte gilt dann nicht mehr) oder ihn endgültig widerrufen. Ein
   Zähler zeigt, wie oft er geöffnet wurde (keine IP-Adressen). Deine Links: Filter *Geteilt* oben in der ersten
   Spalte; geteilte Einträge tragen ein Personen-Symbol.
-- **Standortdaten:** Je Link ist *Standortdaten mitteilen* zunächst aus (auch für Links von vor 0.5). Dann werden
+- **[Standortdaten](docs/guide.de.md#share-location):** Je Link ist *Standortdaten mitteilen* zunächst aus (auch für Links von vor 0.5). Dann werden
   Fotos (JPEG, PNG, WebP, GIF) ohne EXIF-/GPS-/XMP-Daten ausgeliefert (eine bereinigte Kopie; das Original bleibt
   unverändert); Bilder, die sich nicht sicher bereinigen lassen (TIFF, HEIC, AVIF, …), und **Videos** (MP4, MOV, 3GP,
   M4A, WebM, AVI) werden gar nicht ausgeliefert, weil Handys den Ort hineinschreiben. An: alles wie gespeichert. PDFs

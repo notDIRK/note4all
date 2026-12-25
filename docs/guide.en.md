@@ -2,9 +2,9 @@
 
 **English** · [Deutsch](guide.de.md) · [Español](guide.es.md)
 
-This guide explains every feature of Note4ALL 0.4.0 step by step. Each section has a fixed link (for example
-`guide.en.md#edit`), so help buttons can point straight to it. Admins find the technical details in the
-[README](../README.md); what comes next is in the [roadmap](../ROADMAP.md).
+This guide explains every feature of Note4ALL 0.5.0 step by step. Each section has a fixed link (for example
+`guide.en.md#editor`), so the help buttons (i) in the app can point straight to it. Admins find the technical details
+in the [README](../README.md); what comes next is in the [roadmap](../ROADMAP.md).
 
 The pictures show made-up sample notes.
 
@@ -15,18 +15,37 @@ The pictures show made-up sample notes.
 - [The Joplin web app](#web-app)
 - [Using the same notes in the Joplin apps](#joplin-apps)
 - [The online view](#online-view)
+- [The help buttons (i)](#help-icons)
 - [Searching](#search)
 - [Filtering by tags](#tag-filter)
+- [Recently edited](#recent)
+- [Links between notes](#backlinks)
 - [Hiding things and arranging the columns](#hide)
+- [View settings: spacing, font, width](#view-settings)
 - [Open in Joplin, copy link, print](#open-in-joplin)
 - [Pictures, attachments and large notes](#attachments)
+- [Map links below photos](#map-links)
+- [The menu "More"](#more-menu)
+- [Creating notes and notebooks](#create)
 - [Editing a note](#edit)
+- [The formatted editor](#editor)
+- [Saving automatically](#autosave)
 - [What the messages mean when you save](#edit-messages)
+- [Page history: earlier versions](#history)
+- [Moving notes and notebooks](#move)
+- [Renaming a notebook](#rename)
+- [Adding and removing tags](#tags-edit)
+- [Adding pictures and files](#attachments-upload)
+- [The trash](#trash)
+- [Keyboard shortcuts](#shortcuts)
 - [Sharing by link](#share)
+- [Location data on shared pages](#share-location)
 - [Managing your links](#share-manage)
 - [What the recipient sees](#share-recipient)
 - [On the phone](#phone)
 - [On the home screen](#home-screen)
+- [Sharing into Note4ALL from other apps](#share-target)
+- [Test features](#test-features)
 - [What stays where (privacy)](#privacy)
 - [For admins](#admin)
 - [Problems and help](#help)
@@ -39,10 +58,11 @@ computer and the phone; it keeps your notes as files in a folder of your Nextclo
 the same notes in the browser, in two ways:
 
 - **Note4ALL** — the Joplin web app: the full Joplin editor in the browser.
-- **Note4ALL Online** — the online view: read, search, edit and share your notes straight from the server, without a
-  copy in the browser.
+- **Note4ALL Online** — the online view: read, search, edit, organise and share your notes straight from the server,
+  without a copy in the browser.
 
-Your notes stay on your own server. Nothing is sent to anyone else, unless you share a link yourself.
+Your notes stay on your own server. Nothing is sent to anyone else, unless you share a link yourself or open a map
+link (see [Map links](#map-links)).
 
 <a id="start"></a>
 ## Opening Note4ALL
@@ -87,7 +107,8 @@ address (WebDAV URL) take the WebDAV address of your files and add `/Joplin`:
 3. Add `Joplin` at the end and paste it into Joplin.
 
 Use your Nextcloud user name and password (or an app password). Changes then travel both ways: what you write in
-Joplin shows up in Note4ALL, and the other way round.
+Joplin shows up in Note4ALL, and the other way round. Everything you change in the online view reaches your Joplin
+apps at their next sync.
 
 <a id="online-view"></a>
 ## The online view
@@ -96,11 +117,13 @@ Joplin shows up in Note4ALL, and the other way round.
 
 **Note4ALL Online** shows your notes in three columns, like a file explorer:
 
-1. **Notebooks** (left): *All notes*, your notebooks with their sub-notebooks, and your tags. Click the small arrow
-   to open or close a notebook.
+1. **Notebooks** (left): *All notes*, *Recently edited*, your notebooks with their sub-notebooks, the *Links*
+   section, your tags and the *Trash*. Click the small arrow to open or close a notebook.
 2. **Content** (middle): the sub-notebooks and notes of the chosen notebook. The path at the top (for example
-   *Work › Projects › Project Aurora*) takes you back up.
-3. **Note** (right): the chosen note.
+   *Work › Projects › Project Aurora*) takes you back up; the button **⋯** next to it opens the menu of that notebook
+   (*Notebook actions*). **+ New** creates notes and notebooks (see [Creating](#create)).
+3. **Note** (right): the chosen note, with its buttons above it: **Edit note**, **Open in Joplin**, **Copy link**,
+   **Page history**, **View**, **Attachment** and **More**.
 
 What the marks mean:
 
@@ -110,32 +133,81 @@ What the marks mean:
 - colours, emoji and ★ next to notebooks: set in Joplin with the Notebook Multitool plugin,
 - a people icon: shared by link (see [Sharing by link](#share)).
 
-The online view reads your notes on the server and only shows them. Looking around never changes a note. The first
-time, the server reads all your notes once; with a large collection you see a progress note for a few minutes.
+Looking around never changes a note; only what you do on purpose (edit, create, move, tag, attach, trash) writes.
+The first time, the server reads all your notes once; with a large collection you see a progress note for a few
+minutes.
+
+**Light and dark:** the online view follows the light or dark mode of your device or browser.
+
+<img src="../screenshots/66-online-dark-en.png" alt="The online view in dark mode" width="720">
+
+Some buttons are there only if your admin allows editing in the online view (see [For admins](#admin)).
+
+<a id="help-icons"></a>
+## The help buttons (i)
+
+<img src="../screenshots/64-help-en.png" alt="An open help box next to its (i) button, with a short text and the link More in the guide" width="720">
+
+Next to the main functions there is a small round **(i)**: next to *Edit note*, *Save automatically*, *Page history*,
+*View*, *More*, the entry *Links to "…"* (while a note is open), and in the dialogs for moving, renaming, tags, attachments, the map service, the
+trash and sharing.
+
+- Click it: a small box shows what the function does, in two or three sentences.
+- **More in the guide** opens the matching section of this guide in a new tab (in the language of your Nextcloud:
+  English, German or Spanish).
+- **Close** it with ✕, the Escape key or a click elsewhere. With the keyboard: Tab to the (i) and press Enter; the
+  focus moves into the box, Tab goes on to ✕ and the link.
 
 <a id="search"></a>
 ## Searching
 
-<img src="../screenshots/32-online-search-en.png" alt="Search for Lisbon: two notes found across all notebooks" width="720">
+<img src="../screenshots/32-online-search-en.png" alt="A search across all notebooks with two notes found" width="720">
 
-1. Click the search box at the top (*Search title, text and tags*).
+1. Click the search box at the top (*Search title, text, tags (#tag) and links (link:)*).
 2. Type a word. The list shows all notes across all notebooks whose title, text or tags contain it.
 3. Click a note to open it.
 
-Tip: type `#` and a tag name (for example `#travel`) to look only at notes with that tag.
+Tips:
+
+- type `#` and a tag name (for example `#travel`) to look only at notes with that tag,
+- type `link:` and a note title in quotes (for example `link:"Shopping list"`) to find the notes that link to that
+  note (see [Links between notes](#backlinks)).
 
 <a id="tag-filter"></a>
 ## Filtering by tags
 
-<img src="../screenshots/31-online-tags-en.png" alt="Filter by the tag vegetarian; in front, the menu of a note (right-click)" width="720">
+<img src="../screenshots/31-online-tags-en.png" alt="A filter by one tag; in front, the menu of a note (right-click)" width="720">
 
 1. Click a tag in the left column. The middle column shows all notes with this tag, from all notebooks.
 2. Click more tags to combine them. Choose whether a note needs **all of them** or **any of them**.
 3. Click a tag chip above the list to switch it to *not #tag*: then the notes with that tag are left out.
 4. **Clear filter** shows everything again.
 
-Right-click a tag (on a phone: press and hold it, see [On the phone](#phone)) for more: *Filter by this tag*, *Exclude notes with this tag*, *Only
-this tag*, *Hide tag*.
+Right-click a tag (on a phone: press and hold it, see [On the phone](#phone)) for more: *Filter by this tag*, *Exclude
+notes with this tag*, *Only this tag*, *Hide tag*.
+
+<a id="recent"></a>
+## Recently edited
+
+<img src="../screenshots/63-recent-en.png" alt="The list Recently edited: the notes changed last, newest first" width="720">
+
+**Recently edited** at the top of the left column lists the notes changed in the last 14 days, newest first (at most
+50). It counts changes from everywhere: the online view, the web app and your Joplin apps (after their sync).
+
+<a id="backlinks"></a>
+## Links between notes
+
+<img src="../screenshots/55-backlinks-en.png" alt="Below a note the list Linked from with the notes that link to it; on the left the section Links" width="720">
+
+In Joplin you can link one note to another. The online view shows these links in both directions:
+
+- **Linked from (n)** below a note lists the notes that link to it, with their notebook. Click one to open it.
+- The section **Links** in the left column has:
+  - **Links to "…"**: the notes that link to the note you have open,
+  - **Without links**: notes that link to no other note and that no other note links to.
+- In the search, `link:"title"` finds the notes that link to a note with that title.
+
+Only notes you can see count: no conflict copies, nothing from the trash and nothing you have hidden.
 
 <a id="hide"></a>
 ## Hiding things and arranging the columns
@@ -148,6 +220,22 @@ You can make the online view tidier. This changes **only this view** — your no
 - **Fold a column away:** the « button at the top of a column.
 
 These choices are kept in your Nextcloud account, so you find them again on every device.
+
+<a id="view-settings"></a>
+## View settings: spacing, font, width
+
+<img src="../screenshots/52-view-settings-en.png" alt="The open View panel with line spacing, font size, font and text width" width="720">
+
+**View** (the button *Aa View* above the note and in the editor) changes how notes look, for reading and for editing:
+
+- **Line spacing:** Tight, Normal, Relaxed, Very relaxed,
+- **Font size:** Small, Normal, Large, Extra large,
+- **Font:** Sans serif, Serif, Monospace,
+- **Text width:** Narrow, Medium, Wide, Full.
+
+The change shows at once. It changes **only the display, never the note**. It is a setting of your account, so it is
+the same on every device. It also applies to earlier versions in the page history and to notes in the trash.
+**Close**, Escape or a click outside closes the panel.
 
 <a id="open-in-joplin"></a>
 ## Open in Joplin, copy link, print
@@ -163,37 +251,92 @@ Above each note:
 <a id="attachments"></a>
 ## Pictures, attachments and large notes
 
-<img src="../screenshots/34-online-note-image-en.png" alt="A note with a picture of a garden bed plan" width="720">
+<img src="../screenshots/34-online-note-image-en.png" alt="A note with a picture" width="720">
 
 - **Pictures** are shown inside the note. Other files (PDF, documents) appear as links to download.
 - **Pictures from other websites** are not loaded (for your privacy); they become links.
+- **Photo data:** below a photo you may see when it was taken and a link to its place on a map (see
+  [Map links](#map-links)).
 - **Not drawn:** maths formulas, diagrams (Mermaid) and plugin content are shown as plain text.
 - **Large notes** are shown as plain text at first. Up to 4 MB there is a button *Show formatted*.
 - **Encrypted notes** (Joplin's end-to-end encryption) cannot be shown here; you see a notice. Only your Joplin apps
   have the key.
+- **Signed PDFs** and other files are never changed by Note4ALL.
+
+To add pictures and files yourself, see [Adding pictures and files](#attachments-upload).
+
+<a id="map-links"></a>
+## Map links below photos
+
+<img src="../screenshots/62-map-links-en.png" alt="The dialog Choose map service with OpenStreetMap, Google Maps and Apple Maps" width="720">
+
+If a photo in a note contains the place where it was taken, the line below it shows *Place: … – open on
+OpenStreetMap ↗* and *(the coordinates go to OpenStreetMap)*.
+
+- The coordinates go to the map service **only when you click the link**. Showing the note sends nothing anywhere.
+- **Choose map service** (below the photo) lets you pick where the link leads: **OpenStreetMap** (the default),
+  **Google Maps** or **Apple Maps**; **Nextcloud Maps** as well if that app is installed on your Nextcloud. Click
+  **Save**. It is a setting of your account.
+
+If you do not want the place in your photos at all, switch off *Keep photo data* when you upload them (see
+[Adding pictures and files](#attachments-upload)).
+
+<a id="more-menu"></a>
+## The menu "More"
+
+The button **More** (⋯) above a note collects what you can do with it:
+
+- **Move …** — to another notebook (see [Moving](#move)),
+- **Edit tags** — see [Tags](#tags-edit),
+- **Insert attachment …** — see [Adding pictures and files](#attachments-upload),
+- **Page history** — see [Page history](#history),
+- **Export …** — only if test features are on, marked *Test* (see [Test features](#test-features)),
+- **Move to trash …** — see [The trash](#trash).
+
+The menu of a notebook (right-click it, or the **⋯** button next to the path at the top of the middle column) has:
+*New sub-notebook …*, *Move …*, *Rename …*, *Move to trash …*, as well as hiding and sharing. The right-click menu of a
+note in the list also has *Move …* and *Move to trash …*.
+
+These entries are there only if your admin allows editing in the online view; encrypted notes have fewer of them.
+
+<a id="create"></a>
+## Creating notes and notebooks
+
+<img src="../screenshots/56-new-note-en.png" alt="The menu of the button New: New note, New notebook, New sub-notebook" width="720">
+
+Click **+ New** at the top of the middle column:
+
+- **New note** — a new note in the notebook you are in. It opens in the editor with the cursor in the title. The
+  note is created when it is first saved (see [Saving automatically](#autosave)); until then the list shows *now ·
+  not saved yet*.
+- **New notebook …** — type a **Name**, choose **Where?** (the top level or inside another notebook), click
+  **Create**.
+- **New sub-notebook** — a new notebook inside the one you are in.
+
+A new note needs a notebook: if you have none yet, create one first. New notes and notebooks appear in your Joplin
+apps after their next sync.
 
 <a id="edit"></a>
 ## Editing a note
 
-<img src="../screenshots/39-edit-en.png" alt="Editing the note Shopping list: Save, Cancel, Unsaved changes, the text field, the box What happens when you edit" width="720">
+<img src="../screenshots/39-edit-en.png" alt="A note in the editor: the bar with Save automatically, the title, the switch Formatted / Markdown and the text" width="720">
 
 1. Open the note.
 2. Click **Edit note**.
-3. Change the **title** or the **text**. The text is Markdown, as in Joplin: `- ` starts a list item, `**bold**`
-   makes bold text. Pictures appear as `![…](:/…)` — leave those lines as they are.
-4. Click **Save**. Or **Cancel** to throw your changes away.
-
-While you edit, *Unsaved changes* reminds you that nothing is saved yet. If you try to leave (another note, *Back*,
-closing the tab), the page asks first.
+3. Change the **title** or the **text**. The text opens in the [formatted editor](#editor), as in a word processor;
+   or switch to **Markdown** to see the plain text with its formatting marks.
+4. With **Save automatically** on (the default), your changes are saved by themselves; click **Done** when you have
+   finished. With it off, click **Save**, or **Cancel** to throw your changes away. See
+   [Saving automatically](#autosave).
 
 Good to know:
 
 - Saving changes **only this one note**. Your Joplin apps get the change at their next sync.
-- Your text is only in the page while you type. If you close the window or the connection breaks before saving, the
-  text is lost.
-- The box **What happens when you edit** explains what is protected and what is not. In short: a note that was
-  changed elsewhere is never overwritten (see the next section). A tiny gap of milliseconds remains; for that case
-  Nextcloud keeps the older version in its file versions (if the *Versions* app is on).
+- A note that was changed elsewhere is never overwritten (see [the messages](#edit-messages)).
+- Text that is not saved yet is only in the page. With autosave on, the page still tries to save it when you leave or
+  the tab is hidden; without a connection it is lost when you close the window.
+- The box **What happens when you edit** explains what is protected and what is not. Nextcloud keeps older versions
+  of your notes if its app *Versions* is on; you find them in the [page history](#history).
 
 **A note cannot be edited here?** Encrypted notes show **Edit note** greyed out at once. For other notes that cannot
 be edited here, the button greys out when you click it, and a short line next to it says why: an HTML note, locked or
@@ -201,25 +344,256 @@ in the trash in Joplin, larger than 1 MB, a folder shared with you for reading o
 end-to-end encryption. Edit such notes in Joplin. If your admin has switched editing off, there is no **Edit note**
 button at all.
 
+<a id="editor"></a>
+## The formatted editor
+
+<img src="../screenshots/50-editor-en.png" alt="The formatted editor with its toolbar above the text" width="720">
+
+**Edit note** opens the note formatted: headings, bold text, lists, checkboxes, tables and pictures look as they do
+when you read the note. The note stays a normal Joplin note in Markdown.
+
+**The switch Formatted / Markdown** above the text changes the editor at any time. *Markdown* shows the plain text with
+its formatting marks (`# heading`, `**bold**`), for advanced users. Your choice is kept for your account.
+
+**The toolbar** (on a phone one row that you can scroll sideways):
+
+- **Heading 1**, **Heading 2**, **Heading 3**; **Bold**, **Italic**, **Underline**, **Strikethrough**, **Highlight**,
+- **Bulleted list**, **Numbered list**, **Checklist**, **Decrease indent**, **Increase indent**,
+- **Quote**, **Code**, **Insert table**, **Link**, **Horizontal line**, **Attach file**,
+- **Undo**, **Redo**.
+
+In a table a second row appears: **Add row**, **Add column**, **Delete row**, **Delete column**, **Delete table**.
+A picture can be made smaller or larger with its handle (*Drag to resize*) or with **Image size**. A click on a
+checkbox ticks or unticks it. Links can lead to web addresses (`https://…`), e-mail (`mailto:…`) and other notes.
+Hover over a button to see its keyboard shortcut (see [Keyboard shortcuts](#shortcuts)).
+
+**Safe mode — only what you change changes.** When you save, every part of the note that you did not touch is written
+back exactly as it was, byte for byte. Only the paragraphs, lists or tables you changed are written anew.
+
+<img src="../screenshots/51-editor-protected-en.png" alt="A protected part with a dashed frame and the button Edit source" width="720">
+
+**Protected parts.** Some things the editor cannot show without changing them: maths formulas, diagrams (Mermaid),
+HTML, front matter at the top of a note, footnotes and reference links, and rare Markdown. They appear as a
+**Protected part** with a **dashed frame** and a preview, and they stay exactly as written. To change one, click
+**Edit source**: you edit the Markdown of this part, and it is saved exactly as you write it.
+
+**Notes that open in Markdown.** If the editor could not show a note without changing it, the note opens in Markdown
+with the notice *This note is edited as Markdown: the formatted editor could not show it without changing it. Nothing
+was changed.* The same happens for very large notes and if the editor could not be loaded.
+
+Limits: a paragraph or list you change is written in the editor's own Markdown style (for example `-` for bullets).
+Pictures from other websites are not loaded in the editor either; pasted text keeps its text and safe links only.
+
+<a id="autosave"></a>
+## Saving automatically
+
+<img src="../screenshots/53-autosave-en.png" alt="The editor bar with the switch Save automatically and the status Saved" width="720">
+
+The switch **Save automatically** sits in the bar above the text. It is **on** by default and is a setting of your
+account (the same on every device).
+
+**On:** the note is saved about 2 seconds after you stop typing, when you open another note, go *Back* or leave the
+page. The bar says *Saving …*, *Saved · 5 s ago* or *Unsaved*. Click **Done** to close the editor. Ctrl+S saves at
+once. Keep in mind: every saved state reaches all your devices at the next sync, half sentences too.
+
+**Paused when the note was changed elsewhere.** If the note was changed in the meantime (on another device or in
+Joplin), saving stops: *Paused – not saved*. Nothing is overwritten and no copy is made until you choose:
+
+- **Save my version as a copy** — your text becomes a new note next to it; or
+- **Load the newer version** — your changes are then lost.
+
+**Guard against slips.** If the note was emptied or lost more than half of a longer text, it is not saved by itself:
+*Much text deleted – saving automatically waits.*, and the bar shows *Not saved – please confirm*. Click **Save
+anyway** if you meant it.
+
+**Off:** nothing is written until you click **Save**; **Cancel** throws your changes away. If you leave with unsaved
+changes, Note4ALL asks: **Save** (writes the note, then you go on), **Discard** (your changes are lost) or **Cancel**
+(back to the text).
+
 <a id="edit-messages"></a>
 ## What the messages mean when you save
 
-<img src="../screenshots/41-edit-conflict-en.png" alt="The note was changed elsewhere in the meantime: your version was saved as a copy" width="720">
+<img src="../screenshots/41-edit-conflict-en.png" alt="The message that the note was changed elsewhere and your version was saved as a copy" width="720">
 
-- **Saved – shows up in Joplin after the next sync.** All done. The server has written the note and checked it.
-- **The note was changed elsewhere in the meantime.** Someone (or one of your Joplin apps) changed the note while
-  you were editing. Nothing was overwritten: your text was saved as a **new note** with *(copy from the online view)*
-  in its title, in the same notebook (without tags), marked *new* in the list. You now see the other version. Compare the two, copy
-  what you need into one of them, then delete the copy in Joplin.
+- **Saved – shows up in Joplin after the next sync.** (with autosave off; with autosave on the bar just says *Saved*)
+  All done. The server has written the note and checked it.
+- **Paused – not saved** (with autosave on): the note was changed elsewhere in the meantime. See
+  [Saving automatically](#autosave).
+- **The note was changed elsewhere in the meantime.** (with autosave off, when you click *Save*): someone (or one of
+  your Joplin apps) changed the note while you were editing. Nothing was overwritten: your text was saved as a **new
+  note** with *(copy from the online view)* in its title, in the same notebook (without tags), marked *new* in the
+  list. You now see the other version. Compare the two, copy what you need into one of them, then delete the copy.
 - **Joplin is syncing right now – please try again in a moment.** Nothing was saved; your text is still in the field.
-  Wait a moment and click **Save again**.
+  Wait a moment and click **Save again** (with autosave on, it tries again by itself).
 - **Saving not confirmed** or **Not saved.** Your text is still in the field. Check the note in Joplin. Copy your text
   somewhere safe if you are unsure.
+
+<a id="history"></a>
+## Page history: earlier versions
+
+<img src="../screenshots/54-history-en.png" alt="The page history: a list of earlier versions and the changes of one version against now" width="720">
+
+Nextcloud keeps earlier versions of your note files (its app *Versions*): one each time a note is changed, by a Joplin
+app or in the online view. **Page history** (above the note, or in **More**) shows them.
+
+1. Click **Page history**. The list on the right shows the versions with date and time; *current* marks the note as
+   it is now.
+2. Click a version. **Changes** shows what differs from now (*+ added since then*, *− removed since then*);
+   **Whole version** shows the version as a note.
+3. To bring it back, click **Restore as new version** and confirm with **Restore**. Its title and text become the
+   current version; notebook, tags and attachments stay as they are now. The current text is not lost: it stays in
+   the page history.
+4. Or tick **Instead, create it as a note of its own** in that dialog: then the old version becomes a new note next
+   to it, with the date and time of the version in its title (**Create as a note**).
+
+If the note was changed elsewhere meanwhile, nothing is overwritten: the old version then becomes a note of its own.
+
+Good to know: only the text is compared, attachments are not part of the history. Nextcloud thins out old versions
+over time (for example one per day after a day, one per week after 30 days) and deletes them when space runs short.
+Restoring works only while editing is allowed; HTML versions cannot be restored. Encrypted notes have no page
+history. If the app
+*Versions* is off on your Nextcloud, the page history says so; ask your admin to switch it on.
+
+<a id="move"></a>
+## Moving notes and notebooks
+
+<img src="../screenshots/57-move-en.png" alt="The dialog Move with a search box and the list of notebooks" width="720">
+
+**With the menu:** **More → Move …** above a note, or *Move …* in the menu of a note or notebook (right-click, or the
+**⋯** next to the path).
+
+1. Find the target in the list, or type part of its name in **Search notebook**.
+2. Choose it and click **Move to "…"**. A notebook can also go to the **Top level (in no other notebook)**.
+
+**By dragging** (on a computer with a mouse): drag a note or a notebook onto a notebook in the left column. Drop a
+notebook on the heading *Notebooks* to put it at the top level. Dragging does not work on a phone; use the menu there.
+
+Only the notebook changes; text, tags, attachments and links stay. A notebook moves with everything in it. A notebook
+cannot go into itself or one of its sub-notebooks.
+
+**Undo:** right after, the message *"…" moved to "…"* has a button **Undo** (also Ctrl+Z while the message is shown).
+Your Joplin apps show the change after their next sync.
+
+<a id="rename"></a>
+## Renaming a notebook
+
+<img src="../screenshots/58-rename-en.png" alt="The dialog Rename notebook with the name field" width="720">
+
+1. Open the menu of the notebook: right-click it, or the **⋯** next to the path at the top of the middle column.
+2. Choose **Rename …**, type the new **Name** and click **Rename**.
+
+Its notes and sub-notebooks stay as they are. Right after, the message offers **Undo**. If the name was changed
+elsewhere in the meantime, nothing is written; try again. Your Joplin apps show the new name after their next sync.
+
+To rename a note, change its title in the [editor](#edit).
+
+<a id="tags-edit"></a>
+## Adding and removing tags
+
+<img src="../screenshots/59-tags-edit-en.png" alt="The tag box below the title: suggested tags and a new tag to create" width="720">
+
+1. Click **＋ Tag** below the note title (or **More → Edit tags**).
+2. Type a name. The list shows **Suggested tags**; Enter adds the first one. A name that does not exist yet offers
+   **Create new tag "…"**.
+3. To remove a tag from this note, click **×** on its chip. The tag stays for your other notes.
+
+An existing tag with the same name (in any upper or lower case) is used instead of making a second one.
+
+**Careful:** if you have shared a tag by link, every note you give that tag **later** becomes visible through that
+link as well.
+
+<a id="attachments-upload"></a>
+## Adding pictures and files
+
+<img src="../screenshots/61-attach-en.png" alt="The dialog Insert attachment with the drop zone and the switch Keep photo data" width="720">
+
+There are several ways to add pictures and files to a note:
+
+- **Attachment** above the note (or **More → Insert attachment …**): drag files into the box (*Drag files here*) or
+  click **Choose files** — also several at once. The files are added at the end of the note.
+- **In the editor:** **Attach file** in the toolbar, **paste** a screenshot with Ctrl+V, or **drag and drop** a file
+  into the text. The file goes in at the cursor.
+- **On the phone:** **Take photo** (the camera), **From photos** (your photo library) or **Choose files (several at
+  once)**.
+
+**Keep photo data (time taken, place)** — this switch decides what happens to the data inside photos:
+
+- **On** (the default): time taken, place and camera stay in the picture file and are shown below the picture. They
+  reach all your Joplin devices with the sync, and anyone you send the file to can see the place.
+- **Off:** Note4ALL removes these data before saving. The photo on your device stays as it is. Formats that cannot be
+  cleaned (for example HEIC or video) are then refused; switch it on or convert the file.
+
+Your choice is remembered for the next time. Shared links show the place only if you switch on *Share location
+data* there (see [Location data on shared pages](#share-location)).
+
+Limits: at most **20 MB per file**. **HTML and SVG files are not accepted**, because they can contain program code —
+tip: save them as PDF. Each file is written and checked on its own; *Cancel the remaining files* stops only the ones
+still waiting. A new note must be saved first (type a title or text), then you can add attachments.
+
+**Remove an attachment:** below a picture, *Remove from the note* takes only the link out of the text (other files:
+delete their link in the editor). The file itself is
+cleaned up by Joplin later; until then you can undo the step in the [page history](#history).
+
+<a id="trash"></a>
+## The trash
+
+<img src="../screenshots/60-trash-en.png" alt="The trash with notes, a notebook and a row of items that went into the trash together" width="720">
+
+**Move to trash …** (in **More**, or in the menu of a note or notebook) puts a note — or a notebook with everything in
+it — into **Joplin's trash**. Nothing is deleted for good. After the next sync it is in the trash of your Joplin apps
+too. Right after, the message offers **Undo**.
+
+**Trash** at the bottom of the left column shows what is in it. A note in the trash can only be read.
+
+- **Restore** puts it back where it was. If its notebook is gone or in the trash itself, you choose where the note
+  goes; a notebook whose parent is gone goes to the top level.
+- **Went into the trash together: …** is one row for items that went into the trash at the same moment without their
+  notebook — for example when moving a notebook to the trash stopped midway. **Restore** puts all of them back where
+  they were; you can also restore each of them alone.
+
+**Only Joplin deletes for good:** when you empty the trash there, or automatically after the period set in Joplin
+(default 90 days). Note4ALL never deletes for good.
+
+<a id="shortcuts"></a>
+## Keyboard shortcuts
+
+On a Mac, use ⌘ instead of Ctrl (and ⌥ instead of Alt).
+
+**In the editor:**
+
+| Keys | Does |
+|---|---|
+| Ctrl+S | save now |
+| Ctrl+1 | checklist; on a checklist line: tick or untick |
+| Ctrl+Alt+1, 2, 3 | heading 1, 2, 3 (again: back to normal text) |
+| Ctrl+B, Ctrl+I, Ctrl+U | bold, italic, underline |
+| Ctrl+Alt+X | strikethrough |
+| Ctrl+Alt+H | highlight |
+| Ctrl+E | code |
+| Ctrl+K | link |
+| Ctrl+. | bulleted list |
+| Ctrl+/ (German keyboard: Ctrl+Shift+7) | numbered list |
+| Tab, Shift+Tab | indent, outdent a list item; Tab in the last cell of a table adds a row |
+| Ctrl+Z, Ctrl+Y (Mac: ⌘Z, ⌘⇧Z) | undo, redo |
+
+In the toolbar, the arrow keys move between the buttons and Escape goes back to the text. In *Edit source*, Escape or
+Ctrl+Enter finishes. Characters typed with AltGr (such as ² ³ { @ €) are always typed, never taken as a shortcut.
+
+**Elsewhere:**
+
+| Keys | Does |
+|---|---|
+| Ctrl+Z | undo a move, rename or trash, while its message is shown (not inside the editor or a text field) |
+| Shift+F10 or the menu key | open the menu of a note, notebook or tag in the list |
+| Arrow down on *More* or *⋯* | open that menu |
+| Arrow keys on a column line | change the column width |
+| Escape | close a dialog, menu, help box or the page history |
+| Enter in a name field | confirm (create, rename) |
 
 <a id="share"></a>
 ## Sharing by link
 
-<img src="../screenshots/35-share-dialog-en.png" alt="The share dialog for the notebook Recipes" width="720">
+<img src="../screenshots/35-share-dialog-en.png" alt="The share dialog for a notebook" width="720">
 
 You can show a note, a whole notebook or all notes with a tag to someone without a Nextcloud account. They get a
 link to a page that they can **only read**.
@@ -231,19 +605,35 @@ link to a page that they can **only read**.
    - **include sub-notebooks** (for a notebook),
    - **Expires after** … days — every link ends,
    - a **password** (**Generate** makes a good one; your admin may require one),
-   - whether your display name is shown.
+   - whether your display name is shown,
+   - **Share location data** — off by default (see [Location data](#share-location)).
 4. Click **Create link**, then **Copy**, and send the link.
 5. Send the password **in another way** than the link (for example the link by e-mail, the password by phone).
 
 **Never shared:** tags and Multitool marks, notes and notebooks you have hidden, encrypted notes, conflicts and the
 trash. **Careful with tags:** a link to a tag also shows every note you give that tag **later**.
 
-**Careful with photos and files:** the recipient can open and download the attachments of the shared notes. Photos
-are passed on as they are, including any location data the camera stored in them (removing it is planned, see the
-[roadmap](../ROADMAP.md)). If that matters, remove the location from the photo before you attach it.
+**Attachments:** the recipient can open and download the attachments of the shared notes. Photos are passed on
+without their location data unless you switch it on (see the next section).
 
 If the menu says *Share – not allowed by the admin* (or that the item is encrypted or hidden), this item cannot be
 shared. An item that is already shared shows **Manage share …** instead.
+
+<a id="share-location"></a>
+## Location data on shared pages
+
+Phones store in each photo where and when it was taken — often that is your home address. That is why shared pages
+leave these data out by default:
+
+- **Share location data off** (the default): photos (JPEG, PNG, WebP, GIF) are shown without place, time taken and
+  camera data; Note4ALL removes the data from a copy while sending, your originals stay unchanged. Pictures that
+  cannot be cleaned (HEIC, TIFF, AVIF, over 20 MB) and **videos** are not shown at all, because phones write the place
+  into them too.
+- **On:** pictures and videos are delivered as stored, with their location data.
+- **PDFs and other files** are always delivered as they are, with their own metadata. Signed PDFs stay intact.
+
+The switch is set per link, in the share dialog and under **Edit** in *Shared*; it takes effect with **Save** or
+**Create link**. Links made before Note4ALL 0.5.0 have it **off** after the update.
 
 <a id="share-manage"></a>
 ## Managing your links
@@ -256,7 +646,7 @@ Right after you create a link, the dialog shows it with **Copy**, the view count
 Click **Shared** at the top of the left column. You see all your links with their status, expiry and number of
 views. For each link:
 
-- **Edit** — change the expiry, the password or whether your name is shown,
+- **Edit** — change the expiry, the password, whether your name is shown and *Share location data*,
 - **Copy** — copy the link again,
 - **Deactivate** / **Activate** — pause the link (it shows "not valid") and turn it back on,
 - **New link** — the old link stops working at once; send the new one,
@@ -267,14 +657,16 @@ The view counter does not store IP addresses. Expired links are deleted 30 days 
 <a id="share-recipient"></a>
 ## What the recipient sees
 
-<img src="../screenshots/38-shared-page-en.png" alt="The shared page: the list of shared recipes and the note Pumpkin soup" width="720">
+<img src="../screenshots/38-shared-page-en.png" alt="The shared page: the list of shared notes and one note" width="720">
 
 1. The recipient opens the link in any browser — no account, no app.
 2. If there is a password, they type it once; it is remembered in that browser for up to 12 hours.
-3. They see the list of shared notes and can click through them. Pictures of the shared notes are shown.
+3. They see the list of shared notes and can click through them. Pictures of the shared notes are shown (without
+   location data, unless you switched it on).
 
 The page cannot be changed by the recipient, is not found by search engines and runs no scripts. Links to notes that
-are not shared show "(note not shared)". After 10 wrong passwords the link is locked for 15 minutes.
+are not shared show "(note not shared)"; *Linked from* lists only notes inside the same link. After 10 wrong
+passwords the link is locked for 15 minutes.
 
 <a id="phone"></a>
 ## On the phone
@@ -284,10 +676,15 @@ are not shared show "(note not shared)". After 10 wrong passwords the link is lo
 On a small screen the online view shows one column at a time: notebooks → notes → the note. **Back** at the top takes
 you one step back.
 
-The menu of an item (share, hide, filter) opens with a right-click on the computer. On a phone, press and hold the
-item: this works in Chrome on Android; Safari on the iPhone may not open the menu (not tested yet).
+The menu of an item (share, hide, filter, move) opens with a right-click on the computer. On a phone, press and hold
+the item: this works in Chrome on Android; Safari on the iPhone may not open the menu (not tested yet). The **⋯** next
+to the path and the button **More** above a note work everywhere.
 
-Editing works on the phone as well; **Save** and **Cancel** stay at the top, above the keyboard.
+<img src="../screenshots/65-editor-phone-en.png" alt="The formatted editor on the phone, with the toolbar in one row" width="720">
+
+Editing works on the phone as well: the toolbar is one row that you scroll sideways, and the buttons stay at the
+top, above the keyboard. **Take photo** and **From photos** add pictures straight from the phone (see
+[Adding pictures and files](#attachments-upload)). Moving by dragging does not work on a phone; use **Move …**.
 
 <a id="home-screen"></a>
 ## On the home screen
@@ -300,21 +697,54 @@ you press *Don't show again*. Tap **How to** to see the steps:
 - **Android (Chrome):** menu ⋮ → *Add to home screen* or *Install app*.
 - **iPhone (Safari):** Share □↑ → *Add to Home Screen*.
 
-Nothing of your notes is stored on the phone, so the icon needs an
-internet connection. You may have to log in to Nextcloud once in the new window. (Tested in Chrome; not yet on a
-real iPhone.)
+Nothing of your notes is stored on the phone, so the icon needs an internet connection. You may have to log in to
+Nextcloud once in the new window. (Tested in Chrome; not yet on a real iPhone.)
+
+<a id="share-target"></a>
+## Sharing into Note4ALL from other apps
+
+Once the online view is on the home screen of an Android phone (installed from Chrome):
+
+- **Share → Note4ALL:** in another app (a browser, a messenger), choose *Share* and then **Note4ALL**. The online view
+  opens a **new note** filled with the shared title, text or address.
+- **New note** as a shortcut: press and hold the Note4ALL icon on the home screen and choose **New note**.
+
+The new note goes into the notebook of the note you changed last. **Text shared from another app is never saved
+automatically**, even with *Save automatically* on: click **Save**. If you leave it, Note4ALL asks *Save* / *Discard*
+/ *Cancel*. A note opened with the shortcut *New note* follows the switch as usual. A new note needs a notebook: if
+you have none yet, create one first. (Android only: Safari on the iPhone does not offer sharing into web apps.)
+
+<a id="test-features"></a>
+## Test features
+
+<img src="../screenshots/69-test-features-en.png" alt="The personal settings with the switch for test features, and the menu More with Export marked Test" width="720">
+
+Test features are unfinished functions that you can try early. They come **without any promise**: they may change or
+go away in the next version.
+
+- Your **admin** must allow them first (*Allow test features*).
+- Then **you** switch them on under *Personal settings → Note4ALL → Test features*.
+- They are marked **Test** in the online view.
+
+**Export** (the first test feature): **More → Export …** downloads the open note as a ZIP file in Markdown (with front
+matter and its attachments). Nothing changes in your notes. Encrypted notes cannot be exported. Only one export per
+user runs at a time; if you start a second one meanwhile, the page asks you to wait until the first download has
+finished.
 
 <a id="privacy"></a>
 ## What stays where (privacy)
 
 - **Online view:** nothing of your notes is kept in the browser (no database, no cache). Good for shared computers.
-  Your view settings (column widths, hidden items) are kept in your Nextcloud account.
+  Your view settings (column widths, hidden items, autosave, editor mode, view settings, map service) are kept in your
+  Nextcloud account.
 - **Joplin web app:** keeps an **unencrypted copy** of your notes in each browser where you open it, also if you use
   Joplin's encryption. Logging out of Nextcloud does **not** delete this copy. On a computer that others use, use a
   private window or delete the site data in the browser settings afterwards. On your own devices the copy is protected
   by the device lock and disk encryption.
+- **Photos you upload:** keep their place and time unless you switch off *Keep photo data*.
 - **Shared links:** anyone who has the link (and the password, if there is one) can read what you shared and
-  download its attachments (photos with any location data in them), until it expires or you revoke it.
+  download its attachments, until it expires or you revoke it. Photo location data only if you switched it on.
+- **Map links:** the coordinates of a photo go to the map service only when you click the link.
 - **Your notes stay on your server.** The online view draws them on your Nextcloud server; nothing is sent elsewhere.
 
 <a id="admin"></a>
@@ -324,10 +754,15 @@ Under *Administration settings → Note4ALL*:
 
 - **Notes address** — a second name of your Nextcloud for the Joplin web app (needed before the web app starts,
   unless you choose to run it on the Nextcloud address). See the [README](../README.md#notes-address-admin).
-- **Allow editing notes in the online view** — on by default; switch it off and nobody can edit in the online view.
+- **Allow editing notes in the online view** — on by default. It covers editing, creating, moving, renaming, tags,
+  attachments, restoring from the page history and the trash. Switch it off and the online view only reads.
+- **Versions:** the page shows whether Nextcloud keeps file versions (app *Versions*). Without it there is no page
+  history and no safety net for older states of a note.
+- **Test features** — off by default. *Allow test features (each user still opts in)*.
 - **Share by link** — off by default. Choose the groups who may share, whether a password is required (on by
   default), the default and the longest expiry in days, whether notebooks and tags may be shared, and the most active
-  links per user. *Delete all links* (with a ticked confirmation) removes every link. Nextcloud's own sharing rules apply as well; the stricter one wins.
+  links per user. *Delete all links* (with a ticked confirmation) removes every link. Nextcloud's own sharing rules
+  apply as well; the stricter one wins. After the update to 0.5.0, existing links share no location data.
 
 Before removing the app for good, press *Delete all links*. Details: [README](../README.md) and
 [SECURITY.md](../SECURITY.md).
@@ -338,6 +773,11 @@ Before removing the app for good, press *Delete all links*. Details: [README](..
 - **"There is no folder Joplin in your files"** — your Joplin folder has another name or place. Set it under
   *Personal settings → Note4ALL*.
 - **A new note from Joplin is missing** — wait until Joplin has synced, then reload the page.
+- **Saving has stopped (*Paused*)** — the note was changed elsewhere; choose *Save my version as a copy* or *Load the
+  newer version* (see [Saving automatically](#autosave)).
+- **A part of a note has a dashed frame** — it is protected; use *Edit source* (see [The formatted editor](#editor)).
+- **"Your Nextcloud storage is full"** — nothing was written; delete files in Nextcloud or ask your admin for more
+  space.
 - **The web app hangs at "Loading"** — close the tab and open Note4ALL again from the Nextcloud menu.
 - **The web app says to ask your admin** — the notes address is not set up yet; your admin has to do that once.
 - **Something else** — ask your Nextcloud admin, or open an issue: <https://github.com/notDIRK/note4all/issues>.
