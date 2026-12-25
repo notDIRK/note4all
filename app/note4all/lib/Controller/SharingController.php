@@ -105,7 +105,7 @@ class SharingController extends Controller {
 			'subFolders' => $subFolders]);
 	}
 
-	/** A new link: JSON {kind, item, sub?, days, password?, showName?}. Answers the link and its URL. */
+	/** A new link: JSON {kind, item, sub?, days, password?, showName?, geo?}. Answers the link and its URL. */
 	#[PublicPage] // login checked here (apiUser); the CSRF check stays
 	public function create(): Response {
 		$user = $this->apiUser();
@@ -120,8 +120,9 @@ class SharingController extends Controller {
 		$days = $p['days'] ?? null;
 		$password = $p['password'] ?? null;
 		$showName = $p['showName'] ?? true;
+		$geo = $p['geo'] ?? false;
 		if (!is_string($kind) || !in_array($kind, Shares::KINDS, true) || !is_string($item) || !preg_match(SyncItem::ID, $item)
-			|| !is_bool($sub) || !is_bool($showName)) {
+			|| !is_bool($sub) || !is_bool($showName) || !is_bool($geo)) {
 			return self::error(Http::STATUS_BAD_REQUEST, 'bad-request');
 		}
 		if (!$this->shareSettings->mayShare($uid) || ($kind === 'folder' && !$this->shareSettings->foldersAllowed())
@@ -140,7 +141,7 @@ class SharingController extends Controller {
 			return self::error(Http::STATUS_BAD_REQUEST, 'item');
 		}
 		try {
-			$made = $this->shares->create($uid, $kind, $item, $sub, $days, $password, $showName);
+			$made = $this->shares->create($uid, $kind, $item, $sub, $days, $password, $showName, $geo);
 		} catch (\InvalidArgumentException $e) {
 			return self::error(in_array($e->getMessage(), ['not-allowed', 'reshare', 'kind'], true) ? Http::STATUS_FORBIDDEN : Http::STATUS_BAD_REQUEST, $e->getMessage());
 		}
@@ -148,7 +149,7 @@ class SharingController extends Controller {
 			'url' => $this->origins->share($made['token'])]);
 	}
 
-	/** Changes a link: JSON with some of {days, password, showName, active}; all checked before anything is changed. */
+	/** Changes a link: JSON with some of {days, password, showName, active, geo}; all checked before anything is changed. */
 	#[PublicPage]
 	public function change(int $id): Response {
 		$user = $this->apiUser();
@@ -159,8 +160,9 @@ class SharingController extends Controller {
 		if ($this->shares->get($uid, $id) === null) {
 			return self::error(Http::STATUS_NOT_FOUND, 'not-found');
 		}
-		$p = array_intersect_key($this->request->getParams(), ['days' => 1, 'password' => 1, 'showName' => 1, 'active' => 1]);
-		if ($p === [] || (isset($p['showName']) && !is_bool($p['showName'])) || (array_key_exists('active', $p) && !is_bool($p['active']))) {
+		$p = array_intersect_key($this->request->getParams(), ['days' => 1, 'password' => 1, 'showName' => 1, 'active' => 1, 'geo' => 1]);
+		if ($p === [] || (array_key_exists('showName', $p) && !is_bool($p['showName'])) || (array_key_exists('active', $p) && !is_bool($p['active']))
+			|| (array_key_exists('geo', $p) && !is_bool($p['geo']))) {
 			return self::error(Http::STATUS_BAD_REQUEST, 'bad-request');
 		}
 		if (!$this->shareSettings->mayShare($uid)) {
@@ -182,6 +184,9 @@ class SharingController extends Controller {
 		}
 		if (isset($p['active'])) {
 			$this->shares->setActive($uid, $id, $p['active']);
+		}
+		if (isset($p['geo'])) {
+			$this->shares->setGeo($uid, $id, $p['geo']);
 		}
 		return OnlineResponse::json(['share' => $this->describe($this->shares->get($uid, $id), $this->context($uid))]);
 	}

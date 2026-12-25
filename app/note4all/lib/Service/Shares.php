@@ -42,7 +42,7 @@ class Shares {
 	private const TABLE = 'note4all_shares';
 	private const TOKEN_RE = '/^[A-Za-z0-9]{43}\z/';
 	private const COLUMNS = ['id', 'uid', 'kind', 'item_id', 'with_sub', 'token_hash', 'pw_hash', 'active', 'show_name', 'created',
-		'changed', 'expires', 'last_access', 'hits', 'fail_count', 'locked_until'];
+		'changed', 'expires', 'last_access', 'hits', 'fail_count', 'locked_until', 'geo'];
 
 	public function __construct(
 		private IDBConnection $db,
@@ -118,7 +118,7 @@ class Shares {
 	 * @return array{id: int, token: string}
 	 * @throws \InvalidArgumentException with the reason: not-allowed, reshare, kind, item, days, password, limit
 	 */
-	public function create(string $uid, string $kind, string $itemId, bool $withSub, int $days, #[\SensitiveParameter] ?string $password, bool $showName): array {
+	public function create(string $uid, string $kind, string $itemId, bool $withSub, int $days, #[\SensitiveParameter] ?string $password, bool $showName, bool $geo = false): array {
 		if (!$this->settings->mayShare($uid)) {
 			throw new \InvalidArgumentException('not-allowed');
 		}
@@ -156,6 +156,7 @@ class Shares {
 			'pw_hash' => $q->createNamedParameter($password === '' ? null : $this->hasher->hash($password), $password === '' ? IQueryBuilder::PARAM_NULL : IQueryBuilder::PARAM_STR),
 			'active' => $q->createNamedParameter(1, IQueryBuilder::PARAM_INT),
 			'show_name' => $q->createNamedParameter($showName ? 1 : 0, IQueryBuilder::PARAM_INT),
+			'geo' => $q->createNamedParameter($geo ? 1 : 0, IQueryBuilder::PARAM_INT),
 			'created' => $q->createNamedParameter($now, IQueryBuilder::PARAM_INT),
 			'changed' => $q->createNamedParameter($now, IQueryBuilder::PARAM_INT),
 			'expires' => $q->createNamedParameter($expires, IQueryBuilder::PARAM_INT),
@@ -201,6 +202,11 @@ class Shares {
 
 	public function setShowName(string $uid, int $id, bool $show): bool {
 		return $this->change($uid, $id, ['show_name' => $show ? 1 : 0], 'name display changed');
+	}
+
+	/** "Share location data" (0.5, D-c81): on, images go out as they are; off (default), without location and photo data. */
+	public function setGeo(string $uid, int $id, bool $geo): bool {
+		return $this->change($uid, $id, ['geo' => $geo ? 1 : 0], $geo ? 'location data shared' : 'location data not shared');
 	}
 
 	/** New token: the old link is invalid at once; expiry, password and counter stay. The new token, or null. */
@@ -259,7 +265,7 @@ class Shares {
 		if ($row === false) {
 			return null;
 		}
-		foreach (['id', 'with_sub', 'active', 'show_name', 'created', 'changed', 'expires', 'last_access', 'hits', 'fail_count', 'locked_until'] as $k) {
+		foreach (['id', 'with_sub', 'active', 'show_name', 'created', 'changed', 'expires', 'last_access', 'hits', 'fail_count', 'locked_until', 'geo'] as $k) {
 			$row[$k] = (int)$row[$k];
 		}
 		$row['expires'] = self::effectiveExpiry($row['expires'], $row['created'], $row['changed'], $this->settings->maxDays());
@@ -424,7 +430,7 @@ class Shares {
 			: (!$password && $this->settings->passwordRequired((string)$row['uid']) ? 'password'
 			: ($expires < (int)$row['expires'] && $expires <= $now ? 'max-days' : ''));
 		return ['id' => (int)$row['id'], 'kind' => (string)$row['kind'], 'item' => (string)$row['item_id'], 'withSub' => (int)$row['with_sub'] === 1,
-			'active' => (int)$row['active'] === 1, 'showName' => (int)$row['show_name'] === 1, 'password' => $password,
+			'active' => (int)$row['active'] === 1, 'showName' => (int)$row['show_name'] === 1, 'geo' => (int)($row['geo'] ?? 0) === 1, 'password' => $password,
 			'created' => (int)$row['created'], 'changed' => (int)$row['changed'], 'expires' => $expires, 'reason' => $reason,
 			'lastAccess' => (int)$row['last_access'], 'hits' => (int)$row['hits'], 'locked' => (int)$row['locked_until'] > $now];
 	}

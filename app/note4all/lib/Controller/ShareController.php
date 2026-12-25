@@ -6,6 +6,7 @@ namespace OCA\Note4All\Controller;
 
 use OCA\Note4All\BackgroundJob\BuildOnlineIndex;
 use OCA\Note4All\Http\OnlineResponse;
+use OCA\Note4All\Online\ImageMeta;
 use OCA\Note4All\Online\Index;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Sanitizer;
@@ -130,7 +131,38 @@ class ShareController extends Controller {
 		$name = preg_replace('/[^A-Za-z0-9._ -]/', '_', $r['n'] !== '' ? $r['n'] : 'attachment') ?: 'attachment';
 		$resp->addHeader('Content-Disposition', ($inline ? 'inline' : 'attachment') . '; filename="' . $name . '"');
 		$resp->addHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-		return $resp->withStream($data[0], $data[1]);
+		[$h, $size] = $data;
+		if ($row['geo'] === 1) {
+			return $resp->withStream($h, $size);   // the owner shares location data: the file as it is
+		}
+		// D-c81: images without location and photo data (a cleaned copy; the file in the sync folder stays as it is);
+		// what cannot be cleaned is withheld; everything else (PDFs: signatures, D-c84 B) goes out byte for byte.
+		$head = '';
+		while (strlen($head) < ImageMeta::HEAD && !feof($h)) {
+			$part = fread($h, ImageMeta::HEAD - strlen($head));
+			if ($part === false || $part === '') {
+				break;
+			}
+			$head .= $part;
+		}
+		$kind = ImageMeta::classify($head, $mime);
+		if ($kind === ImageMeta::KEEP) {
+			return $resp->withStream($h, $size, $head);
+		}
+		$clean = null;
+		if ($kind === ImageMeta::CLEAN && $size <= ImageMeta::MAX_CLEAN) {
+			$rest = stream_get_contents($h, ImageMeta::MAX_CLEAN + 1 - strlen($head));
+			$all = $head . ($rest === false ? '' : $rest);
+			$clean = strlen($all) === $size ? ImageMeta::strip($all) : null;
+		}
+		fclose($h);
+		if ($clean === null) {
+			return $this->text(Http::STATUS_FORBIDDEN, $this->l->t('This attachment is not shown: it may contain location data that cannot be removed. Its owner can allow location data for this link.'));
+		}
+		$cleaned = new OnlineResponse($clean, $inline ? $mime : 'application/octet-stream', "default-src 'none'; frame-ancestors 'none'; sandbox");
+		$cleaned->addHeader('Content-Disposition', ($inline ? 'inline' : 'attachment') . '; filename="' . $name . '"');
+		$cleaned->addHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+		return $cleaned;
 	}
 
 	/** The password form's post: the right password sets the link's cookie and goes back to the link. */

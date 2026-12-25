@@ -31,6 +31,7 @@ namespace OCP\Migration {
 
 namespace {
 	use OCA\Note4All\Migration\Version000300Date20261223000000;
+	use OCA\Note4All\Migration\Version000500Date20261225000000;
 	use OCA\Note4All\Online\Sanitizer;
 	use OCA\Note4All\Online\ShareScope;
 	use OCA\Note4All\Online\SyncItem;
@@ -38,7 +39,7 @@ namespace {
 
 	$lib = __DIR__ . '/../../app/note4all/lib';
 	foreach (['Online/SyncItem.php', 'Online/StackGuard.php', 'Online/HtmlNormalizer.php', 'Online/Sanitizer.php', 'Online/Marks.php',
-		'Online/ShareScope.php', 'Service/Shares.php', 'Migration/Version000300Date20261223000000.php'] as $f) {
+		'Online/ShareScope.php', 'Service/Shares.php', 'Migration/Version000300Date20261223000000.php', 'Migration/Version000500Date20261225000000.php'] as $f) {
 		require_once $lib . '/' . $f;
 	}
 
@@ -265,6 +266,17 @@ namespace {
 	final class Out implements \OCP\Migration\IOutput {}
 	$schema = new Schema();
 	(new Version000300Date20261223000000())->changeSchema(new Out(), fn () => $schema, []);
+	// 0.5: "share location data" per link (D-c81), a column added to the table of 0.3; existing links: off
+	$tbl0 = $schema->tables['note4all_shares'] ?? null;
+	check('0.3 table has no geo column yet (calibration)', $tbl0 !== null && !isset($tbl0->cols['geo']));
+	$r5 = (new Version000500Date20261225000000())->changeSchema(new Out(), fn () => $schema, []);
+	check('0.5 migration changes the schema', $r5 !== null);
+	$geo = $schema->tables['note4all_shares']->cols['geo'] ?? null;
+	check('geo: column added', $geo !== null);
+	eq('geo: smallint', 'smallint', $geo?->type);
+	eq('geo: not null', true, $geo?->o['notnull'] ?? null);
+	eq('geo: default 0 = existing links do not share location data', 0, $geo?->o['default'] ?? null);
+	eq('0.5 migration a second time: nothing to do', null, (new Version000500Date20261225000000())->changeSchema(new Out(), fn () => $schema, []));
 	$tbl = $schema->tables['note4all_shares'] ?? null;
 	check('schema: table note4all_shares', $tbl !== null);
 	if ($tbl !== null) {
@@ -293,7 +305,7 @@ namespace {
 		eq('schema: unique index on token_hash only', [['cols' => ['token_hash'], 'unique' => true]], $u);
 		check('schema: index on uid', in_array(['cols' => ['uid'], 'unique' => false], $tbl->idx, true));
 		$need = ['id', 'uid', 'kind', 'item_id', 'with_sub', 'token_hash', 'token_enc', 'pw_hash', 'active', 'show_name', 'created',
-			'changed', 'expires', 'last_access', 'hits', 'fail_count', 'locked_until'];
+			'changed', 'expires', 'last_access', 'hits', 'fail_count', 'locked_until', 'geo'];
 		eq('schema: columns', $sorted($need), $sorted(array_keys($tbl->cols)));
 		// values that go into the columns fit them
 		$len = fn (string $c) => $tbl->cols[$c]->o['length'] ?? 255;

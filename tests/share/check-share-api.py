@@ -165,6 +165,7 @@ g = {x['id']: x for x in r['shares']}.get(gid, {})
 check('list: the new link with object title and kind', g.get('title') == 'Garten' and g.get('kind') == 'folder' and g.get('withSub') is True, str(g))
 check('list: password set, active, display name shown, 0 views', g.get('password') is True and g.get('active') is True
       and g.get('showName') is True and g.get('hits') == 0, str(g))
+check('list: location data not shared unless chosen (0.5, D-c81)', g.get('geo') is False, str(g))
 check('list: number of notes the link shows', g.get('count') == 4 and g.get('available') is True, str(g))
 check('list: expiry 14 days from now', abs(g.get('expires', 0) - time.time() - 14 * 86400) < 120, str(g.get('expires')))
 check('list: no token, no hash, no password hash', gtok not in json.dumps(r) and 'token' not in json.dumps(r).lower()
@@ -187,6 +188,12 @@ check('create: 90 days accepted', st == 200 and abs(r['share']['expires'] - time
 aid, aurl = (r['share']['id'], r['url']) if st == 200 else (0, '')
 check('created note link without password opens the note', public(aurl)[0] == 200 and 'Aussaatkalender' in public(aurl)[1])
 check('display name off: not on the page', 'Anna Beispiel' not in public(aurl)[1])
+st, r = u1.post(body={'kind': 'note', 'item': AUSSAAT, 'days': 3, 'geo': 1})
+check('create: geo not a boolean refused (400)', st == 400, f'{st} {r}')
+st, r = u1.post(body={'kind': 'note', 'item': AUSSAAT, 'days': 3, 'geo': True})
+check('create with "share location data": stored', st == 200 and r['share']['geo'] is True and shares(u1)[r['share']['id']]['geo'] is True, f'{st} {str(r)[:200]}')
+if st == 200:
+    u1.post(f"/{r['share']['id']}/revoke")
 st, r = u1.post(body={'kind': 'tag', 'item': TAG, 'days': 2})
 tid = r['share']['id'] if st == 200 else 0
 check('create tag link: 200, title and count', st == 200 and shares(u1).get(tid, {}).get('title') == 'familie' and shares(u1)[tid]['count'] == 2, f'{st} {str(r)[:200]}')
@@ -221,10 +228,15 @@ settle(lambda: u1.get()[1]['settings']['passwordRequired'] is False)
 
 # ---- change ----
 before = shares(u1)[aid]
-for b in ({'days': 91}, {'days': 0}, {'days': '5'}, {'active': 'no'}, {'showName': 1}, {'password': 7}, {}):
+for b in ({'days': 91}, {'days': 0}, {'days': '5'}, {'active': 'no'}, {'showName': 1}, {'password': 7}, {}, {'geo': 'yes'}, {'geo': None}):
     st, r = u1.post(f'/{aid}', body=b)
     check(f'change {b}: 400', st == 400, f'{st} {r}')
 check('refused changes changed nothing', shares(u1)[aid] == before, f'{before} {shares(u1)[aid]}')
+st, r = u1.post(f'/{aid}', body={'geo': True})
+check('change: share location data on', st == 200 and r['share']['geo'] is True and shares(u1)[aid]['geo'] is True, f'{st} {str(r)[:200]}')
+check('change: location data does not move the expiry', shares(u1)[aid]['expires'] == before['expires'], f"{before['expires']} {shares(u1)[aid]['expires']}")
+st, r = u1.post(f'/{aid}', body={'geo': False})
+check('change: share location data off again', st == 200 and r['share']['geo'] is False, f'{st} {str(r)[:200]}')
 st, r = u1.post(f'/{aid}', body={'days': 1})
 check('change expiry to 1 day', st == 200 and abs(r['share']['expires'] - time.time() - 86400) < 120, f'{st} {str(r)[:200]}')
 st, r = u1.post(f'/{aid}', body={'days': 90, 'showName': True})

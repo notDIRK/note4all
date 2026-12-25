@@ -17,6 +17,7 @@ use OCP\AppFramework\Http\Response;
 class OnlineResponse extends Response implements ICallbackResponse {
 	/** @var resource|null */
 	private $stream = null;
+	private string $prefix = '';
 
 	public function __construct(
 		private ?string $content,
@@ -50,9 +51,10 @@ class OnlineResponse extends Response implements ICallbackResponse {
 		return $r;
 	}
 
-	/** @param resource $stream sent as body (and closed) */
-	public function withStream($stream, int $size): self {
+	/** @param resource $stream sent as body (and closed), after $prefix (bytes already read from it) */
+	public function withStream($stream, int $size, string $prefix = ''): self {
 		$this->stream = $stream;
+		$this->prefix = $prefix;
 		$this->addHeader('Content-Length', (string)$size);
 		return $this;
 	}
@@ -66,6 +68,9 @@ class OnlineResponse extends Response implements ICallbackResponse {
 
 	public function callback(IOutput $output): void {
 		if ($this->stream !== null) {
+			if ($this->prefix !== '') {
+				echo $this->prefix;
+			}
 			fpassthru($this->stream);
 			fclose($this->stream);
 		} elseif ($this->content !== null) {

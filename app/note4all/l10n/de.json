@@ -322,7 +322,8 @@
         "Android (Chrome): menu ⋮ → “Add to home screen” or “Install app”": "Android (Chrome): Menü ⋮ → „Zum Startbildschirm hinzufügen“ oder „App installieren“",
         "iPhone (Safari): Share □↑ → “Add to Home Screen”": "iPhone (Safari): Teilen □↑ → „Zum Home-Bildschirm“",
         "Don’t show again": "Nicht mehr zeigen",
-        "Edit note": "Bearbeiten"
+        "Edit note": "Bearbeiten",
+        "This attachment is not shown: it may contain location data that cannot be removed. Its owner can allow location data for this link.": "Dieser Anhang wird nicht gezeigt: Er kann Standortdaten enthalten, die sich nicht entfernen lassen. Wer den Link geteilt hat, kann Standortdaten für diesen Link erlauben."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }
