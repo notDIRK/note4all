@@ -622,6 +622,17 @@ $html = $r->body("<p>Zeile1{$obj}Zeile2</p>", 2);
 check('html U+FFFC: a line break, the character gone', (bool)preg_match('#Zeile1<br\s*/?>Zeile2#', $html) && !str_contains($html, $obj), $html);
 $html = $r->body('<p title="a' . $obj . 'b">x</p>', 2);
 check('html U+FFFC in an attribute: no markup injected, the character gone', !str_contains($html, $obj) && !str_contains($html, '<br>b') && str_contains($html, '>x<'), $html);
+// H2 (critic 0.4): ">" inside an attribute value (the HTML5 serializer does not escape it there) must not end the tag
+$html = $r->body('<p title="a&gt;b' . $obj . 'c">x' . $obj . 'y</p>', 2);
+check('html U+FFFC after ">" in an attribute: a space in the value, not a <br>', (bool)preg_match('#title="a(&gt;|>)b c"#', $html)
+	&& !str_contains($html, $obj) && (bool)preg_match('#>x<br\s*/?>y<#', $html), $html);
+$html = $r->body("<p title='q\"&gt;" . $obj . "'>z</p>", 2);
+check('html U+FFFC after a quote and ">" in an attribute: value kept whole', !str_contains($html, $obj) && !preg_match('#title="[^"]*<br#', $html) && str_contains($html, '>z<'), $html);
+// the Sanitizer escapes ">" in values; objBreaks itself must not rely on it (a raw ">" in a quoted value)
+$ob = new \ReflectionMethod(Renderer::class, 'objBreaks');
+$ob->setAccessible(true);
+eq('objBreaks: raw ">" in a double-quoted value', '<p title="a>b c">x<br>y</p>', $ob->invoke(null, '<p title="a>b' . $obj . 'c">x' . $obj . 'y</p>'));
+eq('objBreaks: raw ">" in a single-quoted value', "<p title='a>b c'>x</p>", $ob->invoke(null, "<p title='a>b{$obj}c'>x</p>"));
 $html = $r->body(str_repeat('x', Renderer::MAX_MARKDOWN + 1) . $obj . 'Ende', 1);
 check('plain text (too large) U+FFFC: a newline, the character gone', !str_contains($html, $obj), substr($html, -60));
 eq('search text: U+FFFC separates words like whitespace', 'zeile1 zeile2', Index::text("Zeile1{$obj}Zeile2"));

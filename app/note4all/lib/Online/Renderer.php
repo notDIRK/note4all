@@ -99,14 +99,16 @@ class Renderer {
 	}
 
 	/**
-	 * U+FFFC in sanitized HTML: a <br> in text, a space inside a tag (attribute values), so no markup gets into an
-	 * attribute. The input is the Sanitizer's serialized output (well-formed, `<` in text escaped).
+	 * U+FFFC in sanitized HTML: a <br> in text, a space inside a tag (attribute values, quoted values with `>` too), so
+	 * no markup gets into an attribute. The input is the Sanitizer's serialized output (well-formed, `<` in text escaped).
 	 */
 	private static function objBreaks(string $html): string {
 		if (!str_contains($html, self::OBJ)) {
 			return $html;
 		}
-		return preg_replace_callback('/<[^>]*>|[^<]+/u',
+		// a tag runs to the first ">" outside quoted attribute values (H2, critic 0.4: the Sanitizer escapes ">" in
+		// values, but this must not depend on it)
+		return preg_replace_callback('/<(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>|[^<]+/u',
 			fn (array $m): string => str_replace(self::OBJ, $m[0][0] === '<' ? ' ' : '<br>', $m[0]), $html) ?? $html;
 	}
 
