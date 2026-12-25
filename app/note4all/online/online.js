@@ -576,7 +576,7 @@
 		);
 		shareBar();
 		updateLinked();
-		applyView(true);
+		applyView();
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
 	}
@@ -678,6 +678,7 @@
 				body.hidden = true;
 				box.append(el('iframe', { title: fmt(L.histCompare, when), referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals',
 					src: base + 'note/' + n.id + '?version=' + encodeURIComponent(v.rev) }));
+				applyView(); // the account's view settings, as for the note
 				return;
 			}
 			const d = lineDiff(j.body.split('\n'), j.current.body.split('\n'));
@@ -1360,6 +1361,13 @@
 		};
 		s.dispose = () => { gone = true; clearTimeout(timer); };
 		s.setVer = v => { ver = v; }; // the note was changed on purpose elsewhere on this page (moved: stage C)
+		/** Runs fn (another write of this note: a move) after the write on its way; writes wait until it is answered. */
+		s.exclusive = async fn => {
+			while (inflight) await inflight;
+			const p = Promise.resolve().then(fn);
+			inflight = p;
+			try { return await p; } finally { if (inflight === p) inflight = null; }
+		};
 		return s;
 	}
 
@@ -1394,7 +1402,8 @@
 		return editorLoad;
 	}
 	const resUrl = id => base + 'res/' + id;
-	function noteEditor(j, onChange) {
+	/** hooks (stage C): {attach() (toolbar button), files([File]) (pasted or dropped)}: the page uploads, then insert(results). */
+	function noteEditor(j, onChange, hooks) {
 		const title = el('input', { type: 'text', cls: 'title', id: 'edit-title', autocomplete: 'off', spellcheck: 'true' });
 		title.value = j.title;
 		const body = el('textarea', { cls: 'md', id: 'edit-body', 'aria-label': L.eBody, spellcheck: 'true' });
@@ -1421,7 +1430,7 @@
 			try {
 				const N = await loadEditor();
 				if (gone) return false;
-				if (!wys) wys = await N.mount(host, { body: text, L: W, resUrl, onChange });
+				if (!wys) wys = await N.mount(host, { body: text, L: W, resUrl, onChange, ...(hooks ? { onAttach: hooks.attach, onFiles: hooks.files } : {}) });
 				const info = wys.info ?? wys.open(text);
 				wys.info = null;
 				if (info.markdownOnly) say(info.why === 'toolarge' ? W.tooLarge : W.mdOnly);
@@ -1442,6 +1451,13 @@
 			focus: () => (mode === 'wys' && wys ? wys.focus() : body.focus()),
 			mode: () => mode,
 			ready,
+			/** Uploaded attachments (Attach results) at the cursor of the editor shown. */
+			insert: res => {
+				const ok = res.filter(r => r.ok);
+				if (mode === 'wys' && wys) wys.insertResources(ok.map(r => ({ id: r.j.id, name: r.j.name || r.file?.name || '', image: r.j.image === true })));
+				else Attach.insert(body, ok.map(r => r.j.markdown));
+			},
+			area: () => (mode === 'wys' && wys ? wys.el : body),
 			dispose: () => { gone = true; wys?.destroy(); wys = null; },
 		};
 	}
@@ -1460,12 +1476,14 @@
 		b.style.maxWidth = w; b.style.marginLeft = w ? 'auto' : ''; b.style.marginRight = w ? 'auto' : '';
 	}
 	const viewFrames = new WeakSet();
-	/** fresh: the note frame was just created (only listen for its load: touching a frame that has not loaded yet
-	 * kept it at about:blank in Chromium). */
-	function applyView(fresh = false) {
-		const fr = document.querySelector('#reader iframe');
-		if (fr && !viewFrames.has(fr)) { viewFrames.add(fr); fr.addEventListener('load', () => viewNote(fr)); }
-		if (fr && !fresh) viewNote(fr);
+	/** Every note frame of the page (the note, a version of the page history, a note in the trash) and the editor. A
+	 * frame seen for the first time is styled when its document has loaded (touching a frame that has not loaded yet
+	 * kept it at about:blank in Chromium); call it right after a frame is created. */
+	function applyView() {
+		for (const fr of document.querySelectorAll('#reader iframe')) {
+			if (!viewFrames.has(fr)) { viewFrames.add(fr); fr.addEventListener('load', () => viewNote(fr)); }
+			else viewNote(fr);
+		}
 		const e = document.querySelector('#reader .edit');
 		if (e) e.className = 'edit n4a-view ' + Object.entries(vset).map(([k, v]) => k + '-' + v).join(' ');
 	}
@@ -1618,11 +1636,12 @@
 		if (!n.title) n = { ...n, title: j.title }; // a note opened by its link (#note=...) knows only its id
 		const reader = $('reader');
 		reader.textContent = '';
-		const f = F.get(n.folder);
 		const opened = Date.now();
-		const head = [L.eHead];
-		if (f) head.push(fmt(L.inNotebook, folderTitle(f)));
-		head.push(fmt(L.eOpened, time(opened)));
+		const headEl = el('div', { cls: 'm' });
+		const headText = () => { // the notebook again after a move while editing
+			const f = F.get(cur.n.folder);
+			headEl.textContent = [L.eHead, f ? fmt(L.inNotebook, folderTitle(f)) : '', fmt(L.eOpened, time(opened))].filter(Boolean).join(' · ');
+		};
 		const status = el('span', { id: 'edit-dirty', cls: 'saved' });
 		// Screen readers: a quiet live region. With autosave every pause in typing would say "Unsaved", "Saving …",
 		// "Saved": only "Saved" is said, at most every 30 s (a pause, a conflict and errors come as alerts).
@@ -1633,8 +1652,9 @@
 		const sw = el('button', { type: 'button', cls: 'sw', id: 'edit-auto', role: 'switch', 'aria-checked': String(autosave), text: L.eAuto });
 		const actions = el('span', { cls: 'acts' });
 		const foot = el('div', { cls: 'foot' });
-		const cur = { n, opened, saving: false };
-		const editor = noteEditor(j, () => cur.saver?.changed());
+		const cur = { n, opened, saving: false, headText };
+		headText();
+		const editor = noteEditor(j, () => cur.saver?.changed(), { attach: () => editorUpload(cur, null), files: fs => editorUpload(cur, fs) });
 		cur.dispose = editor.dispose;
 		cur.editor = editor;
 		const keys = e => { // Ctrl+S anywhere in the editor (fields, switch, buttons)
@@ -1714,7 +1734,7 @@
 		cur.tick = setInterval(() => { if (ed === cur) ago(); }, 5000);
 		let editBox;
 		reader.append(
-			el('div', { cls: 'head' }, el('div', { cls: 'm', text: head.join(' · ') })),
+			el('div', { cls: 'head' }, headEl),
 			el('div', { id: 'edit-slot' }),
 			editBox = el('div', { cls: 'edit' },
 				el('div', { cls: 'bar' }, sw, el('span', { cls: 'st' }, status, agoEl), live, el('span', { cls: 'sp' }), actions),
@@ -2036,15 +2056,20 @@
 	}
 	/** Writes the move; on success the message with "Rückgängig" (moves back to `from`). Answers the server's {status, j}. */
 	async function move(kind, item, to, title) {
-		const r = await postJson(kind + '/' + item + '/move', kind === 'note' ? { folder: to } : { parent: to });
+		// The note open in the editor: the move waits for a save on its way and no save starts before the move is
+		// answered; its new version is the saver's then (a move changes the note's file: else the next save would be
+		// taken for a change elsewhere).
+		const mine = kind === 'note' && ed?.n.id === item ? ed : null;
+		const send = () => postJson(kind + '/' + item + '/move', kind === 'note' ? { folder: to } : { parent: to }).then(r => {
+			if (mine && r.status === 200 && r.j.ok === true && typeof r.j.ver === 'string') mine.saver.setVer(r.j.ver);
+			return r;
+		});
+		const r = await (mine ? mine.saver.exclusive(send) : send());
 		if (r.status !== 200 || r.j.ok !== true) return r;
 		const from = typeof r.j.from === 'string' && (r.j.from === '' ? kind === 'folder' : ID.test(r.j.from)) ? r.j.from : null;
 		const where = to ? folderTitle(F.get(to) || { title: '' }) : L.topLevel;
 		toast(fmt(L.mvDone, title, where), from === null ? null : { label: L.undo, undo: true, run: () => move(kind, item, from, title).then(b => { if (b.status !== 200) toast(writeError(b)); }) });
-		if (kind === 'note' && ed?.n.id === item) { // moved while open in the editor: its next save needs the new version
-			ed.n.folder = to;
-			if (typeof r.j.ver === 'string') ed.saver.setVer(r.j.ver);
-		}
+		if (mine) { mine.n.folder = to; if (ed === mine) mine.headText(); } // moved while open in the editor: the head names the notebook
 		if (kind === 'note' && current?.id === item) {
 			current = { ...current, folder: to };
 			const nb = $('note-nb');
@@ -2369,7 +2394,8 @@
 		return parts.length ? parts.join(' · ') + ' (' + L.upKeptS + ')' : keep ? L.upNoMetaFound : L.upNoMeta;
 	}
 	/** Mockup up1: drop zone and file choice (computer) or camera / photos / file (phone), the photo-data switch. */
-	function uploadDialog(n) {
+	/** o.insert(results) (the editor's toolbar): the files are not linked by the server; the editor inserts them at its cursor. */
+	function uploadDialog(n, o = {}) {
 		if (!EDIT || n.enc || !ID.test(n.id || '')) return;
 		const keepSw = el('button', { type: 'button', cls: 'sw', id: 'up-keep', role: 'switch', 'aria-checked': String(prefs.keepMeta !== false), 'aria-describedby': 'up-keep-h', text: L.upKeep });
 		keepSw.addEventListener('click', () => {
@@ -2378,8 +2404,12 @@
 			prefs.keepMeta = on;
 			save({ keepMeta: on }).catch(() => {}); // remembered for the next time (a setting of the account)
 		});
-		const back = $('attach-btn') || $('more-btn');
-		const go = files => { if (files.length) uploadProgress(n, files, { append: true, keep: keepSw.getAttribute('aria-checked') === 'true', back }); };
+		const back = o.back || $('attach-btn') || $('more-btn');
+		const go = files => {
+			if (!files.length) return;
+			const keep = keepSw.getAttribute('aria-checked') === 'true';
+			uploadProgress(n, files, o.insert ? { append: false, keep, back, done: o.insert } : { append: true, keep, back });
+		};
 		const input = (id, o) => { const i = el('input', { type: 'file', id, hidden: 'hidden', ...o }); i.addEventListener('change', () => go([...i.files])); return i; };
 		let pickers;
 		if (PHONE()) {
@@ -2453,6 +2483,16 @@
 			else if (doneB.isConnected) doneB.focus();
 			return res;
 		});
+	}
+	/** The formatted editor (W): its toolbar button (files null: the dialog with the photo-data switch) and files pasted
+	 * or dropped into it (the remembered photo-data setting): uploaded without a link (append=0), inserted at the cursor. */
+	function editorUpload(cur, files) {
+		if (!EDIT || ed !== cur) return;
+		if (!ID.test(cur.n.id || '')) { toast(L.upSaveFirst); return; }
+		const back = cur.editor.area();
+		const insert = res => { if (ed === cur) cur.editor.insert(res); };
+		if (files) { if (files.length) uploadProgress(cur.n, files, { append: false, keep: prefs.keepMeta !== false, back, done: insert }); }
+		else uploadDialog(cur.n, { insert, back });
 	}
 	// Files dropped into the editor's text field or pasted (a screenshot with Ctrl+V): uploaded, links at the cursor.
 	function editorAttach(cur) {
@@ -2627,6 +2667,7 @@
 		reader.append(el('div', { cls: 'head' }, el('h2', { text: trashTitle(it) }), el('div', { cls: 'm', text: [fmt(L.trSince, date(it.updated)), from ? fmt(L.trBefore, from) : ''].filter(Boolean).join(' · ') })),
 			el('div', { cls: 'msg infob', role: 'note' }, icon('trash'), el('div', {}, it.kind === 'note' ? L.trReadOnly : L.trNbInfo, ' ', restore)),
 			it.kind === 'note' ? el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals', src: base + 'note/' + it.id + '?trash=1' }) : '');
+		applyView();
 		level(3);
 	}
 	/** Restores from the trash; a note whose notebook is gone asks where to (409 parent). */

@@ -51,6 +51,14 @@ off; editing stays as it was.
 - View settings per account (W, D-c8f): *View* in the note and in the editor: line spacing, font size, font (sans
   serif, serif, monospace), text width; for reading and editing; display only, never in the note (`online_view`,
   `api/prefs` `view`; a click outside closes the panel).
+- Formatted editor + stage C together (merge of W into 0.5): *Attach file* in the editor's toolbar opens the
+  attachment dialog (with *Keep photo data*, phone: camera/photos/file); files pasted (a screenshot with Ctrl+V) or
+  dropped into the formatted text are uploaded with the remembered photo-data setting; the server writes only the
+  attachment (`append=0`) and the editor inserts it at the cursor (a picture in a paragraph of its own, inline in
+  lists and tables); the browser's own `blob:`/`data:` pictures never get into the note; a new note says to type
+  first. Moving the note open in the editor waits for a save on its way and no save starts before the move is
+  answered (before, an autosave sent just before a move was taken for a change elsewhere and stopped); the editor
+  names the new notebook. View settings also apply to a version of the page history and a note in the trash.
 - Share links: switch *Share location data* per link (off by default, also for existing links; column `geo`,
   migration 0.5). Off: JPEG, PNG, WebP and GIF are delivered without EXIF/GPS/XMP/IPTC/comments (segments removed
   from a copy, no re-encoding, only the orientation kept; `lib/Online/ImageMeta.php`); images that cannot be cleaned

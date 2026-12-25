@@ -11,7 +11,7 @@ import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm, remarkGFMPlugin, taskCheckboxPlugin } from '@milkdown/kit/preset/gfm';
 import { history } from '@milkdown/kit/plugin/history';
 import { $prose } from '@milkdown/kit/utils';
-import { Plugin, EditorState, NodeSelection } from '@milkdown/kit/prose/state';
+import { Plugin, EditorState, NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { Fragment, Slice } from '@milkdown/kit/prose/model';
 import { render } from './oracle.js';
@@ -76,6 +76,24 @@ export async function createEditor(root, o) {
 		return Fragment.fromArray(out);
 	};
 	plugins.push($prose(() => new Plugin({ props: { transformPasted: (slice, view) => new Slice(clean(slice.content, view.state.schema), slice.openStart, slice.openEnd) } })));
+	// Files pasted or dropped (a screenshot, a photo): the page uploads them as attachments and inserts the links at the
+	// cursor (o.onFiles, stage C); the browser's own insertion (blob: or data: pictures) never happens. A drop puts the
+	// cursor where the files were dropped first. Text, HTML and moving within the note stay ProseMirror's.
+	o.onFiles && plugins.push($prose(() => new Plugin({ props: {
+		handlePaste: (view, e) => {
+			const fs = [...(e.clipboardData?.files || [])];
+			if (!fs.length) return false;
+			e.preventDefault(); o.onFiles(fs); return true;
+		},
+		handleDrop: (view, e, slice, moved) => {
+			const fs = [...(e.dataTransfer?.files || [])];
+			if (moved || !fs.length) return false;
+			e.preventDefault();
+			const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
+			if (at) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+			o.onFiles(fs); return true;
+		},
+	} })));
 	// AltGr (= Ctrl+Alt on Windows) types characters such as ² ³ { @ €: never a shortcut.
 	plugins.push($prose(() => new Plugin({ props: { handleKeyDown(view, e) {
 		// the physical keys Ctrl+Alt+1..3 (no AltGr key) stay the heading shortcuts, also where they give "²" or "³"

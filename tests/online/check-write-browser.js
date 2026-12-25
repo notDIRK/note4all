@@ -65,6 +65,9 @@ async function mock(ctx) {
 }
 
 (async () => {
+	// The stage C checks below use the Markdown field (#edit-body); the formatted editor gets its own section (W + C).
+	occ('user:setting', USER, 'note4all', 'online_editor', 'markdown');
+	occ('user:setting', '--delete', USER, 'note4all', 'online_view');
 	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
 	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
 	if (MOCK) await mock(ctx);
@@ -364,6 +367,145 @@ async function mock(ctx) {
 		await sleep(1500);
 		await page.locator('#leave-discard').click().catch(() => {});
 
+		// ---- W + C: attachments in the formatted editor (toolbar, paste, drop; "Bilddaten behalten"), move while editing ----
+		occ('user:setting', '--delete', USER, 'note4all', 'online_editor'); // the default: formatted
+		const wpm = page.locator('#n4a-pm');
+		const bNb = MOCK ? I.P : I.Q, bTo = MOCK ? I.Q : I.P; // B lies in "Privat" after mv1 (MOCK: still in "Projekt")
+		await ready();
+		await page.locator(`#tree button.go[data-folder="${bNb}"]`).click();
+		await page.locator(`#list .row[data-note="${I.B}"]`).click();
+		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').includes('note/' + i), I.B, { timeout: 30000 });
+		await page.locator('#edit-note').click();
+		await wpm.waitFor({ timeout: 20000 });
+		await sleep(400);
+		/** The note's Markdown as the editor would save it (through the Markdown switch and back). */
+		const mdNow = async () => {
+			await page.locator('#edit-mode-md').click();
+			const v = await page.locator('#edit-body').inputValue();
+			await page.locator('#edit-mode-wys').click();
+			await wpm.waitFor();
+			return v;
+		};
+		const RID = MOCK ? RES : '[0-9a-f]{32}';
+		const att = () => postsTo(/\/attach\?/);
+		const fileIn = async (sel, name) => page.locator(sel).first().setInputFiles([{ name, mimeType: 'image/png', buffer: PNG }]);
+		const dispatchFiles = async (type, name) => page.evaluate(([type, name, hex]) => {
+			const b = new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16)));
+			const dt = new DataTransfer();
+			dt.items.add(new File([b], name, { type: 'image/png' }));
+			const t = document.getElementById('n4a-pm');
+			const p = t.querySelector('p'), r = p.getBoundingClientRect();
+			const ev = type === 'paste' ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })
+				: new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + 2, clientY: r.top + r.height / 2 });
+			t.dispatchEvent(ev);
+			return ev.defaultPrevented;
+		}, [type, name, PNG.toString('hex')]);
+		const tbAttach = page.locator('#edit-wys button[data-cmd="attach"]');
+		check('(W+C) the toolbar has "Datei anhängen"', await tbAttach.count() === 1);
+		await wpm.click();
+		await page.keyboard.press('Control+End');
+		let k = att().length;
+		await tbAttach.click();
+		const wup = page.locator('#up-dlg');
+		check('(W+C) it opens the attachment dialog with "Bilddaten behalten" as remembered (off)', await wup.waitFor({ timeout: 5000 }).then(() => true, () => false)
+			&& await page.locator('#up-keep').getAttribute('aria-checked') === 'false');
+		await fileIn('#up-dlg input[type=file]', 'foto.png');
+		await until(async () => att().length > k && await page.locator('#up-dlg').count() === 0, 10000);
+		const w1 = att().slice(k);
+		check('(W+C) toolbar upload: one request, append=0, keep=0 (switch off)', w1.length === 1 && /append=0/.test(w1[0].url) && /keep=0/.test(w1[0].url), JSON.stringify(w1.map(p => p.url)));
+		check('(W+C) the picture is shown in the editor', await until(async () => await wpm.locator('img[src*="/res/"]').count() >= 1, 5000));
+		let wmd = await mdNow();
+		check('(W+C) inserted at the cursor (end of the text, own paragraph)', new RegExp(`^Mit Anna\\.\\n\\n!\\[foto\\.png\\]\\(:/${RID}\\)\\n?$`).test(wmd), JSON.stringify(wmd));
+		// paste at the start
+		await wpm.locator('p', { hasText: 'Mit Anna.' }).click({ position: { x: 2, y: 5 } });
+		await page.keyboard.press('Control+Home');
+		await sleep(300);
+		k = att().length;
+		check('(W+C) a pasted screenshot is taken by the page (the browser does not insert it)', await dispatchFiles('paste', 'screenshot.png') === true);
+		await until(async () => att().length > k && await page.locator('#up-dlg').count() === 0, 10000);
+		await sleep(300);
+		const w2 = att().slice(k);
+		check('(W+C) paste: exactly one upload, append=0, keep=0 (the remembered setting)', w2.length === 1 && /append=0/.test(w2[0].url) && /keep=0/.test(w2[0].url) && /name=screenshot\.png/.test(w2[0].url), JSON.stringify(w2.map(p => p.url)));
+		wmd = await mdNow();
+		check('(W+C) paste: inserted at the cursor (start), nothing else changed', new RegExp(`^!\\[screenshot\\.png\\]\\(:/${RID}\\)\\n\\nMit Anna\\.\\n\\n!\\[foto\\.png\\]\\(:/${RID}\\)\\n?$`).test(wmd), JSON.stringify(wmd));
+		check('(W+C) no blob: or data: picture in the editor or the text', await wpm.locator('img[src^="blob:"], img[src^="data:"]').count() === 0 && !/\]\((blob|data):/.test(wmd));
+		// "Bilddaten behalten" on in the dialog: that upload and the next paste keep the data
+		await wpm.click();
+		await page.keyboard.press('Control+End');
+		await tbAttach.click();
+		await wup.waitFor();
+		await page.locator('#up-keep').click();
+		k = att().length;
+		await fileIn('#up-dlg input[type=file]', 'mitdaten.png');
+		await until(async () => att().length > k && await page.locator('#up-dlg').count() === 0, 10000);
+		check('(W+C) switch on in the dialog: keep=1', att().slice(k).length === 1 && /keep=1/.test(att().slice(k)[0].url), JSON.stringify(att().slice(k).map(p => p.url)));
+		k = att().length;
+		await dispatchFiles('drop', 'gezogen.png');
+		await until(async () => att().length > k && await page.locator('#up-dlg').count() === 0, 10000);
+		await sleep(300);
+		const w3 = att().slice(k);
+		check('(W+C) a file dropped into the editor: one upload, append=0, keep=1 (remembered)', w3.length === 1 && /append=0/.test(w3[0].url) && /keep=1/.test(w3[0].url) && /name=gezogen\.png/.test(w3[0].url), JSON.stringify(w3.map(p => p.url)));
+		wmd = await mdNow();
+		check('(W+C) drop: inserted where it was dropped (first paragraph), the rest unchanged', new RegExp(`!\\[gezogen\\.png\\]\\(:/${RID}\\)`).test(wmd)
+			&& wmd.indexOf('gezogen.png') < wmd.indexOf('Mit Anna.') && /Mit Anna\.\n\n!\[foto\.png\]/.test(wmd) && /!\[mitdaten\.png\]\(:\/[0-9a-f]{32}\)\n?$/.test(wmd), JSON.stringify(wmd));
+		const want = wmd;
+		if (!MOCK) check('(W+C) autosave writes exactly that text', await until(async () => disk(I.B).split('\n\nid: ')[0].replace(/^[^\n]*\n\n/, '') === want.replace(/\n$/, ''), 15000),
+			JSON.stringify(disk(I.B).split('\n\nid: ')[0].slice(-200)));
+		await shot('write-wys-attach.png');
+
+		// move the note while it is open in the editor, with an autosave on its way: the move waits for it, the editor
+		// keeps the text, names the new notebook, and its next save is not stopped as "changed elsewhere"
+		await until(async () => /Gespeichert/.test(await page.locator('#edit-dirty').innerText()), 15000);
+		const times = {};
+		const saveRe = new RegExp(`/api/note/${I.B}$`);
+		await page.route(saveRe, async r => { if (r.request().method() !== 'POST') return r.continue(); times.saveHeld = Date.now(); await sleep(3000); times.saveSent = Date.now(); return r.continue(); });
+		const onResp = r => { if (saveRe.test(r.url()) && r.request().method() === 'POST' && !times.saveDone) times.saveDone = Date.now(); };
+		const onReq = r => { if (/\/note\/[0-9a-f]{32}\/move$/.test(r.url()) && !times.move) times.move = Date.now(); };
+		page.on('response', onResp); page.on('request', onReq);
+		await wpm.click();
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type(' x');
+		await until(async () => !!times.saveHeld, 8000);
+		await page.locator(`#list .row[data-note="${I.B}"]`).click({ button: 'right' });
+		await page.locator('.cmenu button', { hasText: 'Verschieben' }).click();
+		await page.locator('#mv-dlg').waitFor();
+		await page.locator(`#mv-dlg input[name=pk][value="${bTo}"]`).check();
+		await page.locator('#mv-ok').click();
+		await until(async () => !!times.move && !!times.saveDone, 12000);
+		page.off('response', onResp); page.off('request', onReq);
+		await page.unroute(saveRe);
+		check('(W+C) a move of the open note waits for the save on its way', !!times.move && !!times.saveDone && times.move >= times.saveDone, JSON.stringify(times));
+		const toName = bTo === I.P ? 'Projekt' : 'Privat';
+		check('(W+C) after the move the editor is still open and names the new notebook', await wpm.isVisible()
+			&& await until(async () => (await page.locator('#reader .head .m').innerText()).includes(toName), 5000), await page.locator('#reader .head .m').innerText().catch(() => ''));
+		check('(W+C) the move dialog gave the focus back (not into the text)', await page.evaluate(() => !document.getElementById('n4a-pm')?.contains(document.activeElement)));
+		await wpm.click();
+		await page.keyboard.press('Control+End');
+		await sleep(200);
+		await page.keyboard.type(' y');
+		await until(async () => !/^Gespeichert/.test(await page.locator('#edit-dirty').innerText()), 3000);
+		const savedY = await until(async () => /Gespeichert/.test(await page.locator('#edit-dirty').innerText()) && !(await page.locator('#edit-ascopy').count()), 15000);
+		check('(W+C) the next save after the move is written (not stopped as changed elsewhere)', savedY && await page.locator('#edit-ascopy').count() === 0,
+			await page.locator('#edit-dirty').innerText().catch(() => ''));
+		if (!MOCK) check('(W+C) on disk: in the new notebook, with both edits', await until(async () => field(disk(I.B), 'parent_id') === bTo && /x y\n\nid: /.test(disk(I.B)), 10000),
+			field(disk(I.B), 'parent_id') + ' ' + JSON.stringify(disk(I.B).split('\n\nid: ')[0].slice(-80)));
+		await page.locator('#edit-done').click().catch(() => {});
+		await sleep(800);
+		// a new note, nothing typed yet: a paste does not upload (the note does not exist yet), it says why
+		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
+		await page.locator('#notes-count').waitFor();
+		await page.locator('#new-btn').click();
+		await page.locator('.cmenu button', { hasText: 'Neue Notiz' }).click();
+		await wpm.waitFor({ timeout: 20000 });
+		k = att().length;
+		await dispatchFiles('paste', 'zu-frueh.png');
+		await sleep(800);
+		check('(W+C) a new note not saved yet: no upload, a hint', att().length === k && /Erst Titel oder Text eingeben/.test(await page.locator('#toast').innerText().catch(() => '')),
+			await page.locator('#toast').innerText().catch(() => ''));
+		await page.locator('#edit-done').click().catch(() => {});
+		await sleep(500);
+		occ('user:setting', USER, 'note4all', 'online_editor', 'markdown');
+
 		// ---- C4 hashes from the note: #maps, #unlink= ----
 		await openNote(I.A);
 		await page.evaluate(() => { location.hash = '#maps'; });
@@ -386,7 +528,10 @@ async function mock(ctx) {
 		if (!MOCK) check('(imgrm) the link is gone from the file', await until(async () => !disk(I.A).includes(':/' + I.R)));
 
 		// ---- C5 trash: note (Mehr), notebook (context menu), the trash view ----
+		occ('user:setting', USER, 'note4all', 'online_view', JSON.stringify({ lh: 'l', fs: 'l', ff: 'sans', w: 'full' })); // for the trash view (W)
 		await openNote(I.C);
+		await page.reload(); // the view settings come with the page
+		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').includes('note/' + i), I.C, { timeout: 30000 });
 		await page.locator('#more-btn').click();
 		await page.locator('.cmenu button', { hasText: 'In den Papierkorb' }).click();
 		const dl = page.locator('#del-dlg');
@@ -409,6 +554,10 @@ async function mock(ctx) {
 		check('(del3) a trashed note opens read only (?trash=1) with "Wiederherstellen"', await until(async () => /\?trash=1$/.test(await page.locator('#reader iframe').getAttribute('src').catch(() => '')))
 			&& await page.locator('#untrash').count() === 1 && await page.locator('#edit-note').count() === 0);
 		await shot('write-del3.png');
+		check('(W) the trashed note has the account\'s view settings (line spacing, font size)', await page.waitForFunction(() => {
+			const b = document.querySelector('#reader iframe')?.contentDocument?.body;
+			return !!b && b.style.lineHeight === '1.85' && b.style.fontSize === '17px';
+		}, null, { timeout: 8000 }).then(() => true, () => false));
 		await page.locator('#untrash').click();
 		if (MOCK) {
 			const pk = page.locator('#mv-dlg');

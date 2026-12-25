@@ -30,7 +30,8 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
 const key = s => isMac ? s.replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥') : s;
 
 /**
- * host: element to fill. o: {body, L, resUrl(id), onChange(), onAttach?()}.
+ * host: element to fill. o: {body, L, resUrl(id), onChange(), onAttach?() (toolbar button "Attach file"),
+ * onFiles?([File]) (files pasted or dropped into the text)}.
  * Returns {info, getBody(), open(md) -> info, focus(), destroy(), el, toolbar}. info.markdownOnly: the note must
  * be edited in the Markdown mode (info.why: 'toolarge' | 'check').
  */
@@ -253,7 +254,7 @@ export async function mount(host, o) {
 		return true;
 	};
 
-	E = await createEditor(area, { L, resUrl: o.resUrl, onChange: () => o.onChange?.(), onSelection: () => refresh(), keymap });
+	E = await createEditor(area, { L, resUrl: o.resUrl, onChange: () => o.onChange?.(), onSelection: () => refresh(), keymap, onFiles: o.onFiles });
 	E.view.dom.id = 'n4a-pm';
 	const api = {
 		el: E.view.dom, toolbar: bar, core: E,
@@ -261,13 +262,36 @@ export async function mount(host, o) {
 		getBody: () => E.save(),
 		focus: () => E.view.focus(),
 		destroy: () => { dlg?.remove(); E.destroy(); host.textContent = ''; },
-		/** Stage C: insert an attachment (image or link) at the cursor. */
-		insertResource: (id, name, image) => {
-			if (!/^[0-9a-f]{32}$/.test(id)) return false;
+		/**
+		 * Stage C: attachments at the cursor, [{id, name, image}]: pictures as images, other files as links. In a
+		 * paragraph of its own level (not in a list, quote or table) each goes into a paragraph of its own (as the
+		 * Markdown field puts them on lines of their own): before, after or into the cursor's paragraph, which is split
+		 * when the cursor is inside it; elsewhere inline, separated by a space. The cursor ends after the last one.
+		 */
+		insertResources: items => {
 			const v = E.view, s = v.state.schema;
-			const node = image ? s.nodes.image.create({ src: ':/' + id, alt: name || '' }) : s.text(name || id, [s.marks.link.create({ href: ':/' + id })]);
-			v.dispatch(v.state.tr.replaceSelectionWith(node).scrollIntoView()); v.focus(); return true;
+			const nodes = (items || []).filter(x => x && /^[0-9a-f]{32}$/.test(x.id)).map(x => (x.image
+				? s.nodes.image.create({ src: ':/' + x.id, alt: x.name || '' }) : s.text(x.name || x.id, [s.marks.link.create({ href: ':/' + x.id })])));
+			if (!nodes.length) return false;
+			const paras = () => nodes.map(n => s.nodes.paragraph.create(null, n));
+			const after = (tr, at, ps) => { tr = tr.insert(at, ps); return tr.setSelection(TextSelection.near(tr.doc.resolve(at + ps.reduce((a, p) => a + p.nodeSize, 0) - 1), -1)); };
+			let tr = v.state.tr.deleteSelection();
+			const $p = tr.selection.$from, par = $p.parent;
+			if ($p.depth === 1 && par.type === s.nodes.paragraph) {
+				if (par.content.size === 0) { const at = $p.before(), ps = paras(); tr = after(tr.delete(at, $p.after()), at, ps); }
+				else if ($p.parentOffset === par.content.size) tr = after(tr, $p.after(), paras());
+				else if ($p.parentOffset === 0) tr = after(tr, $p.before(), paras());
+				else { const pos = $p.pos; tr = after(tr.split(pos), pos + 1, paras()); }
+			} else if ($p.parent.inlineContent && $p.parent.type.spec.code !== true && $p.parent.type !== s.nodes.code_block) {
+				let pos = $p.pos;
+				nodes.forEach((n, i) => { if (i) { tr = tr.insert(pos, s.text(' ')); pos += 1; } tr = tr.insert(pos, n); pos += n.nodeSize; });
+				tr = tr.setSelection(TextSelection.near(tr.doc.resolve(pos)));
+			} else {
+				tr = after(tr, $p.depth ? $p.after(1) : tr.doc.content.size, paras()); // e.g. in a code block: below it
+			}
+			v.dispatch(tr.scrollIntoView()); v.focus(); return true;
 		},
+		insertResource: (id, name, image) => api.insertResources([{ id, name, image }]),
 	};
 	api.info = api.open(o.body);
 	// a click below the last line puts the cursor at the end (as in a word processor)

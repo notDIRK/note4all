@@ -21,12 +21,15 @@ const files = () => execFileSync('docker', ['exec', C, 'ls', `${DATA}/${U1.user}
 const title = s => s.split('\n')[0];
 
 (async () => {
+	// view settings of the account (0.5 W): they apply to every view of a note, also the versions shown here
+	occ('user:setting', U1.user, 'note4all', 'online_view', JSON.stringify({ lh: 'xl', fs: 'm', ff: 'serif', w: 'full' }));
 	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
 	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
 	const page = await ctx.newPage();
 	const errors = [];
 	page.on('pageerror', e => errors.push(String(e)));
-	page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+	// only the app's pages count (Nextcloud's dashboard after the login asks for a user status a new user does not have: 404)
+	page.on('console', m => { if (m.type() === 'error' && page.url().includes('/apps/note4all/')) errors.push(m.text()); });
 	await page.goto(NC + '/index.php/login');
 	await page.fill('#user', U1.user);
 	await page.fill('#password', U1.pass);
@@ -107,6 +110,10 @@ const title = s => s.split('\n')[0];
 	const wf = page.frameLocator('#vcmp iframe');
 	await wf.locator('body').waitFor({ timeout: 15000 });
 	check('(vh2) "Ganze Fassung": the version rendered', /neu/.test(await wf.locator('body').innerText()) && (await page.locator('#vcmp iframe').getAttribute('src')).includes('?version='));
+	check('(W) "Ganze Fassung" has the account\'s view settings (line spacing, font)', await page.waitForFunction(() => {
+		const b = document.querySelector('#vcmp iframe')?.contentDocument?.body;
+		return !!b && b.style.lineHeight === '2.2' && /Georgia/.test(b.style.fontFamily);
+	}, null, { timeout: 8000 }).then(() => true, () => false));
 	await page.locator('#hist-changes').click();
 	// restore dialog: Escape = nothing, focus back
 	const before = disk(I.H), nfiles = files().length;
@@ -145,6 +152,17 @@ const title = s => s.split('\n')[0];
 	check('(vh4) the replaced version is in the history', await page.locator('#hist .ver').count() === vers.length + 1);
 	await page.keyboard.press('Escape');
 	check('Escape closes the page history, focus on its button', await page.locator('#hist').count() === 0 && await page.evaluate(() => document.activeElement?.id === 'history-btn'));
+	// the formatted editor after a restore: it opens with the restored text; while editing there is no page history
+	await page.locator('#edit-note').click();
+	await page.locator('#n4a-pm').waitFor({ timeout: 20000 });
+	const pmText = await page.locator('#n4a-pm').innerText();
+	check('(W) "Bearbeiten" after the restore: the formatted editor shows the restored text', /Zeile eins/.test(pmText) && /neu/.test(pmText) && !/Zeile zwei/.test(pmText)
+		&& await page.locator('#edit-title').inputValue() === 'Plan dritte Fassung', pmText.slice(0, 200));
+	check('(W) while editing: no "Seitenverlauf" (it would show a version the editor does not have)', await page.locator('#history-btn').count() === 0 && await page.locator('#hist').count() === 0);
+	check('(W) the editor has the view settings too', /\blh-xl\b/.test(await page.locator('#reader .edit').getAttribute('class')));
+	await page.locator('#edit-done').click();
+	await page.locator('#history-btn').waitFor({ timeout: 10000 });
+	check('(W) nothing written by opening and closing the editor', disk(I.H) === now);
 	// files_versions off: said openly
 	occ('app:disable', 'files_versions');
 	try {
