@@ -187,6 +187,7 @@
 		}
 		if (!listToken) showList();
 		fromHash();
+		startup();
 	}
 
 	function node(label, opts) {
@@ -220,6 +221,7 @@
 		}
 		ul.append(el('li', {}, node([el('span', { cls: 'ico', text: '🗂️' }), el('span', { cls: 'name', text: L.all }), el('span', { cls: 'cnt', text: String(T.all) })],
 			{ view: 'all', sel: isSel('view', 'all'), go: () => goView('all') })));
+		ul.append(el('li', {}, node([icon('clock'), el('span', { cls: 'name', text: L.recent })], { view: 'recent', sel: isSel('view', 'recent'), go: () => goView('recent') })));
 		const branch = (pid, depth) => {
 			const list = el('ul');
 			for (const f of kids.get(pid) || []) {
@@ -235,6 +237,7 @@
 				const hide = el('button', { type: 'button', cls: 'hide', title: L.hideTitle, 'aria-label': L.hideTitle + ': ' + folderTitle(f), text: '🙈' });
 				hide.addEventListener('click', () => setHidden([...hiddenIds, f.id]));
 				li.firstChild.append(hide);
+				dragSource(li.firstChild, { kind: 'folder', id: f.id, title: folderTitle(f) });
 				if (has && op && depth < 50) li.append(branch(f.id, depth + 1));
 				list.append(li);
 			}
@@ -242,7 +245,7 @@
 			if (line) list.append(line);
 			return list;
 		};
-		ul.append(el('li', {}, el('div', { cls: 'sec', text: L.notebooks }), branch('', 0)));
+		ul.append(el('li', {}, el('div', { cls: 'sec nbsec', text: L.notebooks }), branch('', 0)));
 		if (T.orphans) ul.append(el('li', {}, node([el('span', { cls: 'ico', text: '📄' }), el('span', { cls: 'name', text: L.orphans }), el('span', { cls: 'cnt', text: String(T.orphans) })], { view: 'orphans', sel: isSel('view', 'orphans'), go: () => goView('orphans') })));
 		if (T.conflicts) ul.append(el('li', {}, node([el('span', { cls: 'conf', text: '!' }), el('span', { cls: 'name', text: L.conflicts }), el('span', { cls: 'cnt', text: String(T.conflicts) })], { view: 'conflicts', sel: isSel('view', 'conflicts'), go: () => goView('conflicts') })));
 		// B2 (0.5, mockup bl): links between notes as a filter like tags: the notes linking to the open note, and
@@ -305,6 +308,7 @@
 			}
 			ul.append(li);
 		}
+		ul.append(el('li', { cls: 'trashli' }, node([icon('trash'), el('span', { cls: 'name', text: L.trash })], { view: 'trash', sel: isSel('view', 'trash'), go: () => goView('trash') })));
 		nav.append(ul);
 		updateLinked();
 	}
@@ -366,7 +370,7 @@
 			});
 		} else if (view.kind === 'link') c.append(L.links + ' › ' + fmt(L.linkedWith, view.title || L.untitled));
 		else if (view.view === 'unlinked') c.append(L.links + ' › ' + L.unlinked);
-		else c.append({ all: L.all, orphans: L.orphans, conflicts: L.conflicts }[view.view] || '');
+		else c.append({ all: L.all, orphans: L.orphans, conflicts: L.conflicts, recent: L.recent, trash: L.trash }[view.view] || '');
 	}
 
 	function filterBar() {
@@ -396,7 +400,18 @@
 		bar.append(el('button', { type: 'button', cls: 'clear', text: L.clear, on: () => setFilter({ inc: [], exc: [], mode: 'all' }) }));
 	}
 
-	function showList(retries = 0) { crumb(); filterBar(); list(0, retries).catch(fail); }
+	function showList(retries = 0) {
+		crumb(); filterBar();
+		const trash = view.kind === 'view' && view.view === 'trash' && !query && !filter.inc.length && !filter.exc.length;
+		(trash ? trashList() : list(0, retries)).catch(listFail);
+	}
+	// A list that could not be loaded (network, server): said, with "Wiederholen"
+	function listFail(e) {
+		const box = $('list');
+		box.textContent = '';
+		const again = el('button', { type: 'button', cls: 'btn retry', text: L.retry, on: () => showList() });
+		box.append(el('div', { cls: 'empty', role: 'alert' }, fmt(L.error, e.message), ' ', again));
+	}
 
 	// retries: after saving a note the index may still be read by another request (the note itself, the background
 	// job); while the server says "updating", ask again a few times so that the saved note or its copy shows up.
@@ -422,7 +437,7 @@
 					box.append(el('div', { cls: 'sec', text: L.notebooks }));
 					for (const f of sub) {
 						const go = el('button', { type: 'button', cls: 'go', 'data-sub': f.id }, folderMark(f),
-							el('div', {}, el('div', { cls: 't' }, folderTitle(f), shareMark(shareFor('folder', f.id))), el('div', { cls: 'm', text: fmt(L.entries, f.total) })));
+							el('div', {}, el('div', { cls: 't' }, folderTitle(f), shareMark(shareFor('folder', f.id))), el('div', { cls: 'm', text: nNotes(f.total) })));
 						go.addEventListener('click', () => goFolder(f.id));
 						const row = el('div', { cls: 'row sub' }, go);
 						row.addEventListener('contextmenu', e => { e.preventDefault(); folderMenu(f, e); });
@@ -462,7 +477,7 @@
 		}
 		if (!offset && r.hiddenTotal) { // hidden by the user: a line at the end, greyed out when shown
 			const box2 = el('div', { id: 'hidden-notes' });
-			const t = el('button', { type: 'button', cls: 'more', 'aria-expanded': String(showHiddenNotes), text: fmt(L.hiddenNotes, r.hiddenTotal) });
+			const t = el('button', { type: 'button', cls: 'more', 'aria-expanded': String(showHiddenNotes), text: r.hiddenTotal === 1 ? L.hiddenNote1 : fmt(L.hiddenNotes, r.hiddenTotal) });
 			t.addEventListener('click', () => { showHiddenNotes = !showHiddenNotes; showList(); });
 			box2.append(t);
 			if (showHiddenNotes) {
@@ -498,13 +513,15 @@
 		if (tags) go.lastChild.append(tags);
 		row.addEventListener('contextmenu', e => { e.preventDefault(); noteMenu(n, e); });
 		go.addEventListener('keydown', e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); noteMenu(n, e); } });
+		dragSource(row, { kind: 'note', id: n.id, title: n.enc ? L.encrypted : (n.title || L.untitled), folder: n.folder });
 		return row;
 	}
 
 	// ---- Column 3: the note ----
 	let current = null;
 	function openNote(n, msg = null) {
-		if (!ID.test(n.id)) return;
+		if (!ID.test(n.id || '')) { if (n.isNew && !ed) newGone(); return; } // a new note closed before it was saved
+		closePop(false);
 		if (ed) { // another note (list, link, hash) while editing: autosave writes first, else ask if changed
 			const was = ed;
 			leaveEdit().then(ok => {
@@ -524,7 +541,7 @@
 		const f = F.get(n.folder);
 		const meta = el('div', { cls: 'm' }, n.updated ? fmt(L.changed, date(n.updated)) : '');
 		if (n.todo && n.due) meta.append(' · ', el('span', { cls: n.done ? '' : 'due', text: fmt(L.due, day(n.due)) }));
-		if (f) meta.append(' · ', fmt(L.inNotebook, folderTitle(f)));
+		if (f) meta.append(' · ', el('span', { id: 'note-nb', text: fmt(L.inNotebook, folderTitle(f)) }));
 		// column 3 in a wrapper from the start: the page history opens beside it without moving the note's frame
 		// (a moved iframe loads again)
 		const rmain = el('div', { cls: 'rmain', id: 'rmain' });
@@ -533,7 +550,7 @@
 			el('div', { cls: 'head' },
 				el('h2', { text: (n.todo ? (n.done ? '☑ ' : '☐ ') : '') + (n.enc ? '🔒 ' + L.encrypted : (n.title || L.untitled)) }),
 				meta,
-				n.tags?.length ? el('div', { cls: 'tags' }, ...n.tags.map(id => tagChip(id)).filter(Boolean)) : null,
+				n.tags?.length || (EDIT && !n.enc) ? noteTags(n) : null,
 				el('div', { cls: 'shbar', id: 'share-bar' }),
 				el('div', { cls: 'btns' },
 					editButton(n),
@@ -541,6 +558,7 @@
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
 						icon('hist'), el('span', { text: L.history })),
+					...headButtons(n),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
 			// No allow-scripts: nothing in the note can run. allow-same-origin only so that the note's images load
@@ -749,7 +767,7 @@
 			}
 			if ((r.status === 200 && r.j.copied === true || r.status === 409 && r.j.conflict === true) && copyId) {
 				fresh.add(copyId); loadTree().catch(() => {}); showList(3);
-				closeDialog(); toast(fmt(r.status === 409 ? L.histConflict : L.histCopied, String(r.j.copyTitle || '')));
+				closeDialog(); toast(fmt(r.status === 409 ? L.histConflict : L.histCopied, String(r.j.copyTitle || '')), { label: L.mOpen, run: () => { location.hash = '#note=' + copyId; } });
 				if (r.status === 409) { openNote(n); $('history-btn')?.focus(); } else if (opener.isConnected) opener.focus();
 				return;
 			}
@@ -776,19 +794,28 @@
 			openNote((r.notes || []).concat(r.hidden || []).find(x => x.id === id) || { id, title: '', updated: 0 });
 		});
 	}
-	function fail(e) { const t = $('tree'); t.textContent = ''; t.append(el('div', { cls: 'empty', role: 'alert', text: fmt(L.error, e.message) })); }
+	function fail(e) {
+		const t = $('tree');
+		t.textContent = '';
+		const again = el('button', { type: 'button', cls: 'btn retry', text: L.retry, on: () => { t.textContent = ''; loadTree().catch(fail); } });
+		t.append(el('div', { cls: 'empty', role: 'alert' }, fmt(L.error, e.message), ' ', again));
+	}
 
 	// ---- Context menus (own menu only on notebooks, notes and tags; read-only actions) ----
-	let menuEl = null;
-	function closeMenu() { menuEl?.remove(); menuEl = null; }
-	function menu(e, items) {
+	let menuEl = null, menuBtn = null;
+	function closeMenu() { menuEl?.remove(); menuEl = null; menuBtn?.setAttribute('aria-expanded', 'false'); menuBtn = null; }
+	/** items: {label, run, disabled, hint (grey, right), cls ('red'), icon} | '-' | null; opener: the button it belongs to. */
+	function menu(e, items, opener) {
 		closeMenu();
-		const back = document.activeElement;
-		const m = el('div', { cls: 'cmenu', role: 'menu' });
+		const back = opener || document.activeElement;
+		const m = el('div', { cls: 'cmenu', role: 'menu', 'aria-label': opener?.textContent || null });
+		let sep = false;
 		for (const it of items) {
 			if (!it) continue;
-			if (it === '-') { m.append(el('div', { cls: 'sep', role: 'separator' })); continue; }
-			const b = el('button', { type: 'button', role: 'menuitem', text: it.label, disabled: it.disabled ? 'disabled' : null });
+			if (it === '-') { sep = m.childNodes.length > 0; continue; }
+			if (sep) { m.append(el('div', { cls: 'sep', role: 'separator' })); sep = false; }
+			const b = el('button', { type: 'button', role: 'menuitem', cls: it.cls, disabled: it.disabled ? 'disabled' : null },
+				it.icon ? icon(it.icon) : null, it.hint ? el('span', { text: it.label }) : it.label, it.hint ? el('span', { cls: 'k', text: it.hint }) : null);
 			b.addEventListener('click', () => { closeMenu(); back?.focus?.(); it.run(); });
 			m.append(b);
 		}
@@ -804,11 +831,13 @@
 		document.body.append(m);
 		// Position: at the pointer, or below the focused element (keyboard); always inside the window.
 		let x = e.clientX, y = e.clientY;
-		if (!x && !y) { const r = (e.target.closest?.('.node,.row,.tag') || e.target).getBoundingClientRect(); x = r.left + 16; y = r.bottom; }
+		if (opener) { const r = opener.getBoundingClientRect(); x = r.left; y = r.bottom + 2; opener.setAttribute('aria-expanded', 'true'); }
+		else if (!x && !y) { const r = (e.target.closest?.('.node,.row,.tag') || e.target).getBoundingClientRect(); x = r.left + 16; y = r.bottom; }
 		const w = m.offsetWidth, h = m.offsetHeight;
 		m.style.left = Math.max(4, Math.min(x, innerWidth - w - 4)) + 'px';
 		m.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) + 'px';
 		menuEl = m;
+		menuBtn = opener || null;
 		m.querySelector('button:not([disabled])')?.focus();
 	}
 	document.addEventListener('pointerdown', e => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
@@ -823,6 +852,10 @@
 			{ label: L.unhideAll, disabled: !hiddenIds.length, run: () => setHidden([]) },
 			'-',
 			shareItem('folder', f.id, folderTitle(f), { enc: f.enc, hidden: f.isHidden }),
+			EDIT ? '-' : null,
+			EDIT ? { label: L.wNewSubDots, run: () => newFolderDialog(f.id) } : null,
+			EDIT ? { label: L.mvMenu, run: () => moveDialog('folder', f.id, folderTitle(f), f.parent || '') } : null,
+			EDIT ? { label: L.trMenu, cls: 'red', run: () => trashFolderDialog(f) } : null,
 		]);
 	}
 	function isBelow(id, ancestor) {
@@ -842,8 +875,10 @@
 			hiddenNoteIds.includes(n.id)
 				? { label: L.mUnhideNote, run: () => saveHidden('hiddenNotes', hiddenNoteIds.filter(id => id !== n.id)) }
 				: { label: L.mHideNote, run: () => saveHidden('hiddenNotes', [...hiddenNoteIds, n.id]) },
-			{ label: L.mMove, disabled: true }, // writing comes later, with its own approval
+			EDIT ? { label: L.mvMenu, run: () => moveDialog('note', n.id, n.enc ? L.encrypted : (n.title || L.untitled), n.folder) } : null,
 			shareItem('note', n.id, n.title || L.untitled, { enc: n.enc, note: true, hidden: hiddenNoteIds.includes(n.id) }),
+			EDIT ? '-' : null,
+			EDIT ? { label: L.trMenu, cls: 'red', run: () => trashNoteDialog(n) } : null,
 		]);
 	}
 	function tagMenu(id, e) {
@@ -951,13 +986,20 @@
 		return why ? { label: why, disabled: true } : { label: L.mShare, run: () => shareDialog({ kind, item: id, name }) };
 	}
 	let toastTimer = null;
-	function toast(text) {
+	/** act: {label, run} = a button in the message ("Rückgängig", "Öffnen"); then it stays 10 s. */
+	function toast(text, act) {
 		let t = $('toast');
 		if (!t) { t = el('div', { id: 'toast', role: 'status' }); document.body.append(t); }
-		t.textContent = text;
+		t.textContent = '';
+		t.append(el('span', { text }));
+		if (act) {
+			const b = el('button', { type: 'button', text: act.label });
+			b.addEventListener('click', () => { t.hidden = true; act.run(); });
+			t.append(b);
+		}
 		t.hidden = false;
 		clearTimeout(toastTimer);
-		toastTimer = setTimeout(() => { t.hidden = true; }, 2500);
+		toastTimer = setTimeout(() => { t.hidden = true; }, act ? 10000 : 2500);
 	}
 	const errText = e => ({ days: fmt(L.errDays, SH.settings.maxDays ?? 90), password: L.errPassword, 'not-allowed': L.errNotAllowed, reshare: L.shWhyReshare, item: L.errItem,
 		limit: L.errLimit, renew: L.errRenew, 'not-found': L.errNotFound })[e.code] || fmt(L.error, e.message);
@@ -1176,7 +1218,7 @@
 	function shareRow(s) {
 		const exp = isExpired(s);
 		const name = s.available ? s.title : L.unavailable;
-		const hint = s.kind === 'note' ? s.folder : s.kind === 'tag' ? fmt(L.ovTagHint, s.count) : s.withSub ? fmt(L.ovSub, s.count) : fmt(L.entries, s.count);
+		const hint = s.kind === 'note' ? s.folder : s.kind === 'tag' ? (s.count === 1 ? L.ovTagHint1 : fmt(L.ovTagHint, s.count)) : s.withSub ? (s.count === 1 ? L.ovSub1 : fmt(L.ovSub, s.count)) : nNotes(s.count);
 		// A stricter admin setting (password now required, lower maximum expiry) tells the owner why the link stopped.
 		const [stCls, stText] = exp ? ['', s.reason === 'max-days' ? L.stMax : L.stExpired] : s.reason === 'reshare' ? ['', L.stReshare] : s.reason === 'password' ? ['', L.stPw]
 			: !s.available ? ['', L.stGone] : !s.active ? ['', L.stOff] : ['a', L.stActive];
@@ -1266,7 +1308,7 @@
 			if (!copy && !force && shrunk(c)) { s.held = true; set('held'); return { status: 0, held: true, j: {} }; }
 			s.held = false;
 			set('saving');
-			inflight = postNote(o.id, c, ver, copy, keepalive);
+			inflight = (o.post || postNote)(o.id, c, ver, copy, keepalive); // o.post: a new note's first save creates it (stage C)
 			const r = await inflight;
 			inflight = null;
 			last = Date.now();
@@ -1284,6 +1326,7 @@
 			return r;
 		};
 		s.dispose = () => { gone = true; clearTimeout(timer); };
+		s.setVer = v => { ver = v; }; // the note was changed on purpose elsewhere on this page (moved: stage C)
 		return s;
 	}
 
@@ -1374,7 +1417,7 @@
 			bSave.focus();
 		});
 	}
-	function closeEditor() { ed?.saver.dispose(); clearInterval(ed?.tick); ed = null; }
+	function closeEditor() { ed?.saver.dispose(); clearInterval(ed?.tick); const after = ed?.onClose; ed = null; after?.(); }
 
 	function editButton(n) {
 		if (!EDIT) return null;
@@ -1481,7 +1524,7 @@
 			else if (st === 'error' && autosave && info) showSaveResult(cur, info);
 			else if (st === 'saved' && autosave && ($('edit-held') || $('edit-msg')?.classList.contains('err'))) editMessage(null);
 		};
-		cur.saver = makeSaver({ id: n.id, ver: j.ver, base: { title: j.title, body: j.body }, getContent: editor.getContent, onState: show });
+		cur.saver = makeSaver({ id: n.id, ver: j.ver, base: j.base || { title: j.title, body: j.body }, getContent: editor.getContent, onState: show, post: j.post });
 		const bar = () => {
 			actions.textContent = '';
 			foot.textContent = '';
@@ -1528,6 +1571,7 @@
 		editBox.addEventListener('keydown', keys);
 		bar();
 		editor.focus();
+		editorAttach(cur); // stage C: files dropped or pasted into the text field
 	}
 
 	function whyBox() {
@@ -1607,6 +1651,850 @@
 	}
 	const time = ms => new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 
+	// ---- Writing beyond the text (0.5 stage C; mockup nw1-nw3, mv1-mv3, tg, mn, up1, up2, img, imgrm, del1-del3) ----
+	// New notes and notebooks, moving, tags, attachments, the trash. Every write button and menu entry only when the
+	// admin allows editing (data-edit, the switch "Bearbeiten erlauben" covers all of them); the server checks each
+	// write again (same protection as edit#save). Server values go in as text, never as HTML.
+	const TEST = root.dataset.test === '1';
+	const FINE = matchMedia('(pointer: fine)').matches; // dragging only with a mouse (not on phones)
+	const PHONE = () => matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+	const nNotes = k => k === 1 ? L.entry1 : fmt(L.entries, k);
+	const nSubs = k => k === 1 ? L.sub1 : fmt(L.subs, k);
+	// 423 = Joplin, Nextcloud or another write of the tree is busy, nothing was written: asked again a few times.
+	async function postJson(path, data, keepalive) {
+		for (let k = 0; ; k++) {
+			const r = await fetch(base + 'api/' + path, {
+				method: 'POST', cache: 'no-store', credentials: 'same-origin', keepalive: !!keepalive, body: JSON.stringify(data ?? {}),
+				headers: { 'X-Note4ALL': '1', requesttoken: token, 'Content-Type': 'application/json' },
+			}).then(async x => ({ status: x.status, j: await x.json().catch(() => ({})) }), () => ({ status: 0, j: {} }));
+			if (r.status !== 423 || k >= 3 || keepalive) return r;
+			await new Promise(w => setTimeout(w, 1500));
+		}
+	}
+	function writeError(r) {
+		const j = r.j || {};
+		if (r.status === 403) return ({ ...REASON, cycle: L.wCycle, name: L.wName, notfolder: L.wNotfolder, conflict: L.wConflict })[j.reason] || fmt(L.error, 'HTTP 403');
+		if (r.status === 423) return L.eBusyB + ' ' + L.eBusyT;
+		if (r.status === 404) return L.rGone;
+		if (r.status === 507) return L.wQuota;
+		if (r.status === 413 && j.reason === 'toomany') return fmt(L.wTooMany, String(j.max || ''));
+		return fmt(L.error, r.status ? 'HTTP ' + r.status : L.eNet);
+	}
+	const folderPath = id => {
+		const p = [];
+		for (let x = id, k = 0; x && F.has(x) && k < 60; x = F.get(x).parent, k++) p.unshift(folderTitle(F.get(x)));
+		return p.join(' › ');
+	};
+	const subCount = id => { let c = 0; const st = [...(kids.get(id) || [])]; while (st.length && c < 100000) { c++; st.push(...(kids.get(st.pop().id) || [])); } return c; };
+	const firstFolder = () => (kids.get('') || [])[0]?.id || '';
+	const selFolder = () => view.kind === 'folder' && F.has(view.id) ? view.id : '';
+
+	/** A modal dialog like the share dialog: focus stays inside, Escape = cancel (busy(): not now), focus back after. */
+	function modal({ id, title, body, foot, focus, role = 'dialog', busy, onClose, back }) {
+		closeDialog(); closeMenu(); closePop(false);
+		const opener = back || document.activeElement;
+		const box = el('div', { cls: 'dlg', id, role, 'aria-modal': 'true', 'aria-labelledby': id + '-t', 'aria-describedby': id + '-b' },
+			el('h2', { id: id + '-t', text: title }), el('div', { cls: 'bd', id: id + '-b' }, ...body), el('div', { cls: 'ft' }, ...foot));
+		const ov = el('div', { cls: 'ov' }, box);
+		let closed = false;
+		const key = e => {
+			if (!box.isConnected) return;
+			if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!busy?.()) close(); return; }
+			if (e.key !== 'Tab') return;
+			const fs = [...box.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter(x => !x.disabled && x.getClientRects().length);
+			if (!fs.length) return;
+			const k = fs.indexOf(document.activeElement);
+			e.preventDefault();
+			fs[k < 0 ? (e.shiftKey ? fs.length - 1 : 0) : (k + (e.shiftKey ? fs.length - 1 : 1)) % fs.length].focus();
+		};
+		const close = (refocus = true) => {
+			if (closed) return;
+			closed = true;
+			ov.remove();
+			if (dlgEl === ov) dlgEl = null;
+			document.removeEventListener('keydown', key, true);
+			onClose?.();
+			const to = typeof refocus === 'object' ? refocus : refocus ? opener : null;
+			if (to?.isConnected) to.focus();
+		};
+		ov.addEventListener('click', e => { if (e.target === ov && !busy?.()) close(); });
+		document.addEventListener('keydown', key, true);
+		document.body.append(ov);
+		dlgEl = ov;
+		(focus || box.querySelector('input:not([type=file]):not([disabled]),button:not([disabled])'))?.focus();
+		return { box, close };
+	}
+	const cancelButton = () => el('button', { type: 'button', cls: 'btn', text: L.eCancel });
+
+	/** Notebook picker (mockup PICK): radios in tree order; current: "jetzt hier" and disabled; top: "Oberste Ebene". */
+	function picker(o) {
+		const box = el('div', { cls: 'pick', role: 'radiogroup', 'aria-label': o.label });
+		const rows = [];
+		const add = (id, title, depth, mark, path) => {
+			const cur = id === o.current, off = cur || !!o.disabled?.(id);
+			const inp = el('input', { type: 'radio', name: 'pk', value: id, disabled: off ? 'disabled' : null, checked: id === o.selected && !off ? 'checked' : null });
+			inp.addEventListener('change', () => o.change?.());
+			const lab = el('label', { vars: { '--ind': (8 + depth * 20) + 'px' } }, inp, mark, el('span', { cls: 'name', text: title }), cur ? el('span', { cls: 'cur', text: L.pickHere }) : null);
+			lab.dataset.s = path.toLowerCase();
+			rows.push(lab);
+			box.append(lab);
+		};
+		if (o.top) add('', L.pickTop, 0, icon('folder'), '');
+		const walk = (pid, d) => { for (const f of kids.get(pid) || []) { add(f.id, folderTitle(f), d, folderMark(f), folderPath(f.id)); if (d < 50) walk(f.id, d + 1); } };
+		walk('', 0);
+		return {
+			el: box,
+			value: () => box.querySelector('input:checked')?.value ?? null,
+			search: q => { const s = q.toLowerCase(); for (const r of rows) r.hidden = !!s && !(r.dataset.s && r.dataset.s.includes(s)); },
+			first: () => rows.find(r => !r.hidden && !r.firstChild.disabled)?.firstChild,
+		};
+	}
+
+	// ---- C1: "+ Neu" (mockup nw1-nw3) ----
+	function newButton() {
+		if (!EDIT) return;
+		const t = document.querySelector('#p2 .ptitle');
+		const b = el('button', { type: 'button', cls: 'btn pri newb', id: 'new-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('plus'), el('span', { text: L.wNew }));
+		b.addEventListener('click', () => {
+			const sel = selFolder(), f = sel || (current && F.has(current.folder) ? current.folder : '') || firstFolder();
+			menu({}, [
+				{ label: L.wNewNote, icon: 'file', hint: f ? fmt(L.wIn, folderTitle(F.get(f))) : null, disabled: !f, run: () => newNote(f) },
+				{ label: L.wNewNb, icon: 'folder', run: () => newFolderDialog('') },
+				{ label: L.wNewSub, icon: 'folder', hint: sel ? fmt(L.wIn, folderTitle(F.get(sel))) : null, disabled: !sel, run: () => newFolderDialog(sel) },
+			], b);
+		});
+		t.insertBefore(b, t.querySelector('.collapse'));
+	}
+	function newFolderDialog(parent) {
+		const name = el('input', { type: 'text', id: 'nb-name', cls: 'full', maxlength: '200', autocomplete: 'off' });
+		const where = el('div', { cls: 'hint', id: 'nb-where' });
+		const ok = el('button', { type: 'button', cls: 'btn pri', id: 'nb-ok', text: L.nbCreate });
+		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
+		const pk = picker({ label: L.nbWhere, top: true, selected: parent && F.has(parent) ? parent : '', change: () => upd() });
+		const upd = () => {
+			const v = pk.value();
+			where.textContent = (v ? fmt(L.nbInSub, folderPath(v)) : L.nbTop) + ' ' + L.nbSync;
+			ok.disabled = !name.value.trim() || v === null;
+		};
+		const cancel = cancelButton();
+		let busy = false;
+		const d = modal({ id: 'nb-dlg', title: parent ? L.wNewSub : L.nbTitle, focus: name, busy: () => busy,
+			body: [el('div', {}, el('label', { cls: 'lbl', for: 'nb-name', text: L.nbName }), name), el('div', {}, el('span', { cls: 'lbl', text: L.nbWhere }), pk.el, where), err],
+			foot: [cancel, ok] });
+		cancel.addEventListener('click', () => d.close());
+		name.addEventListener('input', upd);
+		name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
+		ok.addEventListener('click', async () => {
+			if (ok.disabled || busy) return;
+			busy = true; ok.disabled = true; err.hidden = true;
+			const to = pk.value() || '';
+			const r = await postJson('create/folder', { parent: to, title: name.value.trim() });
+			busy = false;
+			if (r.status === 200 && ID.test(r.j.id || '')) {
+				d.close(false);
+				toast(fmt(L.nbCreated, String(r.j.title || name.value.trim())));
+				if (to) open.add(to);
+				await loadTree().catch(fail);
+				goFolder(r.j.id);
+				document.querySelector(`#tree button.go[data-folder="${r.j.id}"]`)?.focus();
+				return;
+			}
+			err.textContent = writeError(r); err.hidden = false; upd(); name.focus();
+		});
+		upd();
+	}
+	/**
+	 * New note (mockup nw3): the editor at once, cursor in the title; the file is made only by the first save
+	 * (api/create/note through the saver's post hook), later saves are the normal edit#save with the returned id and
+	 * version. Nothing typed: nothing created. pre: {title, body} of a share target: written only by "Speichern".
+	 */
+	let newSeq = 0;
+	async function newNote(folder, pre = null) {
+		if (!EDIT || !F.has(folder)) return;
+		if (ed) { const was = ed; if (!(await leaveEdit())) return; if (ed === was) closeEditor(); }
+		leaveShared(); closePop(false); $('hist')?.remove();
+		const seq = ++newSeq;
+		let made = null;
+		selected = null; current = null;
+		document.querySelectorAll('#list .row.sel').forEach(b => b.classList.remove('sel'));
+		$('new-row')?.remove();
+		const row = el('div', { cls: 'row sel fresh', id: 'new-row' }, el('span', { cls: 'ico', text: '📄' }),
+			el('div', {}, el('div', { cls: 't', text: pre?.title || L.untitled }), el('div', { cls: 'm', text: L.wNotSaved })));
+		if ($('notes-count')) $('notes-count').after(row); else $('list').prepend(row);
+		const post = (id, c, ver, copy, keepalive) => {
+			if (made) return postNote(made, c, ver, copy, keepalive);
+			return postJson('create/note', { folder, title: c.title, body: c.body }, keepalive).then(r => {
+				if (r.status !== 200 || !ID.test(r.j.id || '') || typeof r.j.ver !== 'string') return r;
+				made = r.j.id;
+				if (ed?.n.isNew === seq) ed.n.id = made; // the editor's note has its id now (Fertig, Abbrechen open it)
+				fresh.add(made); selected = made;
+				$('new-row')?.remove();
+				history.replaceState(null, '', '#note=' + made);
+				loadTree().catch(() => {}); showList(5);
+				return { status: 200, j: { ok: true, ver: r.j.ver } };
+			});
+		};
+		const was = autosave;
+		if (pre) autosave = false; // a shared page is saved only when the user says so, never on its own
+		renderEdit({ id: null, isNew: seq, folder, title: '', tags: [] }, { title: pre?.title || '', body: pre?.body || '', ver: '', editable: true, post, base: { title: '', body: '' } });
+		if (ed?.n.isNew === seq) {
+			if (pre) { ed.onClose = () => { autosave = was; }; ed.saver.changed(); }
+			$('edit-title')?.focus();
+		}
+		level(3);
+	}
+	function newGone() { // a new note left before anything was written
+		$('new-row')?.remove();
+		const r = $('reader');
+		r.textContent = '';
+		r.append(el('div', { cls: 'empty', text: L.select }));
+		level(2);
+		$('new-btn')?.focus();
+	}
+	// Home screen shortcut "#new" and the share target (?st_title, st_text, st_url): once, after the first tree.
+	let started = false;
+	async function startup() {
+		if (started) return;
+		started = true;
+		const u = new URL(location.href);
+		const st = ['st_title', 'st_text', 'st_url'].map(k => (u.searchParams.get(k) || '').slice(0, 100000));
+		const isNew = location.hash === '#new';
+		if (!st.some(Boolean) && !isNew) return;
+		history.replaceState(null, '', u.pathname); // the shared text does not stay in the address
+		if (!EDIT) { toast(L.rDisabled); return; }
+		// the notebook last used: the one of the note changed last, else the first one
+		const r = await api('notes', { view: 'recent' }).catch(() => ({}));
+		const last = (r.notes || []).map(x => x.folder).find(id => F.has(id));
+		const f = last || firstFolder();
+		if (!f) return;
+		if (isNew) { newNote(f); return; }
+		const text = st[2] && !st[1].includes(st[2]) ? [st[1], st[2]].filter(Boolean).join('\n\n') : st[1];
+		newNote(f, { title: st[0].replace(/[\r\n]+/g, ' ').trim(), body: text });
+	}
+
+	// ---- C2: move (mockup mv1-mv3): drag on the computer, "Mehr → Verschieben …" everywhere ----
+	function canMove(d, to) {
+		if (d.kind === 'note') return !!to && F.has(to) && to !== d.folder;
+		if (to && !F.has(to)) return false;
+		return d.id !== to && !(to && isBelow(to, d.id)) && (F.get(d.id)?.parent || '') !== to; // no cycle, a real change
+	}
+	/** Writes the move; on success the message with "Rückgängig" (moves back to `from`). Answers the server's {status, j}. */
+	async function move(kind, item, to, title) {
+		const r = await postJson(kind + '/' + item + '/move', kind === 'note' ? { folder: to } : { parent: to });
+		if (r.status !== 200 || r.j.ok !== true) return r;
+		const from = typeof r.j.from === 'string' && (r.j.from === '' ? kind === 'folder' : ID.test(r.j.from)) ? r.j.from : null;
+		const where = to ? folderTitle(F.get(to) || { title: '' }) : L.pickTop;
+		toast(fmt(L.mvDone, title, where), from === null ? null : { label: L.undo, run: () => move(kind, item, from, title).then(b => { if (b.status !== 200) toast(writeError(b)); }) });
+		if (kind === 'note' && ed?.n.id === item) { // moved while open in the editor: its next save needs the new version
+			ed.n.folder = to;
+			if (typeof r.j.ver === 'string') ed.saver.setVer(r.j.ver);
+		}
+		if (kind === 'note' && current?.id === item) {
+			current = { ...current, folder: to };
+			const nb = $('note-nb');
+			if (nb && F.has(to)) nb.textContent = fmt(L.inNotebook, folderTitle(F.get(to)));
+		}
+		if (to) open.add(to);
+		await loadTree().catch(fail);
+		showList(3);
+		return r;
+	}
+	function moveDialog(kind, item, title, cur, o = {}) {
+		const q = el('input', { type: 'search', id: 'mv-q', cls: 'full', placeholder: L.mvSearchPh, autocomplete: 'off' });
+		const ok = el('button', { type: 'button', cls: 'btn pri', id: 'mv-ok', disabled: 'disabled', text: L.mvPick });
+		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
+		const pk = picker({ label: L.mvTarget, current: cur, top: kind === 'folder', change: () => upd(),
+			disabled: kind === 'folder' ? id => !!id && (id === item || isBelow(id, item)) : null });
+		const upd = () => {
+			const v = pk.value();
+			ok.disabled = v === null;
+			ok.textContent = v === null ? L.mvPick : fmt(o.okText || L.mvTo, v ? folderTitle(F.get(v)) : L.pickTop);
+		};
+		const cancel = cancelButton();
+		let busy = false;
+		const d = modal({ id: 'mv-dlg', title: o.title || fmt(L.mvTitle, title), focus: q, busy: () => busy, back: o.back,
+			body: [el('div', {}, el('label', { cls: 'lbl', for: 'mv-q', text: L.mvSearch }), q), pk.el,
+				el('div', { cls: 'hint', text: o.hint ?? (kind === 'note' ? L.mvHintNote : L.mvHintNb) }), err],
+			foot: [cancel, ok] });
+		cancel.addEventListener('click', () => d.close());
+		q.addEventListener('input', () => pk.search(q.value.trim()));
+		q.addEventListener('keydown', e => {
+			if (e.key === 'ArrowDown' || (e.key === 'Enter' && pk.value() === null)) { e.preventDefault(); const f = pk.first(); if (f) { f.checked = true; f.focus(); upd(); } }
+			else if (e.key === 'Enter') { e.preventDefault(); ok.click(); }
+		});
+		pk.el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
+		ok.addEventListener('click', async () => {
+			const v = pk.value();
+			if (v === null || busy) return;
+			busy = true; ok.disabled = true; err.hidden = true;
+			const r = await (o.run ? o.run(v) : move(kind, item, v, title));
+			busy = false;
+			if (r.status === 200) { d.close(); return; }
+			err.textContent = writeError(r); err.hidden = false; upd();
+		});
+	}
+	// Drag and drop (pointer: fine only): a note row or a notebook onto a notebook of the tree; a notebook onto the
+	// heading "Notizbücher" = top level. Targets that would make no change or a cycle do not accept the drop.
+	let drag = null;
+	function dragSource(elm, item) {
+		if (!EDIT || !FINE) return;
+		elm.setAttribute('draggable', 'true');
+		elm.addEventListener('dragstart', e => {
+			drag = item;
+			e.dataTransfer.effectAllowed = 'move';
+			e.dataTransfer.setData('application/x-note4all', item.kind + ':' + item.id);
+			elm.classList.add('dragging');
+		});
+		elm.addEventListener('dragend', () => { drag = null; elm.classList.remove('dragging'); dropOff(); });
+	}
+	function dropOff(keep) {
+		for (const x of document.querySelectorAll('#tree .drop')) if (x !== keep) { x.classList.remove('drop'); x.removeAttribute('aria-dropeffect'); }
+		if (!keep) $('droptip')?.remove();
+	}
+	function dropAt(e) {
+		const node = e.target.closest?.('#tree .node');
+		const go = node?.querySelector(':scope > button.go[data-folder]');
+		if (go && !node.classList.contains('ghost')) return { node, to: go.dataset.folder };
+		const sec = e.target.closest?.('#tree .nbsec');
+		return sec && drag?.kind === 'folder' ? { node: sec, to: '' } : null;
+	}
+	function treeDrop() {
+		if (!EDIT || !FINE) return;
+		const nav = $('tree');
+		nav.addEventListener('dragover', e => {
+			if (!drag) return;
+			const t = dropAt(e);
+			if (!t || !canMove(drag, t.to)) { dropOff(); return; }
+			e.preventDefault();
+			e.dataTransfer.dropEffect = 'move';
+			dropOff(t.node);
+			t.node.classList.add('drop');
+			t.node.setAttribute('aria-dropeffect', 'move');
+			let tip = $('droptip');
+			if (!tip) { tip = el('div', { id: 'droptip', role: 'status' }); document.body.append(tip); }
+			const text = fmt(L.mvDropTip, t.to ? folderPath(t.to) : L.pickTop);
+			if (tip.textContent !== text) tip.textContent = text;
+			tip.style.left = (e.clientX + 14) + 'px';
+			tip.style.top = (e.clientY + 18) + 'px';
+		});
+		nav.addEventListener('dragleave', e => { if (!nav.contains(e.relatedTarget)) dropOff(); });
+		nav.addEventListener('drop', e => {
+			const d = drag, t = d && dropAt(e);
+			dropOff();
+			if (!t || !canMove(d, t.to)) return;
+			e.preventDefault();
+			move(d.kind, d.id, t.to, d.title).then(r => { if (r.status !== 200) toast(writeError(r)); });
+		});
+	}
+
+	// ---- C3: tags at the note (mockup tg): "＋ Tag" with a combobox, × removes a tag from this note ----
+	function noteTags(n) { const box = el('div', { cls: 'tags', id: 'note-tags' }); fillTags(box, n); return box; }
+	function fillTags(box, n) {
+		const had = box.contains(document.activeElement);
+		box.textContent = '';
+		const can = EDIT && !n.enc;
+		for (const id of n.tags || []) {
+			const c = tagChip(id);
+			if (!c) continue;
+			if (!can) { box.append(c); continue; }
+			const label = fmt(L.tgRemove, '#' + (tagsById.get(id)?.title || ''));
+			const rm = el('button', { type: 'button', cls: 'rm', 'aria-label': label, title: label, text: '×' });
+			rm.addEventListener('click', e => { e.stopPropagation(); tagChange(n, { remove: id }); });
+			box.append(el('span', { cls: 'tagx' }, c, rm));
+		}
+		if (can) box.append(el('button', { type: 'button', cls: 'addtag', id: 'tag-add', 'aria-haspopup': 'dialog', text: L.tgAdd, on: () => tagPopover(n) }));
+		if (had && !box.contains(document.activeElement)) $('tag-add')?.focus();
+	}
+	let tagTimer = null;
+	async function tagChange(n, body) {
+		const r = await postJson('note/' + n.id + '/tags', body);
+		if (r.status !== 200 || r.j.ok !== true) { toast(writeError(r)); return null; }
+		let id = body.remove || body.add;
+		if (body.create) {
+			id = ID.test(r.j.tag?.id || '') ? r.j.tag.id : null;
+			if (!id) return null;
+			if (!tagsById.has(id)) tagsById.set(id, { id, title: String(r.j.tag.title || body.create), count: 0 });
+		}
+		const had = (n.tags || []).includes(id);
+		n.tags = body.remove ? (n.tags || []).filter(x => x !== id) : had ? n.tags : [...(n.tags || []), id];
+		const g = tagsById.get(id);
+		if (g && had === !!body.remove) g.count = Math.max(0, (g.count || 0) + (body.remove ? -1 : 1));
+		const box = $('note-tags');
+		if (box && current?.id === n.id) fillTags(box, n);
+		clearTimeout(tagTimer); // tree counts and list chips: once after a series of changes
+		tagTimer = setTimeout(() => { loadTree().catch(() => {}); if (!ed) showList(); }, 900);
+		return id;
+	}
+	let popEl = null;
+	function closePop(refocus = true) {
+		if (!popEl) return;
+		const o = popEl;
+		popEl = null;
+		o.el.remove();
+		document.removeEventListener('pointerdown', o.away, true);
+		if (refocus) ($('tag-add') || o.opener)?.focus?.();
+	}
+	function tagPopover(n) {
+		if (!EDIT || n.enc) return;
+		closePop(false); closeMenu();
+		const opener = $('tag-add') || document.activeElement;
+		const q = el('input', { id: 'tg-q', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'tg-l', 'aria-autocomplete': 'list', autocomplete: 'off', maxlength: '200' });
+		const lst = el('ul', { id: 'tg-l', role: 'listbox', 'aria-label': L.tgList });
+		const live = el('div', { cls: 'vh', role: 'status', id: 'tg-live' });
+		const pop = el('div', { cls: 'pop', id: 'tag-pop', role: 'dialog', 'aria-label': L.tgEdit },
+			el('label', { cls: 'lbl', for: 'tg-q', text: L.tgAddLabel }), q, lst, el('div', { cls: 'hint', text: L.tgHint }), live);
+		let opts = [], act = 0;
+		const add = async (body, title) => {
+			const id = await tagChange(n, body);
+			if (!id || !pop.isConnected) return;
+			live.textContent = fmt(L.tgAdded, '#' + title);
+			q.value = ''; act = 0; render(); q.focus();
+		};
+		const render = () => {
+			const s = q.value.trim(), low = s.toLowerCase();
+			const all = [...tagsById.values()].filter(g => !g.enc && typeof g.title === 'string');
+			const free = all.filter(g => !(n.tags || []).includes(g.id));
+			const starts = g => g.title.toLowerCase().startsWith(low) ? 1 : 0;
+			const hits = free.filter(g => !low || g.title.toLowerCase().includes(low))
+				.sort((a, b) => starts(b) - starts(a) || (b.count || 0) - (a.count || 0) || a.title.localeCompare(b.title)).slice(0, 8);
+			opts = hits.map(g => ({ label: '#' + g.title, count: g.count || 0, run: () => add({ add: g.id }, g.title) }));
+			if (s && !all.some(g => g.title.toLowerCase() === low)) opts.push({ create: s, run: () => add({ create: s }, s) });
+			act = Math.max(0, Math.min(act, opts.length - 1));
+			lst.textContent = '';
+			opts.forEach((o, i) => {
+				const li = el('li', { role: 'option', id: 'tg-o' + i, cls: i === act ? 'hl' : null, 'aria-selected': String(i === act) },
+					o.create ? icon('plus') : el('span', { cls: 'tag', vars: { '--c': tagColor(o.label.slice(1)) }, text: o.label }),
+					o.create ? el('span', { text: fmt(L.tgCreate, o.create) }) : el('span', { cls: 'm', text: nNotes(o.count) }));
+				li.addEventListener('pointerdown', e => e.preventDefault()); // the field keeps the focus
+				li.addEventListener('click', () => o.run());
+				lst.append(li);
+			});
+			if (opts.length) q.setAttribute('aria-activedescendant', 'tg-o' + act); else q.removeAttribute('aria-activedescendant');
+			q.setAttribute('aria-expanded', String(opts.length > 0));
+			lst.querySelector('.hl')?.scrollIntoView({ block: 'nearest' });
+		};
+		q.addEventListener('input', () => { act = 0; render(); });
+		q.addEventListener('keydown', e => {
+			if (e.key === 'ArrowDown') { e.preventDefault(); act = Math.min(act + 1, opts.length - 1); render(); }
+			else if (e.key === 'ArrowUp') { e.preventDefault(); act = Math.max(act - 1, 0); render(); }
+			else if (e.key === 'Enter') { e.preventDefault(); opts[act]?.run(); }
+			else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(); }
+			else if (e.key === 'Tab') closePop(false);
+		});
+		document.body.append(pop);
+		const r = opener.getBoundingClientRect?.() || { left: 20, bottom: 80 };
+		pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
+		pop.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - 260)) + 'px';
+		const away = e => { if (!pop.contains(e.target) && e.target !== opener) closePop(false); };
+		document.addEventListener('pointerdown', away, true);
+		popEl = { el: pop, away, opener };
+		render();
+		q.focus();
+	}
+
+	// ---- The note's head: "Anhang" and "Mehr" (mockup mn) ----
+	function headButtons(n) {
+		const out = [];
+		if (EDIT && !n.enc) {
+			const a = el('button', { type: 'button', cls: 'btn', id: 'attach-btn' }, icon('clip'), el('span', { text: L.upBtn }));
+			a.addEventListener('click', () => uploadDialog(n));
+			out.push(a);
+		}
+		if (EDIT || (TEST && !n.enc)) {
+			const m = el('button', { type: 'button', cls: 'btn', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'), el('span', { text: L.wMore }));
+			m.addEventListener('click', () => moreMenu(n, m));
+			m.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); moreMenu(n, m); } });
+			out.push(m);
+		}
+		return out;
+	}
+	function moreMenu(n, b) {
+		const title = n.enc ? L.encrypted : (n.title || L.untitled);
+		menu({}, [
+			EDIT ? { label: L.mvMenu, icon: 'move', run: () => moveDialog('note', n.id, title, n.folder, { back: $('more-btn') }) } : null,
+			EDIT && !n.enc ? { label: L.tgEdit, icon: 'tag', run: () => tagPopover(n) } : null,
+			EDIT && !n.enc ? { label: L.upMenu, icon: 'clip', run: () => uploadDialog(n) } : null,
+			!n.enc ? { label: L.history, icon: 'hist', run: () => { if (!$('hist')) openHistory(n); } } : null,
+			TEST && !n.enc ? { label: L.exMenu, icon: 'export', hint: L.test, run: () => exportNote(n) } : null,
+			'-',
+			EDIT ? { label: L.trMenu, icon: 'trash', cls: 'red', run: () => trashNoteDialog(n) } : null,
+		], b);
+	}
+	async function exportNote(n) { // test feature (D-c8a): the note as a ZIP download (nothing changes in the sync folder)
+		try {
+			const r = await fetch(base + 'api/test/export?' + new URLSearchParams({ scope: 'note', id: n.id, format: 'zip', fm: '1' }), { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
+			if (!r.ok) { toast(r.status === 404 ? L.exNone : fmt(L.error, 'HTTP ' + r.status)); return; }
+			const name = /filename="?([^";]+)"?/.exec(r.headers.get('Content-Disposition') || '')?.[1] || 'note.zip';
+			const url = URL.createObjectURL(await r.blob());
+			const a = el('a', { href: url, download: name });
+			document.body.append(a); a.click(); a.remove();
+			setTimeout(() => URL.revokeObjectURL(url), 30000);
+			const skipped = Number(r.headers.get('X-Note4ALL-Skipped') || 0);
+			if (skipped) toast(fmt(L.exSkipped, String(skipped)));
+		} catch (e) { toast(fmt(L.error, e.message)); }
+	}
+
+	// ---- C4: attachments (mockup up1, up2, img, imgrm) ----
+	/**
+	 * API for editors (the Markdown field here and a WYSIWYG editor): attachments of one note.
+	 *   Attach.files(noteId, files, {append, keep, stopped(), onStart(i, file), onProgress(i, fraction), onDone(i, result)})
+	 *     -> Promise<[result]>, result = {file, ok, status, j, error}. One request per file, one after the other.
+	 *     append true: the server adds the link at the end of the note (read mode; j.ver = the note's new version);
+	 *     false (an editor is open): only the attachment is written; the editor inserts j.markdown ("![name](:/id)")
+	 *     at the cursor and its normal save writes the text. keep: keep photo data (default: the user's setting
+	 *     prefs.keepMeta). error: a sentence for the user (too large, type with the PDF tip, photo data, quota …).
+	 *   Attach.pick(noteId, {camera, images, append, keep}) -> Promise<[result]>: the user chooses files (camera: take a
+	 *     photo, phones), then as files(); [] when nothing was chosen.
+	 *   Attach.insert(textarea, [markdown]) puts the links at the cursor (own lines) and fires "input".
+	 *   Attach.dialog(note, files, {append, back, done(results)}) shows the progress list (up2) while uploading.
+	 */
+	function sendFile(noteId, file, keep, append, onProgress) {
+		return new Promise(done => {
+			const x = new XMLHttpRequest(); // fetch has no upload progress
+			x.open('POST', base + 'api/note/' + noteId + '/attach?' + new URLSearchParams({ name: file.name || 'file', keep: keep ? '1' : '0', append: append ? '1' : '0' }));
+			x.setRequestHeader('X-Note4ALL', '1');
+			x.setRequestHeader('requesttoken', token);
+			x.setRequestHeader('Content-Type', 'application/octet-stream');
+			x.upload.onprogress = e => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+			x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* not JSON */ } done({ status: x.status, j: j && typeof j === 'object' ? j : {} }); };
+			x.onerror = x.onabort = () => done({ status: 0, j: {} });
+			x.send(file);
+		});
+	}
+	function attachError(r) {
+		const j = r.j || {};
+		if (r.status === 413) return fmt(L.upTooBig, String(Math.round((Number(j.max) || 20971520) / 1048576)));
+		if (r.status === 415) return L.upType;
+		if (r.status === 422) return L.upClean;
+		if (r.status === 400) return L.upEmpty;
+		return writeError(r);
+	}
+	const Attach = {
+		async files(noteId, list, o = {}) {
+			const keep = o.keep ?? prefs.keepMeta !== false;
+			const fl = [...list], out = [];
+			for (let i = 0; i < fl.length; i++) {
+				if (o.stopped?.()) { out.push({ file: fl[i], ok: false, status: -1, j: {}, error: L.upStopped }); o.onDone?.(i, out[i]); continue; }
+				o.onStart?.(i, fl[i]);
+				const r = ID.test(noteId || '') ? await sendFile(noteId, fl[i], keep, !!o.append, f => o.onProgress?.(i, f)) : { status: 404, j: {} };
+				const ok = r.status === 200 && ID.test(r.j.id || '') && typeof r.j.markdown === 'string';
+				out.push({ file: fl[i], ok, status: r.status, j: r.j, error: ok ? '' : attachError(r) });
+				o.onDone?.(i, out[i]);
+			}
+			return out;
+		},
+		pick(noteId, o = {}) {
+			return new Promise(resolve => {
+				const inp = el('input', { type: 'file', hidden: 'hidden', accept: o.camera || o.images ? 'image/*' : null, capture: o.camera ? 'environment' : null, multiple: o.camera ? null : 'multiple' });
+				document.body.append(inp);
+				let done = false;
+				const end = files => { if (done) return; done = true; inp.remove(); resolve(files.length ? Attach.files(noteId, files, o) : []); };
+				inp.addEventListener('change', () => end([...inp.files]));
+				inp.addEventListener('cancel', () => end([]));
+				inp.click();
+			});
+		},
+		insert(ta, mds) {
+			if (!mds.length) return;
+			const s = ta.selectionStart ?? ta.value.length, e = ta.selectionEnd ?? s;
+			const before = ta.value.slice(0, s), after = ta.value.slice(e);
+			const text = (before && !before.endsWith('\n') ? '\n' : '') + mds.join('\n') + (after.startsWith('\n') ? '' : '\n');
+			ta.setRangeText(text, s, e, 'end');
+			ta.dispatchEvent(new Event('input', { bubbles: true }));
+			ta.focus();
+		},
+		dialog: (n, files, o) => uploadProgress(n, files, o),
+	};
+	const mb = b => b < 1048576 ? kb(b) : (b / 1048576).toLocaleString(lang, { maximumFractionDigits: 1 }) + ' MB';
+	function metaLine(j, keep) {
+		if (!j.image) return '';
+		const t = j.meta?.time ? (d => isNaN(d) ? String(j.meta.time) : date(d))(Date.parse(String(j.meta.time).replace(' ', 'T'))) : '';
+		const parts = [t ? fmt(L.upTaken, t) : '', typeof j.meta?.lat === 'number' ? L.upPlace : ''].filter(Boolean);
+		return parts.length ? parts.join(' · ') + ' (' + L.upKeep + ')' : keep ? L.upNoMetaFound : L.upNoMeta;
+	}
+	/** Mockup up1: drop zone and file choice (computer) or camera / photos / file (phone), the photo-data switch. */
+	function uploadDialog(n) {
+		if (!EDIT || n.enc || !ID.test(n.id || '')) return;
+		const keepSw = el('button', { type: 'button', cls: 'sw', id: 'up-keep', role: 'switch', 'aria-checked': String(prefs.keepMeta !== false), 'aria-describedby': 'up-keep-h', text: L.upKeep });
+		keepSw.addEventListener('click', () => {
+			const on = keepSw.getAttribute('aria-checked') !== 'true';
+			keepSw.setAttribute('aria-checked', String(on));
+			prefs.keepMeta = on;
+			save({ keepMeta: on }).catch(() => {}); // remembered for the next time (a setting of the account)
+		});
+		const back = $('attach-btn') || $('more-btn');
+		const go = files => { if (files.length) uploadProgress(n, files, { append: true, keep: keepSw.getAttribute('aria-checked') === 'true', back }); };
+		const input = (id, o) => { const i = el('input', { type: 'file', id, hidden: 'hidden', ...o }); i.addEventListener('change', () => go([...i.files])); return i; };
+		let pickers;
+		if (PHONE()) {
+			const cam = input('up-cam-in', { accept: 'image/*', capture: 'environment' }), ph = input('up-photos-in', { accept: 'image/*', multiple: 'multiple' }), fi = input('up-file-in', { multiple: 'multiple' });
+			const b = (id, ic, text, inp, cls = '') => el('button', { type: 'button', cls: 'btn big ' + cls, id, on: () => inp.click() }, icon(ic), el('span', { text }));
+			pickers = [el('div', { cls: 'camrow' }, b('up-cam', 'cam', L.upCam, cam, 'pri'), b('up-photos', 'img', L.upPhotos, ph)), b('up-file', 'file', L.upFiles, fi), cam, ph, fi];
+		} else {
+			const fi = input('up-file-in', { multiple: 'multiple' });
+			const choose = el('button', { type: 'button', cls: 'btn pri', id: 'up-choose', on: () => fi.click() }, icon('file'), el('span', { text: L.upChoose }));
+			const drop = el('div', { cls: 'drop' }, el('b', { text: L.upDrop }), L.upOr + ' ', choose, ' ' + L.upMany, fi);
+			drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+			drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+			drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); go([...(e.dataTransfer?.files || [])]); });
+			pickers = [drop];
+		}
+		const cancel = cancelButton();
+		const d = modal({ id: 'up-dlg', title: fmt(L.upTitle, n.title || L.untitled), back,
+			body: [...pickers, el('div', { cls: 'hint', text: L.upAllowed }),
+				el('div', { cls: 'geo' }, keepSw, el('div', { cls: 'hint', id: 'up-keep-h' }, el('b', { text: L.upOnL }), ' ', L.upOn, el('br'), el('b', { text: L.upOffL }), ' ', L.upOff, el('br'), L.upRemember))],
+			foot: [cancel] });
+		cancel.addEventListener('click', () => d.close());
+	}
+	/** Mockup up2: one line per file (waiting, %, inserted with the photo data, not inserted with the reason). */
+	function uploadProgress(n, files, o) {
+		let stop = false, running = true;
+		const rows = files.map(f => {
+			const st = el('span', { cls: 'fst', text: L.upWait });
+			return { st, li: el('li', {}, el('span', {}, icon(/^image\//.test(f.type) ? 'img' : 'file'), ' ' + (f.name || 'file') + ' · ' + mb(f.size)), st) };
+		});
+		const live = el('div', { cls: 'vh', role: 'status' });
+		const stopB = el('button', { type: 'button', cls: 'btn', id: 'up-stop', text: L.upStop });
+		const doneB = el('button', { type: 'button', cls: 'btn pri', id: 'up-done', text: L.upDone, disabled: 'disabled' });
+		let wrote = false;
+		const d = modal({ id: 'up-dlg', title: fmt(L.upTitle, n.title || L.untitled), back: o.back, focus: stopB,
+			busy: () => { if (running) { stop = true; stopB.disabled = true; } return running; }, // Escape while sending = stop the rest
+			onClose: () => {
+				if (o.append && wrote && current?.id === n.id && !ed) { openNote(current); $('attach-btn')?.focus(); showList(3); }
+			},
+			body: [el('ul', { cls: 'files' }, ...rows.map(x => x.li)), el('div', { cls: 'hint', text: L.upEach }), live],
+			foot: [stopB, doneB] });
+		stopB.addEventListener('click', () => { stop = true; stopB.disabled = true; });
+		doneB.addEventListener('click', () => d.close());
+		return Attach.files(n.id, files, {
+			append: o.append, keep: o.keep, stopped: () => stop,
+			onStart: i => {
+				const x = rows[i];
+				x.st.textContent = '0 %';
+				x.bar = el('span', { cls: 'prog', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', 'aria-label': fmt(L.upSending, files[i].name || '') }, el('i'));
+				x.li.append(x.bar);
+			},
+			onProgress: (i, f) => {
+				const x = rows[i], p = Math.round(f * 100);
+				x.st.textContent = p + ' %';
+				if (x.bar) { x.bar.setAttribute('aria-valuenow', String(p)); x.bar.firstChild.style.width = p + '%'; }
+			},
+			onDone: (i, r) => {
+				const x = rows[i];
+				x.bar?.remove();
+				x.st.className = 'fst ' + (r.ok ? 'good' : 'bad');
+				x.st.textContent = r.ok ? L.upOk : L.upBad;
+				const m = r.ok ? metaLine(r.j, o.keep) : r.error;
+				if (m) x.li.append(el('span', { cls: 'fm' + (r.ok ? '' : ' bad'), text: m }));
+				if (r.ok) wrote = true;
+				live.textContent = (files[i].name || '') + ': ' + (r.ok ? L.upOk : L.upBad + ' – ' + r.error);
+			},
+		}).then(res => {
+			running = false;
+			stopB.disabled = true; doneB.disabled = false;
+			o.done?.(res);
+			if (!o.append && res.every(r => r.ok)) d.close(); // in the editor: all inserted, back to the text
+			else if (doneB.isConnected) doneB.focus();
+			return res;
+		});
+	}
+	// Files dropped into the editor's text field or pasted (a screenshot with Ctrl+V): uploaded, links at the cursor.
+	function editorAttach(cur) {
+		const ta = $('edit-body');
+		if (!ta || !EDIT || ta.dataset.attach) return;
+		ta.dataset.attach = '1';
+		const up = files => {
+			if (!files.length) return;
+			if (!ID.test(cur.n.id || '')) { toast(L.upSaveFirst); return; }
+			const s = ta.selectionStart, e = ta.selectionEnd;
+			uploadProgress(cur.n, files, { append: false, keep: prefs.keepMeta !== false, back: ta, done: res => {
+				if (ed !== cur || !ta.isConnected) return;
+				ta.setSelectionRange(s, e);
+				Attach.insert(ta, res.filter(r => r.ok).map(r => r.j.markdown));
+			} });
+		};
+		const hasFiles = dt => [...(dt?.types || [])].includes('Files');
+		ta.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (!fs.length) return; e.preventDefault(); up(fs); });
+		ta.addEventListener('dragover', e => { if (hasFiles(e.dataTransfer)) { e.preventDefault(); ta.classList.add('over'); } });
+		ta.addEventListener('dragleave', () => ta.classList.remove('over'));
+		ta.addEventListener('drop', e => {
+			ta.classList.remove('over');
+			const fs = [...(e.dataTransfer?.files || [])];
+			if (!fs.length) return;
+			e.preventDefault();
+			up(fs);
+		});
+	}
+	// Links in the note (they navigate this page, target=_top): #maps = choose the map service, #unlink=<note>/<res>.
+	function writeHash() {
+		const h = location.hash;
+		const m = /^#unlink=([0-9a-f]{32})\/([0-9a-f]{32})$/.exec(h);
+		if (h !== '#maps' && !m) return false;
+		history.replaceState(null, '', selected ? '#note=' + selected : location.pathname + location.search);
+		if (h === '#maps') mapsDialog();
+		else if (EDIT && m[1] === selected && !ed && current) unlinkDialog(current, m[2]);
+		return true;
+	}
+	function mapsDialog() {
+		const svc = [['osm', L.mapOsm], ['google', L.mapGoogle], ['apple', L.mapApple]].concat(prefs.ncMaps ? [['ncmaps', L.mapNc]] : []);
+		const cur = svc.some(s => s[0] === prefs.maps) ? prefs.maps : 'osm';
+		const radios = svc.map(([v, t]) => el('label', { cls: 'opt' }, el('input', { type: 'radio', name: 'maps', value: v, checked: v === cur ? 'checked' : null }), el('span', { text: t })));
+		const ok = el('button', { type: 'button', cls: 'btn pri', id: 'maps-ok', text: L.mapSave });
+		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
+		const cancel = cancelButton();
+		const back = document.querySelector('#reader iframe') ? $('more-btn') || $('edit-note') : null;
+		const d = modal({ id: 'maps-dlg', title: L.mapTitle, back,
+			body: [el('fieldset', { cls: 'opts' }, el('legend', { cls: 'lbl', text: L.mapWhich }), ...radios), el('div', { cls: 'hint', text: L.mapHint }), err],
+			foot: [cancel, ok], focus: radios.find(r => r.firstChild.checked)?.firstChild });
+		cancel.addEventListener('click', () => d.close());
+		ok.addEventListener('click', async () => {
+			const v = d.box.querySelector('input[name=maps]:checked')?.value;
+			if (!v || v === cur) { d.close(); return; }
+			ok.disabled = true;
+			try {
+				const r = await save({ maps: v });
+				prefs.maps = r?.maps || v;
+				d.close();
+				toast(L.mapSaved);
+				if (current && !ed && location.hash === '#note=' + current.id) openNote(current); // the place links point to the new service
+			} catch (e) { err.textContent = fmt(L.error, e.message); err.hidden = false; ok.disabled = false; }
+		});
+	}
+	function unlinkDialog(n, res) {
+		const ok = el('button', { type: 'button', cls: 'btn redf', id: 'unlink-ok', text: L.ulOk });
+		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
+		const cancel = cancelButton();
+		let busy = false;
+		const d = modal({ id: 'unlink-dlg', role: 'alertdialog', title: L.ulTitle, body: [el('p', { text: L.ulBody }), err], foot: [cancel, ok], focus: cancel, busy: () => busy, back: $('more-btn') });
+		cancel.addEventListener('click', () => d.close());
+		ok.addEventListener('click', async () => {
+			busy = true; ok.disabled = true;
+			const r = await postJson('note/' + n.id + '/unlink', { resource: res });
+			busy = false;
+			if (r.status === 200 && r.j.ok === true) {
+				d.close(false);
+				toast(r.j.removed === 0 ? L.ulNone : L.ulDone);
+				// shown again only if the user is still on this note (a link clicked meanwhile wins)
+				if (current?.id === n.id && !ed && location.hash === '#note=' + n.id) { openNote(current); $('more-btn')?.focus(); }
+				return;
+			}
+			err.textContent = writeError(r); err.hidden = false; ok.disabled = false;
+		});
+	}
+
+	// ---- C5: the trash (mockup del1-del3). Only Joplin deletes for good. ----
+	function trashNoteDialog(n) {
+		const title = n.enc ? L.encrypted : (n.title || L.untitled);
+		const ok = el('button', { type: 'button', cls: 'btn redf', id: 'del-ok' }, icon('trash'), el('span', { text: L.trOk }));
+		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
+		const cancel = cancelButton();
+		let busy = false;
+		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNoteT, title), focus: cancel, busy: () => busy,
+			body: [el('p', { text: L.trNoteB }), el('div', { cls: 'infob', text: L.trFinal }), err], foot: [cancel, ok] });
+		cancel.addEventListener('click', () => d.close());
+		ok.addEventListener('click', async () => {
+			busy = true; ok.disabled = true;
+			const r = await postJson('note/' + n.id + '/trash', {});
+			busy = false;
+			if (r.status !== 200 || r.j.ok !== true) { err.textContent = writeError(r); err.hidden = false; ok.disabled = false; return; }
+			d.close(false);
+			afterTrash(fmt(L.trDone, title), { kind: 'note', id: n.id, title }, current?.id === n.id);
+		});
+	}
+	function trashFolderDialog(f) {
+		const title = folderTitle(f), subs = subCount(f.id);
+		const ok = el('button', { type: 'button', cls: 'btn redf', id: 'del-ok' }, icon('trash'), el('span', { text: L.trNbOk }));
+		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
+		const cancel = cancelButton();
+		let busy = false;
+		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNbT, title), focus: cancel, busy: () => busy,
+			body: [el('p', { text: fmt(L.trNbB, nNotes(f.total || 0), nSubs(subs)) }), el('div', { cls: 'infob', text: L.trNbFinal }), err], foot: [cancel, ok] });
+		cancel.addEventListener('click', () => d.close());
+		ok.addEventListener('click', async () => {
+			busy = true; ok.disabled = true;
+			const r = await postJson('folder/' + f.id + '/trash', {});
+			busy = false;
+			if (r.status !== 200 || r.j.ok !== true) { err.textContent = writeError(r); err.hidden = false; ok.disabled = false; return; }
+			d.close(false);
+			const inside = id => id === f.id || isBelow(id, f.id);
+			if (view.kind === 'folder' && inside(view.id)) view = { kind: 'view', view: 'all' };
+			afterTrash(fmt(L.trDone, title), { kind: 'folder', id: f.id, title }, !!current && F.has(current.folder) && inside(current.folder));
+		});
+	}
+	async function afterTrash(text, it, closeNote) {
+		toast(text, EDIT ? { label: L.undo, run: () => untrash(it) } : null);
+		if (closeNote) { closePop(false); selected = null; current = null; newGone(); history.replaceState(null, '', location.pathname + location.search); }
+		await loadTree().catch(fail);
+		showList(3);
+		setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) ($('list').querySelector('button.go') || $('tree').querySelector('button.go'))?.focus(); }, 0);
+	}
+	const getTrash = async () => {
+		try {
+			const r = await fetch(base + 'api/trash', { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
+			if (!r.ok) throw new Error('trash: HTTP ' + r.status);
+			return await r.json();
+		} catch (e) { throw e instanceof Error ? e : new Error(L.eNet); }
+	};
+	let trashed = [];
+	async function trashList() {
+		const my = ++listToken;
+		const box = $('list');
+		const j = await getTrash();
+		if (my !== listToken) return;
+		trashed = [...(j.folders || []).map(f => ({ ...f, kind: 'folder' })), ...(j.notes || []).map(x => ({ ...x, kind: 'note' }))]
+			.filter(x => ID.test(x.id || '')).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+		box.textContent = '';
+		box.append(el('div', { cls: 'sec', id: 'notes-count', text: fmt(L.trIn, trashed.length) }));
+		if (!trashed.length) box.append(el('div', { cls: 'empty', text: L.trEmpty }));
+		for (const it of trashed) {
+			const go = el('button', { type: 'button', cls: 'go', 'data-id': it.id }, el('span', { cls: 'ico', text: it.kind === 'folder' ? '📁' : '📄' }),
+				el('div', {}, el('div', { cls: 't', text: trashTitle(it) }), el('div', { cls: 'm', text: trashMeta(it) })));
+			go.addEventListener('click', () => openTrashed(it));
+			box.append(el('div', { cls: 'row' + (selected === it.id ? ' sel' : ''), 'data-trash': it.id }, go));
+		}
+		box.append(el('div', { cls: 'm pad', id: 'trash-hint', text: L.trHint }));
+	}
+	const trashTitle = it => it.kind === 'folder' ? fmt(L.trNbRow, it.title || L.untitled, nNotes(it.notes || 0) + ', ' + nSubs(it.folders || 0)) : (it.title || L.untitled);
+	const trashFrom = it => it.kind === 'note' ? (it.folderTitle ? (it.folderGone ? fmt(L.trGone, it.folderTitle) : it.folderTitle) : '') : (it.parentTitle || '');
+	const trashMeta = it => [fmt(L.trWhen, date(it.updated)), trashFrom(it) ? fmt(L.trFrom, trashFrom(it)) : ''].filter(Boolean).join(' · ');
+	function openTrashed(it) {
+		if (ed) { const was = ed; leaveEdit().then(ok => { if (ok) { if (ed === was) closeEditor(); openTrashed(it); } }); return; }
+		closePop(false);
+		selected = it.id; current = null;
+		document.querySelectorAll('#list .row.sel').forEach(b => b.classList.remove('sel'));
+		document.querySelector(`#list .row[data-trash="${it.id}"]`)?.classList.add('sel');
+		const reader = $('reader');
+		reader.textContent = '';
+		const restore = EDIT ? el('button', { type: 'button', cls: 'btn pri', id: 'untrash' }, icon('restore'), el('span', { text: L.trRestore })) : null;
+		restore?.addEventListener('click', () => untrash(it, restore));
+		const from = trashFrom(it);
+		reader.append(el('div', { cls: 'head' }, el('h2', { text: trashTitle(it) }), el('div', { cls: 'm', text: [fmt(L.trSince, date(it.updated)), from ? fmt(L.trBefore, from) : ''].filter(Boolean).join(' · ') })),
+			el('div', { cls: 'msg infob', role: 'note' }, icon('trash'), el('div', {}, it.kind === 'note' ? L.trReadOnly : L.trNbInfo, ' ', restore)),
+			it.kind === 'note' ? el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals', src: base + 'note/' + it.id + '?trash=1' }) : '');
+		level(3);
+	}
+	/** Restores from the trash; a note whose notebook is gone asks where to (409 parent). */
+	async function untrash(it, btn, folder) {
+		if (btn) btn.disabled = true;
+		const at = location.hash;
+		const r = await postJson(it.kind + '/' + it.id + '/untrash', folder ? { folder } : {});
+		if (btn?.isConnected) btn.disabled = false;
+		if (r.status === 409 && r.j.reason === 'parent' && it.kind === 'note' && !folder) {
+			moveDialog('note', it.id, it.title || L.untitled, null, { title: fmt(L.trWhereT, it.title || L.untitled), okText: L.trTo, hint: L.trWhereHint, back: btn,
+				run: to => untrash(it, null, to) });
+			return r;
+		}
+		if (r.status !== 200 || r.j.ok !== true) { if (!folder) toast(writeError(r)); return r; }
+		const to = it.kind === 'note' ? r.j.folder : null;
+		toast(it.kind === 'folder' && r.j.top ? fmt(L.trRestoredTop, it.title || L.untitled) : to && F.has(to) ? fmt(L.trRestoredIn, it.title || L.untitled, folderTitle(F.get(to))) : fmt(L.trRestored, it.title || L.untitled));
+		await loadTree().catch(fail);
+		if (view.kind === 'view' && view.view === 'trash') showList();
+		if (location.hash !== at || selected !== it.id) return r; // the user went elsewhere meanwhile
+		if (it.kind === 'note') openNote({ id: it.id, title: it.title || '', folder: to || '', updated: Date.now(), tags: [] });
+		else newGone();
+		return r;
+	}
+
 	// ---- Home screen (PWA stage 1, D-c6a; mockup state h): a hint in narrow browser windows, not in the installed app ----
 	function pwaHint() {
 		if (!prefs.pwaHint || !matchMedia('(max-width:760px)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
@@ -1625,7 +2513,9 @@
 		clearTimeout(timer);
 		timer = setTimeout(() => { leaveShared(); query = e.target.value.trim(); renderTree(); showList(); if (query) level(2); }, 250);
 	});
-	window.addEventListener('hashchange', fromHash);
+	window.addEventListener('hashchange', () => { if (!writeHash()) fromHash(); });
+	newButton();
+	treeDrop();
 	loadTree().catch(fail);
 	loadShares().then(refreshMarks, () => {});
 	pwaHint();

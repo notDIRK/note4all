@@ -186,7 +186,33 @@ class OnlineController extends Controller {
 		. '.diff .a{background:#e3f5e8;color:#0f4d24}.diff .d{background:#fde7e9;color:#7d1420;text-decoration:line-through}.diff .a::before{content:"+ " / "";font-weight:700}.diff .d::before{content:"− " / "";font-weight:700}'
 		. '.diff .s::before{content:"  " / ""}.diff .gap{color:var(--muted);font-style:italic}'
 		. '@media (prefers-color-scheme:dark){.diff .a{background:#123222;color:#8fd6a8}.diff .d{background:#3b1519;color:#ffb3ba}.leg .la{color:#8fd6a8}.leg .ld{color:#ffb3ba}}'
-		. '@media (max-width:760px){.rwrap{flex-direction:column}.hist{width:auto;max-height:38vh;border-left:0;border-bottom:1px solid var(--line);order:-1}#vcmp .vhead{padding:0 14px}#vcmp .vbody{padding:8px 14px 12px}.ver{min-height:44px}}';
+		. '@media (max-width:760px){.rwrap{flex-direction:column}.hist{width:auto;max-height:38vh;border-left:0;border-bottom:1px solid var(--line);order:-1}#vcmp .vhead{padding:0 14px}#vcmp .vbody{padding:8px 14px 12px}.ver{min-height:44px}}'
+		// Writing beyond the text (0.5 stage C, mockup nw1-nw3, mv1-mv3, tg, mn, up1, up2, img, imgrm, del1-del3)
+		. '.ptitle .newb{margin-left:auto;display:inline-flex;align-items:center;gap:3px;padding:3px 10px;color:#fff;font-size:12.5px;border-radius:6px}.ptitle .newb:focus-visible{outline:2px solid var(--fg);outline-offset:1px}'
+		. '.cmenu button{display:flex;align-items:center;gap:8px}.cmenu .k{margin-left:auto;padding-left:14px;font-size:11.5px;color:var(--muted)}.cmenu button.red{color:#c4302b}'
+		. '.node.drop,.sec.drop{outline:2px dashed var(--acc);outline-offset:-2px;background:var(--sel)}.dragging{opacity:.5}'
+		. '#droptip{position:fixed;z-index:40;background:#00747b;color:#fff;font-size:12px;border-radius:6px;padding:3px 8px;pointer-events:none;white-space:nowrap}'
+		. '.pick{border:1px solid var(--line);border-radius:6px;max-height:230px;overflow:auto;padding:4px 0}.pick label{display:flex;gap:7px;align-items:center;padding:4px 8px 4px var(--ind,8px);cursor:pointer}'
+		. '.pick label:hover{background:var(--hov)}.pick label[hidden]{display:none}.pick .cur{font-size:11.5px;color:var(--muted);margin-left:auto}.pick label:has(input:disabled){color:var(--muted);cursor:default}'
+		. '.dlg input.full{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}.dlg p{margin:0}'
+		. '.pop{position:fixed;z-index:25;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px #0003;padding:10px;width:300px}'
+		. '.pop input{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}.pop .lbl{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}'
+		. '.pop ul{list-style:none;margin:6px 0 0;padding:0;max-height:40vh;overflow:auto}.pop li{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:5px;cursor:pointer;font-size:13px}'
+		. '.pop li:hover,.pop li.hl{background:var(--hov)}.pop .hint{margin-top:6px}'
+		. '.tagx{display:inline-flex;align-items:center;background:var(--chip);border-radius:9px}.tagx .rm{all:unset;cursor:pointer;font-size:13px;padding:0 6px 0 1px;line-height:18px;opacity:.75}'
+		. '.addtag{all:unset;cursor:pointer;font-size:11px;padding:0 8px;border:1px dashed var(--muted);border-radius:9px;line-height:16px;color:var(--muted)}.tagx .rm:focus-visible,.addtag:focus-visible{outline:2px solid var(--acc)}'
+		. '.drop{border:2px dashed #9aa3ab;border-radius:10px;padding:22px 14px;text-align:center;color:var(--muted);background:var(--bg2)}.drop.over{border-color:var(--acc);background:var(--sel)}.drop b{display:block;color:var(--fg);font-size:14px;margin-bottom:4px}'
+		. 'textarea.md.over{outline:2px dashed var(--acc)}'
+		. 'ul.files{list-style:none;margin:0;padding:0}.files li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}'
+		. '.files .fm,.files .prog{grid-column:1/-1}.files .fm{font-size:12px;color:var(--muted)}.files .bad{color:#a3221d}.files .good{color:#1f7a3f}.fst{font-size:12px;white-space:nowrap}'
+		. '.prog{height:6px;background:var(--chip);border-radius:3px;overflow:hidden;display:block}.prog i{display:block;height:100%;background:var(--acc);width:0}'
+		. '.camrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}.btn.big{min-height:48px;justify-content:center;display:inline-flex;align-items:center;gap:6px;font-size:14px}'
+		. '.btn.redf{background:#c4302b;border-color:#c4302b;color:#fff}.btn.redf .ic{stroke:#fff}'
+		. '#toast{display:flex;align-items:center;gap:12px;max-width:92vw}#toast[hidden]{display:none}#toast button{all:unset;cursor:pointer;color:#6ff3fb;font-weight:600}#toast button:focus-visible{outline:2px solid #6ff3fb}'
+		. 'fieldset.opts{border:0;margin:0;padding:0;display:grid;gap:6px}.opt{display:flex;gap:8px;align-items:center}.retry{margin-left:6px}.pad{padding:10px 12px}'
+		. '@media (prefers-color-scheme:dark){.files .bad{color:#ff8a8a}.files .good{color:#8fd6a8}}'
+		. '@media (max-width:760px){.cmenu button,.pop li,.pick label,.opt{min-height:44px}.addtag,.tagx .rm{min-height:44px;display:inline-flex;align-items:center}.tagx .rm{padding:0 10px}.addtag{padding:0 12px}'
+		. '.pop{left:10px!important;right:10px;width:auto}.btns .btn,.ptitle .newb,.retry{min-height:44px}.dlg .bd .btn{min-height:44px}#toast{bottom:10px;white-space:normal}#toast button{padding:10px 4px}}';
 
 	/**
 	 * Icons of "share by link" (0.3): own line icons in the Fluent style of the approved mockup (D-c37: own SVGs, no
@@ -210,6 +236,15 @@ class OnlineController extends Controller {
 		. '<symbol id="i-hist" viewBox="0 0 20 20"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7"/><path d="M3.5 3.5v3h3"/><path d="M10 6.5V10l2.5 1.5"/></symbol>'
 		. '<symbol id="i-restore" viewBox="0 0 20 20"><path d="M4 9a6 6 0 1 1 1.8 4.3"/><path d="M4 4.5V9h4.5"/></symbol>'
 		. '<symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 5.75h12M8.25 5.75V4.5h3.5v1.25M5.5 5.75l.7 9.6a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9.6"/></symbol>'
+		. '<symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></symbol>'
+		. '<symbol id="i-more" viewBox="0 0 20 20"><circle cx="5" cy="10" r=".9"/><circle cx="10" cy="10" r=".9"/><circle cx="15" cy="10" r=".9"/></symbol>'
+		. '<symbol id="i-clip" viewBox="0 0 20 20"><path d="M14.5 9.5l-5.2 5.2a3.2 3.2 0 0 1-4.5-4.5l5.6-5.6a2.1 2.1 0 0 1 3 3l-5.4 5.4a1 1 0 0 1-1.5-1.5l4.9-4.9"/></symbol>'
+		. '<symbol id="i-move" viewBox="0 0 20 20"><path d="M3.5 6.25V14.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V8a1.5 1.5 0 0 0-1.5-1.5H10L8.5 4.5H5A1.5 1.5 0 0 0 3.5 6v.25"/><path d="M7.5 11.25h5M10.75 9.25l2 2-2 2"/></symbol>'
+		. '<symbol id="i-folder" viewBox="0 0 20 20"><path d="M3.5 6V14.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V8a1.5 1.5 0 0 0-1.5-1.5H10L8.5 4.5H5A1.5 1.5 0 0 0 3.5 6z"/></symbol>'
+		. '<symbol id="i-file" viewBox="0 0 20 20"><path d="M5.75 3h5.5l4 4v8.25a1.75 1.75 0 0 1-1.75 1.75h-7.75A1.75 1.75 0 0 1 4 15.25v-10.5A1.75 1.75 0 0 1 5.75 3z"/><path d="M11 3v4.25h4.25"/></symbol>'
+		. '<symbol id="i-img" viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="11" rx="1.75"/><circle cx="7.5" cy="8.25" r="1.25"/><path d="M3.75 14l4-4 3 3 2-2 3.5 3.5"/></symbol>'
+		. '<symbol id="i-cam" viewBox="0 0 20 20"><path d="M3.5 7.25A1.75 1.75 0 0 1 5.25 5.5h1.5l1.25-1.75h4l1.25 1.75h1.5a1.75 1.75 0 0 1 1.75 1.75v7a1.75 1.75 0 0 1-1.75 1.75h-9.5a1.75 1.75 0 0 1-1.75-1.75z"/><circle cx="10" cy="10.5" r="2.75"/></symbol>'
+		. '<symbol id="i-export" viewBox="0 0 20 20"><path d="M10 3.5v9M6.75 9.25L10 12.5l3.25-3.25"/><path d="M4 13.5v1.25A1.75 1.75 0 0 0 5.75 16.5h8.5A1.75 1.75 0 0 0 16 14.75V13.5"/></symbol>'
 		. '</svg>';
 
 	/** Notes in the list "recently edited" (C, 0.5). */
@@ -308,7 +343,6 @@ class OnlineController extends Controller {
 			'mPrint' => $this->l->t('Print / save as PDF'),
 			'mHideNote' => $this->l->t('Hide note'),
 			'mUnhideNote' => $this->l->t('Show note again'),
-			'mMove' => $this->l->t('Move … (soon)'),
 			'mShare' => $this->l->t('Share …'),
 			// Share by link (0.3): menus, dialog, marks, overview "Shared"
 			'mManage' => $this->l->t('Manage share …'),
@@ -558,6 +592,140 @@ class OnlineController extends Controller {
 			'pwaAndroid' => $this->l->t('Android (Chrome): menu ⋮ → “Add to home screen” or “Install app”'),
 			'pwaIos' => $this->l->t('iPhone (Safari): Share □↑ → “Add to Home Screen”'),
 			'pwaHide' => $this->l->t('Don’t show again'),
+			// Writing beyond the text (0.5 stage C): new notes and notebooks, move, tags, attachments, trash; stage B leftovers
+			'recent' => $this->l->t('Recently edited'),
+			'trash' => $this->l->t('Trash'),
+			'retry' => $this->l->t('Try again'),
+			'entry1' => $this->l->t('1 note'),
+			'sub1' => $this->l->t('1 sub-notebook'),
+			'subs' => $this->l->t('%s sub-notebooks', ['%s']),
+			'hiddenNote1' => $this->l->t('1 note hidden · show'),
+			'ovSub1' => $this->l->t('incl. sub-notebooks · 1 note'),
+			'ovTagHint1' => $this->l->t('dynamic · currently 1 note'),
+			'wCycle' => $this->l->t('A notebook cannot go into itself or one of its sub-notebooks.'),
+			'wName' => $this->l->t('The name is empty or too long (at most 200 characters).'),
+			'wNotfolder' => $this->l->t('The target is not a notebook (any more).'),
+			'wConflict' => $this->l->t('Changed elsewhere in the meantime: nothing was written. Please try again.'),
+			'wQuota' => $this->l->t('Your Nextcloud storage is full: nothing was written.'),
+			'pickHere' => $this->l->t('now here'),
+			'pickTop' => $this->l->t('Top level (no parent)'),
+			'wNew' => $this->l->t('New'),
+			'wNewNote' => $this->l->t('New note'),
+			'wNewNb' => $this->l->t('New notebook …'),
+			'wNewSub' => $this->l->t('New sub-notebook'),
+			'wNewSubDots' => $this->l->t('New sub-notebook …'),
+			'wIn' => $this->l->t('in %s', ['%s']),
+			'wNotSaved' => $this->l->t('now · not saved yet'),
+			'nbTitle' => $this->l->t('New notebook'),
+			'nbName' => $this->l->t('Name'),
+			'nbWhere' => $this->l->t('Where?'),
+			'nbCreate' => $this->l->t('Create'),
+			'nbInSub' => $this->l->t('Chosen: sub-notebook in “%s”.', ['%s']),
+			'nbTop' => $this->l->t('Chosen: top level.'),
+			'nbSync' => $this->l->t('Appears in your Joplin apps after the next sync.'),
+			'nbCreated' => $this->l->t('Notebook “%s” created', ['%s']),
+			'mvMenu' => $this->l->t('Move …'),
+			'mvTitle' => $this->l->t('Move “%s”', ['%s']),
+			'mvSearch' => $this->l->t('Search notebook'),
+			'mvSearchPh' => $this->l->t('e.g. Garden'),
+			'mvTarget' => $this->l->t('Target notebook'),
+			'mvPick' => $this->l->t('Choose a notebook'),
+			'mvTo' => $this->l->t('Move to “%s”', ['%s']),
+			'mvDropTip' => $this->l->t('Move into “%s”', ['%s']),
+			'mvHintNote' => $this->l->t('Only the notebook of the note changes; text, tags, attachments and links stay. Undo: move it again.'),
+			'mvHintNb' => $this->l->t('The notebook moves with everything in it. Undo: move it again.'),
+			'mvDone' => $this->l->t('“%1$s” moved to “%2$s”', ['%1$s', '%2$s']),
+			'undo' => $this->l->t('Undo'),
+			'tgAdd' => $this->l->t('＋ Tag'),
+			'tgEdit' => $this->l->t('Edit tags'),
+			'tgAddLabel' => $this->l->t('Add tag'),
+			'tgList' => $this->l->t('Suggested tags'),
+			'tgHint' => $this->l->t('Enter = add · × at a tag = remove it from this note (the tag itself stays for other notes).'),
+			'tgCreate' => $this->l->t('Create new tag “%s”', ['%s']),
+			'tgAdded' => $this->l->t('%s added', ['%s']),
+			'tgRemove' => $this->l->t('Remove %s from this note', ['%s']),
+			'wMore' => $this->l->t('More'),
+			'upBtn' => $this->l->t('Attachment'),
+			'upMenu' => $this->l->t('Insert attachment …'),
+			'exMenu' => $this->l->t('Export …'),
+			'test' => $this->l->t('Test'),
+			'trMenu' => $this->l->t('Move to trash …'),
+			'upTitle' => $this->l->t('Insert attachment into “%s”', ['%s']),
+			'upDrop' => $this->l->t('Drag files here'),
+			'upOr' => $this->l->t('or'),
+			'upChoose' => $this->l->t('Choose files'),
+			'upMany' => $this->l->t('– also several at once'),
+			'upCam' => $this->l->t('Take photo'),
+			'upPhotos' => $this->l->t('From photos'),
+			'upFiles' => $this->l->t('Choose files (several at once)'),
+			'upAllowed' => $this->l->t('Pictures, PDF, office, text and audio files, at most 20 MB per file, set by your administration. While editing it goes in at the cursor, else at the end of the note.'),
+			'upKeep' => $this->l->t('Keep photo data (time taken, place)'),
+			'upOnL' => $this->l->t('On:'),
+			'upOn' => $this->l->t('Time taken, place and camera stay in the picture file and are shown below the picture. They reach all your Joplin devices with the sync, and anyone you send the file to can see the place. Shared links show the place only if you switch on “Share location data” there.'),
+			'upOffL' => $this->l->t('Off:'),
+			'upOff' => $this->l->t('Note4ALL removes these data before saving. The photo on your device stays as it is.'),
+			'upRemember' => $this->l->t('Your choice is remembered for the next time.'),
+			'upWait' => $this->l->t('waiting'),
+			'upSending' => $this->l->t('%s is being uploaded', ['%s']),
+			'upOk' => $this->l->t('✓ inserted'),
+			'upBad' => $this->l->t('✕ not inserted'),
+			'upTaken' => $this->l->t('Taken %s', ['%s']),
+			'upPlace' => $this->l->t('with place'),
+			'upNoMeta' => $this->l->t('photo data removed'),
+			'upNoMetaFound' => $this->l->t('no photo data in the file'),
+			'upTooBig' => $this->l->t('Too large: at most %s MB per file.', ['%s']),
+			'upType' => $this->l->t('HTML and SVG files are not accepted because they can contain program code. Tip: save as PDF.'),
+			'upClean' => $this->l->t('The photo data cannot be removed from this kind of file, e.g. HEIC or video: nothing was written. Switch on “Keep photo data” or convert the file.'),
+			'upEmpty' => $this->l->t('The file is empty.'),
+			'upStopped' => $this->l->t('Cancelled, not inserted.'),
+			'upStop' => $this->l->t('Cancel the rest'),
+			'upDone' => $this->l->t('Done'),
+			'upEach' => $this->l->t('Each attachment is written and checked on its own. Cancelling stops only the files still waiting; the ones already inserted stay in the note.'),
+			'upSaveFirst' => $this->l->t('Type a title or text first: the note is created with the first save, then attachments can go in.'),
+			'mapTitle' => $this->l->t('Choose map service'),
+			'mapWhich' => $this->l->t('Where should “open map” lead?'),
+			'mapOsm' => $this->l->t('OpenStreetMap'),
+			'mapGoogle' => $this->l->t('Google Maps'),
+			'mapApple' => $this->l->t('Apple Maps'),
+			'mapNc' => $this->l->t('Nextcloud Maps'),
+			'mapHint' => $this->l->t('When you open the map, the coordinates of the photo go to the chosen service. A setting of your account.'),
+			'mapSave' => $this->l->t('Save'),
+			'mapSaved' => $this->l->t('Map service saved'),
+			'ulTitle' => $this->l->t('Remove the attachment from the note?'),
+			'ulBody' => $this->l->t('The link to the attachment is taken out of the text. Note4ALL does not delete the file itself: Joplin cleans up attachments no longer used later. Until then you can undo the step in the page history.'),
+			'ulOk' => $this->l->t('Remove'),
+			'ulDone' => $this->l->t('Removed from the note'),
+			'ulNone' => $this->l->t('The note had no link to it (any more).'),
+			'trOk' => $this->l->t('Move to trash'),
+			'trNoteT' => $this->l->t('Move “%s” to the trash?', ['%s']),
+			'trNoteB' => $this->l->t('The note disappears from all lists – after the next sync also in your Joplin apps. It is not deleted for good: in the trash you can restore it, here or in Joplin.'),
+			'trFinal' => $this->l->t('Only Joplin deletes for good: when you empty the trash there, or automatically after 30 days (Joplin setting “Automatically empty the trash”).'),
+			'trNbT' => $this->l->t('Move notebook “%s” to the trash?', ['%s']),
+			'trNbB' => $this->l->t('The notebook goes to the trash with everything in it: %1$s and %2$s. After the next sync also in your Joplin apps.', ['%1$s', '%2$s']),
+			'trNbFinal' => $this->l->t('Restoring works in the trash, here or in Joplin. Only Joplin deletes for good (empty the trash, or automatically after 30 days).'),
+			'trNbOk' => $this->l->t('Move notebook to trash'),
+			'trDone' => $this->l->t('“%s” moved to the trash', ['%s']),
+			'trIn' => $this->l->t('In the trash (%s)', ['%s']),
+			'trEmpty' => $this->l->t('The trash is empty.'),
+			'trHint' => $this->l->t('Only Joplin deletes for good (empty the trash, or automatically after 30 days). Note4ALL never deletes for good.'),
+			'trNbRow' => $this->l->t('%1$s (%2$s)', ['%1$s', '%2$s']),
+			'trGone' => $this->l->t('%s (no longer there)', ['%s']),
+			'trWhen' => $this->l->t('deleted %s', ['%s']),
+			'trFrom' => $this->l->t('from %s', ['%s']),
+			'trSince' => $this->l->t('In the trash since %s', ['%s']),
+			'trBefore' => $this->l->t('before in %s', ['%s']),
+			'trReadOnly' => $this->l->t('This note is in the trash and can only be read.'),
+			'trNbInfo' => $this->l->t('This notebook is in the trash with its notes and sub-notebooks.'),
+			'trRestore' => $this->l->t('Restore'),
+			'trWhereT' => $this->l->t('Where should “%s” go?', ['%s']),
+			'trTo' => $this->l->t('Restore to “%s”', ['%s']),
+			'trWhereHint' => $this->l->t('Its notebook is gone or in the trash: choose where the note goes back to.'),
+			'trRestored' => $this->l->t('“%s” restored', ['%s']),
+			'trRestoredIn' => $this->l->t('“%1$s” restored in “%2$s”', ['%1$s', '%2$s']),
+			'trRestoredTop' => $this->l->t('“%s” restored at the top level (its parent notebook is gone)', ['%s']),
+			'exNone' => $this->l->t('Nothing to export.'),
+			'exSkipped' => $this->l->t('%s encrypted or unreadable notes were left out.', ['%s']),
+			'wTooMany' => $this->l->t('Too many items at once for the online view (at most %s): please do this in Joplin.', ['%s']),
 		];
 		$title = $this->l->t('Note4ALL Online');
 		$back = $e($this->l->t('Back'));
@@ -580,8 +748,8 @@ class OnlineController extends Controller {
 			. ' data-versions="' . ($this->appManager->isEnabledForUser('files_versions', $user) ? '1' : '0') . '"'
 			. ' data-prefs="' . $e((string)json_encode($prefs)) . '"'
 			. ' data-l10n="' . $e((string)json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '">'
-			. '<header><h1>Note4<b>ALL</b> Online</h1><input id="q" type="search" placeholder="' . $e($this->l->t('Search title, text and tags (#tag)'))
-			. '" aria-label="' . $e($this->l->t('Search title, text and tags (#tag)')) . '" autocomplete="off">'
+			. '<header><h1>Note4<b>ALL</b> Online</h1><input id="q" type="search" placeholder="' . $e($this->l->t('Search title, text, tags (#tag) and links (link:)'))
+			. '" aria-label="' . $e($this->l->t('Search title, text, tags (#tag) and links (link:)')) . '" autocomplete="off">'
 			. '<span class="ro">' . $e($this->l->t('No copy in the browser')) . '</span></header><main>'
 			. '<section class="pane" id="p1" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="ptitle"><span>' . $e($this->l->t('Notebooks'))
 			. '</span><button type="button" class="collapse" data-col="1" title="' . $collapse . '" aria-label="' . $collapse . '">«</button></div>'
@@ -639,7 +807,7 @@ class OnlineController extends Controller {
 			// D2 (0.5): a home screen shortcut to a new note, and "Share -> Note4ALL" on Android; GET only: the page opens
 			// a new note filled in, which is saved only when the user saves it (a share is no write request: no CSRF)
 			'shortcuts' => [['name' => 'New note', 'short_name' => 'New note', 'url' => $page . '#new', 'icons' => [$icon('192', '192x192', 'any')]]],
-			'share_target' => ['action' => $page, 'method' => 'GET', 'params' => ['title' => 'st_title', 'text' => 'st_text', 'url' => 'st_url']]];
+			'share_target' => ['action' => $page, 'method' => 'GET', 'enctype' => 'application/x-www-form-urlencoded', 'params' => ['title' => 'st_title', 'text' => 'st_text', 'url' => 'st_url']]];
 		return new OnlineResponse((string)json_encode($m, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'application/manifest+json; charset=utf-8',
 			"default-src 'none'; frame-ancestors 'none'; sandbox");
 	}

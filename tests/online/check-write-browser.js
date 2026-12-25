@@ -1,0 +1,468 @@
+// Browser test of 0.5 stage C (mockup states nw1-nw3, mv1-mv3, tg, mn, up1, up2, img, imgrm, del1-del3) and the stage B
+// leftovers, headless Chromium via playwright-core. Run by tests/online/check-write-browser.sh (its user 1, synthetic
+// data of gen-write.py). MOCK=1: the stage C write routes are answered in the browser by the API contract (the page is
+// checked, not the server); else the real server writes and the files are read back.
+// env: PW, CHROME, NC, CONTAINER, DATA, MANIFEST, USER_1, PASS_1, OUT (screenshots), MOCK. Passwords are never printed.
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { chromium } = require(process.env.PW);
+const NC = process.env.NC;
+const C = process.env.CONTAINER;
+const DATA = process.env.DATA;
+const I = JSON.parse(fs.readFileSync(process.env.MANIFEST, 'utf8'));
+const OUT = process.env.OUT || '.';
+const MOCK = process.env.MOCK === '1';
+const USER = process.env.USER_1;
+const ONLINE = NC + '/index.php/apps/note4all/online/';
+let fails = 0, n = 0, at = '';
+const check = (name, ok, detail = '') => { n++; at = name; console.log((ok ? 'PASS ' : 'FAIL ') + name + (!ok && detail ? ': ' + detail : '')); if (!ok) fails++; };
+const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a], { encoding: 'utf8' });
+const disk = id => { try { return execFileSync('docker', ['exec', C, 'cat', `${DATA}/${USER}/files/Joplin/${id}.md`], { encoding: 'utf8' }); } catch { return ''; } };
+const field = (s, k) => (new RegExp('^' + k + ': (.*)$', 'm').exec(s) || [])[1];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000080000000808020000004b6d29dc0000001149444154789c63d0a8388115310c2d090002d55a01c4917bad0000000049454e44ae426082', 'hex'); // 8x8, written by zlib (as gen-write.py)
+
+// ---- Contract mock (MOCK=1): answers of the stage C routes, as tests/../n4a-050c-api.md says ----
+const NEW = 'f1'.repeat(16), NEWNB = 'f2'.repeat(16), NEWTAG = 'f3'.repeat(16), RES = 'f4'.repeat(16);
+const folderOf = { [I.A]: I.P, [I.B]: I.P, [I.C]: I.Q, [I.D]: I.S2 };
+const parentOf = { [I.P]: '', [I.S]: I.P, [I.S2]: I.S, [I.Q]: '' };
+let untrashTries = 0;
+async function mock(ctx) {
+	const json = (route, status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+	await ctx.route(/\/online\/api\/(create\/(note|folder)|note\/[0-9a-f]{32}\/(move|tags|attach|unlink|trash|untrash)|folder\/[0-9a-f]{32}\/(move|trash|untrash)|trash)(\?|$)/, async route => {
+		const u = new URL(route.request().url()), p = u.pathname.replace(/.*\/online\/api\//, '');
+		const b = (() => { try { return JSON.parse(route.request().postData() || '{}'); } catch { return {}; } })();
+		if (p === 'create/note') return json(route, 200, { id: NEW, ver: 'v1', title: b.title });
+		if (p === 'create/folder') return json(route, 200, { id: NEWNB, title: b.title });
+		if (p === 'trash') return json(route, 200, { notes: [{ id: I.B, title: 'Besprechung', updated: Date.now(), folder: I.P, folderTitle: 'Projekt', folderGone: true }],
+			folders: [{ id: 'a9'.repeat(16), title: 'Reisen', updated: Date.now(), parent: '', parentTitle: '', notes: 2, folders: 1 }] });
+		const [kind, id, what] = p.split('/');
+		if (what === 'move') {
+			const from = kind === 'note' ? folderOf[id] : parentOf[id];
+			if (kind === 'note') folderOf[id] = b.folder; else parentOf[id] = b.parent;
+			return json(route, 200, { ok: true, from });
+		}
+		if (what === 'tags') return json(route, 200, { ok: true, tag: b.create ? { id: NEWTAG, title: b.create } : { id: b.add || b.remove, title: '' } });
+		if (what === 'attach') {
+			const name = u.searchParams.get('name');
+			if (/\.html$/.test(name)) return json(route, 415, { reason: 'type', kind: 'html' });
+			if (/\.mp4$/.test(name)) return json(route, 413, { reason: 'toolarge', max: 20971520 });
+			return json(route, 200, { id: RES, name, mime: 'image/png', size: 70, image: true, markdown: `![${name}](:/${RES})`,
+				meta: u.searchParams.get('keep') === '1' ? { time: '2026-12-23 15:42', lat: 51.96, lon: 7.63 } : {}, ...(u.searchParams.get('append') === '1' ? { ver: 'v9' } : {}) });
+		}
+		if (what === 'unlink') return json(route, 200, { ok: true, removed: 1, ver: 'v3' });
+		if (what === 'trash') return json(route, 200, kind === 'note' ? { ok: true } : { ok: true, notes: 1, folders: 1 });
+		if (what === 'untrash') {
+			if (kind === 'note' && !b.folder && untrashTries++ === 0) return json(route, 409, { reason: 'parent' });
+			return json(route, 200, kind === 'note' ? { ok: true, folder: b.folder || I.P } : { ok: true, notes: 2, folders: 1, top: false });
+		}
+		return json(route, 404, {});
+	});
+	// edit#save of the created note; the recent view
+	await ctx.route(new RegExp('/online/api/note/' + NEW + '$'), route => route.request().method() === 'POST' ? json(route, 200, { ok: true, ver: 'v2' }) : route.continue());
+	await ctx.route(/\/online\/api\/notes\?(.*&)?view=recent/, route => json(route, 200, { notes: [{ id: I.C, title: 'Einkauf', folder: I.Q, updated: Date.now(), tags: [] }], total: 1, offset: 0 }));
+}
+
+(async () => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
+	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
+	if (MOCK) await mock(ctx);
+	const page = await ctx.newPage();
+	const errors = [];
+	page.on('pageerror', e => errors.push(String(e)));
+	const posts = [];
+	page.on('request', r => { if (r.method() === 'POST' && /\/online\/api\//.test(r.url())) posts.push({ url: r.url().replace(/.*\/online\/api\//, ''), body: r.postData() || '' }); });
+	const postsTo = re => posts.filter(p => re.test(p.url));
+	const answers = []; // attach answers (status, body) for the failure details
+	page.on('response', async r => { if (/\/attach\?/.test(r.url())) answers.push(r.status() + ' ' + (await r.text().catch(() => '')).slice(0, 200)); });
+	const body = p => { try { return JSON.parse(p.body); } catch { return {}; } };
+	await page.goto(NC + '/index.php/login');
+	await page.fill('#user', USER);
+	await page.fill('#password', process.env['PASS_' + '1']);
+	await Promise.all([page.waitForURL(x => !x.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
+	const shot = async name => page.screenshot({ path: path.join(OUT, name) }).catch(() => {});
+	const ready = async (hash = '') => {
+		await page.goto(ONLINE + hash);
+		await page.locator(`#tree button.go[data-folder="${I.P}"]`).waitFor({ timeout: 30000 });
+	};
+	const openNote = async id => {
+		await page.goto(ONLINE + '#note=' + id);
+		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').includes('note/' + i), id, { timeout: 30000 });
+	};
+	const menuTexts = async () => page.locator('.cmenu button').allInnerTexts();
+	const until = async (fn, ms = 8000) => { for (let t = 0; t < ms; t += 200) { if (await fn()) return true; await sleep(200); } return false; };
+
+	try {
+		// ---- 7: search hint, singular, "Recently edited" ----
+		await ready();
+		check('(B) the search field mentions link:', /link:/.test(await page.locator('#q').getAttribute('placeholder')));
+		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
+		await page.locator('#notes-count').waitFor();
+		const subText = await page.locator(`#list button[data-sub="${I.S}"] .m`).innerText();
+		check('(B) singular: a notebook with one note says "1 Notiz"', subText.trim() === '1 Notiz', subText);
+		const recent = page.locator('#tree button.go[data-view="recent"]');
+		check('(8) "Zuletzt bearbeitet" in the tree', await recent.count() === 1 && /Zuletzt bearbeitet/.test(await recent.innerText()));
+		const recentReq = page.waitForRequest(r => /\/api\/notes\?.*view=recent/.test(r.url()), { timeout: 8000 }).then(() => true, () => false);
+		await recent.click();
+		check('(8) it lists api/notes?view=recent', await recentReq);
+		check('(8) crumb "Zuletzt bearbeitet"', /Zuletzt bearbeitet/.test(await page.locator('#crumb').innerText()));
+
+		// ---- 7: "Wiederholen" after a network error of the list ----
+		await page.route(/\/online\/api\/notes\?/, r => r.abort());
+		await page.locator(`#tree button.go[data-folder="${I.Q}"]`).click();
+		const retry = page.locator('#list button.retry');
+		check('(B) a network error of the list shows "Wiederholen"', await retry.waitFor({ timeout: 8000 }).then(() => true, () => false));
+		await page.unroute(/\/online\/api\/notes\?/);
+		await retry.click().catch(() => {});
+		check('(B) "Wiederholen" loads the list again', await page.locator(`#list .row[data-note="${I.C}"]`).waitFor({ timeout: 8000 }).then(() => true, () => false));
+
+		// ---- C1: "+ Neu" ----
+		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
+		await page.locator('#notes-count').waitFor();
+		const newBtn = page.locator('#new-btn');
+		check('(nw1) "＋ Neu" above the note list', await newBtn.count() === 1 && await newBtn.getAttribute('aria-haspopup') === 'menu');
+		await newBtn.click();
+		const nm = await menuTexts();
+		check('(nw1) menu: Neue Notiz (in Projekt), Neues Notizbuch …, Neues Unterbuch (in Projekt)', nm.length === 3 && /^Neue Notiz\s*in Projekt$/.test(nm[0].replace(/\n/g, ' ')) && nm[1] === 'Neues Notizbuch …' && /^Neues Unterbuch\s*in Projekt$/.test(nm[2].replace(/\n/g, ' ')), JSON.stringify(nm));
+		await shot('write-nw1.png');
+		await page.keyboard.press('Escape');
+		check('(nw1) Escape closes the menu, focus back on "Neu"', await page.locator('.cmenu').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'new-btn');
+		// a new note: editor at once, title focused, nothing created while empty
+		await newBtn.click();
+		await page.locator('.cmenu button', { hasText: 'Neue Notiz' }).click();
+		await page.locator('#edit-title').waitFor({ timeout: 8000 });
+		check('(nw3) the editor opens with the cursor in the title', await page.evaluate(() => document.activeElement?.id) === 'edit-title');
+		check('(nw3) the list shows the unsaved note', /noch nicht gespeichert/.test(await page.locator('#list').innerText()));
+		await shot('write-nw3.png');
+		await sleep(2600);
+		check('(nw3) empty: nothing created', postsTo(/^create\//).length === 0);
+		await page.locator('#edit-done').click();
+		await sleep(300);
+		check('(nw3) "Fertig" on an empty new note: nothing created, editor closed', postsTo(/^create\//).length === 0 && await page.locator('#edit-title').count() === 0);
+		// now with a title: created on the first (auto)save, then saved normally
+		await newBtn.click();
+		await page.locator('.cmenu button', { hasText: 'Neue Notiz' }).click();
+		await page.locator('#edit-title').fill('Neu aus dem Test');
+		await until(async () => postsTo(/^create\/note$/).length > 0, 9000);
+		const cr = postsTo(/^create\/note$/);
+		check('(nw3) the first save creates the note in the selected notebook', cr.length === 1 && body(cr[0]).folder === I.P && body(cr[0]).title === 'Neu aus dem Test', JSON.stringify(cr));
+		await until(async () => /Gespeichert/.test(await page.locator('#edit-dirty').innerText()), 6000);
+		await page.locator('#edit-body').fill('Zweiter Satz.');
+		await until(async () => posts.some(p => /^note\/[0-9a-f]{32}$/.test(p.url) && body(p).body === 'Zweiter Satz.'), 9000);
+		const sv = posts.filter(p => /^note\/[0-9a-f]{32}$/.test(p.url) && body(p).body === 'Zweiter Satz.');
+		check('(nw3) later saves go to edit#save with the new id and version', sv.length >= 1 && postsTo(/^create\/note$/).length === 1 && (MOCK ? sv[0].url === 'note/' + NEW && body(sv[0]).ver === 'v1' : true), JSON.stringify(sv));
+		let newId = MOCK ? NEW : (sv[0]?.url || '').slice(5);
+		if (!MOCK) check('(nw3) the file is in the notebook with the text', await until(async () => field(disk(newId), 'parent_id') === I.P && disk(newId).startsWith('Neu aus dem Test\n\nZweiter Satz.')), disk(newId).slice(0, 80));
+		await page.locator('#edit-done').click();
+		await sleep(500);
+
+		// new notebook (dialog with place picker)
+		await newBtn.click();
+		await page.locator('.cmenu button', { hasText: 'Neues Unterbuch' }).click();
+		const nb = page.locator('#nb-dlg');
+		check('(nw2) "Neues Unterbuch": dialog with name and place, the notebook preselected', await nb.isVisible() && await nb.locator(`input[name=pk][value="${I.P}"]`).isChecked()
+			&& await nb.locator('input[name=pk][value=""]').count() === 1 && await page.evaluate(() => document.activeElement?.id) === 'nb-name');
+		await shot('write-nw2.png');
+		await page.fill('#nb-name', 'Messe 2027');
+		await page.locator('#nb-ok').click();
+		await until(async () => postsTo(/^create\/folder$/).length > 0);
+		const cf = postsTo(/^create\/folder$/);
+		check('(nw2) creates the notebook below the chosen one', cf.length === 1 && body(cf[0]).parent === I.P && body(cf[0]).title === 'Messe 2027', JSON.stringify(cf));
+		check('(nw2) dialog closed after creating', await until(async () => await page.locator('#nb-dlg').count() === 0));
+
+		// ---- "Mehr" menu, tags, move dialog (note A) ----
+		await openNote(I.A);
+		const more = page.locator('#more-btn');
+		check('(mn) "Mehr" and "Anhang" at the note head', await more.count() === 1 && await page.locator('#attach-btn').count() === 1);
+		await more.click();
+		const mt = (await menuTexts()).map(t => t.replace(/\s+/g, ' ').trim());
+		check('(mn) Mehr: Verschieben …, Tags bearbeiten, Anhang einfügen …, Seitenverlauf, In den Papierkorb … (no export without test features)',
+			JSON.stringify(mt) === JSON.stringify(['Verschieben …', 'Tags bearbeiten', 'Anhang einfügen …', 'Seitenverlauf', 'In den Papierkorb …']), JSON.stringify(mt));
+		check('(mn) the trash entry is red and after a separator', await page.locator('.cmenu .sep + button.red').count() === 1);
+		await shot('write-mn.png');
+		await page.keyboard.press('Escape');
+		check('(mn) Escape: focus back on "Mehr"', await page.evaluate(() => document.activeElement?.id) === 'more-btn');
+		// tags
+		await page.locator('#tag-add').click();
+		const q = page.locator('#tg-q');
+		check('(tg) "＋ Tag" opens the combobox, focused', await q.getAttribute('role') === 'combobox' && await page.evaluate(() => document.activeElement?.id) === 'tg-q');
+		await q.fill('gar');
+		const opts = (await page.locator('#tg-l [role=option]').allInnerTexts()).map(t => t.replace(/\s+/g, ''));
+		check('(tg) suggests existing tags with counts (singular), and "Neuen Tag … anlegen"', opts[0] === '#garten2Notizen' && opts[1] === '#gartenhaus1Notiz' && opts[2] === 'NeuenTag„gar“anlegen', JSON.stringify(opts));
+		await shot('write-tg.png');
+		await q.press('Enter');
+		await until(async () => postsTo(/\/tags$/).length > 0);
+		check('(tg) Enter adds the first suggestion', postsTo(/\/tags$/).length === 1 && body(postsTo(/\/tags$/)[0]).add === I.G, JSON.stringify(postsTo(/\/tags$/)));
+		check('(tg) the tag shows at the note with ×', await until(async () => await page.locator(`#note-tags [data-tag="${I.G}"]`).count() === 1 && await page.locator('#note-tags button.rm').count() >= 1));
+		await q.fill('Neuer Tag');
+		await q.press('ArrowDown').catch(() => {});
+		const created = page.locator('#tg-l [role=option]', { hasText: 'Neuen Tag „Neuer Tag“ anlegen' });
+		check('(tg) a new name offers "Neuen Tag „…“ anlegen"', await created.count() === 1);
+		await created.click();
+		await until(async () => postsTo(/\/tags$/).length > 1);
+		check('(tg) creating sends {create}', body(postsTo(/\/tags$/)[1]).create === 'Neuer Tag', JSON.stringify(postsTo(/\/tags$/)));
+		await page.keyboard.press('Escape');
+		check('(tg) Escape closes, focus back on "＋ Tag"', await page.locator('#tag-pop').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'tag-add');
+		await page.locator(`#note-tags .tagx:has([data-tag="${I.G}"]) button.rm`).click();
+		await until(async () => postsTo(/\/tags$/).length > 2);
+		check('(tg) × removes the tag from this note', body(postsTo(/\/tags$/)[2]).remove === I.G);
+		if (!MOCK) await sleep(500);
+		// trash dialog of a notebook (only asked here, cancelled): what goes along
+		await page.locator(`#tree .node:has(button.go[data-folder="${I.S}"])`).click({ button: 'right' });
+		await page.locator('.cmenu button', { hasText: 'In den Papierkorb' }).click();
+		const dn = page.locator('#del-dlg');
+		const dnText = await dn.innerText().catch(() => '');
+		check('(del2) names what goes along', /Notizbuch „Sub“ in den Papierkorb/.test(dnText) && /1 Notiz\b/.test(dnText) && /1 Unterbuch/.test(dnText), dnText);
+		await shot('write-del2.png');
+		await page.keyboard.press('Escape');
+		check('(del2) Escape cancels', await page.locator('#del-dlg').count() === 0 && postsTo(/^folder\/[0-9a-f]{32}\/trash$/).length === 0);
+		// move by dialog
+		await more.click();
+		await page.locator('.cmenu button', { hasText: 'Verschieben' }).click();
+		const mv = page.locator('#mv-dlg');
+		await mv.waitFor();
+		const cur = mv.locator(`input[name=pk][value="${I.P}"]`);
+		check('(mv2) dialog: search, the current notebook marked and disabled', await page.locator('#mv-q').count() === 1 && await cur.isDisabled()
+			&& /jetzt hier/.test(await mv.locator(`label:has(input[value="${I.P}"])`).innerText()));
+		await page.fill('#mv-q', 'Priv');
+		check('(mv2) the search narrows the notebooks', await mv.locator(`label:has(input[value="${I.S}"])`).isHidden() && await mv.locator(`label:has(input[value="${I.Q}"])`).isVisible());
+		await mv.locator(`input[value="${I.Q}"]`).check();
+		check('(mv2) the button names the target', /Nach „Privat“ verschieben/.test(await page.locator('#mv-ok').innerText()));
+		await shot('write-mv2.png');
+		await page.locator('#mv-ok').click();
+		await until(async () => postsTo(/^note\/[0-9a-f]{32}\/move$/).length > 0);
+		const m1 = postsTo(/^note\/[0-9a-f]{32}\/move$/);
+		check('(mv2) moves the note', m1.length === 1 && m1[0].url === `note/${I.A}/move` && body(m1[0]).folder === I.Q, JSON.stringify(m1));
+		const toast = page.locator('#toast');
+		check('(mv3) toast "… nach „Privat“ verschoben" with "Rückgängig"', await until(async () => /„Kickoff Nordlicht“ nach „Privat“ verschoben/.test(await toast.innerText().catch(() => '')) && await toast.locator('button', { hasText: 'Rückgängig' }).count() === 1), await toast.innerText().catch(() => ''));
+		if (!MOCK) check('(mv2) the file has the new notebook', await until(async () => field(disk(I.A), 'parent_id') === I.Q));
+		await shot('write-mv3.png');
+		await toast.locator('button', { hasText: 'Rückgängig' }).click();
+		await until(async () => postsTo(/^note\/[0-9a-f]{32}\/move$/).length > 1);
+		check('(mv3) "Rückgängig" moves it back (from)', body(postsTo(/^note\/[0-9a-f]{32}\/move$/)[1]).folder === I.P);
+		if (!MOCK) check('(mv3) back in Projekt on disk', await until(async () => field(disk(I.A), 'parent_id') === I.P));
+
+		// ---- C2 drag (desktop) ----
+		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
+		await page.locator(`#list .row[data-note="${I.B}"]`).waitFor();
+		check('(mv1) note rows and notebooks are draggable (fine pointer)', await page.locator(`#list .row[data-note="${I.B}"]`).getAttribute('draggable') === 'true'
+			&& await page.locator(`#tree .node:has(button.go[data-folder="${I.S}"])`).getAttribute('draggable') === 'true');
+		const dragTo = async (src, dst, inspect) => {
+			await src.hover();
+			await page.mouse.down();
+			const b = await dst.boundingBox();
+			await page.mouse.move(b.x + 20, b.y + b.height / 2, { steps: 6 });
+			await page.mouse.move(b.x + 24, b.y + b.height / 2, { steps: 2 });
+			const r = inspect ? await inspect() : null;
+			await page.mouse.up();
+			return r;
+		};
+		const posts0 = posts.length;
+		const seen = await dragTo(page.locator(`#list .row[data-note="${I.B}"]`), page.locator(`#tree .node:has(button.go[data-folder="${I.Q}"])`), async () => ({
+			drop: await page.locator(`#tree .node.drop:has(button.go[data-folder="${I.Q}"])`).count(), tip: await page.locator('#droptip').innerText().catch(() => '') }));
+		await shot('write-mv1.png');
+		check('(mv1) while dragging: the target is highlighted, tip "Verschieben nach „Privat“"', seen.drop === 1 && /Verschieben nach „Privat“/.test(seen.tip), JSON.stringify(seen));
+		await until(async () => posts.length > posts0);
+		const m2 = posts.slice(posts0).filter(p => /\/move$/.test(p.url));
+		check('(mv1) dropping a note on a notebook moves it', m2.length === 1 && m2[0].url === `note/${I.B}/move` && body(m2[0]).folder === I.Q, JSON.stringify(m2));
+		if (!MOCK) check('(mv1) on disk', await until(async () => field(disk(I.B), 'parent_id') === I.Q));
+		await sleep(400);
+		const posts1 = posts.length;
+		const tiefNode = page.locator(`#tree .node:has(button.go[data-folder="${I.S2}"])`);
+		await page.locator(`#tree .node:has(button.go[data-folder="${I.P}"]) .tw[aria-expanded="false"]`).click().catch(() => {});
+		await page.locator(`#tree .node:has(button.go[data-folder="${I.S}"]) .tw[aria-expanded="false"]`).click().catch(() => {});
+		await tiefNode.waitFor({ timeout: 5000 }).catch(() => {});
+		const seen2 = await dragTo(page.locator(`#tree .node:has(button.go[data-folder="${I.S}"])`), tiefNode, async () => ({ drop: await page.locator('#tree .node.drop').count() }));
+		await sleep(600);
+		check('(mv1) a notebook onto its own sub-notebook: refused before any request (no cycle)', seen2.drop === 0 && posts.slice(posts1).filter(p => /move$/.test(p.url)).length === 0, JSON.stringify(seen2));
+		const posts2 = posts.length;
+		await dragTo(page.locator(`#tree .node:has(button.go[data-folder="${I.S2}"])`), page.locator(`#tree .node:has(button.go[data-folder="${I.Q}"])`));
+		await until(async () => posts.length > posts2);
+		const m3 = posts.slice(posts2).filter(p => /\/move$/.test(p.url));
+		check('(mv1) a notebook onto another notebook moves it', m3.length === 1 && m3[0].url === `folder/${I.S2}/move` && body(m3[0]).parent === I.Q, JSON.stringify(m3));
+		if (!MOCK) check('(mv1) notebook on disk', await until(async () => field(disk(I.S2), 'parent_id') === I.Q));
+
+		// ---- C4 upload dialog (read mode: append=1) ----
+		await openNote(I.A);
+		await page.locator('#attach-btn').click();
+		const up = page.locator('#up-dlg');
+		await up.waitFor();
+		const keep = page.locator('#up-keep');
+		check('(up1) drop zone, "Dateien wählen", switch "Bilddaten behalten" on (default) with the honest hint',
+			await up.locator('.drop').count() === 1 && await up.locator('button', { hasText: 'Dateien wählen' }).count() === 1
+			&& await keep.getAttribute('aria-checked') === 'true' && /Note4ALL entfernt diese Daten vor dem Speichern/.test(await up.innerText()));
+		await shot('write-up1.png');
+		const prefReq = page.waitForRequest(r => /\/api\/prefs$/.test(r.url()) && r.method() === 'POST', { timeout: 5000 }).catch(() => null);
+		await keep.click();
+		const pr = await prefReq;
+		check('(up1) switching it off is remembered (POST api/prefs {keepMeta:false})', !!pr && JSON.parse(pr.postData() || '{}').keepMeta === false);
+		await up.locator('input[type=file]').first().setInputFiles([{ name: 'foto.png', mimeType: 'image/png', buffer: PNG },
+			{ name: 'formular.html', mimeType: 'text/html', buffer: Buffer.from('<p>x</p>') }]);
+		await until(async () => await up.locator('ul.files li').count() === 2 && !(await up.locator('#up-done').isDisabled()), 10000);
+		const lis = (await up.locator('ul.files li').allInnerTexts()).map(t => t.replace(/\s+/g, ' '));
+		check('(up2) progress per file: the picture inserted, the HTML file refused with the tip', /foto\.png.*✓ eingefügt/.test(lis[0]) && /formular\.html.*nicht eingefügt.*als PDF speichern/.test(lis[1]), JSON.stringify(lis));
+		const at1 = postsTo(/\/attach\?/);
+		check('(up2) one request per file, keep=0 append=1, the file name in the URL', at1.length === 2 && at1.every(p => /keep=0/.test(p.url) && /append=1/.test(p.url)) && /name=foto\.png/.test(at1[0].url), JSON.stringify(at1.map(p => p.url)));
+		await shot('write-up2.png');
+		await up.locator('#up-done').click();
+		check('(up2) "Fertig" closes the dialog', await until(async () => await page.locator('#up-dlg').count() === 0));
+		if (!MOCK) check('(up2) the note links the picture (append)', await until(async () => /!\[foto\.png\]\(:\/[0-9a-f]{32}\)/.test(disk(I.A))), disk(I.A).split('\n\nid: ')[0].slice(-200) + ' | ' + answers.join(' ; '));
+		await keep.count(); // (gone)
+
+		// ---- C4 paste into the editor (append=0, markdown at the cursor) ----
+		await page.locator('#edit-note').click();
+		await page.locator('#edit-body').waitFor();
+		await page.evaluate(() => { const t = document.getElementById('edit-body'); t.focus(); t.setSelectionRange(0, 0); });
+		const before = postsTo(/\/attach\?/).length;
+		await page.evaluate(hex => {
+			const b = new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16)));
+			const dt = new DataTransfer();
+			dt.items.add(new File([b], 'screenshot.png', { type: 'image/png' }));
+			document.getElementById('edit-body').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+		}, PNG.toString('hex'));
+		await until(async () => postsTo(/\/attach\?/).length > before && /!\[screenshot\.png\]\(:\/[0-9a-f]{32}\)/.test(await page.locator('#edit-body').inputValue()), 10000);
+		const pa = postsTo(/\/attach\?/).slice(before);
+		const val = await page.locator('#edit-body').inputValue();
+		check('(C4) a pasted screenshot is uploaded with append=0 and inserted at the cursor', pa.length === 1 && /append=0/.test(pa[0].url) && /^!\[screenshot\.png\]\(:\/[0-9a-f]{32}\)/.test(val), JSON.stringify(pa.map(p => p.url)) + ' ' + val.slice(0, 60) + ' | ' + answers.slice(-1).join('') + ' | ' + (await page.locator('#up-dlg').innerText().catch(() => 'no dialog')).slice(0, 300));
+		await page.locator('#edit-done').click().catch(() => {});
+		await sleep(1500);
+		await page.locator('#leave-discard').click().catch(() => {});
+
+		// ---- C4 hashes from the note: #maps, #unlink= ----
+		await openNote(I.A);
+		await page.evaluate(() => { location.hash = '#maps'; });
+		const md = page.locator('#maps-dlg');
+		check('(img) #maps: dialog with OpenStreetMap, Google Maps, Apple Karten (no Nextcloud Maps unless installed), hint', await md.waitFor({ timeout: 5000 }).then(() => true, () => false)
+			&& await md.locator('input[name=maps]').count() === 3 && /OpenStreetMap/.test(await md.innerText()) && /Koordinaten/.test(await md.innerText()));
+		await md.locator('input[value=google]').check();
+		const mapReq = page.waitForRequest(r => /\/api\/prefs$/.test(r.url()) && r.method() === 'POST', { timeout: 5000 }).catch(() => null);
+		await page.locator('#maps-ok').click();
+		const mq = await mapReq;
+		check('(img) saves {maps:"google"}, the address is #note=… again', !!mq && JSON.parse(mq.postData() || '{}').maps === 'google' && await until(async () => page.url().endsWith('#note=' + I.A)));
+		await page.evaluate(([a, r]) => { location.hash = '#unlink=' + a + '/' + r; }, [I.A, I.R]);
+		const ul = page.locator('#unlink-dlg');
+		check('(imgrm) #unlink=: asks, says only the link goes', await ul.waitFor({ timeout: 5000 }).then(() => true, () => false) && /Joplin räumt/.test(await ul.innerText()));
+		await shot('write-imgrm.png');
+		await page.locator('#unlink-ok').click();
+		await until(async () => postsTo(/\/unlink$/).length > 0);
+		check('(imgrm) unlink with the resource id', postsTo(/\/unlink$/).length === 1 && postsTo(/\/unlink$/)[0].url === `note/${I.A}/unlink` && body(postsTo(/\/unlink$/)[0]).resource === I.R);
+		check('(imgrm) the address is #note=… again', await until(async () => page.url().endsWith('#note=' + I.A)));
+		if (!MOCK) check('(imgrm) the link is gone from the file', await until(async () => !disk(I.A).includes(':/' + I.R)));
+
+		// ---- C5 trash: note (Mehr), notebook (context menu), the trash view ----
+		await openNote(I.C);
+		await page.locator('#more-btn').click();
+		await page.locator('.cmenu button', { hasText: 'In den Papierkorb' }).click();
+		const dl = page.locator('#del-dlg');
+		check('(del1) asks: not deleted for good, Joplin deletes', await dl.waitFor({ timeout: 5000 }).then(() => true, () => false) && /nicht endgültig gelöscht/.test(await dl.innerText()) && /Endgültig löscht nur Joplin/.test(await dl.innerText()));
+		await shot('write-del1.png');
+		await page.locator('#del-ok').click();
+		await until(async () => postsTo(/^note\/[0-9a-f]{32}\/trash$/).length > 0);
+		check('(del1) trash request', postsTo(/^note\/[0-9a-f]{32}\/trash$/)[0]?.url === `note/${I.C}/trash`);
+		check('(del1) the note is closed', await until(async () => await page.locator('#reader iframe').count() === 0));
+		if (!MOCK) check('(del1) deleted_time set in the file', await until(async () => Number(field(disk(I.C), 'deleted_time')) > 0));
+		const trashNode = page.locator('#tree button.go[data-view="trash"]');
+		check('(del3) "Papierkorb" at the bottom of the tree', await trashNode.count() === 1);
+		await trashNode.click();
+		await page.locator('#list .row[data-trash]').first().waitFor({ timeout: 8000 }).catch(() => {});
+		const tl = await page.locator('#list').innerText();
+		check('(del3) the trash list with the hint', /Endgültig löscht nur Joplin/.test(tl) && await page.locator('#list .row[data-trash]').count() >= 1, tl.slice(0, 200));
+		const tid = MOCK ? I.B : I.C;
+		await page.locator(`#list .row[data-trash="${tid}"] button.go`).click();
+		check('(del3) a trashed note opens read only (?trash=1) with "Wiederherstellen"', await until(async () => /\?trash=1$/.test(await page.locator('#reader iframe').getAttribute('src').catch(() => '')))
+			&& await page.locator('#untrash').count() === 1 && await page.locator('#edit-note').count() === 0);
+		await shot('write-del3.png');
+		await page.locator('#untrash').click();
+		if (MOCK) {
+			const pk = page.locator('#mv-dlg');
+			check('(del3) 409 parent: asks for a notebook', await pk.waitFor({ timeout: 5000 }).then(() => true, () => false));
+			await pk.locator(`input[value="${I.Q}"]`).check();
+			await page.locator('#mv-ok').click();
+			await until(async () => postsTo(/untrash$/).length > 1);
+			check('(del3) untrash again with the folder', body(postsTo(/untrash$/)[1]).folder === I.Q, JSON.stringify(postsTo(/untrash$/)));
+		} else {
+			check('(del3) restored on disk', await until(async () => Number(field(disk(I.C), 'deleted_time')) === 0), field(disk(I.C), 'deleted_time'));
+		}
+		check('(del3) toast after restoring', await until(async () => /wiederhergestellt/.test(await page.locator('#toast').innerText().catch(() => ''))), await page.locator('#toast').innerText().catch(() => '') + ' | ' + JSON.stringify(postsTo(/untrash$/)));
+
+		// ---- B leftover: "Öffnen" after restoring as a note of its own ----
+		await page.route(new RegExp(`/api/note/${I.A}/versions$`), r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, versions: [
+			{ rev: 'cur', time: 1766700000, size: 10, current: true }, { rev: '1766600000', time: 1766600000, size: 9 }] }) }));
+		await page.route(new RegExp(`/api/note/${I.A}/versions/1766600000$`), r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+			title: 'Kickoff Nordlicht', body: 'alt', markup: 1, copyTitle: 'Kickoff Nordlicht (Fassung)', current: { title: 'Kickoff Nordlicht', body: 'neu', ver: 'x' } }) }));
+		await page.route(new RegExp(`/api/note/${I.A}/restore$`), r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ copied: true, copyId: I.D, copyTitle: 'Kickoff Nordlicht (Fassung)' }) }));
+		await openNote(I.A);
+		await page.locator('#history-btn').click();
+		await page.locator('#hist .ver[data-rev="1766600000"]').click();
+		await page.locator('#hist-restore').click();
+		await page.locator('#hist-asnote').check();
+		await page.locator('#hist-do').click();
+		const op = page.locator('#toast button', { hasText: 'Öffnen' });
+		check('(B) "als eigene Notiz": the toast has "Öffnen"', await op.waitFor({ timeout: 5000 }).then(() => true, () => false));
+		await op.click().catch(() => {});
+		check('(B) "Öffnen" opens the new note', await until(async () => page.url().endsWith('#note=' + I.D)));
+		await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
+
+		// ---- home screen "#new", share target ----
+		const c0 = postsTo(/^create\/note$/).length;
+		await page.goto('about:blank');
+		await page.goto(ONLINE + '#new');
+		check('(8) #new opens a new note, title focused', await page.locator('#edit-title').waitFor({ timeout: 15000 }).then(() => true, () => false)
+			&& await until(async () => await page.evaluate(() => document.activeElement?.id) === 'edit-title'));
+		await page.goto('about:blank');
+		await page.goto(ONLINE + '?st_title=Linsensuppe&st_text=Lecker&st_url=' + encodeURIComponent('https://example.org/suppe'));
+		await page.locator('#edit-title').waitFor({ timeout: 15000 }).catch(() => {});
+		const stTitle = await page.locator('#edit-title').inputValue().catch(() => '');
+		const stBody = await page.locator('#edit-body').inputValue().catch(() => '');
+		check('(8) share target: a new note prefilled with title, text and link', stTitle === 'Linsensuppe' && /Lecker/.test(stBody) && /https:\/\/example\.org\/suppe/.test(stBody), stTitle + ' | ' + stBody);
+		await sleep(3000);
+		check('(8) share target: nothing created automatically', postsTo(/^create\/note$/).length === c0);
+		const saveBtn = page.locator('#edit-save');
+		check('(8) share target: "Speichern" is there', await saveBtn.count() === 1);
+		await saveBtn.click().catch(() => {});
+		check('(8) share target: created by "Speichern"', await until(async () => postsTo(/^create\/note$/).length === c0 + 1));
+
+		// ---- phone: no drag, upload with camera; touch targets ----
+		const phone = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await ctx.storageState() });
+		if (MOCK) await mock(phone);
+		const pp = await phone.newPage();
+		await pp.goto(ONLINE + '#note=' + I.A);
+		await pp.locator('#more-btn').waitFor({ timeout: 30000 });
+		check('(phone) note rows not draggable', await pp.locator('#list .row[draggable="true"]').count() === 0 && await pp.locator('#tree .node[draggable="true"]').count() === 0);
+		await pp.locator('#attach-btn').click();
+		const pu = pp.locator('#up-dlg');
+		await pu.waitFor();
+		check('(up1 phone) "Foto aufnehmen" (capture), "Aus Fotos", "Datei wählen"', await pu.locator('input[type=file][capture=environment][accept="image/*"]').count() === 1
+			&& /Foto aufnehmen/.test(await pu.innerText()) && /Aus Fotos/.test(await pu.innerText()) && /Datei wählen/.test(await pu.innerText()) && await pu.locator('.drop').count() === 0);
+		const small = await pu.locator('button:visible').evaluateAll(bs => bs.filter(b => b.getBoundingClientRect().height < 44).map(b => b.textContent.trim()));
+		check('(phone) the dialog\'s buttons are at least 44 px high', small.length === 0, JSON.stringify(small));
+		await pp.screenshot({ path: path.join(OUT, 'write-up1-phone.png') }).catch(() => {});
+		await pp.keyboard.press('Escape');
+		await pp.locator('#more-btn').click();
+		const pm = await pp.locator('.cmenu button').evaluateAll(bs => bs.filter(b => b.getBoundingClientRect().height < 44).length);
+		check('(phone) menu entries at least 44 px high', pm === 0, String(pm));
+		await phone.close();
+
+		// ---- editing off: no write entries ----
+		occ('config:app:set', 'note4all', 'edit_enabled', '--value=no');
+		// Nextcloud caches the app config for a few seconds (APCu): load again until the page says editing is off
+		for (let t = 0; t < 30; t++) { await openNote(I.A); await page.reload(); await page.locator('#reader iframe').waitFor({ timeout: 30000 }); if (await page.evaluate(() => document.getElementById('n4o').dataset.edit) === '0') break; await sleep(1000); }
+		check('(off) no "Neu", no "Anhang", no "＋ Tag", no "Mehr" (no test features)', await page.locator('#new-btn').count() === 0 && await page.locator('#attach-btn').count() === 0
+			&& await page.locator('#tag-add').count() === 0 && await page.locator('#more-btn').count() === 0);
+		await page.locator(`#list .row[data-note="${I.A}"]`).click({ button: 'right' }).catch(() => {});
+		const ctxm = await menuTexts();
+		check('(off) note context menu without move/trash', !ctxm.some(t => /Verschieben|Papierkorb/.test(t)), JSON.stringify(ctxm));
+		await page.keyboard.press('Escape');
+		check('(off) notes and notebooks not draggable', await page.locator('[draggable="true"]').count() === 0);
+		occ('config:app:set', 'note4all', 'edit_enabled', '--value=yes');
+	} catch (e) {
+		const st = await page.evaluate(() => ({ url: location.href.replace(/^.*\/online\//, ''), reader: document.getElementById('reader')?.innerText.slice(0, 160),
+			src: document.querySelector('#reader iframe')?.getAttribute('src'), dialog: document.querySelector('.ov .dlg')?.id || '', dlgText: (document.querySelector('.ov .dlg')?.innerText || '').slice(0, 300), edit: !!document.getElementById('edit-body') })).catch(() => ({}));
+		check('no exception (last: ' + at + ')', false, String(e).slice(0, 300) + ' | state ' + JSON.stringify(st));
+	}
+	check('no script errors on the page', errors.length === 0, errors.join(' | ').slice(0, 400));
+	await browser.close();
+	console.log(`${n - fails}/${n} browser checks passed${MOCK ? ' (MOCK: stage C routes answered by the contract)' : ''}`);
+	process.exit(fails ? 1 : 0);
+})();

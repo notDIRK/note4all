@@ -112,13 +112,14 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	check('filter chip click: exclude ("nicht #"), sidebar shows −', (await page.locator('#filter .tag').innerText()).startsWith('nicht #') && (await tag1.locator('.st').innerText()) === '−');
 	await page.locator('#filter .clear').click();
 	await page.waitForFunction(() => !document.querySelector('#filter .tag'), null, { timeout: 10000 });
-	// Context menus: own menu on notes, tags and notebooks; keyboard; reading actions only ("Move" disabled).
+	// Context menus: own menu on notes, tags and notebooks; keyboard. Editing is allowed (default): "Move …" and
+	// "Move to trash …" (0.5 stage C; without editing they are not there, tests/online/check-write-browser.js).
 	const firstNote = page.locator('#list button[data-id]').first();
 	await firstNote.click({ button: 'right' });
 	const menuItems = async () => page.locator('.cmenu button').allInnerTexts();
 	const items = await menuItems();
-	check('note context menu: open, Joplin, link, notebook, tags, print, hide, move, share (off: admin)', ['Öffnen', 'In Joplin öffnen', 'Link kopieren', 'Im Notizbuch zeigen', 'Nach Tags dieser Notiz filtern', 'Drucken / als PDF', 'Notiz ausblenden', 'Verschieben … (bald)', 'Teilen – vom Admin nicht freigegeben'].every(t => items.includes(t)), JSON.stringify(items));
-	check('"Move" and "Share" are disabled (no writing; sharing not allowed for this user)', await page.locator('.cmenu button', { hasText: 'Verschieben' }).isDisabled() && await page.locator('.cmenu button', { hasText: 'Teilen' }).isDisabled());
+	check('note context menu: open, Joplin, link, notebook, tags, print, hide, move, share (off: admin), trash', ['Öffnen', 'In Joplin öffnen', 'Link kopieren', 'Im Notizbuch zeigen', 'Nach Tags dieser Notiz filtern', 'Drucken / als PDF', 'Notiz ausblenden', 'Verschieben …', 'Teilen – vom Admin nicht freigegeben', 'In den Papierkorb …'].every(t => items.includes(t)), JSON.stringify(items));
+	check('"Share" is disabled (sharing not allowed for this user), "Move" is not', !(await page.locator('.cmenu button', { hasText: 'Verschieben' }).isDisabled()) && await page.locator('.cmenu button', { hasText: 'Teilen' }).isDisabled());
 	const mb = await page.locator('.cmenu').boundingBox();
 	check('menu inside the window', mb.x >= 0 && mb.y >= 0 && mb.x + mb.width <= 1400 && mb.y + mb.height <= 850, JSON.stringify(mb));
 	await page.keyboard.press('ArrowDown');
