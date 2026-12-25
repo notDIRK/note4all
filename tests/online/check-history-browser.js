@@ -104,6 +104,7 @@ const title = s => s.split('\n')[0];
 	const signs = await page.evaluate(() => ['a', 'd'].map(c => getComputedStyle(document.querySelector('#hist-diff .' + c), '::before').content));
 	check('(vh2) changes marked by a sign, not only by colour', signs[0].startsWith('"+ "') && signs[1].startsWith('"− "'), JSON.stringify(signs));
 	check('(vh2) the note frame and "Bearbeiten" are hidden while comparing', !(await page.locator('#rmain > iframe').isVisible()) && !(await page.locator('#edit-note').isVisible()));
+	check('(vh2) its (i) is hidden with it (no help button left on its own)', !(await page.locator('#reader .hlp[data-help="edit"]').isVisible()));
 	check('(vh2) screen readers hear which version is shown', /Fassung vom .* angezeigt/.test(await page.locator('#hist-live').innerText()));
 	await shot('history-vh2.png');
 	await page.locator('#hist-whole').click();

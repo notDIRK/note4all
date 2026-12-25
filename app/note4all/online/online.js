@@ -644,7 +644,7 @@
 		const frame = main.querySelector(':scope > iframe');
 		$('vcmp')?.remove();
 		// while an earlier version is shown, "Edit" (of the current note) is out of the way (critic)
-		const eb = $('edit-note');
+		const eb = $('edit-note')?.closest('.hw') || $('edit-note'); // the button together with its (i)
 		if (eb) eb.style.display = v.current ? '' : 'none'; // (not `hidden`: .btn sets display)
 		if (v.current) { if (frame) frame.hidden = false; return; }
 		if (frame) frame.hidden = true;
