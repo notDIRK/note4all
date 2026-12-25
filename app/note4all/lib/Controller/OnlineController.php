@@ -211,8 +211,9 @@ class OnlineController extends Controller {
 		. '#toast{display:flex;align-items:center;gap:12px;max-width:92vw}#toast[hidden]{display:none}#toast button{all:unset;cursor:pointer;color:#6ff3fb;font-weight:600}#toast button:focus-visible{outline:2px solid #6ff3fb}'
 		. 'fieldset.opts{border:0;margin:0;padding:0;display:grid;gap:6px}.opt{display:flex;gap:8px;align-items:center}.retry{margin-left:6px}.pad{padding:10px 12px}'
 		. '@media (prefers-color-scheme:dark){.files .bad{color:#ff8a8a}.files .good{color:#8fd6a8}}'
+		. '.crumb .fmore{display:inline-flex;align-items:center;padding:2px 6px;margin-left:4px;border-radius:6px;color:var(--muted);vertical-align:middle}.crumb .fmore:hover{color:var(--acc)}.crumb .fmore:focus-visible{outline:2px solid var(--acc)}'
 		. '@media (max-width:760px){.cmenu button,.pop li,.pick label,.opt{min-height:44px}.addtag,.tagx .rm{min-height:44px;display:inline-flex;align-items:center}.tagx .rm{padding:0 10px}.addtag{padding:0 12px}'
-		. '.pop{left:10px!important;right:10px;width:auto}.btns .btn,.ptitle .newb,.retry{min-height:44px}.dlg .bd .btn{min-height:44px}#toast{bottom:10px;white-space:normal}#toast button{padding:10px 4px}}';
+		. '.pop{left:10px!important;right:10px;width:auto}.btns .btn,.ptitle .newb,.retry{min-height:44px}.crumb .fmore{min-width:44px;min-height:44px;justify-content:center}.dlg .bd .btn{min-height:44px}#toast{bottom:10px;white-space:normal}#toast button{padding:10px 4px}}';
 
 	/**
 	 * Icons of "share by link" (0.3): own line icons in the Fluent style of the approved mockup (D-c37: own SVGs, no
@@ -254,7 +255,7 @@ class OnlineController extends Controller {
 		. 'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:3px 6px}blockquote{border-left:4px solid #ddd;margin:0;padding-left:12px;color:#555}'
 		. '.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;padding:8px 12px}'
 		. '.n4a-bl{margin-top:28px;border-top:1px solid #ddd;padding-top:6px}.n4a-bl h3{font-size:13px;color:#555;margin:6px 0}.n4a-bl ul{margin:4px 0;padding-left:20px}.n4a-bl li{margin:3px 0}.n4a-bl .m{font-size:12px;color:#666}'
-		. '.n4a-imeta{display:block;font-size:12.5px;color:#555;margin:2px 0 10px}.n4a-imeta a{margin-right:10px}'
+		. '.n4a-imeta{display:block;font-size:12.5px;color:#555;margin:2px 0 10px}.n4a-imeta a{margin-right:4px}.n4a-imeta small{font-size:inherit;margin-right:10px}'
 		. '@media (prefers-color-scheme:dark){body{background:#171717;color:#ebebeb}pre,code{background:#262626}a{color:#5cc8ff}.n4a-notice{background:#3a2a17}.n4a-bl{border-color:#3a3a3a}.n4a-bl h3,.n4a-bl .m,.n4a-imeta{color:#a4a4a4}}'
 		. '@media print{body{margin:0}}';
 
@@ -606,9 +607,9 @@ class OnlineController extends Controller {
 			'wName' => $this->l->t('The name is empty or too long (at most 200 characters).'),
 			'wNotfolder' => $this->l->t('The target is not a notebook (any more).'),
 			'wConflict' => $this->l->t('Changed elsewhere in the meantime: nothing was written. Please try again.'),
-			'wQuota' => $this->l->t('Your Nextcloud storage is full: nothing was written.'),
+			'wQuota' => $this->l->t('Your Nextcloud storage is full: nothing was written. Delete files in Nextcloud or ask your administration for more storage.'),
 			'pickHere' => $this->l->t('now here'),
-			'pickTop' => $this->l->t('Top level (no parent)'),
+			'pickTop' => $this->l->t('Top level (in no other notebook)'),
 			'wNew' => $this->l->t('New'),
 			'wNewNote' => $this->l->t('New note'),
 			'wNewNb' => $this->l->t('New notebook …'),
@@ -632,15 +633,15 @@ class OnlineController extends Controller {
 			'mvPick' => $this->l->t('Choose a notebook'),
 			'mvTo' => $this->l->t('Move to “%s”', ['%s']),
 			'mvDropTip' => $this->l->t('Move into “%s”', ['%s']),
-			'mvHintNote' => $this->l->t('Only the notebook of the note changes; text, tags, attachments and links stay. Undo: move it again.'),
-			'mvHintNb' => $this->l->t('The notebook moves with everything in it. Undo: move it again.'),
+			'mvHintNote' => $this->l->t('Only the notebook of the note changes; text, tags, attachments and links stay. Undo: in the message afterwards, or move it again.'),
+			'mvHintNb' => $this->l->t('The notebook moves with everything in it. Undo: in the message afterwards, or move it again.'),
 			'mvDone' => $this->l->t('“%1$s” moved to “%2$s”', ['%1$s', '%2$s']),
 			'undo' => $this->l->t('Undo'),
 			'tgAdd' => $this->l->t('＋ Tag'),
 			'tgEdit' => $this->l->t('Edit tags'),
 			'tgAddLabel' => $this->l->t('Add tag'),
 			'tgList' => $this->l->t('Suggested tags'),
-			'tgHint' => $this->l->t('Enter = add · × at a tag = remove it from this note (the tag itself stays for other notes).'),
+			'tgHint' => $this->l->t('Enter = add · × at a tag = remove it from this note (the tag stays for other notes).'),
 			'tgCreate' => $this->l->t('Create new tag “%s”', ['%s']),
 			'tgAdded' => $this->l->t('%s added', ['%s']),
 			'tgRemove' => $this->l->t('Remove %s from this note', ['%s']),
@@ -658,7 +659,7 @@ class OnlineController extends Controller {
 			'upCam' => $this->l->t('Take photo'),
 			'upPhotos' => $this->l->t('From photos'),
 			'upFiles' => $this->l->t('Choose files (several at once)'),
-			'upAllowed' => $this->l->t('Pictures, PDF, office, text and audio files, at most 20 MB per file, set by your administration. While editing it goes in at the cursor, else at the end of the note.'),
+			'upAllowed' => $this->l->t('Pictures, PDF, office, text and audio files, at most 20 MB per file. While editing it goes in at the cursor, else at the end of the note.'),
 			'upKeep' => $this->l->t('Keep photo data (time taken, place)'),
 			'upOnL' => $this->l->t('On:'),
 			'upOn' => $this->l->t('Time taken, place and camera stay in the picture file and are shown below the picture. They reach all your Joplin devices with the sync, and anyone you send the file to can see the place. Shared links show the place only if you switch on “Share location data” there.'),
@@ -678,10 +679,10 @@ class OnlineController extends Controller {
 			'upClean' => $this->l->t('The photo data cannot be removed from this kind of file, e.g. HEIC or video: nothing was written. Switch on “Keep photo data” or convert the file.'),
 			'upEmpty' => $this->l->t('The file is empty.'),
 			'upStopped' => $this->l->t('Cancelled, not inserted.'),
-			'upStop' => $this->l->t('Cancel the rest'),
+			'upStop' => $this->l->t('Cancel the remaining files'),
 			'upDone' => $this->l->t('Done'),
 			'upEach' => $this->l->t('Each attachment is written and checked on its own. Cancelling stops only the files still waiting; the ones already inserted stay in the note.'),
-			'upSaveFirst' => $this->l->t('Type a title or text first: the note is created with the first save, then attachments can go in.'),
+			'upSaveFirst' => $this->l->t('Type a title or text first: the note is created with the first save, then you can add attachments.'),
 			'mapTitle' => $this->l->t('Choose map service'),
 			'mapWhich' => $this->l->t('Where should “open map” lead?'),
 			'mapOsm' => $this->l->t('OpenStreetMap'),
@@ -699,15 +700,15 @@ class OnlineController extends Controller {
 			'trOk' => $this->l->t('Move to trash'),
 			'trNoteT' => $this->l->t('Move “%s” to the trash?', ['%s']),
 			'trNoteB' => $this->l->t('The note disappears from all lists – after the next sync also in your Joplin apps. It is not deleted for good: in the trash you can restore it, here or in Joplin.'),
-			'trFinal' => $this->l->t('Only Joplin deletes for good: when you empty the trash there, or automatically after 30 days (Joplin setting “Automatically empty the trash”).'),
+			'trFinal' => $this->l->t('Only Joplin deletes for good: when you empty the trash there, or automatically after the period set in Joplin (default 90 days).'),
 			'trNbT' => $this->l->t('Move notebook “%s” to the trash?', ['%s']),
 			'trNbB' => $this->l->t('The notebook goes to the trash with everything in it: %1$s and %2$s. After the next sync also in your Joplin apps.', ['%1$s', '%2$s']),
-			'trNbFinal' => $this->l->t('Restoring works in the trash, here or in Joplin. Only Joplin deletes for good (empty the trash, or automatically after 30 days).'),
+			'trNbFinal' => $this->l->t('Restoring works in the trash, here or in Joplin. Only Joplin deletes for good (empty the trash, or automatically after the period set in Joplin, default 90 days).'),
 			'trNbOk' => $this->l->t('Move notebook to trash'),
 			'trDone' => $this->l->t('“%s” moved to the trash', ['%s']),
 			'trIn' => $this->l->t('In the trash (%s)', ['%s']),
 			'trEmpty' => $this->l->t('The trash is empty.'),
-			'trHint' => $this->l->t('Only Joplin deletes for good (empty the trash, or automatically after 30 days). Note4ALL never deletes for good.'),
+			'trHint' => $this->l->t('Only Joplin deletes for good (empty the trash, or automatically after the period set in Joplin, default 90 days). Note4ALL never deletes for good.'),
 			'trNbRow' => $this->l->t('%1$s (%2$s)', ['%1$s', '%2$s']),
 			'trGone' => $this->l->t('%s (no longer there)', ['%s']),
 			'trWhen' => $this->l->t('deleted %s', ['%s']),
@@ -719,13 +720,21 @@ class OnlineController extends Controller {
 			'trRestore' => $this->l->t('Restore'),
 			'trWhereT' => $this->l->t('Where should “%s” go?', ['%s']),
 			'trTo' => $this->l->t('Restore to “%s”', ['%s']),
-			'trWhereHint' => $this->l->t('Its notebook is gone or in the trash: choose where the note goes back to.'),
+			'trWhereHint' => $this->l->t('The notebook of this note is gone or in the trash: choose where the note goes back to.'),
 			'trRestored' => $this->l->t('“%s” restored', ['%s']),
 			'trRestoredIn' => $this->l->t('“%1$s” restored in “%2$s”', ['%1$s', '%2$s']),
-			'trRestoredTop' => $this->l->t('“%s” restored at the top level (its parent notebook is gone)', ['%s']),
+			'trRestoredTop' => $this->l->t('“%s” restored at the top level because its former notebook is gone', ['%s']),
 			'exNone' => $this->l->t('Nothing to export.'),
 			'exSkipped' => $this->l->t('%s encrypted or unreadable notes were left out.', ['%s']),
 			'wTooMany' => $this->l->t('Too many items at once for the online view (at most %s): please do this in Joplin.', ['%s']),
+			'nbActions' => $this->l->t('Notebook actions'),
+			'undoKey' => $this->l->t('Undo: %s', ['%s']),
+			'ctrlZ' => $this->l->t('Ctrl+Z'),
+			'nbRename' => $this->l->t('Renaming works in Joplin.'),
+			'stNoNb' => $this->l->t('Create a notebook first – the shared text was not saved.'),
+			'newNoNb' => $this->l->t('Create a notebook first: a new note needs one.'),
+			'upKeptS' => $this->l->t('photo data kept'),
+			'topLevel' => $this->l->t('Top level'),
 		];
 		$title = $this->l->t('Note4ALL Online');
 		$back = $e($this->l->t('Back'));
@@ -1442,7 +1451,7 @@ class OnlineController extends Controller {
 	/**
 	 * C4 (0.5, D-c80; mockup img): below each attachment picture of the note (the sanitized HTML's img elements of
 	 * online/res/<id>), a line with its capture time and a place link to the user's map service (from the picture's
-	 * Exif, read from its first 256 KiB; the title says that the coordinates go to that service), a link to choose the
+	 * Exif, read from its first 256 KiB; the text names that service, which gets the coordinates), a link to choose the
 	 * service and, if the note can be edited, "Remove from the note". Both links open the online view's page at the
 	 * top (#maps, #unlink=<note>/<attachment>), where the page asks; the note document itself runs no script.
 	 * At most 30 pictures per note are read.
@@ -1473,9 +1482,10 @@ class OnlineController extends Controller {
 				$url = ImageMeta::mapUrl($s, $info['lat'], $info['lon'], $s === 'ncmaps' ? rtrim($this->urlGenerator->linkToRouteAbsolute('maps.page.index'), '/') . '/' : '');
 				if ($url !== null) {
 					$place = sprintf('%.5f° %s, %.5f° %s', abs($info['lat']), $info['lat'] < 0 ? 'S' : 'N', abs($info['lon']), $info['lon'] < 0 ? 'W' : 'E');
-					$parts[] = '<a href="' . Sanitizer::e($url) . '" target="_blank" rel="noopener noreferrer" title="'
-						. Sanitizer::e($this->l->t('Opens %1$s in a new tab; the coordinates go to %1$s.', [$names[$s]])) . '">'
-						. Sanitizer::e($this->l->t('Place: %s – open map ↗', [$place])) . '</a>';
+					// the provider is named in the visible text, with where the coordinates go (not only in a title)
+					$parts[] = '<a href="' . Sanitizer::e($url) . '" target="_blank" rel="noopener noreferrer">'
+						. Sanitizer::e($this->l->t('Place: %1$s – open on %2$s ↗', [$place, $names[$s]])) . '</a> <small>'
+						. Sanitizer::e($this->l->t('(the coordinates go to %s)', [$names[$s]])) . '</small>';
 					$parts[] = '<a href="' . Sanitizer::e($page . '#maps') . '" target="_top">' . Sanitizer::e($this->l->t('Choose map service')) . '</a>';
 				}
 			}

@@ -368,6 +368,14 @@
 				if (i) c.append(' › ');
 				c.append(el('button', { type: 'button', text: folderTitle(f), on: () => goFolder(f.id) }));
 			});
+			if (path.length) {
+				// the notebook's menu also without a right click (iOS fires no contextmenu on a long press; keyboard)
+				const f = path[path.length - 1];
+				const b = el('button', { type: 'button', cls: 'fmore', id: 'nb-more', title: L.nbActions, 'aria-label': L.nbActions, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'));
+				b.addEventListener('click', () => folderMenu(f, {}, b));
+				b.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); folderMenu(f, {}, b); } });
+				c.append(' ', b);
+			}
 		} else if (view.kind === 'link') c.append(L.links + ' › ' + fmt(L.linkedWith, view.title || L.untitled));
 		else if (view.view === 'unlinked') c.append(L.links + ' › ' + L.unlinked);
 		else c.append({ all: L.all, orphans: L.orphans, conflicts: L.conflicts, recent: L.recent, trash: L.trash }[view.view] || '');
@@ -844,7 +852,7 @@
 	window.addEventListener('blur', closeMenu);
 	window.addEventListener('resize', closeMenu);
 
-	function folderMenu(f, e) {
+	function folderMenu(f, e, opener) {
 		const below = (T.hidden || []).filter(h => h.root && isBelow(h.id, f.id));
 		menu(e, [
 			f.isHidden ? { label: L.unhide, run: () => setHidden(hiddenIds.filter(id => id !== f.id)) } : { label: L.hide, run: () => setHidden([...hiddenIds, f.id]) },
@@ -856,7 +864,7 @@
 			EDIT ? { label: L.wNewSubDots, run: () => newFolderDialog(f.id) } : null,
 			EDIT ? { label: L.mvMenu, run: () => moveDialog('folder', f.id, folderTitle(f), f.parent || '') } : null,
 			EDIT ? { label: L.trMenu, cls: 'red', run: () => trashFolderDialog(f) } : null,
-		]);
+		], opener);
 	}
 	function isBelow(id, ancestor) {
 		for (let p = F.get(id)?.parent, n = 0; p && n < 100; p = F.get(p)?.parent, n++) if (p === ancestor) return true;
@@ -985,22 +993,45 @@
 			: kind === 'folder' && !SH.settings.folders ? L.mShareNoFolders : kind === 'tag' && !SH.settings.tags ? L.mShareNoTags : null;
 		return why ? { label: why, disabled: true } : { label: L.mShare, run: () => shareDialog({ kind, item: id, name }) };
 	}
-	let toastTimer = null;
-	/** act: {label, run} = a button in the message ("Rückgängig", "Öffnen"); then it stays 10 s. */
+	let toastTimer = null, toastUndo = null, toastWait = 0;
+	const MAC = /Mac|iPhone|iPad/.test(navigator.platform || '');
+	const hideToast = () => { clearTimeout(toastTimer); toastUndo = null; const t = $('toast'); if (t) t.hidden = true; };
+	const toastLater = () => { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, toastWait); };
+	/** act: {label, run, undo} = a button in the message ("Rückgängig", "Öffnen"); then it stays 10 s, and longer while
+	 * the pointer or the focus is on it. undo: Ctrl+Z (⌘Z) runs it while the message is shown (named in the message). */
 	function toast(text, act) {
 		let t = $('toast');
-		if (!t) { t = el('div', { id: 'toast', role: 'status' }); document.body.append(t); }
+		if (!t) {
+			t = el('div', { id: 'toast', role: 'status' });
+			const stay = () => clearTimeout(toastTimer);
+			const go = () => { if (!t.hidden && !t.matches(':hover') && !t.contains(document.activeElement)) toastLater(); };
+			t.addEventListener('mouseenter', stay);
+			t.addEventListener('focusin', stay);
+			t.addEventListener('mouseleave', go);
+			t.addEventListener('focusout', () => setTimeout(go, 0));
+			document.body.append(t);
+		}
 		t.textContent = '';
-		t.append(el('span', { text }));
+		toastUndo = null;
+		t.append(el('span', { text: act?.undo ? text + ' · ' + fmt(L.undoKey, MAC ? '⌘Z' : L.ctrlZ) : text }));
 		if (act) {
+			const run = () => { hideToast(); act.run(); };
 			const b = el('button', { type: 'button', text: act.label });
-			b.addEventListener('click', () => { t.hidden = true; act.run(); });
+			b.addEventListener('click', run);
 			t.append(b);
+			if (act.undo) toastUndo = run;
 		}
 		t.hidden = false;
-		clearTimeout(toastTimer);
-		toastTimer = setTimeout(() => { t.hidden = true; }, act ? 10000 : 2500);
+		toastWait = act ? 10000 : 2500;
+		toastLater();
 	}
+	document.addEventListener('keydown', e => {
+		if (!toastUndo || e.key.toLowerCase() !== 'z' || !(MAC ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey || dlgEl || menuEl) return;
+		const a = document.activeElement;
+		if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; // the field's own undo
+		e.preventDefault();
+		toastUndo();
+	});
 	const errText = e => ({ days: fmt(L.errDays, SH.settings.maxDays ?? 90), password: L.errPassword, 'not-allowed': L.errNotAllowed, reshare: L.shWhyReshare, item: L.errItem,
 		limit: L.errLimit, renew: L.errRenew, 'not-found': L.errNotFound })[e.code] || fmt(L.error, e.message);
 	const kindName = k => ({ note: L.kNote, folder: L.kFolder, tag: L.kTag })[k];
@@ -1691,7 +1722,7 @@
 
 	/** A modal dialog like the share dialog: focus stays inside, Escape = cancel (busy(): not now), focus back after. */
 	function modal({ id, title, body, foot, focus, role = 'dialog', busy, onClose, back }) {
-		closeDialog(); closeMenu(); closePop(false);
+		closeDialog(); closeMenu(); closePop(false); hideToast();
 		const opener = back || document.activeElement;
 		const box = el('div', { cls: 'dlg', id, role, 'aria-modal': 'true', 'aria-labelledby': id + '-t', 'aria-describedby': id + '-b' },
 			el('h2', { id: id + '-t', text: title }), el('div', { cls: 'bd', id: id + '-b' }, ...body), el('div', { cls: 'ft' }, ...foot));
@@ -1765,7 +1796,7 @@
 		});
 		t.insertBefore(b, t.querySelector('.collapse'));
 	}
-	function newFolderDialog(parent) {
+	function newFolderDialog(parent, msg) {
 		const name = el('input', { type: 'text', id: 'nb-name', cls: 'full', maxlength: '200', autocomplete: 'off' });
 		const where = el('div', { cls: 'hint', id: 'nb-where' });
 		const ok = el('button', { type: 'button', cls: 'btn pri', id: 'nb-ok', text: L.nbCreate });
@@ -1779,7 +1810,8 @@
 		const cancel = cancelButton();
 		let busy = false;
 		const d = modal({ id: 'nb-dlg', title: parent ? L.wNewSub : L.nbTitle, focus: name, busy: () => busy,
-			body: [el('div', {}, el('label', { cls: 'lbl', for: 'nb-name', text: L.nbName }), name), el('div', {}, el('span', { cls: 'lbl', text: L.nbWhere }), pk.el, where), err],
+			body: [msg ? el('div', { cls: 'infob', id: 'nb-msg', role: 'alert', text: msg }) : null, el('div', {}, el('label', { cls: 'lbl', for: 'nb-name', text: L.nbName }), name, el('div', { cls: 'hint', id: 'nb-rename', text: L.nbRename })),
+				el('div', {}, el('span', { cls: 'lbl', text: L.nbWhere }), pk.el, where), err].filter(Boolean),
 			foot: [cancel, ok] });
 		cancel.addEventListener('click', () => d.close());
 		name.addEventListener('input', upd);
@@ -1866,7 +1898,7 @@
 		const r = await api('notes', { view: 'recent' }).catch(() => ({}));
 		const last = (r.notes || []).map(x => x.folder).find(id => F.has(id));
 		const f = last || firstFolder();
-		if (!f) return;
+		if (!f) { newFolderDialog('', isNew ? L.newNoNb : L.stNoNb); return; } // never drop the shared text silently
 		if (isNew) { newNote(f); return; }
 		const text = st[2] && !st[1].includes(st[2]) ? [st[1], st[2]].filter(Boolean).join('\n\n') : st[1];
 		newNote(f, { title: st[0].replace(/[\r\n]+/g, ' ').trim(), body: text });
@@ -1883,8 +1915,8 @@
 		const r = await postJson(kind + '/' + item + '/move', kind === 'note' ? { folder: to } : { parent: to });
 		if (r.status !== 200 || r.j.ok !== true) return r;
 		const from = typeof r.j.from === 'string' && (r.j.from === '' ? kind === 'folder' : ID.test(r.j.from)) ? r.j.from : null;
-		const where = to ? folderTitle(F.get(to) || { title: '' }) : L.pickTop;
-		toast(fmt(L.mvDone, title, where), from === null ? null : { label: L.undo, run: () => move(kind, item, from, title).then(b => { if (b.status !== 200) toast(writeError(b)); }) });
+		const where = to ? folderTitle(F.get(to) || { title: '' }) : L.topLevel;
+		toast(fmt(L.mvDone, title, where), from === null ? null : { label: L.undo, undo: true, run: () => move(kind, item, from, title).then(b => { if (b.status !== 200) toast(writeError(b)); }) });
 		if (kind === 'note' && ed?.n.id === item) { // moved while open in the editor: its next save needs the new version
 			ed.n.folder = to;
 			if (typeof r.j.ver === 'string') ed.saver.setVer(r.j.ver);
@@ -2210,7 +2242,7 @@
 		if (!j.image) return '';
 		const t = j.meta?.time ? (d => isNaN(d) ? String(j.meta.time) : date(d))(Date.parse(String(j.meta.time).replace(' ', 'T'))) : '';
 		const parts = [t ? fmt(L.upTaken, t) : '', typeof j.meta?.lat === 'number' ? L.upPlace : ''].filter(Boolean);
-		return parts.length ? parts.join(' · ') + ' (' + L.upKeep + ')' : keep ? L.upNoMetaFound : L.upNoMeta;
+		return parts.length ? parts.join(' · ') + ' (' + L.upKeptS + ')' : keep ? L.upNoMetaFound : L.upNoMeta;
 	}
 	/** Mockup up1: drop zone and file choice (computer) or camera / photos / file (phone), the photo-data switch. */
 	function uploadDialog(n) {
@@ -2422,7 +2454,7 @@
 		});
 	}
 	async function afterTrash(text, it, closeNote) {
-		toast(text, EDIT ? { label: L.undo, run: () => untrash(it) } : null);
+		toast(text, EDIT ? { label: L.undo, undo: true, run: () => untrash(it) } : null);
 		if (closeNote) { closePop(false); selected = null; current = null; newGone(); history.replaceState(null, '', location.pathname + location.search); }
 		await loadTree().catch(fail);
 		showList(3);

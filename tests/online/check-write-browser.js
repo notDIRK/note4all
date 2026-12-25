@@ -124,7 +124,7 @@ async function mock(ctx) {
 		check('(nw1) "＋ Neu" above the note list', await newBtn.count() === 1 && await newBtn.getAttribute('aria-haspopup') === 'menu');
 		await newBtn.click();
 		const nm = await menuTexts();
-		check('(nw1) menu: Neue Notiz (in Projekt), Neues Notizbuch …, Neues Unterbuch (in Projekt)', nm.length === 3 && /^Neue Notiz\s*in Projekt$/.test(nm[0].replace(/\n/g, ' ')) && nm[1] === 'Neues Notizbuch …' && /^Neues Unterbuch\s*in Projekt$/.test(nm[2].replace(/\n/g, ' ')), JSON.stringify(nm));
+		check('(nw1) menu: Neue Notiz (in Projekt), Neues Notizbuch …, Neues Unter-Notizbuch (in Projekt)', nm.length === 3 && /^Neue Notiz\s*in Projekt$/.test(nm[0].replace(/\n/g, ' ')) && nm[1] === 'Neues Notizbuch …' && /^Neues Unter-Notizbuch\s*in Projekt$/.test(nm[2].replace(/\n/g, ' ')), JSON.stringify(nm));
 		await shot('write-nw1.png');
 		await page.keyboard.press('Escape');
 		check('(nw1) Escape closes the menu, focus back on "Neu"', await page.locator('.cmenu').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'new-btn');
@@ -159,9 +159,9 @@ async function mock(ctx) {
 
 		// new notebook (dialog with place picker)
 		await newBtn.click();
-		await page.locator('.cmenu button', { hasText: 'Neues Unterbuch' }).click();
+		await page.locator('.cmenu button', { hasText: 'Neues Unter-Notizbuch' }).click();
 		const nb = page.locator('#nb-dlg');
-		check('(nw2) "Neues Unterbuch": dialog with name and place, the notebook preselected', await nb.isVisible() && await nb.locator(`input[name=pk][value="${I.P}"]`).isChecked()
+		check('(nw2) "Neues Unter-Notizbuch": dialog with name and place, the notebook preselected', await nb.isVisible() && await nb.locator(`input[name=pk][value="${I.P}"]`).isChecked()
 			&& await nb.locator('input[name=pk][value=""]').count() === 1 && await page.evaluate(() => document.activeElement?.id) === 'nb-name');
 		await shot('write-nw2.png');
 		await page.fill('#nb-name', 'Messe 2027');
@@ -213,7 +213,8 @@ async function mock(ctx) {
 		await page.locator('.cmenu button', { hasText: 'In den Papierkorb' }).click();
 		const dn = page.locator('#del-dlg');
 		const dnText = await dn.innerText().catch(() => '');
-		check('(del2) names what goes along', /Notizbuch „Sub“ in den Papierkorb/.test(dnText) && /1 Notiz\b/.test(dnText) && /1 Unterbuch/.test(dnText), dnText);
+		check('(del2) names what goes along', /Notizbuch „Sub“ in den Papierkorb/.test(dnText) && /1 Notiz\b/.test(dnText) && /1 Unter-Notizbuch\b/.test(dnText) && /Standard: 90 Tage/.test(dnText) && !/30 Tage/.test(dnText), dnText);
+		check('(del2) alertdialog, focus on "Abbrechen"', await dn.getAttribute('role') === 'alertdialog' && await page.evaluate(() => document.activeElement?.textContent) === 'Abbrechen');
 		await shot('write-del2.png');
 		await page.keyboard.press('Escape');
 		check('(del2) Escape cancels', await page.locator('#del-dlg').count() === 0 && postsTo(/^folder\/[0-9a-f]{32}\/trash$/).length === 0);
@@ -223,6 +224,7 @@ async function mock(ctx) {
 		const mv = page.locator('#mv-dlg');
 		await mv.waitFor();
 		const cur = mv.locator(`input[name=pk][value="${I.P}"]`);
+		check('(mv2) the hint names the undo in the message', /Rückgängig: in der Meldung danach oder erneut verschieben/.test(await mv.innerText()));
 		check('(mv2) dialog: search, the current notebook marked and disabled', await page.locator('#mv-q').count() === 1 && await cur.isDisabled()
 			&& /jetzt hier/.test(await mv.locator(`label:has(input[value="${I.P}"])`).innerText()));
 		await page.fill('#mv-q', 'Priv');
@@ -238,6 +240,7 @@ async function mock(ctx) {
 		check('(mv3) toast "… nach „Privat“ verschoben" with "Rückgängig"', await until(async () => /„Kickoff Nordlicht“ nach „Privat“ verschoben/.test(await toast.innerText().catch(() => '')) && await toast.locator('button', { hasText: 'Rückgängig' }).count() === 1), await toast.innerText().catch(() => ''));
 		if (!MOCK) check('(mv2) the file has the new notebook', await until(async () => field(disk(I.A), 'parent_id') === I.Q));
 		await shot('write-mv3.png');
+		check('(mv3) the message names the key: "Rückgängig: Strg+Z"', /Rückgängig: Strg\+Z/.test(await toast.innerText().catch(() => '')), await toast.innerText().catch(() => ''));
 		await toast.locator('button', { hasText: 'Rückgängig' }).click();
 		await until(async () => postsTo(/^note\/[0-9a-f]{32}\/move$/).length > 1);
 		check('(mv3) "Rückgängig" moves it back (from)', body(postsTo(/^note\/[0-9a-f]{32}\/move$/)[1]).folder === I.P);
@@ -246,6 +249,16 @@ async function mock(ctx) {
 		// ---- C2 drag (desktop) ----
 		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
 		await page.locator(`#list .row[data-note="${I.B}"]`).waitFor();
+		// the notebook's actions without a right click (iOS: no contextmenu on a long press; keyboard)
+		const nbMore = page.locator('#crumb #nb-more');
+		check('(nbm) "⋯" next to the path: "Notizbuch-Aktionen", a menu button', await nbMore.count() === 1 && await nbMore.getAttribute('aria-label') === 'Notizbuch-Aktionen' && await nbMore.getAttribute('aria-haspopup') === 'menu');
+		await nbMore.focus();
+		await page.keyboard.press('Enter');
+		const nbm = await page.locator('.cmenu button').allInnerTexts().catch(() => []);
+		check('(nbm) it opens the notebook menu (sub-notebook, move, trash), focus inside', nbm.includes('Neues Unter-Notizbuch …') && nbm.includes('Verschieben …') && nbm.includes('In den Papierkorb …')
+			&& await nbMore.getAttribute('aria-expanded') === 'true' && await page.evaluate(() => !!document.activeElement?.closest('.cmenu')), JSON.stringify(nbm));
+		await page.keyboard.press('Escape');
+		check('(nbm) Escape: closed, focus back on "⋯"', await page.locator('.cmenu').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'nb-more' && await nbMore.getAttribute('aria-expanded') === 'false');
 		check('(mv1) note rows and notebooks are draggable (fine pointer)', await page.locator(`#list .row[data-note="${I.B}"]`).getAttribute('draggable') === 'true'
 			&& await page.locator(`#tree .node:has(button.go[data-folder="${I.S}"])`).getAttribute('draggable') === 'true');
 		const dragTo = async (src, dst, inspect) => {
@@ -282,6 +295,28 @@ async function mock(ctx) {
 		const m3 = posts.slice(posts2).filter(p => /\/move$/.test(p.url));
 		check('(mv1) a notebook onto another notebook moves it', m3.length === 1 && m3[0].url === `folder/${I.S2}/move` && body(m3[0]).parent === I.Q, JSON.stringify(m3));
 		if (!MOCK) check('(mv1) notebook on disk', await until(async () => field(disk(I.S2), 'parent_id') === I.Q));
+		// the message stays while the pointer is on it; Ctrl+Z (not in a text field) undoes
+		await until(async () => /„Tief“ nach „Privat“ verschoben/.test(await toast.innerText().catch(() => '')));
+		await toast.hover();
+		await sleep(10600);
+		check('(mv3) the message stays while hovered (> 10 s)', await toast.isVisible());
+		await page.mouse.move(5, 5);
+		await page.evaluate(() => document.activeElement?.blur?.());
+		const posts3 = posts.length;
+		await page.keyboard.press('Control+z');
+		await until(async () => posts.length > posts3);
+		const m4 = posts.slice(posts3).filter(p => /\/move$/.test(p.url));
+		check('(mv3) Ctrl+Z outside a text field undoes the last move', m4.length === 1 && m4[0].url === `folder/${I.S2}/move` && body(m4[0]).parent === I.S, JSON.stringify(m4));
+		if (!MOCK) check('(mv3) Ctrl+Z: back in Sub on disk', await until(async () => field(disk(I.S2), 'parent_id') === I.S));
+		await until(async () => /„Tief“ nach „Sub“ verschoben/.test(await toast.innerText().catch(() => '')));
+		// a dialog hides the message (it lay above the dialog); the create dialog says how to rename
+		await page.locator('#new-btn').click();
+		await page.locator('.cmenu button', { hasText: 'Neues Notizbuch' }).click();
+		await page.locator('#nb-dlg').waitFor();
+		check('(13) an open dialog hides the message', await toast.isHidden());
+		check('(10) the create dialog: "Umbenennen geht in Joplin."', (await page.locator('#nb-rename').innerText().catch(() => '')) === 'Umbenennen geht in Joplin.');
+		await page.keyboard.press('Escape');
+		check('(mv3) Ctrl+Z with the message gone: nothing', await (async () => { const k = posts.length; await page.keyboard.press('Control+z'); await sleep(500); return posts.slice(k).filter(p => /\/move$/.test(p.url)).length === 0; })());
 
 		// ---- C4 upload dialog (read mode: append=1) ----
 		await openNote(I.A);
@@ -355,7 +390,8 @@ async function mock(ctx) {
 		await page.locator('#more-btn').click();
 		await page.locator('.cmenu button', { hasText: 'In den Papierkorb' }).click();
 		const dl = page.locator('#del-dlg');
-		check('(del1) asks: not deleted for good, Joplin deletes', await dl.waitFor({ timeout: 5000 }).then(() => true, () => false) && /nicht endgültig gelöscht/.test(await dl.innerText()) && /Endgültig löscht nur Joplin/.test(await dl.innerText()));
+		check('(del1) asks: not deleted for good, Joplin deletes', await dl.waitFor({ timeout: 5000 }).then(() => true, () => false) && /nicht endgültig gelöscht/.test(await dl.innerText()) && /Endgültig löscht nur Joplin/.test(await dl.innerText())
+			&& /in Joplin eingestellten Frist \(Standard: 90 Tage\)/.test(await dl.innerText()) && !/30 Tage/.test(await dl.innerText()));
 		await shot('write-del1.png');
 		await page.locator('#del-ok').click();
 		await until(async () => postsTo(/^note\/[0-9a-f]{32}\/trash$/).length > 0);
@@ -422,6 +458,16 @@ async function mock(ctx) {
 		check('(8) share target: "Speichern" is there', await saveBtn.count() === 1);
 		await saveBtn.click().catch(() => {});
 		check('(8) share target: created by "Speichern"', await until(async () => postsTo(/^create\/note$/).length === c0 + 1));
+		// no notebook yet: the shared text is not dropped silently
+		await page.goto('about:blank');
+		await page.route(/\/api\/tree(\?|$)/, async r => { const res = await r.fetch(); const j = await res.json(); r.fulfill({ response: res, body: JSON.stringify({ ...j, folders: [], hidden: [] }) }); });
+		await page.goto(ONLINE + '?st_title=Ohne&st_text=Buch');
+		const nbMsg = page.locator('#nb-dlg #nb-msg');
+		check('(11) share target without a notebook: the create dialog says the text was not saved', await nbMsg.waitFor({ timeout: 15000 }).then(() => true, () => false)
+			&& /^Leg(e|en Sie) zuerst ein Notizbuch an – der geteilte Text wurde nicht gespeichert\.$/.test(await nbMsg.innerText()) && await page.locator('#edit-title').count() === 0,
+			(await nbMsg.innerText().catch(() => '–')) + ' | ' + (await page.locator('body').innerText().catch(() => '')).slice(0, 300));
+		await page.keyboard.press('Escape');
+		await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
 
 		// ---- phone: no drag, upload with camera; touch targets ----
 		const phone = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await ctx.storageState() });
