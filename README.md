@@ -587,13 +587,16 @@ Per version (`v` = 33/34/35):
 
 Online view (reading, and editing since 0.4), per version and once on a throwaway container with PostgreSQL:
 
-    php tests/online/unit.php                    # 822: parser (real Joplin CLI files), sanitizer + XSS corpus, HTML normalizer
+    php tests/online/unit.php                    # 847: parser (real Joplin CLI files), sanitizer + XSS corpus, HTML normalizer
                                                  # (with a differential fuzz against \Dom\HTMLDocument on PHP 8.4+), renderer,
                                                  # folder setting, renderer limits (each hostile case in its own process, memory_limit=512M)
     php tests/online/unit-locks.php              # every lock key fits oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 260: editing: Joplin format (golden files of the Joplin CLI), time rule, input,
                                                  # lock files, E2EE/format of info.json, conflict copy
-    php tests/online/unit-writer.php             # 65: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites
+    php tests/online/unit-writer.php             # 108: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites,
+                                                 # no orphan attachment bytes, trash groups (0.5)
+    php tests/online/unit-struct.php             # 118: new items, move, tags, attachments, trash, notebook rename (0.5)
+    php tests/online/unit-export.php             # 18: the export (test feature): Joplin's Markdown + Front Matter layout
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-testgate.py       # static: every test route below online/api/test/ passes TestGate first, POST keeps CSRF
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
@@ -619,12 +622,15 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # neighbours keep their meaning, strict CSP (no Nextcloud needed; also in run.sh)
     tests/check-editor-build.sh      # editor bundle: exact versions, lockfile integrity, no install scripts, rebuilt byte
                                      # for byte, licence list (also in run.sh and CI)
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
+                                     # 232 (+1 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
+                                     # rename, tags, attachments, trash, an interrupted notebook trash, export and its lock)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
-                                     # 128 (MOCK: 111): stage C in the browser (new, move, tags, attachments, trash, share target)
+                                     # 143 (MOCK: 121): stage C in the browser (new, move, rename, tags, attachments, trash, share target)
                                      # and with the formatted editor: toolbar attach, paste, drop, photo-data switch, move and
                                      # trash while editing, a change elsewhere before a move; view settings in every note view
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
-                                     # 98, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
+                                     # 110, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
                                      # against the edit routes in its own throwaway container: takes the edit, Joplin's own
                                      # conflict note, conflict copy as a normal note, second client, an edit with the
                                      # formatted editor read byte for byte outside it, E2EE refused

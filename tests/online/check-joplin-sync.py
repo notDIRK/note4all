@@ -564,21 +564,29 @@ HN = [s.post('create/note', {'folder': HF, 'title': f'Halb {k}', 'body': k})[1].
 rep = A.sync()
 s.json('tree')
 pause()
-# the notes are trashed in index order; make the last one of them read-only, whichever it is: try each until 2 went
+# the notes are trashed in index order; make the last one of them read-only. A note restored after a try moves to
+# the end of that order, so it is the next one to block; else the next one not tried yet
 blocked = None
-for cand in HN:
+tries = []
+queue = list(HN)
+for _ in range(6):
+    if not queue:
+        break
+    cand = queue.pop(0)
     subprocess.run(['docker', 'exec', C, 'chmod', '444', f'{DATA}/{USER}/files/Joplin/{cand}.md'])
     st, j = s.post(f'folder/{HF}/trash', {})
     subprocess.run(['docker', 'exec', C, 'chmod', '644', f'{DATA}/{USER}/files/Joplin/{cand}.md'])
     gone = [n for n in HN if joplin_read(disk(n))['props'].get('deleted_time', '0') != '0']
+    tries.append((cand[:6], st, j.get('reason'), [n[:6] for n in gone]))
     if len(gone) == 2:
         blocked = cand
         break
-    for n in gone:  # not the state wanted (fewer than two went): back, try the next one
-        s.post(f'note/{n}/untrash', {})
+    for n in gone:  # not the state wanted (fewer than two went): back, it is last now
+        tries.append(('untrash', n[:6]) + s.post(f'note/{n}/untrash', {}))
+        queue.insert(0, n)
     s.json('tree')
 check('6e interrupted trash (setup): two notes in the trash, the third and the notebook not', blocked is not None
-      and joplin_read(disk(HF))['props'].get('deleted_time') == '0', f'{blocked} {st} {j}')
+      and joplin_read(disk(HF))['props'].get('deleted_time') == '0', f'{blocked} {st} {j} {tries}')
 rep = A.sync()
 an = {n['id']: n for n in A.notes()}
 check('6e A: the two notes in the trash, the notebook not, nothing uploaded', sum(1 for n in HN if an.get(n, {}).get('deleted_time', 0) > 0) == 2

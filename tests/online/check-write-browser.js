@@ -189,6 +189,7 @@ async function mock(ctx) {
 		check('(mn) the trash entry is red and after a separator', await page.locator('.cmenu .sep + button.red').count() === 1);
 		await shot('write-mn.png');
 		await page.keyboard.press('Escape');
+		await page.waitForFunction(() => document.activeElement?.id === 'more-btn', null, { timeout: 3000 }).catch(() => {}); // focus moves after the close
 		check('(mn) Escape: focus back on "Mehr"', await page.evaluate(() => document.activeElement?.id) === 'more-btn');
 		// tags
 		await page.locator('#tag-add').click();
@@ -265,6 +266,7 @@ async function mock(ctx) {
 		check('(nbm) it opens the notebook menu (sub-notebook, move, trash), focus inside', nbm.includes('Neues Unter-Notizbuch …') && nbm.includes('Verschieben …') && nbm.includes('In den Papierkorb …')
 			&& await nbMore.getAttribute('aria-expanded') === 'true' && await page.evaluate(() => !!document.activeElement?.closest('.cmenu')), JSON.stringify(nbm));
 		await page.keyboard.press('Escape');
+		await page.waitForFunction(() => document.activeElement?.id === 'nb-more', null, { timeout: 3000 }).catch(() => {});
 		check('(nbm) Escape: closed, focus back on "⋯"', await page.locator('.cmenu').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'nb-more' && await nbMore.getAttribute('aria-expanded') === 'false');
 		// ---- E rename a notebook (notebook menu), "Rückgängig" in the message ----
 		await nbMore.click();
@@ -679,10 +681,15 @@ async function mock(ctx) {
 				occ('files:scan', '--path', `/${USER}/files/Joplin/${id}.md`);
 			}
 		}
-		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
-		await trashNode.click();
 		const grow = page.locator(`#list .row[data-trash="g${T0}"]`);
-		check('(tg) the trash list: one entry "Zusammen in den Papierkorb gegangen: 2 Notizen" from the notebook', await grow.waitFor({ timeout: 10000 }).then(() => true, () => false)
+		// the index sees a change made on the disk at its next step: open the trash again until it shows (at most 5 times)
+		let tgSeen = false;
+		for (let k = 0; k < 5 && !tgSeen; k++) {
+			await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
+			await trashNode.click();
+			tgSeen = await grow.waitFor({ timeout: 4000 }).then(() => true, () => false);
+		}
+		check('(tg) the trash list: one entry "Zusammen in den Papierkorb gegangen: 2 Notizen" from the notebook', tgSeen
 			&& /Zusammen in den Papierkorb gegangen: 2 Notizen/.test(await grow.innerText()) && (!MOCK || /Projekt/.test(await grow.innerText())),
 			await page.locator('#list').innerText() + ' | disk ' + [I.C, I.D].map(id => field(disk(id), 'deleted_time')).join(',') + ' | ' + await page.evaluate(() => fetch('api/trash', { headers: { 'X-Note4ALL': '1' } }).then(r => r.text())));
 		if (!MOCK) check('(tg) its notes are not listed alone', await page.locator(`#list .row[data-trash="${I.C}"], #list .row[data-trash="${I.D}"]`).count() === 0);
