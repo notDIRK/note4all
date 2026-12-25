@@ -550,22 +550,23 @@ Per version (`v` = 33/34/35):
 
 Online view (reading, and editing since 0.4), per version and once on a throwaway container with PostgreSQL:
 
-    php tests/online/unit.php                    # 812: parser (real Joplin CLI files), sanitizer + XSS corpus, HTML normalizer
+    php tests/online/unit.php                    # 822: parser (real Joplin CLI files), sanitizer + XSS corpus, HTML normalizer
                                                  # (with a differential fuzz against \Dom\HTMLDocument on PHP 8.4+), renderer,
                                                  # folder setting, renderer limits (each hostile case in its own process, memory_limit=512M)
     php tests/online/unit-locks.php              # every lock key fits oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 260: editing: Joplin format (golden files of the Joplin CLI), time rule, input,
                                                  # lock files, E2EE/format of info.json, conflict copy
-    php tests/online/unit-writer.php             # 53: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites
+    php tests/online/unit-writer.php             # 65: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
+    python3 tests/online/check-testgate.py       # static: every test route below online/api/test/ passes TestGate first, POST keeps CSRF
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 229 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # 235 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
-                                     # 156 HTTP (+ 70 browser with PW/CHROME: edit UI states, phone, home screen
+                                     # 192 HTTP (+ 107 browser with PW/CHROME: edit UI states, phone, home screen
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock

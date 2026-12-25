@@ -589,22 +589,23 @@ Je Version (`v` = 33/34/35):
 
 Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf einem Wegwerf-Container mit PostgreSQL:
 
-    php tests/online/unit.php                    # 812: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, HTML-Normalisierer
+    php tests/online/unit.php                    # 822: Parser (echte Joplin-CLI-Dateien), Sanitizer + XSS-Korpus, HTML-Normalisierer
                                                  # (mit Differential-Fuzz gegen \Dom\HTMLDocument ab PHP 8.4), Renderer, Ordner-Einstellung,
                                                  # Renderer-Grenzen (jeder feindliche Fall im eigenen Prozess, memory_limit=512M)
     php tests/online/unit-locks.php              # jeder Sperrschlüssel passt in oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 260: Bearbeiten: Joplin-Format (Golden Files der Joplin-CLI), Zeitregel, Eingabe,
                                                  # Sperrdateien, E2EE/Format der info.json, Konfliktkopie
-    php tests/online/unit-writer.php             # 53: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie
+    php tests/online/unit-writer.php             # 65: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
+    python3 tests/online/check-testgate.py       # statisch: jede Test-Route unter online/api/test/ geht zuerst durch TestGate, POST behält CSRF
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 229 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
+                                     # 235 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-edit.sh
-                                     # 156 HTTP (+ 70 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Handy,
+                                     # 192 HTTP (+ 107 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Handy,
                                      # Startbildschirm-Manifest/-Symbole, Installierbarkeit in Chrome); Bearbeiten (0.4):
                                      # Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
                                      # (WebDAV, Platte, Papierkorb, gelöscht), Sperrdateien, Nextcloud-Dateisperre, 4 Sitzungen
