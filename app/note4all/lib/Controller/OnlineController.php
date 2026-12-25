@@ -15,6 +15,7 @@ use OCA\Note4All\Online\Search;
 use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -206,6 +207,7 @@ class OnlineController extends Controller {
 		private OnlineSettings $settings,
 		private IJobList $jobs,
 		private IL10N $l,
+		private IAppManager $appManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -436,6 +438,7 @@ class OnlineController extends Controller {
 			'rDisabled' => $this->l->t('Editing is switched off by the administrator.'),
 			'rGone' => $this->l->t('This note no longer exists.'),
 			'whySum' => $this->l->t('What happens when you edit'),
+			'eNoVersions' => $this->l->t('Nextcloud keeps no earlier versions of your files (app Versions is off). A version overwritten in the last milliseconds before saving then stays only in the Joplin app that sent it. Ask your admin to enable Versions.'),
 			'whyGoal' => $this->l->t('Goal'),
 			'whyGoalT' => $this->l->t('Change a note quickly in the browser, without a Joplin app and without anything being loaded beforehand.'),
 			'whyHow' => $this->l->t('How it works'),
@@ -473,6 +476,7 @@ class OnlineController extends Controller {
 			. '<style>' . self::PAGE_CSS . '</style></head><body>' . self::ICONS . '<div id="n4o" data-level="1" data-base="' . $e($this->origins->app('online/')) . '"'
 			. ' data-token="' . $e((string)\OCP\Util::callRegister()) . '"'
 			. ' data-edit="' . ($this->settings->editEnabled() ? '1' : '0') . '"'
+			. ' data-versions="' . ($this->appManager->isEnabledForUser('files_versions', $user) ? '1' : '0') . '"'
 			. ' data-prefs="' . $e((string)json_encode($prefs)) . '"'
 			. ' data-l10n="' . $e((string)json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '">'
 			. '<header><h1>Note4<b>ALL</b> Online</h1><input id="q" type="search" placeholder="' . $e($this->l->t('Search title, text and tags (#tag)'))

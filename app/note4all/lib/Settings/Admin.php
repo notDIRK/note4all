@@ -8,6 +8,7 @@ use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
 use OCA\Note4All\Service\Shares;
 use OCA\Note4All\Service\ShareSettings;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\IConfig;
 use OCP\IGroupManager;
@@ -37,6 +38,7 @@ class Admin implements IDelegatedSettings {
 		private ShareSettings $shareSettings,
 		private Shares $shares,
 		private OnlineSettings $onlineSettings,
+		private IAppManager $appManager,
 	) {
 	}
 
@@ -86,6 +88,8 @@ class Admin implements IDelegatedSettings {
 			'shareCount' => $this->shares->countAll(),
 			'editAction' => $this->urls->linkToRoute('note4all.settings.saveEdit'),
 			'editEnabled' => $this->onlineSettings->editEnabled(),
+			// H3 (critic 0.4): Nextcloud's file versions, the safety net of the last milliseconds before a write
+			'versions' => $this->appManager->isEnabledForAnyone('files_versions'),
 			'editResult' => (string)$this->request->getParam('n4a-edit', ''),
 		], '');
 	}

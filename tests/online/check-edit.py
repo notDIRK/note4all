@@ -581,6 +581,25 @@ st, _, _ = u1.req(APP + 'settings/edit', data=urllib.parse.urlencode({'requestto
 check('a normal user cannot switch it', st in (403, 412) or occ('config:app:get', 'note4all', 'edit_enabled').strip() == 'yes', str(st))
 check('a normal user changed nothing', occ('config:app:get', 'note4all', 'edit_enabled').strip() == 'yes')
 occ('config:app:delete', 'note4all', 'edit_enabled')
+# H3 (critic 0.4): whether Nextcloud keeps earlier file versions (app Versions), the safety net of the last milliseconds
+st, _, page = adm.req(NC + '/index.php/settings/admin/note4all')
+page = page.decode('utf-8', 'replace')
+m = re.search(r'<p[^>]*id="n4a-versions"[^>]*data-on="([01])"', page)
+check('admin page: file versions shown as on', m is not None and m.group(1) == '1', page[page.find('n4a-versions') - 80:][:300] if 'n4a-versions' in page else 'missing')
+st, _, op = u1.req(ONLINE)
+check('online page: file versions on for the user', 'data-versions="1"' in op.decode('utf-8', 'replace'))
+was_on = 'files_versions' in occ('app:list', '--enabled')
+occ('app:disable', 'files_versions')
+try:
+    def admin_versions():
+        page = adm.req(NC + '/index.php/settings/admin/note4all')[2].decode('utf-8', 'replace')
+        m = re.search(r'<p[^>]*id="n4a-versions"[^>]*data-on="([01])"', page)
+        return m is not None and m.group(1) == '0' and 'n4a-warn' in page[m.start():m.start() + 300]
+    check('admin page: file versions off shown, with a warning', settle(admin_versions, True))
+    check('online page: file versions off for the user', settle(lambda: 'data-versions="0"' in u1.req(ONLINE)[2].decode('utf-8', 'replace'), True))
+finally:
+    if was_on:
+        occ('app:enable', 'files_versions')
 
 # --- Home screen web app (PWA stage 1, D-c6a): manifest and icons without login, no user data ---
 st, h, b = S().req(ONLINE + 'manifest.webmanifest')

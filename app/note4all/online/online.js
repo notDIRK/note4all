@@ -1034,6 +1034,7 @@
 				el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
 				body,
 				el('div', { cls: 'foot' }, el('span', { text: L.eFoot1 }), el('span', { text: L.eFoot2 })),
+				root.dataset.versions === '0' ? el('div', { cls: 'warn', id: 'edit-noversions', role: 'note', text: L.eNoVersions }) : null,
 				whyBox()));
 		body.focus();
 	}
