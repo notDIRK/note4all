@@ -4,24 +4,81 @@
 
 [English](README.md) · **Deutsch**
 
-**Deine Joplin-Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud — dieselben Notizen wie auf Handy und Desktop.**
+**Deine Joplin-Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud – dieselben Notizen wie auf Handy und
+Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
 
 <p align="center"><img src="screenshots/00-store-hero-de.png" alt="Note4ALL: Deine Joplin-Notizen – von deiner eigenen Nextcloud" width="860"></p>
 
-> **Version 0.2.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all>. Neu in 0.2.0: die
-> [Online-Ansicht](#online-ansicht) *Note4ALL Online* (in 0.2 nur lesen; seit 0.4 kann sie auch eine Notiz bearbeiten). Die Web-App ist aus dem
-> Joplin-Quelltext gebaut (`webapp-build/`); `fetch-webapp.sh` lädt diesen Build, prüft seine SHA-256 und patcht ihn.
+**Warum Note4ALL**
+
+- **Funktioniert mit Joplin:** dieselben Notizen in Joplin für Desktop, Android und iOS und im Browser – kein Export,
+  kein zweites Notizsystem.
+- **Nichts einzurichten:** Benutzer öffnen Note4ALL aus dem Nextcloud-Menü; die Synchronisation ist vorkonfiguriert.
+- **Online-Ansicht ohne Kopie im Browser:** Notizen direkt vom Server lesen, suchen und bearbeiten – gut für gemeinsam
+  genutzte Geräte und sehr große Sammlungen.
+- **Überschreibt nie:** Wurde eine Notiz woanders geändert, während du sie bearbeitet hast, wird dein Text als Kopie
+  gespeichert.
+- **Teilen per Link, mit Bedacht:** Seiten nur zum Lesen, mit Ablaufdatum und Passwort; nie verschlüsselte,
+  ausgeblendete oder gelöschte Notizen (Anhänge werden unverändert weitergegeben, siehe
+  [Teilen per Link](#teilen-per-link)).
+- **Dein Server, deine Regeln:** Die Notizen bleiben in deiner Nextcloud; die Joplin-Web-App läuft auf einer eigenen
+  Notizadresse, getrennt von deiner Nextcloud-Anmeldung.
+
+> **Version 0.4.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
+> **[Anleitung](docs/guide.de.md)** · **[Roadmap](ROADMAP.de.md)** · [Changelog](CHANGELOG.md) (Englisch)
+
+## Funktionen
+
+- **Joplin-Web-App in Nextcloud** – der volle Joplin-Editor im Browser, ausgeliefert von deinem eigenen Server, die
+  Synchronisation mit dem Ordner `Joplin/` in deinen Dateien vorkonfiguriert. Sie läuft auf einer getrennten
+  *Notizadresse* mit eigener Anmeldung, die nur den Sync-Ordner öffnet. Siehe [Nutzung](#nutzung) und
+  [Notizadresse](#notizadresse-admin).
+- **Online-Ansicht *Note4ALL Online*** (seit 0.2) – deine Notizen wie im Datei-Explorer: Notizbücher,
+  Unter-Notizbücher, Notizen, Aufgaben, Tags, Anhänge (Bilder direkt in der Notiz), Farben und Reihenfolge des Plugins
+  Notebook Multitool. Suche in Titel, Text und Tags, ein Tag-Filter über alle Notizbücher, *In Joplin öffnen*, Drucken.
+  Auf dem Server dargestellt, nichts bleibt im Browser; Ansicht fürs Handy. Siehe [Online-Ansicht](#online-ansicht).
+- **Bearbeiten in der Online-Ansicht** (seit 0.4) – Titel und Markdown-Text einer Notiz. Der Server prüft direkt vor
+  dem Schreiben, ob die Notiz unverändert ist, schreibt nur diese eine Datei und liest sie zurück; eine inzwischen
+  geänderte Notiz wird nie überschrieben (dein Text wird eine Kopie). Admins können das Bearbeiten abschalten. Siehe
+  [Bearbeiten](#bearbeiten-in-der-online-ansicht), auch dazu, wovor es nicht schützt.
+- **Teilen per Link** (seit 0.3) – eine Notiz, ein Notizbuch oder einen Tag als öffentliche Seite zum Lesen, ohne
+  Anmeldung und ohne JavaScript; Ablaufdatum, Passwort (standardmäßig vorgeschrieben), Abrufzähler ohne IP-Adressen,
+  deaktivieren, neuer Link, widerrufen. Aus, bis der Admin es erlaubt. Siehe [Teilen per Link](#teilen-per-link).
+- **Auf dem Startbildschirm** (seit 0.4) – die Online-Ansicht auf den Startbildschirm des Handys legen und wie eine
+  App öffnen; auf dem Handy wird nichts gespeichert. Siehe [Startbildschirm](#startbildschirm-web-app).
+- **Pläne:** Automatisch speichern, Versionsverlauf, Notizen anlegen und verschieben, Hochladen von der Handykamera
+  und mehr sind in Arbeit – siehe [Roadmap](ROADMAP.de.md).
+
+## Bilder
+
+**Online-Ansicht** (erfundene Beispielnotizen)
 
 | | |
 |---|---|
-| **Funktioniert mit Joplin:** Note4ALL liefert die quelloffene Joplin-Web-App (AGPL-3.0-or-later) aus deiner eigenen Nextcloud aus. Was du hier schreibst, erscheint in Joplin für Desktop, Android und iOS, und umgekehrt. | <img src="screenshots/20-usp-joplin-de.png" alt="Dieselben Notizen in Joplin Desktop und in Note4ALL" width="400"> |
-| **Für Benutzer ohne Einrichtung:** Die Synchronisation ist vorkonfiguriert. Die App synchronisiert mit dem Ordner `Joplin/` in deinen Nextcloud-Dateien; geöffnet wird sie aus dem Nextcloud-Menü. Keine Serveradresse, kein zweites Passwort, kein Sync-Assistent. | <img src="screenshots/21-usp-no-setup-de.png" alt="Synchronisation vorkonfiguriert" width="400"> |
-| **Getrennt von deiner Nextcloud-Anmeldung:** Der Admin gibt der Notiz-App einen zweiten Namen derselben Nextcloud (eine *Notizadresse*, z. B. `notes.example.com`). Dort läuft sie mit einer eigenen Anmeldung, die nur den Sync-Ordner öffnet, nie mit der Nextcloud-Sitzung (siehe [Sicherheit](#sicherheit) und [SECURITY.md](SECURITY.md)). Kein zusätzlicher Server; Notizen und Sync-Daten bleiben auf deinem Server (Bilder, die in Notizen von fremden Seiten verlinkt sind, werden weiterhin von dort geladen). | <img src="screenshots/22-usp-isolated-de.png" alt="Die Notizadresse in den Administrationseinstellungen" width="400"> |
-| **Deine Nextcloud, deine Regeln:** Nur angemeldete Nextcloud-Benutzer können sie öffnen; jeder sieht nur seine eigenen Notizen. | <img src="screenshots/23-usp-your-server-de.png" alt="Der Sync-Ordner Joplin/ in Nextcloud Dateien" width="400"> |
-| **Online-Ansicht:** *Note4ALL Online* zeigt Notizbücher, Notizen, Schlagwörter und Anhänge, auf dem Server dargestellt direkt aus deinem Sync-Ordner, mit Suche und Schlagwort-Filter; Titel und Text einer einzelnen Notiz lassen sich dort bearbeiten. Nichts wird in den Browser kopiert; das passt für gemeinsam genutzte Geräte und sehr große Sammlungen. Siehe [Online-Ansicht](#online-ansicht). | <img src="screenshots/30-online-view-de.png" alt="Die Online-Ansicht: Notizbücher, Notizen und die Notiz" width="400"> |
+| <img src="screenshots/30-online-view-de.png" alt="Die Online-Ansicht: Notizbücher, Notizen und eine Notiz mit Bild und Tabelle" width="420"><br>Notizbücher, Notizen, die Notiz | <img src="screenshots/32-online-search-de.png" alt="Suche über alle Notizbücher" width="420"><br>Suche |
+| <img src="screenshots/39-edit-de.png" alt="Eine Notiz bearbeiten: Titel, Markdown-Text, Speichern und Abbrechen, das Feld Was beim Bearbeiten passiert" width="420"><br>Bearbeiten, mit dem, wovor es schützt | <img src="screenshots/41-edit-conflict-de.png" alt="Woanders geändert: deine Fassung als Kopie gespeichert, nichts überschrieben" width="420"><br>Woanders geändert: dein Text wird eine Kopie |
+| <img src="screenshots/35-share-dialog-de.png" alt="Teilen-Dialog: Ablauf, Passwort, Anzeigename" width="420"><br>Teilen per Link | <img src="screenshots/38-shared-page-de.png" alt="Die geteilte Seite, wie der Empfänger sie sieht, nur lesen" width="420"><br>Was der Empfänger sieht |
+| <img src="screenshots/33-online-mobile-de.png" alt="Auf dem Handy: Notizbücher, Liste, Notiz" width="420"><br>Auf dem Handy | <img src="screenshots/43-home-screen-de.png" alt="Tipp: Zum Startbildschirm hinzufügen, mit den Schritten für Android und iPhone" width="420"><br>Auf dem Startbildschirm |
+
+**Joplin-Web-App in Nextcloud**
+
+| | |
+|---|---|
+| <img src="screenshots/20-usp-joplin-de.png" alt="Dieselben Notizen in Joplin Desktop und in Note4ALL" width="420"><br>Funktioniert mit Joplin | <img src="screenshots/21-usp-no-setup-de.png" alt="Synchronisation vorkonfiguriert" width="420"><br>Synchronisation vorkonfiguriert |
+| <img src="screenshots/22-usp-isolated-de.png" alt="Die Notizadresse in den Administrationseinstellungen" width="420"><br>Getrennt: die Notizadresse | <img src="screenshots/23-usp-your-server-de.png" alt="Der Sync-Ordner Joplin/ in Nextcloud Dateien" width="420"><br>Die Notizen bleiben in deiner Nextcloud |
 
 <details>
 <summary><strong>Weitere Bilder</strong></summary>
+
+**Online-Ansicht**
+
+| | |
+|---|---|
+| <img src="screenshots/31-online-tags-de.png" alt="Tag-Filter über alle Notizbücher, Kontextmenü einer Notiz" width="420"><br>Tag-Filter, Kontextmenü | <img src="screenshots/34-online-note-image-de.png" alt="Eine Notiz mit Bild" width="420"><br>Eine Notiz mit Bild |
+| <img src="screenshots/36-share-link-de.png" alt="Der Link ist erstellt: kopieren, Abrufzähler, Link aktiv, neuer Link, widerrufen" width="420"><br>Einen Link verwalten | <img src="screenshots/37-shared-password-de.png" alt="Die Passwortseite eines geteilten Links" width="420"><br>Passwortseite für den Empfänger |
+| <img src="screenshots/40-edit-saved-de.png" alt="Gespeichert – erscheint in Joplin nach dem nächsten Sync" width="420"><br>Gespeichert | <img src="screenshots/42-edit-phone-de.png" alt="Bearbeiten auf dem Handy, danach gespeichert" width="420"><br>Bearbeiten auf dem Handy |
+
+**Joplin-Web-App**
 
 | | |
 |---|---|
@@ -171,6 +228,7 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
 | <img src="screenshots/30-online-view-de.png" alt="Notizbücher, Unter-Notizbücher und Notizen, die Notiz" width="420"><br>Drei Ebenen | <img src="screenshots/31-online-tags-de.png" alt="Tag-Filter über alle Notizbücher, Kontextmenü" width="420"><br>Tag-Filter, Kontextmenü |
 |---|---|
 | <img src="screenshots/32-online-search-de.png" alt="Suche in Titel, Text und Tags" width="420"><br>Suche: Titel, Text, Tags | <img src="screenshots/33-online-mobile-de.png" alt="Auf dem Handy: eine Ebene nach der anderen" width="420"><br>Auf dem Handy |
+| <img src="screenshots/34-online-note-image-de.png" alt="Eine Notiz mit Bild" width="420"><br>Eine Notiz mit Bild | |
 
 - **Hilfe:** Ein kleines (i) neben jeder Hauptfunktion (Bearbeiten, Automatisch speichern, Seitenverlauf, Verweise,
   Verschieben, Papierkorb, Tags, Anhänge und Fotodaten, Kartendienst, Teilen, Exportieren, Ansicht) öffnet eine kurze
@@ -299,6 +357,10 @@ Aufzählung mit `-`, aufgefüllte Tabellenzellen); fremde Bilder in einer Notiz 
 Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst bei *Bearbeiten*; fremder Code und Lizenzen:
 `online/editor.js.LICENSES.txt`, Bau: `editor-build/` (reproduzierbar, feste Versionen, keine Installationsskripte).
 
+| <img src="screenshots/39-edit-de.png" alt="Bearbeiten: Titel, Markdown-Text, Speichern, Abbrechen, Ungespeicherte Änderungen, das Feld Was beim Bearbeiten passiert" width="420"><br>Bearbeiten | <img src="screenshots/40-edit-saved-de.png" alt="Gespeichert – erscheint in Joplin nach dem nächsten Sync" width="420"><br>Gespeichert |
+|---|---|
+| <img src="screenshots/41-edit-conflict-de.png" alt="Die Notiz wurde woanders geändert: deine Fassung als Kopie gespeichert, die neuere Fassung angezeigt" width="420"><br>Woanders geändert: eine Kopie, nichts überschrieben | <img src="screenshots/42-edit-phone-de.png" alt="Bearbeiten auf dem Handy, Speichern über der Tastatur" width="420"><br>Auf dem Handy |
+
 **Schützt vor:**
 - *Überschreiben fremder Änderungen:* Direkt vor dem Schreiben vergleicht der Server die Datei mit der geöffneten
   Fassung (Nextclouds ETag **und** ein SHA-256 der Bytes, damit zählt auch eine Änderung auf der Platte, die Nextcloud
@@ -343,6 +405,8 @@ Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst bei *Bearbeit
   Clients abweicht (die Regel alt + 1 ms deckt nur eine Serveruhr ab, die hinter der Datei liegt).
 
 ### Startbildschirm (Web-App)
+
+<p><img src="screenshots/43-home-screen-de.png" alt="Der einmalige Hinweis Zum Startbildschirm hinzufügen, mit den Schritten für Android und iPhone" width="560"></p>
 
 Die Online-Ansicht hat ein Web-App-Manifest (`online/manifest.webmanifest`: Name *Note4ALL Online*, öffnet die
 Online-Ansicht in einem eigenen Fenster, Symbole aus dem App-Logo in 192 und 512 px, auch maskierbar, dazu ein
@@ -391,6 +455,11 @@ Notizen sichtbar werden.
   Online-Ansicht ausgeblendet hast (auch wenn du sie erst später ausblendest), Notizen mit Joplins
   Ende-zu-Ende-Verschlüsselung, Konfliktkopien, der Papierkorb. Ein ungültiger Link (unbekannt, abgelaufen,
   deaktiviert, widerrufen, Eintrag weg) zeigt immer dieselbe Seite „nicht gültig“.
+
+
+| <img src="screenshots/35-share-dialog-de.png" alt="Teilen-Dialog eines Notizbuchs: Unter-Notizbücher, was nie geteilt wird, Ablauf, Passwort, Anzeigename" width="420"><br>Der Teilen-Dialog | <img src="screenshots/36-share-link-de.png" alt="Der Link ist erstellt: kopieren, Abrufe, Link aktiv, neuer Link, endgültig widerrufen" width="420"><br>Der Link |
+|---|---|
+| <img src="screenshots/37-shared-password-de.png" alt="Der Empfänger gibt das Passwort ein" width="420"><br>Der Empfänger: Passwort | <img src="screenshots/38-shared-page-de.png" alt="Die geteilte Seite: Liste der geteilten Notizen und die Notiz, nur lesen" width="420"><br>Der Empfänger: die geteilte Seite |
 
 **Für Admins:** *Verwaltungseinstellungen → Note4ALL*, Abschnitt *Teilen per Link* (auch für eine Gruppe, der du die
 Note4ALL-Einstellung delegiert hast): an/aus (Voreinstellung **aus**), die Gruppen, die teilen dürfen (anfangs
@@ -743,6 +812,16 @@ in CI: Er braucht ein festgelegtes Chromium mit playwright-core und einen vorber
 Notizen und dauert Minuten je Version; er läuft vor jedem Release lokal.
 
 Wie ein Release entsteht (Release-Commit, Prüfungen auf genau diesem Commit, Tag): `RELEASING.md` (englisch).
+
+## Anleitung
+
+Schritt-für-Schritt-Hilfe zu jeder Funktion, in einfachen Worten: **[Anleitung (Deutsch)](docs/guide.de.md)** ·
+[User guide (English)](docs/guide.en.md) · [Guía (español, maschinell übersetzt)](docs/guide.es.md).
+
+## Roadmap
+
+Was verfügbar ist, woran gearbeitet wird und was geplant ist (ohne Termine und ohne Zusage):
+**[ROADMAP.de.md](ROADMAP.de.md)**. Wünsche gern als [GitHub-Issue](https://github.com/notDIRK/note4all/issues).
 
 ## Support
 

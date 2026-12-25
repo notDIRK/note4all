@@ -9,6 +9,10 @@
     (-en.png), README.de.md only German ones (-de.png);
 (d) the screenshots stay out of the app archive: screenshots/ lies outside the app folder, no file of the app folder
     has the content of a screenshot, the packaging script does not name the folder; the PNGs carry no text chunks.
+(e) roadmap and user guide: README.md links ROADMAP.md, README.de.md links ROADMAP.de.md; every version of
+    CHANGELOG.md is listed under "Available" (ROADMAP.md) and "Verfügbar" (ROADMAP.de.md); docs/guide.{en,de,es}.md have
+    the same stable anchors (<a id="...">), the Spanish one says it is a machine translation; no internal decision ids
+    (D-xxx) in these texts; every local link in the READMEs, roadmaps and guides points to an existing file and anchor.
 Usage: python3 tests/check-store.py
 """
 import hashlib
@@ -167,6 +171,61 @@ def text_chunks(p):
 
 meta = [f'{p.name}:{",".join(text_chunks(p))}' for p in pngs if text_chunks(p)]
 check('screenshots carry no text metadata', not meta, '; '.join(meta)[:200])
+
+# (e) Roadmap and user guide
+def read(f):
+    q = REPO / f
+    return q.read_text() if q.is_file() else ''
+
+
+def slugs(text):
+    """Anchors GitHub makes for the headings of a Markdown file, plus explicit <a id="..."> anchors."""
+    out, seen = set(), {}
+    for line in text.splitlines():
+        m = re.match(r'^#{1,6}\s+(.*?)\s*#*\s*$', line)
+        if m:
+            h = re.sub(r'<[^>]+>', '', m.group(1))
+            h = re.sub(r'[`*_]|\[([^\]]*)\]\([^)]*\)', lambda x: x.group(1) or '', h)
+            s_ = re.sub(r'[^\w\- ]', '', h.strip().lower()).replace(' ', '-')
+            n = seen.get(s_, 0); seen[s_] = n + 1
+            out.add(s_ if n == 0 else f'{s_}-{n}')
+    out.update(re.findall(r'<a\s+id="([^"]+)"', text))
+    return out
+
+
+versions = re.findall(r'^## \[(\d+\.\d+\.\d+)\]', read('CHANGELOG.md'), re.M)
+check('CHANGELOG.md lists versions', len(versions) >= 8, ', '.join(versions))
+for readme, road, head in (('README.md', 'ROADMAP.md', 'Available'), ('README.de.md', 'ROADMAP.de.md', 'Verfügbar')):
+    check(f'{readme} links {road}', re.search(r'\]\(' + re.escape(road) + r'(#[^)]*)?\)', read(readme)) is not None)
+    t = read(road)
+    m = re.search(r'^## ' + head + r'\s*$(.*?)(?=^## |\Z)', t, re.M | re.S)
+    sec = m.group(1) if m else ''
+    missing = [v for v in versions if not re.search(r'^- \*\*' + re.escape(v) + r'\*\*', sec, re.M)]  # one list item per version
+    check(f'{road}: every CHANGELOG version under "{head}"', bool(sec) and not missing, 'missing: ' + (', '.join(missing) if sec else 'section'))
+GUIDES = ('docs/guide.en.md', 'docs/guide.de.md', 'docs/guide.es.md')
+anchors = {g: re.findall(r'<a\s+id="([^"]+)"', read(g)) for g in GUIDES}
+check('user guides exist with stable anchors', all(len(anchors[g]) >= 8 for g in GUIDES), str({g: len(a) for g, a in anchors.items()}))
+check('user guides: the same anchors in the same order (EN, DE, ES)', anchors[GUIDES[0]] == anchors[GUIDES[1]] == anchors[GUIDES[2]],
+      str([sorted(set(anchors[GUIDES[0]]) ^ set(anchors[g])) for g in GUIDES[1:]]))
+check('Spanish guide is marked as machine translation pending review', re.search(r'traducci[oó]n autom[aá]tica', read(GUIDES[2]), re.I) is not None)
+DOCS = ['README.md', 'README.de.md', 'ROADMAP.md', 'ROADMAP.de.md', *GUIDES]
+ids = [f'{f}: {m}' for f in ('ROADMAP.md', 'ROADMAP.de.md', *GUIDES) for m in re.findall(r'\bD-[a-f0-9]{3}\b', read(f))]
+check('no internal decision ids in the roadmaps and guides', not ids, '; '.join(ids)[:200])
+LINK = re.compile(r'(?<!!)\[[^\]]*\]\(([^)\s]+)\)|<a\s[^>]*href="([^"]+)"|!\[[^\]]*\]\(([^)\s]+)\)|<img\s[^>]*src="([^"]+)"')
+broken = []
+for f in DOCS:
+    src = re.sub(r'`[^`\n]*`', '', re.sub(r'(?ms)^```.*?^```', '', read(f)))  # code is not a link
+    for a, b, c, d in LINK.findall(src):
+        u = a or b or c or d
+        if re.match(r'^[a-z]+:', u):
+            continue
+        target, _, frag = u.partition('#')
+        tf = (REPO / f).parent / target if target else REPO / f
+        if not tf.exists():
+            broken.append(f'{f} -> {u}')
+        elif frag and tf.suffix == '.md' and frag not in slugs(tf.read_text()):
+            broken.append(f'{f} -> {u} (no anchor)')
+check('local links in READMEs, roadmaps and guides resolve (files and anchors)', not broken, '; '.join(broken)[:400])
 
 print(f'{sum(results)}/{len(results)} passed')
 sys.exit(0 if all(results) else 1)
