@@ -20,25 +20,25 @@ Die Einzelheiten jeder Version stehen im [Changelog](CHANGELOG.md) (Englisch).
   können das Bearbeiten abschalten. **Startbildschirm:** die Online-Ansicht auf den Startbildschirm des Handys legen
   und wie eine App öffnen (auf dem Handy wird nichts gespeichert, es braucht eine Verbindung).
 - **0.3.0** – **Teilen per Link:** eine Notiz, ein Notizbuch oder einen Tag als öffentliche Seite zum Lesen teilen,
-  mit Ablaufdatum, optionalem Passwort (standardmäßig vorgeschrieben), Abrufzähler und Widerruf. Aus, bis der Admin es
+  mit Ablaufdatum, Passwort (standardmäßig vorgeschrieben; der Admin kann es freistellen), Abrufzähler und Widerruf. Aus, bis der Admin es
   einschaltet.
 - **0.2.0** – **Online-Ansicht** *Note4ALL Online*: die Notizen im Browser direkt vom Server lesen, ohne Kopie im
   Browser. Notizbücher, Unter-Notizbücher, Aufgaben, Tags, Anhänge, Suche und ein Tag-Filter über alle Notizbücher;
   Markierungen des Plugins Notebook Multitool; Ansicht für das Handy.
 - **0.1.4** – Korrektur: Die Web-App bleibt nach einem App-Update nicht mehr bei „Loading“ hängen.
-- **0.1.3** – Keine Willkommensnotizen mehr in den eigenen Notizen; klarere Anzeige des Sync-Fortschritts; die
-  Admin-Einstellung lässt sich delegieren.
+- **0.1.3** – Keine Willkommensnotizen mehr in den eigenen Notizen; klarere Anzeige des Sync-Fortschritts; Admins
+  können einer Gruppe die Note4ALL-Einstellungen überlassen.
 - **0.1.2** – Deutsche Übersetzung, Screenshots und Store-Texte auf Englisch und Deutsch.
 - **0.1.1** – Erstes Release im Nextcloud App Store.
-- **0.1.0** – Erste Version (getaggt, nie veröffentlicht: Ihr Release-Build brach ab). Die Joplin-Web-App aus der
+- **0.1.0** – Erste Version (getaggt, nie veröffentlicht: Der Release-Build brach ab). Die Joplin-Web-App aus der
   eigenen Nextcloud, Sync fertig eingerichtet, eigene Anmeldung auf einer getrennten Notizadresse.
 
 ## In Arbeit
 
-Geplant für das nächste Release, **0.5.0**. Was nicht sicher fertig wird, kommt in ein späteres Release.
+Angepeilt für das nächste Release, **0.5.0** (ohne Zusage). Was nicht sicher fertig wird, kommt in ein späteres Release.
 
-- **Automatisch speichern**, mit Schalter: an, werden Änderungen beim Tippen gespeichert; aus, speicherst du wie
-  bisher selbst.
+- **Automatisch speichern**, mit Schalter: Ist er an, werden Änderungen beim Tippen gespeichert; ist er aus,
+  speicherst du wie bisher selbst.
 - **Geteilte Seiten ohne Standortdaten:** Bilder und Notizen, die über einen Link zu sehen sind, verraten nicht mehr,
   wo sie entstanden sind – außer du gibst das ausdrücklich frei.
 - **Versionsverlauf:** frühere Fassungen einer Notiz ansehen (aus den Dateiversionen von Nextcloud), vergleichen und

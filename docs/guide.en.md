@@ -42,7 +42,7 @@ the same notes in the browser, in two ways:
 - **Note4ALL Online** — the online view: read, search, edit and share your notes straight from the server, without a
   copy in the browser.
 
-Your notes stay on your own server. Nothing is sent to anyone else.
+Your notes stay on your own server. Nothing is sent to anyone else, unless you share a link yourself.
 
 <a id="start"></a>
 ## Opening Note4ALL
@@ -53,8 +53,9 @@ Your notes stay on your own server. Nothing is sent to anyone else.
    - **Note4ALL Online** for the online view.
 3. Click the one you want.
 
-Neither needs a setup of its own: your notes are found in the folder `Joplin/` of your files. If your Joplin folder
-lies somewhere else, set it under *Personal settings → Note4ALL* (for the online view).
+Users need no setup of their own: your notes are found in the folder `Joplin/` of your files. If your Joplin folder
+lies somewhere else, set it under *Personal settings → Note4ALL* (for the online view). The web app (**Note4ALL**)
+starts once your admin has set it up (see [For admins](#admin)).
 
 <a id="web-app"></a>
 ## The Joplin web app
@@ -67,8 +68,10 @@ middle, the editor on the right.
 - **Attachments** are downloaded when you open the note that has them.
 - **Only one tab:** the web app can be open in one browser tab at a time.
 - **Logging in:** the web app has its own login, made for you when you open it from Nextcloud. It ends when you log
-  out of Nextcloud or close the browser; then open it from the Nextcloud menu again.
-- **Sign out everywhere:** *Personal settings → Security → Note4ALL* signs the web app out in all browsers.
+  out of Nextcloud or close the browser, after 7 days without use, after 30 days at the latest, and when you change
+  your password; then open it from the Nextcloud menu again.
+- **Sign out everywhere:** *Personal settings → Security → Note4ALL* signs the web app out in all browsers (shown
+  when your admin has set up a notes address).
 
 Important: the web app keeps a **copy of your notes in this browser**, not encrypted. On a computer that others use,
 take the online view instead, or a private window. See [What stays where](#privacy).
@@ -76,10 +79,12 @@ take the online view instead, or a private window. See [What stays where](#priva
 <a id="joplin-apps"></a>
 ## Using the same notes in the Joplin apps
 
-To have the same notes on your computer and phone, install Joplin there and choose as sync target **Nextcloud** with
-this address (WebDAV URL):
+To have the same notes on your computer and phone, install Joplin there and choose as sync target **Nextcloud**. As
+address (WebDAV URL) take the WebDAV address of your files and add `/Joplin`:
 
-`https://<your-nextcloud>/remote.php/dav/files/<your-user-name>/Joplin`
+1. In Nextcloud, open **Files**, then **Files settings** (bottom left).
+2. Copy the address shown under **WebDAV**. It looks like `https://<your-nextcloud>/remote.php/dav/files/<id>/`.
+3. Add `Joplin` at the end and paste it into Joplin.
 
 Use your Nextcloud user name and password (or an app password). Changes then travel both ways: what you write in
 Joplin shows up in Note4ALL, and the other way round.
@@ -122,11 +127,11 @@ Tip: type `#` and a tag name (for example `#travel`) to look only at notes with 
 <a id="tag-filter"></a>
 ## Filtering by tags
 
-<img src="../screenshots/31-online-tags-en.png" alt="Filter by the tag vegetarian, the context menu of a note" width="720">
+<img src="../screenshots/31-online-tags-en.png" alt="Filter by the tag vegetarian; in front, the menu of a note (right-click)" width="720">
 
 1. Click a tag in the left column. The middle column shows all notes with this tag, from all notebooks.
 2. Click more tags to combine them. Choose whether a note needs **all of them** or **any of them**.
-3. Click a tag chip above the list to turn it around: *not #tag* hides the notes with that tag.
+3. Click a tag chip above the list to switch it to *not #tag*: then the notes with that tag are left out.
 4. **Clear filter** shows everything again.
 
 Right-click a tag (on a phone: press and hold it, see [On the phone](#phone)) for more: *Filter by this tag*, *Exclude notes with this tag*, *Only
@@ -190,9 +195,11 @@ Good to know:
   changed elsewhere is never overwritten (see the next section). A tiny gap of milliseconds remains; for that case
   Nextcloud keeps the older version in its file versions (if the *Versions* app is on).
 
-**Edit note is greyed out?** The line below the button says why, for example: the note is encrypted, it is an HTML
-note, it is locked or in the trash in Joplin, it is larger than 1 MB, the folder was shared with you for reading only,
-or the admin has switched editing off. Edit such notes in Joplin.
+**A note cannot be edited here?** Encrypted notes show **Edit note** greyed out at once. For other notes that cannot
+be edited here, the button greys out when you click it, and a short line next to it says why: an HTML note, locked or
+in the trash in Joplin, larger than 1 MB, a folder shared with you for reading only, or a sync folder with Joplin's
+end-to-end encryption. Edit such notes in Joplin. If your admin has switched editing off, there is no **Edit note**
+button at all.
 
 <a id="edit-messages"></a>
 ## What the messages mean when you save
@@ -202,7 +209,7 @@ or the admin has switched editing off. Edit such notes in Joplin.
 - **Saved – shows up in Joplin after the next sync.** All done. The server has written the note and checked it.
 - **The note was changed elsewhere in the meantime.** Someone (or one of your Joplin apps) changed the note while
   you were editing. Nothing was overwritten: your text was saved as a **new note** with *(copy from the online view)*
-  in its title, in the same notebook, marked *new* in the list. You now see the other version. Compare the two, copy
+  in its title, in the same notebook (without tags), marked *new* in the list. You now see the other version. Compare the two, copy
   what you need into one of them, then delete the copy in Joplin.
 - **Joplin is syncing right now – please try again in a moment.** Nothing was saved; your text is still in the field.
   Wait a moment and click **Save again**.
@@ -231,12 +238,20 @@ link to a page that they can **only read**.
 **Never shared:** tags and Multitool marks, notes and notebooks you have hidden, encrypted notes, conflicts and the
 trash. **Careful with tags:** a link to a tag also shows every note you give that tag **later**.
 
-If *Share …* is greyed out, your admin has not allowed sharing for you, or the item is encrypted or hidden.
+**Careful with photos and files:** the recipient can open and download the attachments of the shared notes. Photos
+are passed on as they are, including any location data the camera stored in them (removing it is planned, see the
+[roadmap](../ROADMAP.md)). If that matters, remove the location from the photo before you attach it.
+
+If the menu says *Share – not allowed by the admin* (or that the item is encrypted or hidden), this item cannot be
+shared. An item that is already shared shows **Manage share …** instead.
 
 <a id="share-manage"></a>
 ## Managing your links
 
-<img src="../screenshots/36-share-link-en.png" alt="A link was created: Copy, view counter, Link active, New link, Revoke for good" width="720">
+<img src="../screenshots/36-share-link-en.png" alt="Right after creating a link: Copy, view counter, Link active, New link, Revoke for good" width="720">
+
+Right after you create a link, the dialog shows it with **Copy**, the view counter, **Link active**, **New link** and
+**Revoke for good**. Later you find all links in one place:
 
 Click **Shared** at the top of the left column. You see all your links with their status, expiry and number of
 views. For each link:
@@ -245,7 +260,7 @@ views. For each link:
 - **Copy** — copy the link again,
 - **Deactivate** / **Activate** — pause the link (it shows "not valid") and turn it back on,
 - **New link** — the old link stops working at once; send the new one,
-- **Revoke** — delete the share for good.
+- **Revoke** — delete the share for good (the page asks once more).
 
 The view counter does not store IP addresses. Expired links are deleted 30 days after they end.
 
@@ -279,12 +294,13 @@ Editing works on the phone as well; **Save** and **Cancel** stay at the top, abo
 
 <img src="../screenshots/43-home-screen-en.png" alt="Tip: add to home screen, with the steps for Android and iPhone" width="720">
 
-You can put the online view on your phone's home screen and open it like an app. On the phone, a tip appears once:
+You can put the online view on your phone's home screen and open it like an app. On the phone, a tip appears until
+you press *Don't show again*. Tap **How to** to see the steps:
 
 - **Android (Chrome):** menu ⋮ → *Add to home screen* or *Install app*.
 - **iPhone (Safari):** Share □↑ → *Add to Home Screen*.
 
-*Don't show again* hides the tip for good. Nothing of your notes is stored on the phone, so the icon needs an
+Nothing of your notes is stored on the phone, so the icon needs an
 internet connection. You may have to log in to Nextcloud once in the new window. (Tested in Chrome; not yet on a
 real iPhone.)
 
@@ -297,8 +313,8 @@ real iPhone.)
   Joplin's encryption. Logging out of Nextcloud does **not** delete this copy. On a computer that others use, use a
   private window or delete the site data in the browser settings afterwards. On your own devices the copy is protected
   by the device lock and disk encryption.
-- **Shared links:** anyone who has the link (and the password, if there is one) can read what you shared, until it
-  expires or you revoke it.
+- **Shared links:** anyone who has the link (and the password, if there is one) can read what you shared and
+  download its attachments (photos with any location data in them), until it expires or you revoke it.
 - **Your notes stay on your server.** The online view draws them on your Nextcloud server; nothing is sent elsewhere.
 
 <a id="admin"></a>
@@ -310,8 +326,8 @@ Under *Administration settings → Note4ALL*:
   unless you choose to run it on the Nextcloud address). See the [README](../README.md#notes-address-admin).
 - **Allow editing notes in the online view** — on by default; switch it off and nobody can edit in the online view.
 - **Share by link** — off by default. Choose the groups who may share, whether a password is required (on by
-  default), the default and the longest expiry, and whether notebooks and tags may be shared. *Delete all links*
-  removes every link. Nextcloud's own sharing rules apply as well; the stricter one wins.
+  default), the default and the longest expiry in days, whether notebooks and tags may be shared, and the most active
+  links per user. *Delete all links* (with a ticked confirmation) removes every link. Nextcloud's own sharing rules apply as well; the stricter one wins.
 
 Before removing the app for good, press *Delete all links*. Details: [README](../README.md) and
 [SECURITY.md](../SECURITY.md).

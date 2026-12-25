@@ -17,8 +17,10 @@ search, edit and share them online, without a copy in the browser.**
 - **Online view without a copy in the browser:** read, search and edit your notes straight from the server — good for
   shared devices and very large collections.
 - **Never overwrites:** if a note was changed elsewhere while you edited it, your text is saved as a copy.
-- **Share by link, carefully:** read-only pages with expiry and password; never encrypted, hidden or trashed notes.
-- **Your server, your rules:** notes stay in your Nextcloud; the Joplin web app runs isolated from your Nextcloud login.
+- **Share by link, carefully:** read-only pages with expiry and password; never encrypted, hidden or trashed notes
+  (attachments are passed on as they are, see [Share by link](#share-by-link)).
+- **Your server, your rules:** notes stay in your Nextcloud; the Joplin web app runs on its own notes address,
+  isolated from your Nextcloud login.
 
 > **Version 0.4.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
 > **[User guide](docs/guide.en.md)** · **[Roadmap](ROADMAP.md)** · [Changelog](CHANGELOG.md)

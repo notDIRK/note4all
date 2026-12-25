@@ -20,12 +20,13 @@ Details of every version are in the [changelog](CHANGELOG.md).
   editing off. **Home screen:** add the online view to your phone's home screen and open it like an app (nothing is
   stored on the phone, it needs a connection).
 - **0.3.0** — **Share by link:** share a note, a notebook or a tag as a public, read-only page, with expiry,
-  optional password (required by default), view counter and revoke. Off until the admin switches it on.
+  password (required by default; the admin can make it optional), view counter and revoke. Off until the admin switches it on.
 - **0.2.0** — **Online view** *Note4ALL Online*: read your notes in the browser straight from the server, without a
   copy in the browser. Notebooks, sub-notebooks, to-dos, tags, attachments, search and a tag filter across all
   notebooks; marks of the Notebook Multitool plugin; phone layout.
 - **0.1.4** — Fix: the web app no longer hangs at "Loading" after an app update.
-- **0.1.3** — No welcome notes added to your notes; clearer sync progress; the admin setting can be delegated.
+- **0.1.3** — No welcome notes added to your notes; clearer sync progress; admins can let a group manage the
+  Note4ALL settings.
 - **0.1.2** — German translation, screenshots and store texts in English and German.
 - **0.1.1** — First release in the Nextcloud App Store.
 - **0.1.0** — First version (tagged, never published: its release build stopped). The Joplin web app served from your
@@ -33,7 +34,7 @@ Details of every version are in the [changelog](CHANGELOG.md).
 
 ## In progress
 
-Planned for the next release, **0.5.0**. What is not safely finished moves to a later release.
+Aimed at the next release, **0.5.0** (not a promise). What is not safely finished moves to a later release.
 
 - **Autosave**, with a switch: on, your changes are saved while you type; off, you save by hand as today.
 - **Shared pages without location data:** pictures and notes shown through a link no longer reveal where they were

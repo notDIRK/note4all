@@ -50,7 +50,7 @@ muestra esas mismas notas en el navegador, de dos maneras:
 - **Note4ALL Online** — la vista en línea: leer, buscar, editar y compartir tus notas directamente desde el servidor,
   sin copia en el navegador.
 
-Tus notas se quedan en tu propio servidor. No se envían a nadie más.
+Tus notas se quedan en tu propio servidor. No se envían a nadie más, salvo que tú compartas un enlace.
 
 <a id="start"></a>
 ## Abrir Note4ALL
@@ -61,8 +61,10 @@ Tus notas se quedan en tu propio servidor. No se envían a nadie más.
    - **Note4ALL Online** para la vista en línea.
 3. Haz clic en la que quieras.
 
-Ninguna necesita configuración propia: tus notas se encuentran en la carpeta `Joplin/` de tus archivos. Si tu carpeta
-de Joplin está en otro lugar, indícala en *Personal settings → Note4ALL* (para la vista en línea).
+Como usuario no tienes que configurar nada: tus notas se encuentran en la carpeta `Joplin/` de tus archivos. Si tu
+carpeta de Joplin está en otro lugar, indícala en *Personal settings → Note4ALL* (para la vista en línea). La
+aplicación web (**Note4ALL**) arranca cuando tu administrador la haya configurado (consulta
+[Para administradores](#admin)).
 
 <a id="web-app"></a>
 ## La aplicación web de Joplin
@@ -75,9 +77,10 @@ el centro las notas, a la derecha el editor.
 - **Los adjuntos** se descargan cuando abres la nota que los contiene.
 - **Una sola pestaña:** la aplicación web solo puede estar abierta en una pestaña del navegador a la vez.
 - **Inicio de sesión:** la aplicación web tiene su propio inicio de sesión, que se crea al abrirla desde Nextcloud.
-  Termina cuando cierras la sesión de Nextcloud o cierras el navegador; entonces ábrela de nuevo desde el menú.
+  Termina cuando cierras la sesión de Nextcloud o el navegador, tras 7 días sin uso, como máximo a los 30 días y
+  cuando cambias tu contraseña; entonces ábrela de nuevo desde el menú.
 - **Cerrar sesión en todas partes:** *Personal settings → Security → Note4ALL* cierra la aplicación web en todos los
-  navegadores.
+  navegadores (visible si tu administrador configuró una dirección de notas).
 
 Importante: la aplicación web guarda una **copia de tus notas en este navegador**, sin cifrar. En un ordenador que usan
 otras personas, usa mejor la vista en línea o una ventana privada. Consulta [Qué se guarda y dónde](#privacy).
@@ -86,9 +89,11 @@ otras personas, usa mejor la vista en línea o una ventana privada. Consulta [Qu
 ## Las mismas notas en las aplicaciones de Joplin
 
 Para tener las mismas notas en el ordenador y en el móvil, instala Joplin allí y elige como destino de sincronización
-**Nextcloud** con esta dirección (URL WebDAV):
+**Nextcloud**. Como dirección (URL WebDAV) usa la dirección WebDAV de tus archivos y añade `/Joplin`:
 
-`https://<tu-nextcloud>/remote.php/dav/files/<tu-usuario>/Joplin`
+1. En Nextcloud, abre **Files** y luego **Files settings** (abajo a la izquierda).
+2. Copia la dirección que aparece en **WebDAV**. Tiene esta forma: `https://<tu-nextcloud>/remote.php/dav/files/<id>/`.
+3. Añade `Joplin` al final y pégala en Joplin.
 
 Usa tu usuario y contraseña de Nextcloud (o una contraseña de aplicación). Los cambios viajan en ambos sentidos: lo
 que escribes en Joplin aparece en Note4ALL, y al revés.
@@ -131,13 +136,14 @@ Consejo: escribe `#` y el nombre de una etiqueta (por ejemplo `#travel`) para ve
 <a id="tag-filter"></a>
 ## Filtrar por etiquetas
 
-<img src="../screenshots/31-online-tags-en.png" alt="Filtro por la etiqueta vegetarian, el menú contextual de una nota" width="720">
+<img src="../screenshots/31-online-tags-en.png" alt="Filtro por la etiqueta vegetarian; delante, el menú de una nota (clic derecho)" width="720">
 
 1. Haz clic en una etiqueta de la columna izquierda. La columna central muestra todas las notas con esa etiqueta, de
    todos los cuadernos.
 2. Haz clic en más etiquetas para combinarlas. Elige si una nota necesita **all of them** (todas) o **any of them**
    (alguna).
-3. Haz clic en una etiqueta encima de la lista para invertirla: *not #etiqueta* oculta las notas con esa etiqueta.
+3. Haz clic en una etiqueta encima de la lista para cambiarla a *not #etiqueta*: entonces se excluyen las notas con
+   esa etiqueta.
 4. **Clear filter** vuelve a mostrar todo.
 
 Con clic derecho en una etiqueta (en el móvil: mantener pulsado, consulta [En el móvil](#phone)) hay más opciones:
@@ -202,9 +208,11 @@ Conviene saber:
   otro lugar nunca se sobrescribe (consulta la sección siguiente). Queda un hueco minúsculo de milisegundos; para ese
   caso Nextcloud guarda la versión anterior en sus versiones de archivo (si la aplicación *Versions* está activa).
 
-**¿Edit note aparece en gris?** La línea bajo el botón dice por qué, por ejemplo: la nota está cifrada, es una nota
-HTML, está bloqueada o en la papelera en Joplin, ocupa más de 1 MB, la carpeta se compartió contigo solo para leer, o
-el administrador desactivó la edición. Edita esas notas en Joplin.
+**¿Una nota no se puede editar aquí?** En las notas cifradas, **Edit note** aparece en gris desde el principio. En
+otras notas que no se pueden editar aquí, el botón se pone gris al hacer clic y una línea corta a su lado dice por
+qué: una nota HTML, bloqueada o en la papelera en Joplin, de más de 1 MB, una carpeta compartida contigo solo para
+leer, o una carpeta de sincronización con el cifrado de extremo a extremo de Joplin. Edita esas notas en Joplin. Si tu
+administrador desactivó la edición, el botón **Edit note** no aparece.
 
 <a id="edit-messages"></a>
 ## Qué significan los mensajes al guardar
@@ -214,7 +222,7 @@ el administrador desactivó la edición. Edita esas notas en Joplin.
 - **Saved – shows up in Joplin after the next sync.** Listo. El servidor escribió la nota y la comprobó.
 - **The note was changed elsewhere in the meantime.** Alguien (o una de tus aplicaciones de Joplin) cambió la nota
   mientras la editabas. No se sobrescribió nada: tu texto se guardó como **nota nueva** con *(copy from the online
-  view)* en el título, en el mismo cuaderno, marcada *new* en la lista. Ahora ves la otra versión. Compara las dos,
+  view)* en el título, en el mismo cuaderno (sin etiquetas), marcada *new* en la lista. Ahora ves la otra versión. Compara las dos,
   pasa a una de ellas lo que necesites y borra después la copia en Joplin.
 - **Joplin is syncing right now – please try again in a moment.** No se guardó nada; tu texto sigue en el campo.
   Espera un momento y haz clic en **Save again**.
@@ -245,12 +253,21 @@ Recibe un enlace a una página que **solo puede leer**.
 conflictos y la papelera. **Cuidado con las etiquetas:** un enlace a una etiqueta muestra también cada nota a la que
 pongas esa etiqueta **más adelante**.
 
-Si *Share …* aparece en gris, tu administrador no te ha permitido compartir, o el elemento está cifrado u oculto.
+**Cuidado con fotos y archivos:** quien recibe el enlace puede abrir y descargar los adjuntos de las notas
+compartidas. Las fotos se entregan tal cual, con los datos de ubicación que la cámara haya guardado en ellas (está
+previsto quitarlos, consulta la [hoja de ruta](../ROADMAP.md)). Si te importa, quita la ubicación de la foto antes de
+adjuntarla.
+
+Si el menú dice *Share – not allowed by the admin* (o que el elemento está cifrado u oculto), ese elemento no se
+puede compartir. Un elemento ya compartido muestra **Manage share …** en su lugar.
 
 <a id="share-manage"></a>
 ## Gestionar tus enlaces
 
-<img src="../screenshots/36-share-link-en.png" alt="Se creó un enlace: Copy, contador de visitas, Link active, New link, Revoke for good" width="720">
+<img src="../screenshots/36-share-link-en.png" alt="Justo después de crear un enlace: Copy, contador de visitas, Link active, New link, Revoke for good" width="720">
+
+Justo después de crearlo, el diálogo muestra el enlace con **Copy**, el contador de visitas, **Link active**,
+**New link** y **Revoke for good**. Más tarde encuentras todos los enlaces en un solo lugar:
 
 Haz clic en **Shared**, arriba en la columna izquierda. Verás todos tus enlaces con su estado, caducidad y número de
 visitas. Para cada enlace:
@@ -259,7 +276,7 @@ visitas. Para cada enlace:
 - **Copy**: copiar el enlace otra vez,
 - **Deactivate** / **Activate**: pausar el enlace (muestra "not valid") y volver a activarlo,
 - **New link**: el enlace anterior deja de funcionar al instante; envía el nuevo,
-- **Revoke**: borrar la compartición para siempre.
+- **Revoke**: borrar la compartición para siempre (la página pregunta una vez más).
 
 El contador de visitas no guarda direcciones IP. Los enlaces caducados se borran 30 días después de terminar.
 
@@ -294,12 +311,12 @@ También se puede editar en el móvil; **Save** y **Cancel** quedan arriba, sobr
 <img src="../screenshots/43-home-screen-en.png" alt="Consejo: añadir a la pantalla de inicio, con los pasos para Android y iPhone" width="720">
 
 Puedes poner la vista en línea en la pantalla de inicio del móvil y abrirla como una aplicación. En el móvil aparece
-una vez un consejo:
+un consejo hasta que pulsas *Don't show again*. Toca **How to** para ver los pasos:
 
 - **Android (Chrome):** menú ⋮ → *Añadir a pantalla de inicio* o *Instalar aplicación*.
 - **iPhone (Safari):** Compartir □↑ → *Añadir a pantalla de inicio*.
 
-*Don't show again* oculta el consejo para siempre. No se guarda nada de tus notas en el móvil, por eso el icono
+No se guarda nada de tus notas en el móvil, por eso el icono
 necesita conexión a internet. Puede que tengas que iniciar sesión en Nextcloud una vez en la nueva ventana. (Probado
 en Chrome; todavía no en un iPhone real.)
 
@@ -312,8 +329,8 @@ en Chrome; todavía no en un iPhone real.)
   si usas el cifrado de Joplin. Cerrar la sesión de Nextcloud **no** borra esa copia. En un ordenador que usan otras
   personas, usa una ventana privada o borra después los datos del sitio en los ajustes del navegador. En tus propios
   dispositivos, la copia está protegida por el bloqueo del dispositivo y el cifrado del disco.
-- **Enlaces compartidos:** quien tenga el enlace (y la contraseña, si la hay) puede leer lo que compartiste, hasta
-  que caduque o lo revoques.
+- **Enlaces compartidos:** quien tenga el enlace (y la contraseña, si la hay) puede leer lo que compartiste y
+  descargar sus adjuntos (fotos con sus datos de ubicación), hasta que caduque o lo revoques.
 - **Tus notas se quedan en tu servidor.** La vista en línea las muestra desde tu servidor Nextcloud; no se envía nada
   a otro lugar.
 
@@ -328,8 +345,8 @@ En *Administration settings → Note4ALL*:
 - **Allow editing notes in the online view**: activado por defecto; si lo desactivas, nadie puede editar en la vista
   en línea.
 - **Share by link**: desactivado por defecto. Elige los grupos que pueden compartir, si se exige contraseña (sí por
-  defecto), la caducidad predeterminada y la máxima, y si se pueden compartir cuadernos y etiquetas.
-  *Delete all links* borra todos los enlaces. Las reglas de compartición de Nextcloud se aplican también; gana la más
+  defecto), la caducidad predeterminada y la máxima en días, si se pueden compartir cuadernos y etiquetas y el máximo
+  de enlaces activos por usuario. *Delete all links* (con una confirmación marcada) borra todos los enlaces. Las reglas de compartición de Nextcloud se aplican también; gana la más
   estricta.
 
 Antes de quitar la aplicación definitivamente, pulsa *Delete all links*. Detalles: [README](../README.md) y

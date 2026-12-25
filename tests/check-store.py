@@ -192,7 +192,7 @@ for readme, road, head in (('README.md', 'ROADMAP.md', 'Available'), ('README.de
     t = read(road)
     m = re.search(r'^## ' + head + r'\s*$(.*?)(?=^## |\Z)', t, re.M | re.S)
     sec = m.group(1) if m else ''
-    missing = [v for v in versions if not re.search(r'(?<![\d.])' + re.escape(v) + r'(?![\d.])', sec)]
+    missing = [v for v in versions if not re.search(r'^- \*\*' + re.escape(v) + r'\*\*', sec, re.M)]  # one list item per version
     check(f'{road}: every CHANGELOG version under "{head}"', bool(sec) and not missing, 'missing: ' + (', '.join(missing) if sec else 'section'))
 GUIDES = ('docs/guide.en.md', 'docs/guide.de.md', 'docs/guide.es.md')
 anchors = {g: re.findall(r'<a\s+id="([^"]+)"', read(g)) for g in GUIDES}
@@ -203,12 +203,12 @@ check('Spanish guide is marked as machine translation pending review', re.search
 DOCS = ['README.md', 'README.de.md', 'ROADMAP.md', 'ROADMAP.de.md', *GUIDES]
 ids = [f'{f}: {m}' for f in ('ROADMAP.md', 'ROADMAP.de.md', *GUIDES) for m in re.findall(r'\bD-[a-f0-9]{3}\b', read(f))]
 check('no internal decision ids in the roadmaps and guides', not ids, '; '.join(ids)[:200])
-LINK = re.compile(r'(?<!!)\[[^\]]*\]\(([^)\s]+)\)|<a\s[^>]*href="([^"]+)"|!\[[^\]]*\]\(([^)\s]+)\)')
+LINK = re.compile(r'(?<!!)\[[^\]]*\]\(([^)\s]+)\)|<a\s[^>]*href="([^"]+)"|!\[[^\]]*\]\(([^)\s]+)\)|<img\s[^>]*src="([^"]+)"')
 broken = []
 for f in DOCS:
     src = re.sub(r'`[^`\n]*`', '', re.sub(r'(?ms)^```.*?^```', '', read(f)))  # code is not a link
-    for a, b, c in LINK.findall(src):
-        u = a or b or c
+    for a, b, c, d in LINK.findall(src):
+        u = a or b or c or d
         if re.match(r'^[a-z]+:', u):
             continue
         target, _, frag = u.partition('#')

@@ -42,7 +42,7 @@ Note4ALL zeigt dieselben Notizen im Browser, auf zwei Arten:
 - **Note4ALL Online** – die Online-Ansicht: Notizen direkt vom Server lesen, suchen, bearbeiten und teilen, ohne
   Kopie im Browser.
 
-Deine Notizen bleiben auf deinem eigenen Server. Nichts wird an andere geschickt.
+Deine Notizen bleiben auf deinem eigenen Server. Nichts wird an andere geschickt – außer du teilst selbst einen Link.
 
 <a id="start"></a>
 ## Note4ALL öffnen
@@ -53,9 +53,10 @@ Deine Notizen bleiben auf deinem eigenen Server. Nichts wird an andere geschickt
    - **Note4ALL Online** für die Online-Ansicht.
 3. Klicke auf den gewünschten Eintrag.
 
-Keiner von beiden muss eingerichtet werden: Deine Notizen werden im Ordner `Joplin/` deiner Dateien gefunden. Liegt
+Als Benutzer musst du nichts einrichten: Deine Notizen werden im Ordner `Joplin/` deiner Dateien gefunden. Liegt
 dein Joplin-Ordner woanders, stellst du ihn unter *Persönliche Einstellungen → Note4ALL* ein (für die
-Online-Ansicht).
+Online-Ansicht). Die Web-App (**Note4ALL**) startet, sobald dein Admin sie eingerichtet hat (siehe
+[Für Admins](#admin)).
 
 <a id="web-app"></a>
 ## Die Joplin-Web-App
@@ -68,8 +69,10 @@ Mitte die Notizen, rechts der Editor.
 - **Anhänge** werden geladen, wenn du die Notiz öffnest, zu der sie gehören.
 - **Nur ein Tab:** Die Web-App kann immer nur in einem Browser-Tab offen sein.
 - **Anmeldung:** Die Web-App hat eine eigene Anmeldung, die beim Öffnen aus Nextcloud für dich angelegt wird. Sie
-  endet, wenn du dich von Nextcloud abmeldest oder den Browser schließt; öffne sie dann wieder aus dem Nextcloud-Menü.
-- **Überall abmelden:** *Persönliche Einstellungen → Sicherheit → Note4ALL* meldet die Web-App in allen Browsern ab.
+  endet, wenn du dich von Nextcloud abmeldest oder den Browser schließt, nach 7 Tagen ohne Nutzung, spätestens nach
+  30 Tagen und wenn du dein Passwort änderst; öffne sie dann wieder aus dem Nextcloud-Menü.
+- **Überall abmelden:** *Persönliche Einstellungen → Sicherheit → Note4ALL* meldet die Web-App in allen Browsern ab
+  (zu sehen, wenn dein Admin eine Notizadresse eingerichtet hat).
 
 Wichtig: Die Web-App legt eine **Kopie deiner Notizen in diesem Browser** ab, unverschlüsselt. Auf einem Computer,
 den auch andere benutzen, nimm lieber die Online-Ansicht oder ein privates Fenster. Siehe
@@ -79,9 +82,11 @@ den auch andere benutzen, nimm lieber die Online-Ansicht oder ein privates Fenst
 ## Dieselben Notizen in den Joplin-Apps
 
 Damit du dieselben Notizen auf Computer und Handy hast, installiere dort Joplin und wähle als Synchronisationsziel
-**Nextcloud** mit dieser Adresse (WebDAV-URL):
+**Nextcloud**. Als Adresse (WebDAV-URL) nimmst du die WebDAV-Adresse deiner Dateien und hängst `/Joplin` an:
 
-`https://<deine-nextcloud>/remote.php/dav/files/<dein-benutzername>/Joplin`
+1. Öffne in Nextcloud **Dateien**, dann unten links die **Dateien-Einstellungen**.
+2. Kopiere die Adresse unter **WebDAV**. Sie sieht so aus: `https://<deine-nextcloud>/remote.php/dav/files/<id>/`.
+3. Hänge `Joplin` an und füge die Adresse in Joplin ein.
 
 Nimm deinen Nextcloud-Benutzernamen und dein Passwort (oder ein App-Passwort). Änderungen laufen dann in beide
 Richtungen: Was du in Joplin schreibst, erscheint in Note4ALL, und umgekehrt.
@@ -103,7 +108,7 @@ Was die Zeichen bedeuten:
 
 - ein Kästchen: eine Aufgabe; abgehakt und durchgestrichen, wenn erledigt; ein rotes Datum, wenn sie fällig ist,
 - farbige Etiketten wie `#garten`: Tags,
-- 📎: Die Notiz hat Anhänge,
+- 📎: die Notiz hat Anhänge,
 - Farben, Emoji und ★ neben Notizbüchern: in Joplin mit dem Plugin Notebook Multitool gesetzt,
 - ein Personen-Symbol: per Link geteilt (siehe [Teilen per Link](#share)).
 
@@ -125,12 +130,13 @@ Tipp: Tippe `#` und einen Tag-Namen (zum Beispiel `#reise`), um nur Notizen mit 
 <a id="tag-filter"></a>
 ## Nach Tags filtern
 
-<img src="../screenshots/31-online-tags-de.png" alt="Filter nach dem Tag vegetarisch, das Kontextmenü einer Notiz" width="720">
+<img src="../screenshots/31-online-tags-de.png" alt="Filter nach dem Tag vegetarisch; vorne das Menü einer Notiz (Rechtsklick)" width="720">
 
 1. Klicke links auf einen Tag. Die mittlere Spalte zeigt alle Notizen mit diesem Tag, aus allen Notizbüchern.
 2. Klicke weitere Tags an, um sie zu kombinieren. Wähle, ob eine Notiz **alle davon** oder **eines davon** haben
    muss.
-3. Klicke auf ein Tag-Etikett über der Liste, um es umzudrehen: *nicht #tag* blendet die Notizen mit diesem Tag aus.
+3. Klicke auf ein Tag-Etikett über der Liste, um es auf *nicht #tag* umzuschalten: Dann fehlen die Notizen mit diesem
+   Tag.
 4. **Filter leeren** zeigt wieder alles.
 
 Mit einem Rechtsklick auf einen Tag (auf dem Handy: lange drücken, siehe [Auf dem Handy](#phone)) gibt es mehr:
@@ -196,9 +202,11 @@ Gut zu wissen:
   bleibt; für diesen Fall hebt Nextcloud die ältere Fassung in seinen Dateiversionen auf (wenn die App *Versions*
   eingeschaltet ist).
 
-**Bearbeiten ist ausgegraut?** Die Zeile unter dem Knopf sagt, warum, zum Beispiel: Die Notiz ist verschlüsselt, sie
-ist eine HTML-Notiz, sie ist in Joplin gesperrt oder im Papierkorb, sie ist größer als 1 MB, der Ordner wurde nur zum
-Lesen mit dir geteilt, oder der Admin hat das Bearbeiten abgeschaltet. Solche Notizen bearbeitest du in Joplin.
+**Eine Notiz lässt sich hier nicht bearbeiten?** Bei verschlüsselten Notizen ist **Bearbeiten** sofort ausgegraut.
+Bei anderen Notizen, die hier nicht bearbeitet werden können, wird der Knopf beim Klicken grau, und eine kurze Zeile
+daneben sagt, warum: eine HTML-Notiz, in Joplin gesperrt oder im Papierkorb, größer als 1 MB, ein Ordner, der nur zum
+Lesen mit dir geteilt ist, oder ein Sync-Ordner mit Joplins Ende-zu-Ende-Verschlüsselung. Solche Notizen bearbeitest
+du in Joplin. Hat dein Admin das Bearbeiten abgeschaltet, gibt es den Knopf **Bearbeiten** gar nicht.
 
 <a id="edit-messages"></a>
 ## Was die Meldungen beim Speichern bedeuten
@@ -209,7 +217,7 @@ Lesen mit dir geteilt, oder der Admin hat das Bearbeiten abgeschaltet. Solche No
   und geprüft.
 - **Die Notiz wurde inzwischen woanders geändert.** Jemand (oder eine deiner Joplin-Apps) hat die Notiz geändert,
   während du bearbeitet hast. Nichts wurde überschrieben: Dein Text wurde als **neue Notiz** mit *(Kopie aus der
-  Online-Ansicht)* im Titel gespeichert, im selben Notizbuch, in der Liste mit *neu* markiert. Du siehst jetzt die
+  Online-Ansicht)* im Titel gespeichert, im selben Notizbuch (ohne Tags), in der Liste mit *neu* markiert. Du siehst jetzt die
   andere Fassung. Vergleiche beide, übernimm, was du brauchst, in eine davon und lösche danach die Kopie in Joplin.
 - **Joplin synchronisiert gerade – bitte gleich noch einmal.** Nichts wurde gespeichert; dein Text steht
   noch im Feld. Warte kurz und klicke auf **Noch einmal speichern**.
@@ -221,8 +229,8 @@ Lesen mit dir geteilt, oder der Admin hat das Bearbeiten abgeschaltet. Solche No
 
 <img src="../screenshots/35-share-dialog-de.png" alt="Der Teilen-Dialog für das Notizbuch Rezepte" width="720">
 
-Du kannst eine Notiz, ein ganzes Notizbuch oder alle Notizen mit einem Tag jemandem ohne Nextcloud-Konto zeigen. Er
-bekommt einen Link auf eine Seite, die er **nur lesen** kann.
+Du kannst eine Notiz, ein ganzes Notizbuch oder alle Notizen mit einem Tag jemandem ohne Nextcloud-Konto zeigen. Die
+Person bekommt einen Link auf eine Seite, die sie **nur lesen** kann.
 
 1. Klicke in der Online-Ansicht mit der rechten Maustaste auf die Notiz, das Notizbuch oder den Tag (auf dem Handy:
    lange drücken, siehe [Auf dem Handy](#phone)).
@@ -236,17 +244,25 @@ bekommt einen Link auf eine Seite, die er **nur lesen** kann.
 5. Schicke das Passwort **auf einem anderen Weg** als den Link (zum Beispiel den Link per E-Mail, das Passwort per
    Telefon).
 
-**Nie geteilt werden:** Tags und Multitool-Markierungen, Notizen und Notizbücher, die du ausgeblendet hast,
+**Nicht mitgeteilt werden:** Tags und Multitool-Markierungen, Notizen und Notizbücher, die du ausgeblendet hast,
 verschlüsselte Notizen, Konflikte und der Papierkorb. **Vorsicht bei Tags:** Ein Link auf einen Tag zeigt auch jede
 Notiz, der du diesen Tag **später** gibst.
 
-Ist *Teilen …* ausgegraut, hat dein Admin das Teilen für dich nicht erlaubt, oder das Element ist verschlüsselt oder
-ausgeblendet.
+**Vorsicht bei Fotos und Dateien:** Der Empfänger kann die Anhänge der geteilten Notizen öffnen und herunterladen.
+Fotos werden unverändert weitergegeben, mit allen Standortdaten, die die Kamera darin gespeichert hat (das Entfernen
+ist geplant, siehe [Roadmap](../ROADMAP.de.md)). Ist dir das wichtig, entferne den Standort aus dem Foto, bevor du es
+anhängst.
+
+Steht im Menü *Teilen – vom Admin nicht freigegeben* (oder dass das Element verschlüsselt oder ausgeblendet ist),
+lässt es sich nicht teilen. Ein Element, das schon geteilt ist, zeigt stattdessen **Freigabe verwalten …**.
 
 <a id="share-manage"></a>
 ## Deine Links verwalten
 
-<img src="../screenshots/36-share-link-de.png" alt="Ein Link wurde erstellt: Kopieren, Abrufzähler, Link aktiv, Neuer Link, Endgültig widerrufen" width="720">
+<img src="../screenshots/36-share-link-de.png" alt="Direkt nach dem Erstellen eines Links: Kopieren, Abrufzähler, Link aktiv, Neuer Link, Endgültig widerrufen" width="720">
+
+Direkt nach dem Erstellen zeigt der Dialog den Link mit **Kopieren**, dem Abrufzähler, **Link aktiv**, **Neuer Link**
+und **Endgültig widerrufen**. Später findest du alle Links an einer Stelle:
 
 Klicke links oben auf **Geteilt**. Du siehst alle deine Links mit Status, Ablaufdatum und Zahl der Abrufe. Für jeden
 Link:
@@ -255,7 +271,7 @@ Link:
 - **Kopieren** – den Link noch einmal kopieren,
 - **Deaktivieren** / **Aktivieren** – den Link pausieren (er zeigt dann „ungültig“) und wieder einschalten,
 - **Neuer Link** – der alte Link funktioniert sofort nicht mehr; schicke den neuen,
-- **Widerrufen** – die Freigabe endgültig löschen.
+- **Widerrufen** – die Freigabe endgültig löschen (die Seite fragt noch einmal nach).
 
 Der Abrufzähler speichert keine IP-Adressen. Abgelaufene Links werden 30 Tage nach ihrem Ende gelöscht.
 
@@ -292,12 +308,12 @@ Bearbeiten geht auch auf dem Handy; **Speichern** und **Abbrechen** bleiben oben
 <img src="../screenshots/43-home-screen-de.png" alt="Tipp: Zum Startbildschirm hinzufügen, mit den Schritten für Android und iPhone" width="720">
 
 Du kannst die Online-Ansicht auf den Startbildschirm deines Handys legen und wie eine App öffnen. Auf dem Handy
-erscheint einmal ein Tipp:
+erscheint ein Tipp, bis du *Nicht mehr zeigen* drückst. Tippe auf **So geht's**, um die Schritte zu sehen:
 
 - **Android (Chrome):** Menü ⋮ → *Zum Startbildschirm hinzufügen* oder *App installieren*.
 - **iPhone (Safari):** Teilen □↑ → *Zum Home-Bildschirm*.
 
-*Nicht mehr zeigen* blendet den Tipp dauerhaft aus. Von deinen Notizen wird nichts auf dem Handy gespeichert, deshalb
+Von deinen Notizen wird nichts auf dem Handy gespeichert, deshalb
 braucht das Symbol eine Internetverbindung. Eventuell musst du dich im neuen Fenster einmal an Nextcloud anmelden.
 (Getestet in Chrome; noch nicht auf einem echten iPhone.)
 
@@ -310,8 +326,8 @@ braucht das Symbol eine Internetverbindung. Eventuell musst du dich im neuen Fen
   ab, auch wenn du Joplins Verschlüsselung nutzt. Das Abmelden von Nextcloud löscht diese Kopie **nicht**. Auf einem
   Computer, den auch andere benutzen, nimm ein privates Fenster oder lösche danach die Website-Daten in den
   Browser-Einstellungen. Auf deinen eigenen Geräten schützen Gerätesperre und Festplattenverschlüsselung die Kopie.
-- **Geteilte Links:** Wer den Link (und gegebenenfalls das Passwort) hat, kann lesen, was du geteilt hast – bis der
-  Link abläuft oder du ihn widerrufst.
+- **Geteilte Links:** Wer den Link (und gegebenenfalls das Passwort) hat, kann lesen, was du geteilt hast, und die
+  Anhänge herunterladen (Fotos samt darin gespeicherter Standortdaten) – bis der Link abläuft oder du ihn widerrufst.
 - **Deine Notizen bleiben auf deinem Server.** Die Online-Ansicht stellt sie auf deinem Nextcloud-Server dar; nichts
   wird anderswohin geschickt.
 
@@ -325,8 +341,9 @@ Unter *Administrationseinstellungen → Note4ALL*:
 - **Bearbeiten von Notizen in der Online-Ansicht erlauben** – standardmäßig an; schaltest du es ab, kann niemand in
   der Online-Ansicht bearbeiten.
 - **Teilen per Link** – standardmäßig aus. Wähle die Gruppen, die teilen dürfen, ob ein Passwort vorgeschrieben ist
-  (standardmäßig ja), das voreingestellte und das längste Ablaufdatum und ob Notizbücher und Tags geteilt werden
-  dürfen. *Alle Links löschen* entfernt jeden Link. Die Teilen-Regeln von Nextcloud gelten zusätzlich; die strengere
+  (standardmäßig ja), die voreingestellte und die längste Laufzeit (in Tagen), ob Notizbücher und Tags geteilt werden
+  dürfen und die Höchstzahl aktiver Links je Benutzer. *Alle Links löschen* (mit angehakter Bestätigung) entfernt
+  jeden Link. Die Teilen-Regeln von Nextcloud gelten zusätzlich; die strengere
   gewinnt.
 
 Bevor du die App endgültig entfernst, klicke auf *Alle Links löschen*. Einzelheiten: [README](../README.de.md) und

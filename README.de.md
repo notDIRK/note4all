@@ -4,7 +4,7 @@
 
 [English](README.md) · **Deutsch**
 
-**Deine Joplin-Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud — dieselben Notizen wie auf Handy und
+**Deine Joplin-Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud – dieselben Notizen wie auf Handy und
 Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
 
 <p align="center"><img src="screenshots/00-store-hero-de.png" alt="Note4ALL: Deine Joplin-Notizen – von deiner eigenen Nextcloud" width="860"></p>
@@ -13,15 +13,16 @@ Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
 
 - **Funktioniert mit Joplin:** dieselben Notizen in Joplin für Desktop, Android und iOS und im Browser – kein Export,
   kein zweites Notizsystem.
-- **Für Benutzer nichts einzurichten:** Benutzer öffnen es aus dem Nextcloud-Menü; die Synchronisation ist vorkonfiguriert.
+- **Nichts einzurichten:** Benutzer öffnen Note4ALL aus dem Nextcloud-Menü; die Synchronisation ist vorkonfiguriert.
 - **Online-Ansicht ohne Kopie im Browser:** Notizen direkt vom Server lesen, suchen und bearbeiten – gut für gemeinsam
   genutzte Geräte und sehr große Sammlungen.
 - **Überschreibt nie:** Wurde eine Notiz woanders geändert, während du sie bearbeitet hast, wird dein Text als Kopie
   gespeichert.
 - **Teilen per Link, mit Bedacht:** Seiten nur zum Lesen, mit Ablaufdatum und Passwort; nie verschlüsselte,
-  ausgeblendete oder gelöschte Notizen.
-- **Dein Server, deine Regeln:** Die Notizen bleiben in deiner Nextcloud; die Joplin-Web-App läuft getrennt von deiner
-  Nextcloud-Anmeldung.
+  ausgeblendete oder gelöschte Notizen (Anhänge werden unverändert weitergegeben, siehe
+  [Teilen per Link](#teilen-per-link)).
+- **Dein Server, deine Regeln:** Die Notizen bleiben in deiner Nextcloud; die Joplin-Web-App läuft auf einer eigenen
+  Notizadresse, getrennt von deiner Nextcloud-Anmeldung.
 
 > **Version 0.4.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
 > **[Anleitung](docs/guide.de.md)** · **[Roadmap](ROADMAP.de.md)** · [Changelog](CHANGELOG.md) (Englisch)
