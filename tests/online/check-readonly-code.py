@@ -16,7 +16,7 @@ file API (IRootFolder -> user folder -> Node), never past it.
   method touches nothing but the user's settings (no index, no file).
 - Editing (0.4, D-c69): NoteWriter is the ONLY class that writes users' files. It may call exactly one putContent (the
   note) and one newFile (the conflict copy), and its own lock (`$this->locks->acquireLock/releaseLock`, key prefix
-  n4a-edit/), nothing else of the write list, no PHP file function, no storage/view/cache, and reaches the files only
+  n4a-edit/, and n4a-copies/ per user for the copy limit), nothing else of the write list, no PHP file function, no storage/view/cache, and reaches the files only
   through the sync folder Index::syncFolder() gives (no root folder of its own). EditController only reads the request
   and calls NoteWriter (no file API, no Index); the two edit routes are exactly GET .../source and POST .../{id} below
   online/api/note/, and no other class (shared links, online view, background job) uses NoteWriter.
@@ -127,8 +127,9 @@ else:
     for m in re.finditer(r'(\S{0,20})->\s*(acquireLock|releaseLock)\s*\(', w):
         if m.group(1) != '$this->locks':
             fail.append(f'NoteWriter lock call not on its own lock provider: {m.group(0)}')
-    if re.search(r"(acquireLock|releaseLock)\s*\(\s*\$(?!key\b)", w) or "'n4a-edit/'" not in w:
-        fail.append('NoteWriter lock key not the own n4a-edit/ key')
+    if re.search(r"(acquireLock|releaseLock)\s*\(\s*\$(?!(key|ukey)\b)", w) or "'n4a-edit/'" not in w \
+            or ('$ukey' in w and not re.search(r"\$ukey = 'n4a-copies/' \. substr\(hash\('sha256', \$uid\), 0, 40\);", w)):
+        fail.append('NoteWriter lock key not the own n4a-edit/ key (or the per-user n4a-copies/ key)')
     for m in FUNCS.finditer(w):
         fail.append(f'PHP file function in NoteWriter: {m.group(0)}')
     for m in re.finditer(r'fopen\s*\(', w):
