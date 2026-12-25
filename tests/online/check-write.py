@@ -251,7 +251,9 @@ for bad in ({'parent': '', 'title': ''}, {'parent': '', 'title': 'a\nb'}, {'pare
 print('--- C2 move')
 before = sums(u1)
 old = text(u1, NEW)
+_, src_mv = s.json(f'note/{NEW}/source')
 st, j = s.post(f'note/{NEW}/move', {'folder': SUBF})
+check('move note: prev = the version before the move (an open editor checks it is its own)', j.get('prev') == src_mv.get('ver') and j.get('prev') != j.get('ver'), f'{j} {src_mv.get("ver")}')
 m = joplin_read(text(u1, NEW))
 check('move note: 200, from = the old notebook, the new version (for an open editor)', st == 200 and j.get('from') == BOOK_TOP
       and isinstance(j.get('ver'), str) and len(j['ver']) > 8, f'{st} {j}')

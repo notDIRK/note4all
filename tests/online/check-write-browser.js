@@ -489,6 +489,76 @@ async function mock(ctx) {
 			await page.locator('#edit-dirty').innerText().catch(() => ''));
 		if (!MOCK) check('(W+C) on disk: in the new notebook, with both edits', await until(async () => field(disk(I.B), 'parent_id') === bTo && /x y\n\nid: /.test(disk(I.B)), 10000),
 			field(disk(I.B), 'parent_id') + ' ' + JSON.stringify(disk(I.B).split('\n\nid: ')[0].slice(-80)));
+		// Ctrl+Z on the editor's own buttons (not a text field) is not the "Rückgängig" of the move message
+		const kz = posts.length;
+		await page.locator('#edit-done').focus();
+		await page.keyboard.press('Control+z');
+		await sleep(600);
+		check('(W+C) Ctrl+Z on "Fertig" in the editor does not undo the move', posts.slice(kz).filter(p => /\/move$/.test(p.url)).length === 0, JSON.stringify(posts.slice(kz).map(p => p.url)));
+		// the view button closes its panel also when its text is clicked
+		const vSpan = page.locator('#view-btn span').first();
+		await vSpan.scrollIntoViewIfNeeded();
+		const vClick = async () => { const bb = await vSpan.boundingBox(); await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await sleep(250); };
+		await vClick();
+		const vOpen = await page.locator('#view-dlg').count();
+		await vClick();
+		check('(W) "Ansicht": a click on its text opens and closes the panel', vOpen === 1 && await page.locator('#view-dlg').count() === 0 && await page.locator('#view-btn').getAttribute('aria-expanded') === 'false');
+		if (!MOCK) {
+			// changed elsewhere (another device) while the editor is open, then moved: the editor must not take the moved
+			// version as its own (its next save would overwrite that change); it stops, the change elsewhere stays
+			await sleep(2600); // an autosave of the steps above (e.g. Ctrl+Z) is written before the change elsewhere
+			await until(async () => /Gespeichert|Keine Änderungen/.test(await page.locator('#edit-dirty').innerText()), 10000);
+			await page.locator(`#tree button.go[data-folder="${bTo}"]`).click(); // the list where the note is now
+			await page.locator(`#list .row[data-note="${I.B}"]`).waitFor({ timeout: 8000 });
+			const otherText = 'Von einem anderen Gerät geändert.';
+			const ow = await page.evaluate(async ([id, text]) => {
+				const tok = document.querySelector('[data-token]').dataset.token, h = { 'X-Note4ALL': '1', requesttoken: tok, 'Content-Type': 'application/json' };
+				const src = await (await fetch('api/note/' + id + '/source', { headers: { 'X-Note4ALL': '1' }, cache: 'no-store' })).json();
+				const r = await fetch('api/note/' + id, { method: 'POST', headers: h, body: JSON.stringify({ title: src.title, body: text, ver: src.ver, copy: false }) });
+				return r.status;
+			}, [I.B, otherText]);
+			check('(W+C) setup: the note changed elsewhere', ow === 200 && disk(I.B).includes(otherText), String(ow));
+			const kb = posts.length;
+			await page.locator(`#list .row[data-note="${I.B}"]`).click({ button: 'right' });
+			await page.locator('.cmenu button', { hasText: 'Verschieben' }).click();
+			await page.locator('#mv-dlg').waitFor();
+			await page.locator(`#mv-dlg input[name=pk][value="${bNb}"]`).check();
+			await page.locator('#mv-ok').click();
+			await until(async () => posts.slice(kb).some(p => /\/move$/.test(p.url)), 8000);
+			await sleep(500);
+			await wpm.click();
+			await page.keyboard.press('Control+End');
+			await sleep(200);
+			await page.keyboard.type(' z');
+			check('(W+C) changed elsewhere, then moved: the editor stops ("Meine Fassung als Kopie speichern")', await until(async () => await page.locator('#edit-ascopy').count() === 1, 9000),
+				await page.locator('#edit-dirty').innerText().catch(() => ''));
+			await sleep(3000);
+			check('(W+C) changed elsewhere, then moved: the change elsewhere is not overwritten', disk(I.B).includes(otherText) && !/ z\n\nid: /.test(disk(I.B)), JSON.stringify(disk(I.B).split('\n\nid: ')[0].slice(-120)));
+			await page.locator('#edit-reload').click();
+			await sleep(800);
+			await page.locator('#edit-note').click();
+			await wpm.waitFor({ timeout: 20000 });
+			// trash the note open in the editor (list menu) right after typing: the text is saved first, the editor closes
+			await wpm.click();
+			await page.keyboard.press('Control+End');
+			await sleep(200);
+			await page.keyboard.type(' vor dem Papierkorb');
+			await page.locator(`#tree button.go[data-folder="${bNb}"]`).click();
+			await page.locator(`#list .row[data-note="${I.B}"]`).click({ button: 'right' });
+			await page.locator('.cmenu button', { hasText: 'In den Papierkorb' }).click();
+			check('(W+C) trash while editing: the typed text is saved before the question', await until(async () => / vor dem Papierkorb\n\nid: /.test(disk(I.B)), 8000)
+				&& await page.locator('#del-dlg').waitFor({ timeout: 8000 }).then(() => true, () => false), JSON.stringify(disk(I.B).split('\n\nid: ')[0].slice(-80)));
+			await page.locator('#del-ok').click();
+			await until(async () => Number(field(disk(I.B), 'deleted_time')) > 0, 8000);
+			check('(W+C) trash while editing: the editor is closed', await until(async () => await page.locator('#edit-title').count() === 0 && await page.locator('#n4a-pm').count() === 0, 5000));
+			await page.locator('#toast button', { hasText: 'Rückgängig' }).click();
+			check('(W+C) undo: the note is back', await until(async () => Number(field(disk(I.B), 'deleted_time')) === 0, 8000));
+			await sleep(800);
+			await page.locator(`#tree button.go[data-folder="${bNb}"]`).click();
+			await page.locator(`#list .row[data-note="${I.B}"]`).click();
+			await page.locator('#edit-note').click();
+			check('(W+C) "Bearbeiten" works again afterwards', await wpm.waitFor({ timeout: 20000 }).then(() => true, () => false));
+		}
 		await page.locator('#edit-done').click().catch(() => {});
 		await sleep(800);
 		// a new note, nothing typed yet: a paste does not upload (the note does not exist yet), it says why
@@ -540,7 +610,7 @@ async function mock(ctx) {
 		await shot('write-del1.png');
 		await page.locator('#del-ok').click();
 		await until(async () => postsTo(/^note\/[0-9a-f]{32}\/trash$/).length > 0);
-		check('(del1) trash request', postsTo(/^note\/[0-9a-f]{32}\/trash$/)[0]?.url === `note/${I.C}/trash`);
+		check('(del1) trash request', postsTo(/^note\/[0-9a-f]{32}\/trash$/).at(-1)?.url === `note/${I.C}/trash`); // (the W+C section trashed B before)
 		check('(del1) the note is closed', await until(async () => await page.locator('#reader iframe').count() === 0));
 		if (!MOCK) check('(del1) deleted_time set in the file', await until(async () => Number(field(disk(I.C), 'deleted_time')) > 0));
 		const trashNode = page.locator('#tree button.go[data-view="trash"]');

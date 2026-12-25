@@ -59,6 +59,12 @@ off; editing stays as it was.
   first. Moving the note open in the editor waits for a save on its way and no save starts before the move is
   answered (before, an autosave sent just before a move was taken for a change elsewhere and stopped); the editor
   names the new notebook. View settings also apply to a version of the page history and a note in the trash.
+- Critic of the merge: a move answers `prev` (the version it moved); the editor goes on with the moved version only if
+  `prev` is its own, else it stops as for any change elsewhere (before, a note changed on another device and then
+  moved while open in the editor was overwritten by the next autosave). Trashing the note open in the editor (or
+  its notebook) leaves the editor first (autosave writes, else Save / Discard / Cancel); before, the typed text
+  vanished and *Edit* stayed dead until a reload. Ctrl+Z on the editor's buttons no longer undoes a move or trash;
+  *View* closes also on a click on its text; a paste during a new note's first save waits for it.
 - Share links: switch *Share location data* per link (off by default, also for existing links; column `geo`,
   migration 0.5). Off: JPEG, PNG, WebP and GIF are delivered without EXIF/GPS/XMP/IPTC/comments (segments removed
   from a copy, no re-encoding, only the orientation kept; `lib/Online/ImageMeta.php`); images that cannot be cleaned

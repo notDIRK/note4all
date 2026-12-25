@@ -558,7 +558,7 @@ class NoteWriter {
 				}
 				return $from === $folderId ? false : JoplinFormat::setProps($bytes, SyncItem::NOTE, ['parent_id' => $folderId], self::now());
 			});
-			return $r['code'] === 'ok' ? ['code' => 'ok', 'from' => $from, 'ver' => $r['ver'] ?? ''] : $r;
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'from' => $from, 'ver' => $r['ver'] ?? '', 'prev' => $r['prev'] ?? ''] : $r;
 		}, true);
 	}
 
@@ -1011,12 +1011,15 @@ class NoteWriter {
 			if ($item['encrypted']) {
 				return ['code' => 'refused', 'reason' => 'encrypted'];
 			}
+			// prev: the version that is changed, taken before the write (the file object's ETag changes with it); a page
+			// with the note open checks it is the one it has (critic merge 0.5 B1)
+			$prev = JoplinFormat::version((string)$file->getEtag(), $bytes);
 			$new = $change($item, $bytes);
 			if (is_array($new)) {
 				return $new;
 			}
 			if ($new === false) {
-				return ['code' => 'ok', 'same' => true, 'ver' => JoplinFormat::version((string)$file->getEtag(), $bytes)];
+				return ['code' => 'ok', 'same' => true, 'ver' => $prev, 'prev' => $prev];
 			}
 			if (!is_string($new)) { // the builder could not make a valid item (never "ok" without writing; critic 0.5 H1)
 				$this->logger->warning('Note4ALL write: a change could not be built for an item (format)');
@@ -1032,7 +1035,7 @@ class NoteWriter {
 				$this->logger->warning('Note4ALL write: a changed item did not read back as written');
 				return ['code' => 'error', 'reason' => 'unconfirmed'];
 			}
-			return ['code' => 'ok', 'ver' => JoplinFormat::version((string)$after->getEtag(), $back)];
+			return ['code' => 'ok', 'ver' => JoplinFormat::version((string)$after->getEtag(), $back), 'prev' => $prev];
 		} finally {
 			$this->unlockFile();
 			if ($mine) {

@@ -93,7 +93,8 @@
 @media (prefers-color-scheme:dark){.n4a-pm mark,.n4a-b[data-cmd="mark"][aria-pressed="true"]{background:#a68b00;color:#fff}.n4a-rh{border-color:#171717}}
 /* page parts around the editor: mode switch row, notices, view settings panel */
 .edit [hidden]{display:none!important}
-.edit .modes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.edit .modes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px;position:relative}
+.edit .modes>.viewdlg{top:100%;left:0} /* below the row: in the flex row it lay over the mode and view buttons */
 .edit .wysnote{font-size:13px;color:var(--muted,#6b6f76);margin:0 0 6px}
 .edit .wysnote:empty{display:none}
 .n4a-view.lh-s textarea.md{line-height:1.3}.n4a-view.lh-l textarea.md{line-height:1.85}.n4a-view.lh-xl textarea.md{line-height:2.2}

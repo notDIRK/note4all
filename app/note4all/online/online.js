@@ -1032,6 +1032,7 @@
 		if (!toastUndo || e.key.toLowerCase() !== 'z' || !(MAC ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey || dlgEl || menuEl) return;
 		const a = document.activeElement;
 		if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; // the field's own undo
+		if (a?.closest?.('#reader .edit')) return; // in the editor (its buttons too) Ctrl+Z is about the text, never a move or trash
 		e.preventDefault();
 		toastUndo();
 	});
@@ -1361,6 +1362,9 @@
 		};
 		s.dispose = () => { gone = true; clearTimeout(timer); };
 		s.setVer = v => { ver = v; }; // the note was changed on purpose elsewhere on this page (moved: stage C)
+		s.ver = () => ver;
+		/** Changed elsewhere (seen by another write of this page): stop as a stale save would, nothing is written. */
+		s.stale = () => { clearTimeout(timer); s.stopped = true; set('stopped'); };
 		/** Runs fn (another write of this note: a move) after the write on its way; writes wait until it is answered. */
 		s.exclusive = async fn => {
 			while (inflight) await inflight;
@@ -1503,7 +1507,7 @@
 					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); save({ view: vset }).catch(() => {}); /* all four: two quick changes must not undo each other */ });
 					return el('label', { for: 'view-' + k + '-' + v }, r, ' ' + W[k + '_' + v]); }))),
 			el('p', { cls: 'hint', text: W.viewHint }), close);
-		const outside = e => { if (!box.contains(e.target) && e.target !== b) { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); } };
+		const outside = e => { if (!box.contains(e.target) && !b.contains(e.target)) { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); } };
 		const off = () => document.removeEventListener('pointerdown', outside, true);
 		const end = () => { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); b.focus(); };
 		document.addEventListener('pointerdown', outside, true); // a click or tap outside closes it
@@ -2057,11 +2061,13 @@
 	/** Writes the move; on success the message with "Rückgängig" (moves back to `from`). Answers the server's {status, j}. */
 	async function move(kind, item, to, title) {
 		// The note open in the editor: the move waits for a save on its way and no save starts before the move is
-		// answered; its new version is the saver's then (a move changes the note's file: else the next save would be
-		// taken for a change elsewhere).
+		// answered. The moved file's version becomes the saver's only if the server moved the version the editor has
+		// (prev); else the note was changed elsewhere before: the saver stops (its next save would overwrite that change).
 		const mine = kind === 'note' && ed?.n.id === item ? ed : null;
 		const send = () => postJson(kind + '/' + item + '/move', kind === 'note' ? { folder: to } : { parent: to }).then(r => {
-			if (mine && r.status === 200 && r.j.ok === true && typeof r.j.ver === 'string') mine.saver.setVer(r.j.ver);
+			if (mine && r.status === 200 && r.j.ok === true && typeof r.j.ver === 'string') {
+				if (r.j.prev === mine.saver.ver()) mine.saver.setVer(r.j.ver); else mine.saver.stale();
+			}
 			return r;
 		});
 		const r = await (mine ? mine.saver.exclusive(send) : send());
@@ -2488,6 +2494,7 @@
 	 * or dropped into it (the remembered photo-data setting): uploaded without a link (append=0), inserted at the cursor. */
 	function editorUpload(cur, files) {
 		if (!EDIT || ed !== cur) return;
+		if (!ID.test(cur.n.id || '') && cur.saver.busy()) { cur.saver.exclusive(() => null).then(() => editorUpload(cur, files)); return; } // its first save (create) on its way
 		if (!ID.test(cur.n.id || '')) { toast(L.upSaveFirst); return; }
 		const back = cur.editor.area();
 		const insert = res => { if (ed === cur) cur.editor.insert(res); };
@@ -2579,7 +2586,19 @@
 	}
 
 	// ---- C5: the trash (mockup del1-del3). Only Joplin deletes for good. ----
-	function trashNoteDialog(n) {
+	/**
+	 * Before the note open in the editor goes (trash of it or of its notebook): leave the editor as on any other way
+	 * out (autosave writes, else Save / Discard / Cancel), then show the note. false: the user stays in the editor.
+	 */
+	async function leaveEditorFor(hit) {
+		if (!ed || !hit(ed.n)) return true;
+		const was = ed;
+		if (!(await leaveEdit())) return false;
+		if (ed === was) { closeEditor(); if (ID.test(was.n.id || '')) openNote({ ...was.n, updated: Date.now() }); else newGone(); }
+		return true;
+	}
+	async function trashNoteDialog(n) {
+		if (!(await leaveEditorFor(e => e.id === n.id))) return;
 		const title = n.enc ? L.encrypted : (n.title || L.untitled);
 		const ok = el('button', { type: 'button', cls: 'btn redf', id: 'del-ok' }, icon('trash'), el('span', { text: L.trOk }));
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
@@ -2597,7 +2616,8 @@
 			afterTrash(fmt(L.trDone, title), { kind: 'note', id: n.id, title }, current?.id === n.id);
 		});
 	}
-	function trashFolderDialog(f) {
+	async function trashFolderDialog(f) {
+		if (!(await leaveEditorFor(e => !!e.folder && (e.folder === f.id || isBelow(e.folder, f.id))))) return;
 		const title = folderTitle(f), subs = subCount(f.id);
 		const ok = el('button', { type: 'button', cls: 'btn redf', id: 'del-ok' }, icon('trash'), el('span', { text: L.trNbOk }));
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });

@@ -88,7 +88,8 @@ class WriteController extends Controller {
 		if (!self::id($folder)) {
 			return self::bad();
 		}
-		return self::result($this->writer->moveNote($user->getUID(), $id, $folder), ['from', 'ver']); // ver: an open editor goes on with it (critic 0.5 M4)
+		// ver: an open editor goes on with it (critic 0.5 M4), but only if prev is the version it has (critic merge 0.5 B1)
+		return self::result($this->writer->moveNote($user->getUID(), $id, $folder), ['from', 'ver', 'prev']);
 	}
 
 	/** C2: JSON {parent: id|''} -> {ok, from}; 403 cycle. */
