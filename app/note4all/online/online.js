@@ -465,7 +465,7 @@
 				fresh.has(n.id) ? el('span', { cls: 'new', text: L.eNew }) : null), meta));
 		go.addEventListener('click', () => openNote(n));
 		const tags = n.tags?.length ? el('div', { cls: 'tags' }, ...n.tags.map(id => tagChip(id)).filter(Boolean)) : null;
-		const row = el('div', { cls: 'row' + (n.done ? ' done' : '') + (n.id === selected ? ' sel' : ''), 'data-note': n.id, vars: { '--ind': (12 + depth * 18) + 'px' } }, go);
+		const row = el('div', { cls: 'row' + (n.done ? ' done' : '') + (n.id === selected ? ' sel' : '') + (fresh.has(n.id) ? ' fresh' : ''), 'data-note': n.id, vars: { '--ind': (12 + depth * 18) + 'px' } }, go);
 		if (tags) go.lastChild.append(tags);
 		row.addEventListener('contextmenu', e => { e.preventDefault(); noteMenu(n, e); });
 		go.addEventListener('keydown', e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); noteMenu(n, e); } });
@@ -500,7 +500,7 @@
 				el('div', { cls: 'btns' },
 					editButton(n),
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
-					el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
+					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
 			// No allow-scripts: nothing in the note can run. allow-same-origin only so that the note's images load
@@ -517,7 +517,13 @@
 	}
 	function fromHash() {
 		const m = /^#note=([0-9a-f]{32})$/.exec(location.hash);
-		if (m && m[1] !== selected) openNote({ id: m[1], title: '', updated: 0 });
+		if (!m || m[1] === selected) return;
+		const id = m[1];
+		// A5: the note's list entry first (title, notebook, encrypted …); without it (not in the index yet) only the id
+		api('notes', { note: id }).catch(() => ({})).then(r => {
+			if (location.hash !== '#note=' + id || selected === id) return;
+			openNote((r.notes || []).concat(r.hidden || []).find(x => x.id === id) || { id, title: '', updated: 0 });
+		});
 	}
 	function fail(e) { const t = $('tree'); t.textContent = ''; t.append(el('div', { cls: 'empty', role: 'alert', text: fmt(L.error, e.message) })); }
 
@@ -529,6 +535,7 @@
 		const back = document.activeElement;
 		const m = el('div', { cls: 'cmenu', role: 'menu' });
 		for (const it of items) {
+			if (!it) continue;
 			if (it === '-') { m.append(el('div', { cls: 'sep', role: 'separator' })); continue; }
 			const b = el('button', { type: 'button', role: 'menuitem', text: it.label, disabled: it.disabled ? 'disabled' : null });
 			b.addEventListener('click', () => { closeMenu(); back?.focus?.(); it.run(); });
@@ -575,7 +582,7 @@
 		menu(e, [
 			{ label: L.mOpen, run: () => openNote(n) },
 			{ label: L.open, run: () => { location.href = joplinUrl(n.id); } },
-			{ label: L.copy, run: () => { selected = n.id; copyLink(); } },
+			n.enc ? null : { label: L.copy, run: () => { selected = n.id; copyLink(); } },
 			'-',
 			{ label: L.mShowIn, disabled: !F.has(n.folder), run: () => { goFolder(n.folder); } },
 			{ label: L.mByTags, disabled: !n.tags?.length, run: () => setFilter({ inc: [...n.tags], exc: [], mode: 'all' }) },
@@ -1093,6 +1100,7 @@
 			const copy = ID.test(j.copyId || '') ? el('a', { href: '#note=' + j.copyId, text: fmt(L.eQuote, String(j.copyTitle || '')) }) : null;
 			openNote({ ...cur.n, updated: Date.now() }, message('warn', 'warn', bold(L.eConfB), ' ', L.eConfCopy, ' ', copy, '.', el('br'), L.eConfT));
 			showList(5);
+			loadTree().catch(() => {}); // the copy is one more note: counts in the tree (A5)
 			return;
 		}
 		saving(false);

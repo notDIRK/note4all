@@ -65,7 +65,7 @@ class OnlineController extends Controller {
 	 * at a time (data-level) with a back button.
 	 */
 	private const PAGE_CSS = ':root{--acc:#00a3ad;--bg:#fff;--bg2:#f7f8f9;--fg:#1d1f23;--muted:#6b6f76;--line:#e3e5e8;--hov:#eceef0;--sel:#e6f7f8;--hdr:#1a1a1a;--chip:#eef0f3;--due:#e5484d}'
-		. '@media (prefers-color-scheme:dark){:root{--bg:#171717;--bg2:#1f1f1f;--fg:#ebebeb;--muted:#a4a4a4;--line:#3a3a3a;--hov:#2a2a2a;--sel:#0e3b3e;--hdr:#0d0d0d;--chip:#333;--due:#ff6b70}}'
+		. '@media (prefers-color-scheme:dark){:root{--bg:#171717;--bg2:#1f1f1f;--fg:#ebebeb;--muted:#a4a4a4;--line:#3a3a3a;--hov:#2a2a2a;--sel:#0e3b3e;--hdr:#0d0d0d;--chip:#333;--due:#ff6b70;--fresh:#3a2412}}'
 		. '*{box-sizing:border-box}html,body{margin:0;height:100%}'
 		. 'body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}'
 		. '#n4o{height:100vh;display:flex;flex-direction:column}'
@@ -88,7 +88,7 @@ class OnlineController extends Controller {
 		. '.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c)}.ico{width:16px;text-align:center;flex:none}.ico img{width:16px;height:16px;vertical-align:middle}'
 		. '.cnt{margin-left:auto;color:var(--muted);font-size:12px}.fav{color:#e2b308;font-size:11px}.st{color:var(--acc);font-weight:700;width:12px;text-align:center}'
 		. '.sec{padding:10px 12px 4px;font-size:12px;color:var(--muted);font-weight:600}'
-		. '.row{display:flex;gap:10px;align-items:flex-start;padding:8px 12px 8px var(--ind,12px);border-bottom:1px solid var(--line)}.row:hover{background:var(--hov)}.row.sel{background:var(--sel)}'
+		. '.row{display:flex;gap:10px;align-items:flex-start;padding:8px 12px 8px var(--ind,12px);border-bottom:1px solid var(--line)}.row:hover{background:var(--hov)}.row.sel{background:var(--sel)}.row.fresh{box-shadow:inset 4px 0 0 #f76b15;background:var(--fresh,#fff4eb)}.row.fresh.sel{background:var(--sel)}'
 		. '.row>button.go{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start}.row>button.go:focus-visible{outline:2px solid var(--acc)}'
 		. '.row .t{font-weight:500;overflow-wrap:anywhere}.m{font-size:12px;color:var(--muted)}.row.done .t{text-decoration:line-through;color:var(--muted)}'
 		. '.chk{width:15px;height:15px;border:1.5px solid #9aa0a6;border-radius:3px;flex:none;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:11px}'
@@ -682,12 +682,12 @@ class OnlineController extends Controller {
 	 * Notes of a notebook or of a virtual list (all, conflicts, without notebook), or of all notebooks when searching
 	 * (q: words in title, text or tag names, `#prefix` for tag names) or filtering by tags (inc: tag ids, all of them
 	 * or with mode=any any of them; exc: none of these). Search and tag filter combine; with either, a notebook or
-	 * list does not narrow it down. Conflicts only in view=conflicts.
+	 * list does not narrow it down. Conflicts only in view=conflicts. note=<id>: the list entry of that one note only.
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
 	public function notes(string $folder = '', string $view = '', string $q = '', string $inc = '', string $exc = '',
-		string $mode = 'all', int $offset = 0): Response {
+		string $mode = 'all', int $offset = 0, string $note = ''): Response {
 		$t0 = hrtime(true);
 		$user = $this->apiUser();
 		if ($user instanceof Response) {
@@ -695,7 +695,7 @@ class OnlineController extends Controller {
 		}
 		$include = Search::ids($inc, true);
 		$exclude = Search::ids($exc, true);
-		if (($folder !== '' && !preg_match(SyncItem::ID, $folder)) || $include === null || $exclude === null
+		if (($folder !== '' && !preg_match(SyncItem::ID, $folder)) || ($note !== '' && !preg_match(SyncItem::ID, $note)) || $include === null || $exclude === null
 			|| !in_array($view, ['', 'all', 'conflicts', 'orphans'], true) || !in_array($mode, ['all', 'any'], true)
 			|| mb_strlen($q) > 200 || $offset < 0) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
@@ -725,10 +725,11 @@ class OnlineController extends Controller {
 			}
 			$conflict = (bool)($r['f'] & 2);
 			$tags = $noteTags[$id] ?? [];
-			if (isset($hidden[$r['p']]) && ($searching || $filtering || $view !== '')) {
+			if ($note !== '') {
+				$ok = $id === $note; // one note by its id (opened by its link, A5): its list entry, wherever it is
+			} elseif (isset($hidden[$r['p']]) && ($searching || $filtering || $view !== '')) {
 				continue; // hidden notebooks: only when opened themselves
-			}
-			if ($searching || $filtering) {
+			} elseif ($searching || $filtering) {
 				$ok = !$conflict && (!$filtering || Search::tagFilter($tags, $include, $exclude, $mode))
 					&& (!$searching || Search::matches($r['n'], '', self::titles($tagTitles, $tags), $query, $textHits[$id] ?? []));
 			} else {

@@ -52,7 +52,8 @@ async function login(ctx, u) {
 	page.on('request', r => requests.push(r.method() + ' ' + r.url()));
 	const openNote = async id => {
 		await page.goto(ONLINE + '#note=' + id);
-		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+		// the page fetches the note's list entry first (A5): wait for this note, not the one shown before
+		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 });
 	};
 	const frameText = () => page.frameLocator('#reader iframe').locator('body').innerText({ timeout: 10000 }).catch(() => '');
 
@@ -147,6 +148,12 @@ async function login(ctx, u) {
 
 	// ---- (d) Conflict: the file changed after opening -> own text as a copy, link to it, newer version shown ----
 	await openNote(M.uiconflict);
+	// A5: a note opened by its link (#note=) shows its title and notebook at once
+	await page.locator('#reader .head .m').waitFor({ timeout: 10000 });
+	check('(A5) #note= link: title in the header', (await page.locator('#reader h2').innerText()).includes('Edit uiconflict'), await page.locator('#reader h2').innerText());
+	check('(A5) #note= link: notebook in the header', /Notizbuch /.test(await page.locator('#reader .head .m').innerText()), await page.locator('#reader .head .m').innerText());
+	const allCount = async () => Number(await page.locator('#tree .go[data-view="all"] .cnt').innerText().catch(() => 'NaN'));
+	const allBefore = await allCount();
 	await page.locator('#edit-note').click();
 	await page.locator('#edit-body').waitFor({ timeout: 10000 });
 	await page.locator('#edit-body').fill('Meine Fassung aus dem Browser');
@@ -180,11 +187,16 @@ async function login(ctx, u) {
 	check('(d) a stale list right after saving ("updating") was asked again', staleLists >= 2, String(staleLists));
 	check('(d) the copy in the list, marked "neu" (mockup d)', await copyRow.count() === 1 && (await copyRow.locator('.new').innerText().catch(() => '')).trim() === 'neu',
 		await copyRow.innerText().catch(() => 'no row'));
+	check('(A5) the copy is the highlighted row, not the original', await copyRow.evaluate(r => r.classList.contains('fresh')).catch(() => false)
+		&& !(await page.locator(`#list [data-note="${M.uiconflict}"]`).evaluate(r => r.classList.contains('fresh')).catch(() => true)));
+	await page.waitForFunction(n => Number(document.querySelector('#tree .go[data-view="all"] .cnt')?.textContent) === n + 1, allBefore, { timeout: 10000 }).catch(() => {});
+	check('(A5) tree count after the conflict copy: one more note', await allCount() === allBefore + 1, `${allBefore} -> ${await allCount()}`);
 	await page.screenshot({ path: path.join(OUT, 'edit-conflict-desktop.png') });
 	await copyLink.click();
 	await page.waitForFunction(h => location.hash === h, href, { timeout: 10000 });
 	await page.waitForTimeout(800);
 	check('(d) the link opens the copy with the own text', (await frameText()).includes('Meine Fassung aus dem Browser'));
+	check('(A5) the copy opened by its link: its title in the header', (await page.locator('#reader h2').innerText()).includes('Kopie aus der Online-Ansicht'), await page.locator('#reader h2').innerText());
 
 	// ---- (e) Busy: a fresh lock file of an old Joplin client -> nothing written, text kept, retry ----
 	await openNote(M.uibusy);
@@ -235,9 +247,9 @@ async function login(ctx, u) {
 
 	// ---- (f) Not editable: honest reason ----
 	await openNote(ENCRYPTED);
-	// Hash-opened notes do not know they are encrypted before the click: the server's reason decides.
-	await page.locator('#edit-note').click();
+	// A5: a hash-opened note knows it is encrypted (the list entry is fetched): disabled at once, no "Link kopieren"
 	await page.locator('#edit-why').waitFor({ timeout: 10000 });
+	check('(A5) encrypted note: no "Link kopieren"', await page.locator('#copy-link').count() === 0);
 	check('(f) encrypted note: button disabled, reason "Verschlüsselt … Joplin-Apps … Schlüssel"', await page.locator('#edit-note').isDisabled()
 		&& /Verschlüsselt/.test(await page.locator('#edit-why').innerText()) && /Schlüssel/.test(await page.locator('#edit-why').innerText()), await page.locator('#edit-why').innerText());
 	await page.screenshot({ path: path.join(OUT, 'edit-encrypted-desktop.png') });
@@ -264,6 +276,7 @@ async function login(ctx, u) {
 		await encRow.click();
 		await page.locator('#edit-why').waitFor({ timeout: 10000 });
 		check('(f) encrypted note from the list: disabled at once, no request', await page.locator('#edit-note').isDisabled() && !requests.some(r => r.includes('/source')));
+		check('(A5) encrypted note from the list: no "Link kopieren"', await page.locator('#copy-link').count() === 0);
 	} else check('(f) encrypted note found in the list of all notes', false);
 
 	// ---- Users 2 (E2EE target) and 3 (read-only share) ----
