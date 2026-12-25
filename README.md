@@ -549,8 +549,9 @@ Online view (read only), per version and once on a throwaway container with Post
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
-    CONTAINER=nc-v$v tests/online/check-lock.sh  # 18: index lock after a fatal error and after SIGKILL (stale take-over),
-                                                 # races of 8 claims (normal and after SIGKILL): one winner; heartbeat renewal
+    CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: index lock after a fatal error and after SIGKILL (stale take-over),
+                                                 # races of 8 claims (normal and after SIGKILL): one winner; heartbeat renewal;
+                                                 # heartbeat gone on disk = busy, not a server error
     CONTAINER=nc-v$v tests/online/check-folder-gone.sh  # 4: external storage offline keeps the index, missing folder removes it
     CONTAINER=nc-v$v tests/online/unit-in-container.sh  # unit.php with the container's PHP 8.5 (\Dom\HTMLDocument)
     CONTAINER=nc-v$v tests/online/check-bad-files.sh    # 12: unreadable sync files counted; a large file skipped after two steps

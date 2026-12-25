@@ -587,8 +587,9 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
                                      # Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
                                      # (WebDAV, Platte, Papierkorb, gelöscht), Sperrdateien, Nextcloud-Dateisperre, 4 Sitzungen
                                      # gleichzeitig, E2EE-Ziel, nur lesbare Freigabe, geteilte Links, Admin-Schalter
-    CONTAINER=nc-v$v tests/online/check-lock.sh  # 18: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
-                                                 # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert
+    CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
+                                                 # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert;
+                                                 # Herzschlag auf der Platte weg = belegt, kein Serverfehler
     CONTAINER=nc-v$v tests/online/check-folder-gone.sh  # 4: externer Speicher offline behält den Index, fehlender Ordner entfernt ihn
     CONTAINER=nc-v$v tests/online/unit-in-container.sh  # unit.php mit dem PHP 8.5 des Containers (\Dom\HTMLDocument)
     CONTAINER=nc-v$v tests/online/check-bad-files.sh    # 12: unlesbare Sync-Dateien gezählt; eine große Datei wird übersprungen, nachdem zwei

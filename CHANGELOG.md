@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Online view and shared pages: the character U+FFFC (object replacement character), which some imports leave where
   line breaks were and which browsers show as a box "OBJ", is shown as a line break and separates words in the
   search. The note files are not changed.
+- Online view: a request that met the index lock while its holder was just releasing it (heartbeat file still in
+  Nextcloud's file cache, gone on disk) ended in a server error instead of "busy" (seen on the note right after saving
+  an edit, when the note and the list are asked for at once).
 
 ### Changed
 - Online view: header pill "Read only · no copy in the browser" is now "No copy in the browser".
