@@ -9,3 +9,4 @@ app/note4all/webapp.tmp/
 *.key
 tokens.json
 __pycache__/
+editor-build/node_modules/

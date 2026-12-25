@@ -19,6 +19,8 @@ algorithm of a remote Nextcloud) to the user's folder Joplin/, which is also the
    attachments (photo with and without its data, a text file) and removes a link, puts a note and a notebook into the
    trash and back; after each, A syncs: Joplin shows it right, uploads nothing, no other server file changed; a fresh
    client gets the same;
+ 6w the formatted editor (0.5) edits one paragraph and one checkbox of a rich note (tests/online/editor-edit.js, needs
+   PW and CHROME): A and B read the note byte for byte outside the two edits;
  7 A turns on end-to-end encryption and syncs: the server refuses to open or save (D-c73), nothing written.
 Each server write waits a little over a second after the last sync: Joplin's WebDAV delta sees file times in whole
 seconds (a second write in the same second as a fetch is seen only with the next change, BEARBEITEN-0.4.md §6.2).
@@ -537,6 +539,31 @@ check('6c a fresh client gets the same notes and notebooks as A', A.notes() == C
 check('6c a fresh client gets the same tags, links and resources', A.db('SELECT id, title FROM tags ORDER BY id') == C2.db('SELECT id, title FROM tags ORDER BY id')
       and A.db('SELECT note_id, tag_id FROM note_tags ORDER BY note_id, tag_id') == C2.db('SELECT note_id, tag_id FROM note_tags ORDER BY note_id, tag_id')
       and A.db('SELECT id, mime, size FROM resources ORDER BY id') == C2.db('SELECT id, mime, size FROM resources ORDER BY id'))
+# 6w. The formatted editor (0.5, W): a note in Joplin's Markdown, edited in one paragraph and one checkbox with the
+# editor's safe mode (the built bundle, tests/online/editor-edit.js); A reads the note byte for byte outside the two
+# edited spots. Needs PW and CHROME (playwright-core, Chromium).
+step('6w', 'the formatted editor edits one paragraph and one checkbox of a rich note; A reads the rest unchanged')
+RICH = (f'# Plan\n\nText mit **fett**, ==mark==, H~2~O, x^2^, ++ins++ und $a^2$.\n\n* [ ] eins\n* [X] zwei\n\n'
+        f'| a | b |\n|---|---|\n| 1 | 2 |\n\n```mermaid\ngraph TD\n  A-->B\n```\n\nSiehe[^1] und [Note X](:/{X}).\n\n[^1]: Fußnote\n\n'
+        f'<img src=":/{X}" width="10"/>\n\nZiel-Absatz hier.\n\nEnde  \nmit Umbruch\n')
+st, j, _ = server_edit(s, Y, 'Rich note', RICH)
+rep = A.sync()
+check('6w A has the rich note as written', (A.note(Y) or {}).get('body') == RICH and st == 200, f'{st} {rep}')
+ed = subprocess.run(['node', os.path.join(os.path.dirname(__file__), 'editor-edit.js')], capture_output=True, text=True, timeout=120,
+                    input=json.dumps({'body': RICH, 'find': 'Ziel-Absatz', 'append': ' (online)', 'task': 0}))
+out = json.loads(ed.stdout or '{}')
+check('6w editor: the note opens formatted and saves unedited byte for byte', out.get('unedited') is True and not (out.get('info') or {}).get('markdownOnly'), ed.stderr[-300:] or str(out)[:200])
+EDITED = out.get('body', '')
+WANT = RICH.replace('* [ ] eins', '* [x] eins').replace('Ziel-Absatz hier.', 'Ziel-Absatz hier. (online)')
+check('6w editor: only the paragraph and the checkbox changed', EDITED == WANT, repr(EDITED)[:300])
+st, j, _ = server_edit(s, Y, 'Rich note', EDITED if EDITED == WANT else WANT)  # never an empty or broken text
+check('6w save of the edited note: 200', st == 200 and j.get('ok') is True, f'{st} {j}')
+rep = A.sync()
+a_body = (A.note(Y) or {}).get('body')
+check('6w A reads the edited note: byte for byte the original outside the two edits', a_body == WANT, repr(a_body)[:300])
+check('6w no conflict note from the edit, nothing uploaded back', [c for c in A.conflicts() if c.get('conflict_original_id') == Y] == [] and not uploads(rep), str(rep))
+B.sync()
+check('6w fresh client B (synced before) reads the same', (B.note(Y) or {}).get('body') == WANT)
 
 # 7. End-to-end encryption on in the client: the server refuses to edit (D-c73).
 step(7, 'client A turns on end-to-end encryption, syncs; the server refuses')

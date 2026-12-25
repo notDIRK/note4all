@@ -27,6 +27,9 @@ $routes = [
 		// Online view: read only (the one POST stores the page's settings as user settings, no file).
 		['name' => 'online#page', 'url' => '/online/', 'verb' => 'GET'],
 		['name' => 'online#script', 'url' => '/online/app.js', 'verb' => 'GET'],
+		// The formatted editor (0.5): loaded only when a note is edited.
+		['name' => 'editor_asset#script', 'url' => '/online/editor.js', 'verb' => 'GET'],
+		['name' => 'editor_asset#style', 'url' => '/online/editor.css', 'verb' => 'GET'],
 		['name' => 'online#tree', 'url' => '/online/api/tree', 'verb' => 'GET'],
 		['name' => 'online#notes', 'url' => '/online/api/notes', 'verb' => 'GET'],
 		['name' => 'online#note', 'url' => '/online/note/{id}', 'verb' => 'GET'],

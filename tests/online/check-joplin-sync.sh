@@ -12,7 +12,8 @@
 # needs its install script, run for that one package only (the global ignore-scripts stays):
 #   mkdir jcli && cd jcli && echo '{"private":true}' > package.json && npm install joplin@3.7.1 \
 #     && npm rebuild sqlite3 --ignore-scripts=false
-# Usage: JOPLIN=<jcli>/node_modules/joplin/main.js [IMAGE=nextcloud:34-apache] [PORT=8190] [KEEP=1] \
+# (PW is the playwright-core path, as in the other browser checks; the test user's password is UPW.)
+# Usage: JOPLIN=<jcli>/node_modules/joplin/main.js PW=<playwright-core> CHROME=<chromium> [IMAGE=nextcloud:34-apache] [PORT=8190] [SYNC_NAME=n4a-synctest] [KEEP=1] \
 #        [SABOTAGE=notime|overwrite|conflictflag|e2ee|presync|dropfile|restore|createbody|propsnotime|notag|trash] tests/online/check-joplin-sync.sh
 # SABOTAGE runs a probe that must make the checks fail (exit 1): notime = the server keeps updated_time (step 3),
 # overwrite = the version check is skipped (step 5), conflictflag = the copy is written with is_conflict 1 (step 5),
@@ -27,7 +28,7 @@ JOPLIN=${JOPLIN:?JOPLIN missing: path to the Joplin terminal app main.js (see th
 [[ -f $JOPLIN ]] || { echo "JOPLIN $JOPLIN not found" >&2; exit 2; }
 IMAGE=${IMAGE:-nextcloud:34-apache}
 PORT=${PORT:-8190}
-C=n4a-synctest
+C=${SYNC_NAME:-n4a-synctest}   # another name for a second run in parallel (e.g. another worktree)
 NC=http://127.0.0.1:$PORT
 SAB=${SABOTAGE:-}
 case $SAB in ''|notime|overwrite|conflictflag|e2ee|presync|dropfile|restore|createbody|propsnotime|notag|trash) ;; *) echo "unknown SABOTAGE $SAB" >&2; exit 2;; esac
@@ -74,10 +75,10 @@ case $SAB in
 esac
 
 U=n4a-st1
-PW="N4a-$(rnd)"
-docker exec -u www-data -e OC_PASS="$PW" "$C" php occ user:add --password-from-env "$U" >/dev/null || { echo "FAIL setup: user" >&2; exit 1; }
-[[ $(curl -s -o /dev/null -w '%{http_code}' -u "$U:$PW" -X MKCOL "$NC/remote.php/dav/files/$U/Joplin") == 201 ]] \
+UPW="N4a-$(rnd)"
+docker exec -u www-data -e OC_PASS="$UPW" "$C" php occ user:add --password-from-env "$U" >/dev/null || { echo "FAIL setup: user" >&2; exit 1; }
+[[ $(curl -s -o /dev/null -w '%{http_code}' -u "$U:$UPW" -X MKCOL "$NC/remote.php/dav/files/$U/Joplin") == 201 ]] \
 	|| { echo "FAIL setup: sync folder" >&2; exit 1; }
 DATA=$(docker exec -u www-data "$C" php occ config:system:get datadirectory)
 echo "Nextcloud $(curl -s "$NC/status.php" | python3 -c 'import json,sys; print(json.load(sys.stdin)["versionstring"])'), Joplin terminal app $(node -p "require('$(dirname "$JOPLIN")/package.json').version")${SAB:+, SABOTAGE=$SAB}"
-NC=$NC CONTAINER=$C DATA=$DATA JOPLIN=$JOPLIN WORK=$WORK ST_USER=$U ST_PASS=$PW SABOTAGE=$SAB python3 tests/online/check-joplin-sync.py
+NC=$NC CONTAINER=$C DATA=$DATA JOPLIN=$JOPLIN WORK=$WORK ST_USER=$U ST_PASS=$UPW SABOTAGE=$SAB python3 tests/online/check-joplin-sync.py
