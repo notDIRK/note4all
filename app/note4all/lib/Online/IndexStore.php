@@ -6,6 +6,7 @@ namespace OCA\Note4All\Online;
 
 use OCA\Note4All\Service\OnlineSettings;
 use OCP\Files\AppData\IAppDataFactory;
+use OCP\Files\GenericFileException;
 use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
@@ -261,7 +262,9 @@ class IndexStore {
 	private function heartbeat(string $uid): ?string {
 		try {
 			$t = $this->dir()->getFile(self::file($uid, 'run'))->getContent();
-		} catch (NotFoundException|NotPermittedException $e) {
+		} catch (NotFoundException|NotPermittedException|GenericFileException|LockedException $e) {
+			// GenericFileException: still in the file cache, gone on disk (the holder releasing it right now);
+			// LockedException: being written right now. Both: no heartbeat to judge by, the caller treats the lock as held.
 			return null;
 		}
 		return is_string($t) && preg_match('/^\d+:[0-9a-f]{16}\z/', $t) ? $t : null;

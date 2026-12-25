@@ -73,6 +73,16 @@ out=$(docker exec -u www-data "$C" php -r '
 	$s->release($u);' "$U" "$DATA" 2>&1 | tail -1)
 check 'beat of the holder renews the heartbeat' "$out" 'renewed'
 
+# Heartbeat gone on disk while the file cache still knows it (the holder releasing: run file deleted, or written at the
+# same moment): another request asks for the lock and must get "busy", not a server error (GenericFileException seen
+# 2026-12-25 on the note view right after saving an edit).
+php_store 'echo $s->claim($u) ? "claimed\n" : "busy\n"; posix_kill(getmypid(), SIGKILL);' >/dev/null
+docker exec "$C" sh -c "rm -f $DATA/appdata_*/note4all/online/$(printf %s "$U" | sha256sum | cut -c1-64).run"
+check 'heartbeat missing on disk (still in the file cache): busy, no error' "$(php_store 'try { echo $s->claim($u) ? "yes" : "no"; } catch (\Throwable $e) { echo get_class($e); }' | tail -1)" 'no'
+# Back to a stale heartbeat on disk: the next claim takes the lock over, then it is free for the races below.
+docker exec -u www-data "$C" sh -c "printf 1:aaaaaaaaaaaaaaaa > \$(echo $DATA/appdata_*/note4all/online)/$(printf %s "$U" | sha256sum | cut -c1-64).run"
+check 'after that a stale heartbeat is taken over as before' "$(php_store '$c = $s->claim($u); echo $c ? "yes" : "no"; if ($c) { $s->release($u); }' | tail -1)" 'yes'
+
 # Races (second review): 8 processes claim within 0.2 s, a winner holds the lock 3 s. Exactly one may win,
 # in normal rounds (the last holder released it) and after the holder was killed (heartbeat older than 5 s).
 race() {

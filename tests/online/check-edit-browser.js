@@ -159,7 +159,8 @@ async function login(ctx, u) {
 	await page.route('**/online/api/notes?*', async r => {
 		if (staleLists++) return r.continue();
 		const res = await r.fetch();
-		const j = await res.json();
+		const j = res.ok ? await res.json().catch(() => null) : null;
+		if (!j) { staleLists--; return r.fulfill({ response: res }); } // not a list (server error): passed on, the next one is made stale
 		await r.fulfill({ response: res, json: { ...j, updating: true, notes: j.notes.filter(x => !(x.title || '').startsWith('Edit uiconflict (Kopie')), total: j.total - 1 } });
 	});
 	await page.locator('#edit-save').click();
