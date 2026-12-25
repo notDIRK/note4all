@@ -438,6 +438,7 @@ class OnlineController extends Controller {
 			'rDisabled' => $this->l->t('Editing is switched off by the administrator.'),
 			'rGone' => $this->l->t('This note no longer exists.'),
 			'whySum' => $this->l->t('What happens when you edit'),
+			'eLimitT' => $this->l->t('Too many copies this hour (at most 30). Nothing was written; your text stays here. Copy it, or try again later.'),
 			'eNoVersions' => $this->l->t('Nextcloud keeps no earlier versions of your files (app Versions is off). A version overwritten in the last milliseconds before saving then stays only in the Joplin app that sent it. Ask your admin to enable Versions.'),
 			'whyGoal' => $this->l->t('Goal'),
 			'whyGoalT' => $this->l->t('Change a note quickly in the browser, without a Joplin app and without anything being loaded beforehand.'),

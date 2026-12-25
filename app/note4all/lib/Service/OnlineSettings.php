@@ -60,6 +60,34 @@ class OnlineSettings {
 	public const TEXT_PART_KEY = 'online_text_part_max';
 	public const EDIT_KEY = 'edit_enabled';
 
+	/**
+	 * Conflict copies per user and hour (H5, critic 0.4): every save with an old version makes a new note; over this
+	 * number nothing is written ("copylimit", the text stays in the page), so no script and no stuck page fills the
+	 * sync folder with copies. Kept as the times of the copies of the last hour (user setting).
+	 */
+	public const COPIES_PER_HOUR = 30;
+	public const COPIES_KEY = 'edit_copies';
+
+	public function copyAllowed(string $uid): bool {
+		return count(self::copyWindow($this->config->getUserValue($uid, self::APP, self::COPIES_KEY, ''), time())) < self::COPIES_PER_HOUR;
+	}
+
+	public function countCopy(string $uid): void {
+		$t = self::copyWindow($this->config->getUserValue($uid, self::APP, self::COPIES_KEY, ''), time());
+		$t[] = time();
+		$this->config->setUserValue($uid, self::APP, self::COPIES_KEY, (string)json_encode(array_slice($t, -self::COPIES_PER_HOUR)));
+	}
+
+	/** @return list<int> the stored copy times within the last hour (not in the future), at most COPIES_PER_HOUR */
+	public static function copyWindow(string $stored, int $now): array {
+		$in = json_decode($stored, true);
+		if (!is_array($in) || !array_is_list($in)) {
+			return [];
+		}
+		$t = array_values(array_filter($in, fn ($x) => is_int($x) && $x > $now - 3600 && $x <= $now));
+		return array_slice($t, -self::COPIES_PER_HOUR);
+	}
+
 	/** Editing notes in the online view is allowed (admin switch, D-c76; on unless set to no). */
 	public function editEnabled(): bool {
 		return !in_array(strtolower($this->appConfig->getValueString(self::APP, self::EDIT_KEY, 'yes')), ['no', '0', 'false'], true);

@@ -348,6 +348,16 @@ st, _, j = u1.save(nid, {'title': 'Zweite', 'body': 'meine Fassung', 'ver': v})
 check('save with an old version: 409', st == 409, f'{st} {j}')
 check('conflict: original unchanged', disk(U[0], nid) == cur)
 copy_checks('conflict', nid, j, 'meine Fassung', 'Zweite')
+# H5 (critic 0.4): at most 30 conflict copies per user and hour; over it 429, nothing written
+nfiles = lambda: dexec('sh', '-c', f'ls {DATA}/{U[0]}/files/Joplin/*.md | wc -l', check_=False).strip()
+occ('user:setting', U[0], 'note4all', 'edit_copies', json.dumps([int(time.time()) - 5] * 30))
+before_n = nfiles()
+st, _, j = u1.save(nid, {'title': 'Dritte', 'body': 'noch eine Fassung', 'ver': v})
+check('copy limit: 429 copyLimit, nothing written', st == 429 and j.get('copyLimit') is True and nfiles() == before_n and disk(U[0], nid) == cur, f'{st} {j} {before_n} {nfiles()}')
+occ('user:setting', U[0], 'note4all', 'edit_copies', json.dumps([int(time.time()) - 4000] * 30))
+st, _, j = u1.save(nid, {'title': 'Dritte', 'body': 'noch eine Fassung', 'ver': v})
+check('copy limit: copies older than an hour do not count', st == 409 and j.get('conflict') is True, f'{st} {j}')
+occ('user:setting', '--delete', U[0], 'note4all', 'edit_copies')
 # Changed by another client through WebDAV between opening and saving.
 nid = M['dav']
 st, _, j = u1.source(nid)

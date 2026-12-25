@@ -28,7 +28,8 @@ use OCP\IUserSession;
  * here and never get one.
  *
  * Answers (JSON, Cache-Control: no-store): source 200 {title, body, ver, editable: true}, 403 {editable: false,
- * reason}, 503 {editable: false, error, reason} (storage not available), 404 (no such note); save 200 {ok, ver}, 409 {conflict, copyId, copyTitle} (the text was saved as a new note), 423 {busy}
+ * reason}, 503 {editable: false, error, reason} (storage not available), 404 (no such note); save 200 {ok, ver}, 409 {conflict, copyId, copyTitle} (the text was saved as a new note), 429 {copyLimit} (too many copies this hour,
+ * nothing written), 423 {busy}
  * (Joplin or Nextcloud is writing; nothing written), 403 {reason}, 400 (bad input), 404 (no such note, also no copy for
  * an id that never existed), 500 {error, reason}.
  */
@@ -87,6 +88,7 @@ class EditController extends Controller {
 			'ok' => OnlineResponse::json(['ok' => true, 'ver' => $r['ver']]),
 			'conflict' => self::status(['conflict' => true, 'copyId' => $r['copyId'], 'copyTitle' => $r['copyTitle']], Http::STATUS_CONFLICT),
 			'busy' => self::status(['busy' => true], Http::STATUS_LOCKED),
+			'copylimit' => self::status(['copyLimit' => true], Http::STATUS_TOO_MANY_REQUESTS),
 			'refused' => self::status(['reason' => $r['reason']], Http::STATUS_FORBIDDEN),
 			'notfound' => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),
 			default => self::status(['error' => true, 'reason' => $r['reason'] ?? ''], Http::STATUS_INTERNAL_SERVER_ERROR),

@@ -1100,6 +1100,8 @@
 			const retry = el('button', { type: 'button', cls: 'lnk', text: L.eRetry });
 			retry.addEventListener('click', saveEdit);
 			editMessage(message('infob', 'refresh', bold(L.eBusyB), ' ', L.eBusyT, ' ', retry));
+		} else if (r?.status === 429 && j.copyLimit === true) {
+			editMessage(message('err', 'warn', bold(L.eFailB), ' ', L.eLimitT));
 		} else if (r?.status === 500 && j.reason === 'unconfirmed') {
 			editMessage(message('err', 'warn', bold(L.eUnconfB), ' ', L.eUnconfT));
 		} else if (r?.status === 403 && REASON[j.reason]) {

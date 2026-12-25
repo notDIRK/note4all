@@ -57,6 +57,10 @@ namespace {
 		}
 	}
 
+	function eq(string $name, $want, $got): void {
+		check($name, $want === $got, 'want ' . json_encode($want) . ', got ' . json_encode($got));
+	}
+
 	/** Everything that happens, in order (reads, writes, locks). */
 	$log = [];
 	function logged(string $what): void {
@@ -129,6 +133,9 @@ namespace {
 	class FakeSettings extends OnlineSettings {
 		public function __construct(public bool $on = true) {}
 		public function editEnabled(): bool { return $this->on; }
+		public int $copies = 0;
+		public function copyAllowed(string $uid): bool { return $this->copies < self::COPIES_PER_HOUR; }
+		public function countCopy(string $uid): void { $this->copies++; }
 	}
 	class MemLocks implements \OCP\Lock\ILockingProvider {
 		public array $held = [];
@@ -259,6 +266,25 @@ namespace {
 	check('conflict: original unchanged', $f->files[$id . '.md'][0] === $note);
 	check('conflict: exactly one new file, no write', count(preg_grep('/^new /', $log)) === 1 && !preg_grep('/^write /', $log), implode(', ', $log));
 	check('conflict: looked for the new name first', in_array('new ' . ($r['copyId'] ?? '') . '.md', $log, true));
+	// H5 (critic 0.4): conflict copies are limited (per user and hour): over it nothing is written, the text stays.
+	[$f, $locks, $w] = setup($note, $info);
+	$lim = new FakeSettings();
+	$lim->copies = OnlineSettings::COPIES_PER_HOUR;
+	$wl = new NoteWriter(new FakeIndex($f), $lim, $locks, new NullLogger());
+	$log = [];
+	$r = $wl->save('u', $id, 'Meins', 'mein Text', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)');
+	check('copy limit reached: "copylimit", nothing created', $r['code'] === 'copylimit' && !preg_grep('/^new /', $log) && !preg_grep('/^write /', $log), json_encode($r) . ' ' . implode(', ', $log));
+	check('copy limit reached: original unchanged, own lock released', $f->files[$id . '.md'][0] === $note && $locks->held === []);
+	$lim->copies = OnlineSettings::COPIES_PER_HOUR - 1;
+	$r = $wl->save('u', $id, 'Meins', 'mein Text', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)');
+	check('one below the limit: the copy is made and counted', $r['code'] === 'conflict' && $lim->copies === OnlineSettings::COPIES_PER_HOUR, json_encode($r) . ' ' . $lim->copies);
+	// the stored times: only the last hour counts, garbage counts as nothing, the list never grows without end
+	$t = 1_800_000_000;
+	eq('copy window: empty', [], OnlineSettings::copyWindow('', $t));
+	eq('copy window: garbage', [], OnlineSettings::copyWindow('{"x":1}', $t));
+	eq('copy window: older than an hour dropped', [$t - 10], OnlineSettings::copyWindow(json_encode([$t - 4000, $t - 10, 'a']), $t));
+	eq('copy window: times in the future dropped', [$t], OnlineSettings::copyWindow(json_encode([$t + 999, $t]), $t));
+	check('copy window: at most the limit kept', count(OnlineSettings::copyWindow(json_encode(array_fill(0, 500, $t)), $t)) === OnlineSettings::COPIES_PER_HOUR);
 	// Every new name is taken (forced): nothing written, an error.
 	[$f, $locks, $w] = setup($note, $info);
 	$full = new class extends MemFolder {

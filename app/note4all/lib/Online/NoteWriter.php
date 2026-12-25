@@ -35,7 +35,7 @@ use Psr\Log\LoggerInterface;
  * note id). Not covered: the same files reached through two separate mounts (e.g. each user mounts the same SMB share
  * with own credentials): Nextcloud sees two storages there.
  *
- * Results: ['code' => 'ok'|'conflict'|'busy'|'refused'|'notfound'|'error', ...]; 'refused' carries 'reason'
+ * Results: ['code' => 'ok'|'conflict'|'copylimit'|'busy'|'refused'|'notfound'|'error', ...]; 'refused' carries 'reason'
  * (disabled, e2ee, format, readonly, encrypted, html, locked, trash, toolarge).
  */
 class NoteWriter {
@@ -170,7 +170,14 @@ class NoteWriter {
 			if (is_array($prow) && ($prow['t'] ?? null) === SyncItem::FOLDER && (((int)($prow['f'] ?? 0)) & 1) === 1) {
 				$parent = ''; // the notebook is in the trash: the copy must not be in it (H1)
 			}
-			return $this->conflict($folder, $id, $bytes, $title, $body, $copyTitle, $parent);
+			if (!$this->settings->copyAllowed($uid)) {
+				return ['code' => 'copylimit']; // H5: nothing written, the text stays in the page
+			}
+			$r = $this->conflict($folder, $id, $bytes, $title, $body, $copyTitle, $parent);
+			if ($r['code'] === 'conflict') {
+				$this->settings->countCopy($uid);
+			}
+			return $r;
 		}
 		$why = JoplinFormat::noteReason($item, $id);
 		if ($why !== null) {
