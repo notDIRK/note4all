@@ -10,7 +10,8 @@ file API (IRootFolder -> user folder -> Node), never past it.
 - The only class that writes (IndexStore: the index in the app's own app data) has no access to users' files; calls
   on it (`$this->store->…`, e.g. removing the index when the sync folder is gone) are therefore not write calls on
   users' files and are not counted, in classes that declare `IndexStore $store`. The IndexStore uses no mount manager,
-  root folder, view or storage, and only the app data of this app (`get('note4all')`), no other OCP\\Files class.
+  root folder, view or storage, and only the app data of this app (`get('note4all')`), no other OCP\\Files class
+  (besides the exceptions NotFound/NotPermitted/GenericFile).
 - All online view routes are GET, except the one POST that stores the page's settings (online#savePrefs): that
   method touches nothing but the user's settings (no index, no file).
 - Editing (0.4, D-c69): NoteWriter is the ONLY class that writes users' files. It may call exactly one putContent (the
@@ -72,7 +73,7 @@ if re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserF
     fail.append("IndexStore can reach users' files")
 # Its only storage: this app's own app data.
 if re.findall(r"IAppDataFactory\s*->\s*get\(|->get\(\s*'[^']*'\s*\)", store) != ["->get('note4all')"] \
-        or re.search(r'\buse\s+OCP\\Files\\(?!AppData\\IAppDataFactory|IAppData|NotFoundException|NotPermittedException|SimpleFS\\ISimpleFolder)', store):
+        or re.search(r'\buse\s+OCP\\Files\\(?!AppData\\IAppDataFactory|IAppData|NotFoundException|NotPermittedException|GenericFileException|SimpleFS\\ISimpleFolder)', store):
     fail.append("IndexStore uses more than this app's app data")
 # Shared links (0.3): the public controller never uses the Nextcloud session; the share service and its settings
 # reach no files (they write only the app's table).
