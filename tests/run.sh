@@ -22,6 +22,10 @@ tests/test-git-isolation.sh >/dev/null
 for f in tests/*.js tests/online/*.js tests/share/*.js app/note4all/bridge/bridge.js app/note4all/online/online.js app/note4all/online/editor.js editor-build/*.js; do node --check "$f"; done
 node tests/check-bridge.js >/dev/null
 python3 tests/check-l10n.py >/dev/null
+# notDIRK style (0.5): one palette, WCAG AA contrast in light and dark, cyan never text, own fonts with their licence.
+python3 tests/check-style.py >/dev/null
+# No internal decision IDs in published files.
+tests/check-ids.sh >/dev/null
 python3 tests/check-store.py >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done
 tests/check-infoxml.sh
@@ -62,5 +66,7 @@ CONTAINER=$C NC=$NC tests/online/check-write.sh
 CONTAINER=$C tests/online/check-folder-gone.sh
 CONTAINER=$C tests/online/check-bad-files.sh
 CONTAINER=$C NC=$NC NOTES=$NOTES tests/share/check-share.sh
+# The style and the help popovers in a browser (light, dark, phone); with SHOTS also their screenshots.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/style} tests/online/check-style-browser.sh; fi
 tests/check-static.sh
 if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi

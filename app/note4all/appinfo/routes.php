@@ -25,6 +25,8 @@ $routes = [
 		['name' => 'settings#saveTest', 'url' => '/settings/test', 'verb' => 'POST'],
 		['name' => 'settings#saveTestOptIn', 'url' => '/settings/test/optin', 'verb' => 'POST'],
 		// Online view: read only (the one POST stores the page's settings as user settings, no file).
+		// The two fonts of the online view and the shared pages (0.5, notDIRK style): files of the app, the same for everyone.
+		['name' => 'font#font', 'url' => '/font/{name}', 'verb' => 'GET', 'requirements' => ['name' => '(Montserrat|RobotoMono)\.woff2']],
 		['name' => 'online#page', 'url' => '/online/', 'verb' => 'GET'],
 		['name' => 'online#script', 'url' => '/online/app.js', 'verb' => 'GET'],
 		// The formatted editor (0.5): loaded only when a note is edited.

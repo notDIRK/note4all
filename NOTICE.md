@@ -27,6 +27,13 @@ build: notDIRK modified it as listed below. Upstream source: commit `20301fdae66
 Third-party packages in the web app and their licences: `webapp-build/THIRD-PARTY-LICENSES.md`
 (in the App Store package `THIRD-PARTY-LICENSES.md`, in the web app `third-party-licenses.txt`).
 
+## Fonts of the online view and the shared pages
+
+| Font | Licence | Copyright | Where | Changes |
+|---|---|---|---|---|
+| Montserrat (https://github.com/JulietaUla/Montserrat), variable 100-900 | SIL Open Font License 1.1, text in `fonts/OFL.txt` | (c) 2011 The Montserrat Project Authors | `fonts/Montserrat.woff2` (headings, buttons) | Latin subset as woff2 (fontTools) |
+| Roboto Mono (https://github.com/googlefonts/robotomono), weight 400 | SIL Open Font License 1.1, text in `fonts/OFL.txt` | (c) 2015 The Roboto Mono Project Authors | `fonts/RobotoMono.woff2` (dates, codes) | weight 400 instance, Latin subset as woff2 (fontTools) |
+
 ## Third-party code in the app itself (server side)
 
 | Component | Version | Licence | Copyright | Where | Changes |

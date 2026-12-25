@@ -169,6 +169,20 @@ csp = h.get('Content-Security-Policy', '')
 check('page CSP: only its script (+ the editor, loaded on Edit), no inline script, images only data: (notebook icons), the web app icons and attachments (editor), no forms, not framed',
       "script-src " + APP + "app.js " + APP + "editor.js;" in csp and "'unsafe" not in csp
       and "img-src data: " + APP + "icon/ " + APP + "res/;" in csp and re.search(r"style-src 'sha256-[A-Za-z0-9+/=]+' " + re.escape(APP + 'editor.css') + ";", csp) and "manifest-src " + APP + "manifest.webmanifest;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
+# notDIRK style (0.5): the app's own fonts, nothing from elsewhere; logo and brand in the dark header.
+FONT = NC + '/index.php/apps/note4all/font/'
+check('page CSP: fonts only from the app (font-src = its font route)', re.search(r"(^|; )font-src " + re.escape(FONT) + r";", csp) is not None, csp)
+style = re.search(r'<style>([^<]*)</style>', page)
+urls = re.findall(r'url\(\s*["\']?([^"\')]*)', style.group(1)) if style else []
+check('page: brand with logo in the header; the style loads only the two fonts of the app', '<header><h1 class="brand"><svg class="logo"' in page
+      and sorted(urls) == [FONT + 'Montserrat.woff2', FONT + 'RobotoMono.woff2'] and '@import' not in style.group(1), str(urls))
+for name in ('Montserrat.woff2', 'RobotoMono.woff2'):
+    st, h, body = anon.get(FONT + name)
+    check(f'font {name}: 200 woff2 without login, no-store, nosniff, CORP same-origin', st == 200 and body[:4] == b'wOF2' and h.get('Content-Type') == 'font/woff2'
+          and h.get('Cache-Control') == 'no-store' and h.get('X-Content-Type-Options') == 'nosniff' and h.get('Cross-Origin-Resource-Policy') == 'same-origin', f'{st} {h.get("Content-Type")}')
+for bad in ('Other.woff2', 'Montserrat.ttf', '..%2Finfo.xml'):
+    st, _, _ = anon.get(FONT + bad)
+    check(f'font route refuses {bad}', st == 404, str(st))
 
 # --- First index in steps (D-bbb): each request reads a few files, the background job does the rest ---
 occ('config:app:set', 'note4all', 'online_index_step', '--value=50')
@@ -286,6 +300,7 @@ check('note 200 html', st == 200 and h.get('Content-Type', '').startswith('text/
 csp = h.get('Content-Security-Policy', '')
 check('note CSP: no script, sandbox without scripts, images only own endpoint', "script-src 'none'" in csp and 'sandbox ' in csp and 'allow-scripts' not in csp
       and re.search(r"img-src \S+/online/res/ data:;", csp) is not None and "default-src 'none'" in csp and "form-action 'none'" in csp and "base-uri 'none'" in csp, csp)
+check('note CSP: fonts only from the app', re.search(r"font-src \S+/apps/note4all/font/;", csp) is not None and 'font-src * ' not in csp, csp)
 check('note no-store, nosniff, CORP', h.get('Cache-Control') == 'no-store' and h.get('X-Content-Type-Options') == 'nosniff' and h.get('Cross-Origin-Resource-Policy') == 'same-origin')
 OWN_RES = re.escape(APP.split('://', 1)[1]) + r'res/[0-9a-f]{32}'
 for name, nid in M['attack'].items():

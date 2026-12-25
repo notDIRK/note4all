@@ -132,10 +132,6 @@
         "Password": "Passwort",
         "This link is not valid (any more)": "Dieser Link ist nicht (mehr) gültig",
         "It may have expired or been withdrawn. Please ask the person who sent it to you.": "Er ist vielleicht abgelaufen oder wurde zurückgezogen. Bitte fragen Sie die Person, die ihn Ihnen geschickt hat.",
-        "_%n encrypted note is not shown._::_%n encrypted notes are not shown._": [
-            "%n verschlüsselte Notiz wird nicht angezeigt.",
-            "%n verschlüsselte Notizen werden nicht angezeigt."
-        ],
         "Share …": "Teilen …",
         "Manage share …": "Freigabe verwalten …",
         "Share – encrypted notes cannot be shared": "Teilen – verschlüsselte Notizen können nicht geteilt werden",
@@ -628,7 +624,29 @@
         "Very relaxed": "Sehr locker",
         "Formatted: edit the note as in a word processor": "Formatiert: die Notiz wie in einer Textverarbeitung bearbeiten",
         "Markdown: the plain text with its formatting marks (# heading, **bold**), for advanced users": "Markdown: der reine Text mit seinen Formatierungszeichen (# Überschrift, **fett**), für Fortgeschrittene",
-        "Note text": "Notiztext"
+        "Note text": "Notiztext",
+        "Add or remove tags of this note; a name that does not exist yet becomes a new tag. Careful: a shared link to a tag also shows notes you give that tag later.": "Tags dieser Notiz hinzufügen oder entfernen; ein Name, den es noch nicht gibt, wird ein neuer Tag. Vorsicht: Ein geteilter Link auf einen Tag zeigt auch Notizen, denen Sie diesen Tag später geben.",
+        "Nothing is deleted for good: restore it here or in Joplin. Only Joplin deletes for good, when you empty the trash there or after the period set in Joplin (default 90 days).": "Nichts wird endgültig gelöscht: Wiederherstellen geht hier oder in Joplin. Endgültig löscht nur Joplin – wenn Sie dort den Papierkorb leeren oder nach der in Joplin eingestellten Frist (Standard 90 Tage).",
+        "Line spacing, font size, font and width for reading and editing. Only the display changes, never the note. A setting of your account, the same on every device.": "Zeilenabstand, Schriftgröße, Schriftart und Breite zum Lesen und Bearbeiten. Nur die Anzeige ändert sich, nie die Notiz. Eine Einstellung Ihres Kontos, auf allen Geräten gleich.",
+        "Lists the notes that link to this note or that it links to. Only notes you can see. The search finds them as well: link:\"title\".": "Listet die Notizen, die auf diese Notiz verweisen oder auf die sie verweist. Nur Notizen, die Sie sehen können. Die Suche findet sie auch: link:\"Titel\".",
+        "Move, tags, attachments, page history and trash of this note. With test features switched on also “Export” (test feature): the note as a ZIP download in Markdown; nothing changes in your notes.": "Verschieben, Tags, Anhänge, Seitenverlauf und Papierkorb dieser Notiz. Mit eingeschalteten Testfunktionen auch „Exportieren“ (Testfunktion): die Notiz als ZIP-Download in Markdown; an Ihren Notizen ändert sich nichts.",
+        "Move to another notebook": "In ein anderes Notizbuch verschieben",
+        "Changes the title and text of this note in the browser. “Formatted” shows the note as in Joplin, “Markdown” its source text. Parts the editor cannot keep unchanged stay exactly as written. Your Joplin apps get the change with the next sync.": "Ändert Titel und Text dieser Notiz im Browser. „Formatiert“ zeigt die Notiz wie in Joplin, „Markdown“ ihren Quelltext. Teile, die der Editor nicht unverändert halten kann, bleiben genau so, wie sie geschrieben sind. Ihre Joplin-Apps erhalten die Änderung mit dem nächsten Sync.",
+        "Map links": "Kartenlinks",
+        "Help: %s": "Hilfe: %s",
+        "Adds pictures and files to the note, on the phone also straight from the camera. Photo data (time taken, place, camera): with the switch on they stay in the picture, with it off Note4ALL removes them before saving.": "Fügt Bilder und Dateien zur Notiz hinzu, auf dem Handy auch direkt von der Kamera. Fotodaten (Aufnahmezeit, Ort, Kamera): Mit dem Schalter an bleiben sie im Bild, mit ihm aus entfernt Note4ALL sie vor dem Speichern.",
+        "Moves a note or notebook to another notebook – here, from the menu “…” or by dragging it onto a notebook. Right after, the message offers to undo it.": "Verschiebt eine Notiz oder ein Notizbuch in ein anderes Notizbuch – hier, über das Menü „…“ oder durch Ziehen auf ein Notizbuch. Gleich danach bietet die Meldung „Rückgängig“ an.",
+        "A read-only link for people without a Nextcloud account: to a note, a notebook or a tag. You choose how long it is valid and whether it needs a password. Revoked links stop working at once.": "Ein Link nur zum Lesen für Menschen ohne Nextcloud-Konto: auf eine Notiz, ein Notizbuch oder einen Tag. Sie wählen, wie lange er gilt und ob er ein Passwort braucht. Widerrufene Links funktionieren sofort nicht mehr.",
+        "On: saves 2 seconds after you stop typing, when you open another note and when you leave. Off: nothing is saved until you press “Save”. If the note was changed elsewhere in the meantime, nothing is overwritten.": "An: speichert 2 Sekunden nach der letzten Eingabe, beim Öffnen einer anderen Notiz und beim Verlassen. Aus: nichts wird gespeichert, bis Sie „Speichern“ drücken. Wurde die Notiz inzwischen woanders geändert, wird nichts überschrieben.",
+        "Attachments and photo data": "Anhänge und Fotodaten",
+        "Earlier versions of this note, kept by Nextcloud. Compare one with now or show it whole, and restore it – as the current version or as a note of its own. The current version stays in the history.": "Frühere Fassungen dieser Notiz, von Nextcloud aufbewahrt. Vergleichen Sie eine mit jetzt oder zeigen Sie sie ganz an und stellen Sie sie wieder her – als aktuelle Fassung oder als eigene Notiz. Die jetzige Fassung bleibt im Verlauf.",
+        "Close help": "Hilfe schließen",
+        "More in the guide": "Mehr in der Anleitung",
+        "Photos with a place get a link “open map”. It opens the service chosen here; only then do the coordinates go to that service. Note4ALL itself sends nothing to it.": "Fotos mit Ort erhalten einen Link „Karte öffnen“. Er öffnet den hier gewählten Dienst; erst dann gehen die Koordinaten an diesen Dienst. Note4ALL selbst schickt ihm nichts.",
+        "_%n encrypted note is not shown._::_%n encrypted notes are not shown._": [
+            "%n verschlüsselte Notiz wird nicht angezeigt.",
+            "%n verschlüsselte Notizen werden nicht angezeigt."
+        ]
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

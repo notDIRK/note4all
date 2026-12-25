@@ -11,6 +11,7 @@ use OCA\Note4All\Online\Index;
 use OCA\Note4All\Online\Links;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Sanitizer;
+use OCA\Note4All\Online\Theme;
 use OCA\Note4All\Online\ShareScope;
 use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Service\OnlineSettings;
@@ -55,24 +56,29 @@ class ShareController extends Controller {
 	private const INLINE_IMAGES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp'];
 	private const THROTTLE = 'note4all_share';
 
-	private const CSS = ':root{--acc:#00a3ad;--bg:#fff;--bg2:#f7f8f9;--fg:#1d1f23;--muted:#6b6f76;--line:#e3e5e8;--sel:#e6f7f8}'
-		. '@media (prefers-color-scheme:dark){:root{--bg:#171717;--bg2:#1f1f1f;--fg:#ebebeb;--muted:#a4a4a4;--line:#3a3a3a;--sel:#0e3b3e}}'
-		. '*{box-sizing:border-box}html,body{margin:0}body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}'
-		. 'header{background:#1a1a1a;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 14px}header h1{font-size:15px;margin:0}header h1 b{color:#00f2ff}'
-		. 'header .by{font-size:13px;opacity:.9}header .until{margin-left:auto;font-size:12px;border:1px solid #555;border-radius:12px;padding:1px 10px}'
+	/** The page's own rules; colours, fonts and the brand come from Theme (notDIRK style, 0.5). */
+	private const CSS = '*{box-sizing:border-box}html,body{margin:0}body{font:15px/1.55 var(--fb);color:var(--fg);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}'
+		. 'header{background:var(--hdr);color:var(--hdrfg);display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 14px;border-bottom:1px solid var(--hdrline)}'
+		. 'header .by{font-size:13px;color:var(--hdrmuted)}header .until{margin-left:auto;font:12px var(--fm);color:var(--hdrmuted);border:1px solid #4a4a4a;border-radius:12px;padding:1px 10px}'
 		. 'main{flex:1;display:flex;min-height:0}nav{width:300px;flex:none;background:var(--bg2);border-right:1px solid var(--line);padding:6px 0;overflow:auto}'
-		. 'nav h2,nav h3{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin:10px 12px 4px}nav h3{padding-left:var(--ind,0)}'
-		. 'nav a{display:block;padding:6px 12px 6px calc(12px + var(--ind,0px));color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}nav a:hover{background:var(--sel)}nav a.sel{background:var(--sel);font-weight:600}'
-		. '.m{font-size:12px;color:var(--muted)}.n4a-enc,.empty{font-size:12px;color:var(--muted);margin:10px 12px}'
-		. 'article{flex:1;min-width:0;padding:16px 24px;overflow-wrap:anywhere}article h2{margin:0 0 4px;font-size:22px}article .back{display:none}'
+		. 'nav h2,nav h3{font:700 11px var(--fh);text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:10px 12px 4px}nav h3{padding-left:var(--ind,0)}'
+		. 'nav a{display:block;padding:6px 12px 6px calc(12px + var(--ind,0px));color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}nav a:hover{background:var(--hov)}'
+		. 'nav a.sel{background:var(--sel);font-weight:600;box-shadow:inset 4px 0 0 var(--selbar)}'
+		. '.m{font:12px var(--fm);color:var(--muted)}.n4a-enc,.empty{font-size:12px;color:var(--muted);margin:10px 12px}'
+		. 'article{flex:1;min-width:0;padding:18px 26px;overflow-wrap:anywhere;max-width:860px}article h2{margin:0 0 6px;font:700 26px/1.25 var(--fh)}article .back{display:none}'
+		. 'article h1,article h3,article h4{font-family:var(--fh);line-height:1.25}'
 		. 'article img{max-width:100%;height:auto}li>img:first-child,li>p:first-child>img:first-child{display:block;margin:4px 0}pre{background:var(--bg2);padding:8px;overflow:auto}code{background:var(--bg2);padding:0 2px}'
-		. 'table{border-collapse:collapse}td,th{border:1px solid var(--line);padding:3px 6px}blockquote{border-left:4px solid var(--line);margin:0;padding-left:12px;color:var(--muted)}'
-		. '.n4a-bl{margin-top:28px;border-top:1px solid var(--line);padding-top:6px}.n4a-bl h3{font-size:13px;color:var(--muted);margin:6px 0}.n4a-bl li{margin:3px 0}'
-		. '.n4a-unshared{color:var(--muted)}.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;color:#222;padding:8px 12px}a{color:var(--acc)}'
-		. 'footer{font-size:12px;color:var(--muted);text-align:center;padding:8px;border-top:1px solid var(--line)}'
-		. '.box{max-width:28em;margin:3em auto;padding:0 1em}.box input{font:inherit;padding:6px 8px;width:100%;margin:8px 0}.box button{font:inherit;padding:6px 14px;background:var(--acc);color:#fff;border:0;border-radius:6px}'
-		. '.err{color:#c62828}.d1{--ind:16px}.d2{--ind:32px}.d3{--ind:48px}.d4{--ind:64px}.d5{--ind:80px}.d6{--ind:96px}'
-		. '@media (max-width:760px){main{display:block}nav{width:auto;border:0}.has-note nav{display:none}.no-note article{display:none}article .back{display:inline-block;margin-bottom:8px}}';
+		. 'pre,code,kbd{font-family:var(--fm);font-size:.92em}mark{background:#ffe066;color:#1a1a1a}'
+		. 'table{border-collapse:collapse}td,th{border:1px solid var(--field);padding:3px 6px}blockquote{border-left:4px solid var(--line);margin:0;padding-left:12px;color:var(--muted)}'
+		. '.n4a-bl{margin-top:28px;border-top:1px solid var(--line);padding-top:6px}.n4a-bl h3{font:700 13px var(--fh);color:var(--muted);margin:6px 0}.n4a-bl li{margin:3px 0}'
+		. '.n4a-unshared{color:var(--muted)}.n4a-notice{border-left:4px solid var(--mag);background:var(--note);color:var(--fg);padding:8px 12px}a{color:var(--link)}'
+		. 'a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--ring);outline-offset:2px}'
+		. 'footer{font:12px var(--fm);color:var(--muted);text-align:center;padding:10px;border-top:1px solid var(--line)}'
+		. '.box{max-width:28em;margin:3em auto;padding:0 1em}.box h2{font:700 22px/1.3 var(--fh)}'
+		. '.box input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--field);border-radius:6px;padding:7px 10px;width:100%;margin:8px 0}'
+		. '.box button{font:600 14px var(--fh);padding:8px 16px;background:var(--acc);color:var(--on);border:0;border-radius:6px;cursor:pointer}.box button:hover{background:var(--acch)}'
+		. '.err{color:var(--danger)}.d1{--ind:16px}.d2{--ind:32px}.d3{--ind:48px}.d4{--ind:64px}.d5{--ind:80px}.d6{--ind:96px}'
+		. '@media (max-width:760px){main{display:block}nav{width:auto;border:0}.has-note nav{display:none}.no-note article{display:none}article{padding:14px 16px}article .back{display:inline-block;margin-bottom:8px}}';
 
 	public function __construct(
 		string $appName,
@@ -317,7 +323,7 @@ class ShareController extends Controller {
 		$this->shares->countHit($row['id']);
 		$list = $row['kind'] === 'note' ? '' : $this->listHtml($row, $items, $scope, $base, $noteId);
 		$by = $row['show_name'] === 1 ? $this->shareSettings->displayName($row['uid']) : '';
-		$html = '<header><h1>Note4<b>ALL</b></h1>'
+		$html = '<header>' . Theme::brand()
 			. ($by !== '' ? '<span class="by">' . $e($this->l->t('Shared by %s', [$by])) . '</span>' : '')
 			. '<span class="by">' . $e($this->l->t('read only')) . '</span>'
 			. '<span class="until">' . $e($this->l->t('Link valid until %s', [$this->l->l('date', $row['expires'])])) . '</span></header>'
@@ -443,7 +449,7 @@ class ShareController extends Controller {
 			'locked' => '<p class="err n4a-locked">' . $e($this->l->t('Too many attempts. Please try again in 15 minutes.')) . '</p>',
 			default => '',
 		};
-		$html = '<header><h1>Note4<b>ALL</b></h1></header><main><div class="box" id="n4a-password"><h2>' . $e($this->l->t('This share is protected')) . '</h2>'
+		$html = '<header>' . Theme::brand() . '</header><main><div class="box" id="n4a-password"><h2>' . $e($this->l->t('This share is protected')) . '</h2>'
 			. '<p>' . $e($this->l->t('Enter the password you received with the link.')) . '</p>' . $msg
 			. '<form method="post" action="' . $e($action) . '"><label>' . $e($this->l->t('Password'))
 			. ' <input type="password" name="password" autocomplete="current-password" required autofocus></label>'
@@ -461,7 +467,7 @@ class ShareController extends Controller {
 	}
 
 	private function simplePage(string $id, string $title, string $body, int $status): OnlineResponse {
-		$html = '<header><h1>Note4<b>ALL</b></h1></header><main><div class="box" id="' . $id . '"><h2>' . Sanitizer::e($title) . '</h2>' . $body . '</div></main>';
+		$html = '<header>' . Theme::brand() . '</header><main><div class="box" id="' . $id . '"><h2>' . Sanitizer::e($title) . '</h2>' . $body . '</div></main>';
 		return $this->response($this->doc($title, $html), $status, "form-action 'none'");
 	}
 
@@ -469,12 +475,16 @@ class ShareController extends Controller {
 		return '<!DOCTYPE html><html lang="' . Sanitizer::e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8">'
 			. '<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex, nofollow, noarchive">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . Sanitizer::e($title) . '</title>'
-			. '<style>' . self::CSS . '</style></head><body>' . $body . '</body></html>';
+			. '<style>' . $this->css() . '</style></head><body>' . $body . '</body></html>';
+	}
+
+	private function css(): string {
+		return Theme::css($this->origins->app('font/')) . self::CSS;
 	}
 
 	/** No script can run (CSP and sandbox without allow-scripts); same origin kept for the cookie and the images. */
 	private function response(string $html, int $status, string $extra, bool $form = false): OnlineResponse {
-		$csp = "default-src 'none'; script-src 'none'; style-src 'sha256-" . base64_encode(hash('sha256', self::CSS, true)) . "'; "
+		$csp = "default-src 'none'; script-src 'none'; style-src 'sha256-" . base64_encode(hash('sha256', $this->css(), true)) . "'; font-src " . $this->origins->app('font/') . '; '
 			. $extra . "; base-uri 'none'; frame-ancestors 'none'; "
 			. 'sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation' . ($form ? ' allow-forms' : '');
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp, $status);

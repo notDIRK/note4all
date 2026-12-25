@@ -322,6 +322,7 @@
 		const sel = !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === 'link' && view.id === n.id;
 		const label = fmt(L.linkedWith, n.title || L.untitled);
 		li.append(node([icon('link'), el('span', { cls: 'name', title: label, text: label })], { view: 'linked', sel, go: () => goLinked(n) }));
+		li.lastChild.append(helpButton('linked'));
 	}
 	function goLinked(n) {
 		leaveShared(); view = { kind: 'link', id: n.id, title: n.title || '' }; query = ''; $('q').value = ''; renderTree(); showList(); level(2);
@@ -561,12 +562,13 @@
 				n.tags?.length || (EDIT && !n.enc) ? noteTags(n) : null,
 				el('div', { cls: 'shbar', id: 'share-bar' }),
 				el('div', { cls: 'btns' },
-					editButton(n),
+					editButton(n), helpButton('edit'),
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
 						icon('hist'), el('span', { text: L.history })),
-					n.enc ? null : viewButton(),
+					n.enc ? null : helpButton('hist'),
+					n.enc ? null : viewButton(), n.enc ? null : helpButton('view'),
 					...headButtons(n),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
@@ -1077,7 +1079,7 @@
 		const title = el('h2', { id: 'sh-title' });
 		const bd = el('div', { cls: 'bd' });
 		const ft = el('div', { cls: 'ft' });
-		const box = el('div', { cls: 'dlg', id: 'share-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sh-title' }, title, bd, ft);
+		const box = el('div', { cls: 'dlg', id: 'share-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sh-title' }, el('div', { cls: 'dh' }, title, helpButton('share')), bd, ft);
 		const ov = el('div', { cls: 'ov' }, box);
 		ov.addEventListener('click', e => { if (e.target === ov) closeDialog(); });
 		// sub-notebooks and the preview's counts (notebook); fixed once the link exists
@@ -1450,7 +1452,7 @@
 		const ready = prefs.editor === 'markdown' ? Promise.resolve(false) : toWys().then(ok => { if (ok && document.activeElement === document.body) wys.focus(); return ok; });
 		return {
 			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
-				el('div', { cls: 'modes' }, modes, viewButton()), note, host, body],
+				el('div', { cls: 'modes' }, modes, viewButton(), helpButton('view')), note, host, body],
 			getContent: () => ({ title: title.value, body: mode === 'wys' && wys ? wys.getBody() : body.value }),
 			focus: () => (mode === 'wys' && wys ? wys.focus() : body.focus()),
 			mode: () => mode,
@@ -1741,7 +1743,7 @@
 			el('div', { cls: 'head' }, headEl),
 			el('div', { id: 'edit-slot' }),
 			editBox = el('div', { cls: 'edit' },
-				el('div', { cls: 'bar' }, sw, el('span', { cls: 'st' }, status, agoEl), live, el('span', { cls: 'sp' }), actions),
+				el('div', { cls: 'bar' }, sw, helpButton('auto'), el('span', { cls: 'st' }, status, agoEl), live, el('span', { cls: 'sp' }), actions),
 				...editor.parts,
 				foot,
 				root.dataset.versions === '0' ? el('div', { cls: 'warn', id: 'edit-noversions', role: 'note', text: L.eNoVersions }) : null,
@@ -1869,11 +1871,12 @@
 	const selFolder = () => view.kind === 'folder' && F.has(view.id) ? view.id : '';
 
 	/** A modal dialog like the share dialog: focus stays inside, Escape = cancel (busy(): not now), focus back after. */
-	function modal({ id, title, body, foot, focus, role = 'dialog', busy, onClose, back }) {
+	function modal({ id, title, body, foot, focus, role = 'dialog', busy, onClose, back, help }) {
 		closeDialog(); closeMenu(); closePop(false); hideToast();
 		const opener = back || document.activeElement;
+		const h2 = el('h2', { id: id + '-t', text: title });
 		const box = el('div', { cls: 'dlg', id, role, 'aria-modal': 'true', 'aria-labelledby': id + '-t', 'aria-describedby': id + '-b' },
-			el('h2', { id: id + '-t', text: title }), el('div', { cls: 'bd', id: id + '-b' }, ...body), el('div', { cls: 'ft' }, ...foot));
+			help ? el('div', { cls: 'dh' }, h2, helpButton(help)) : h2, el('div', { cls: 'bd', id: id + '-b' }, ...body), el('div', { cls: 'ft' }, ...foot));
 		const ov = el('div', { cls: 'ov' }, box);
 		let closed = false;
 		const key = e => {
@@ -2099,7 +2102,7 @@
 		};
 		const cancel = cancelButton();
 		let busy = false;
-		const d = modal({ id: 'mv-dlg', title: o.title || fmt(L.mvTitle, title), focus: q, busy: () => busy, back: o.back,
+		const d = modal({ id: 'mv-dlg', title: o.title || fmt(L.mvTitle, title), focus: q, busy: () => busy, back: o.back, help: 'move',
 			body: [el('div', {}, el('label', { cls: 'lbl', for: 'mv-q', text: L.mvSearch }), q), pk.el,
 				el('div', { cls: 'hint', text: o.hint ?? (kind === 'note' ? L.mvHintNote : L.mvHintNb) }), err],
 			foot: [cancel, ok] });
@@ -2229,7 +2232,7 @@
 		const lst = el('ul', { id: 'tg-l', role: 'listbox', 'aria-label': L.tgList });
 		const live = el('div', { cls: 'vh', role: 'status', id: 'tg-live' });
 		const pop = el('div', { cls: 'pop', id: 'tag-pop', role: 'dialog', 'aria-label': L.tgEdit },
-			el('label', { cls: 'lbl', for: 'tg-q', text: L.tgAddLabel }), q, lst, el('div', { cls: 'hint', text: L.tgHint }), live);
+			el('div', { cls: 'dh' }, el('label', { cls: 'lbl', for: 'tg-q', text: L.tgAddLabel }), helpButton('tags')), q, lst, el('div', { cls: 'hint', text: L.tgHint }), live);
 		let opts = [], act = 0;
 		const add = async (body, title) => {
 			const id = await tagChange(n, body);
@@ -2291,7 +2294,7 @@
 			const m = el('button', { type: 'button', cls: 'btn', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'), el('span', { text: L.wMore }));
 			m.addEventListener('click', () => moreMenu(n, m));
 			m.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); moreMenu(n, m); } });
-			out.push(m);
+			out.push(m, helpButton('menu'));
 		}
 		return out;
 	}
@@ -2432,7 +2435,7 @@
 			pickers = [drop];
 		}
 		const cancel = cancelButton();
-		const d = modal({ id: 'up-dlg', title: fmt(L.upTitle, n.title || L.untitled), back,
+		const d = modal({ id: 'up-dlg', title: fmt(L.upTitle, n.title || L.untitled), back, help: 'attach',
 			body: [...pickers, el('div', { cls: 'hint', text: L.upAllowed }),
 				el('div', { cls: 'geo' }, keepSw, el('div', { cls: 'hint', id: 'up-keep-h' }, el('b', { text: L.upOnL }), ' ', L.upOn, el('br'), el('b', { text: L.upOffL }), ' ', L.upOff, el('br'), L.upRemember))],
 			foot: [cancel] });
@@ -2546,7 +2549,7 @@
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
 		const cancel = cancelButton();
 		const back = document.querySelector('#reader iframe') ? $('more-btn') || $('edit-note') : null;
-		const d = modal({ id: 'maps-dlg', title: L.mapTitle, back,
+		const d = modal({ id: 'maps-dlg', title: L.mapTitle, back, help: 'maps',
 			body: [el('fieldset', { cls: 'opts' }, el('legend', { cls: 'lbl', text: L.mapWhich }), ...radios), el('div', { cls: 'hint', text: L.mapHint }), err],
 			foot: [cancel, ok], focus: radios.find(r => r.firstChild.checked)?.firstChild });
 		cancel.addEventListener('click', () => d.close());
@@ -2604,7 +2607,7 @@
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
 		const cancel = cancelButton();
 		let busy = false;
-		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNoteT, title), focus: cancel, busy: () => busy,
+		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNoteT, title), focus: cancel, busy: () => busy, help: 'trash',
 			body: [el('p', { text: L.trNoteB }), el('div', { cls: 'infob', text: L.trFinal }), err], foot: [cancel, ok] });
 		cancel.addEventListener('click', () => d.close());
 		ok.addEventListener('click', async () => {
@@ -2623,7 +2626,7 @@
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
 		const cancel = cancelButton();
 		let busy = false;
-		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNbT, title), focus: cancel, busy: () => busy,
+		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNbT, title), focus: cancel, busy: () => busy, help: 'trash',
 			body: [el('p', { text: fmt(L.trNbB, nNotes(f.total || 0), nSubs(subs)) }), el('div', { cls: 'infob', text: L.trNbFinal }), err], foot: [cancel, ok] });
 		cancel.addEventListener('click', () => d.close());
 		ok.addEventListener('click', async () => {
@@ -2722,6 +2725,59 @@
 		show.addEventListener('click', () => { how.hidden = !how.hidden; show.setAttribute('aria-expanded', String(!how.hidden)); });
 		hide.addEventListener('click', () => { box.remove(); save({ pwaHint: false }).catch(fail); }); // a Nextcloud user setting
 		document.body.append(box);
+	}
+
+	// ---- Help (0.5, E1): an (i) button next to each main function opens a short text and a link to the guide ----
+	// A non-modal dialog next to the button: focus goes into it, Escape or ✕ closes it and puts the focus back on the
+	// button; a click outside or leaving it with Tab closes it as well. Texts from the server, put in as text only;
+	// the guide's address is the server's (GitHub, the user's language) with a fixed section name.
+	const HELP = L.help || {};
+	let help = null; // { pop, btn }
+	function helpButton(key) {
+		const h = HELP[key];
+		if (!h) return null;
+		const b = el('button', { type: 'button', cls: 'hlp', 'data-help': key, 'aria-label': fmt(HELP.btn, h.t), title: fmt(HELP.btn, h.t),
+			'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, el('span', { 'aria-hidden': 'true', text: 'i' }));
+		b.addEventListener('click', e => { e.stopPropagation(); if (help?.btn === b) closeHelp(true); else openHelp(b, key); });
+		return b;
+	}
+	function closeHelp(refocus) {
+		if (!help) return;
+		const { pop, btn } = help;
+		help = null;
+		pop.remove();
+		btn.setAttribute('aria-expanded', 'false');
+		btn.removeAttribute('aria-controls');
+		document.removeEventListener('pointerdown', helpAway, true);
+		window.removeEventListener('keydown', helpKey, true);
+		if (refocus && btn.isConnected) btn.focus();
+	}
+	function helpAway(e) { if (help && !help.pop.contains(e.target) && !help.btn.contains(e.target)) closeHelp(false); }
+	// On the window in the capture phase: before the dialogs' own Escape (document, capture), so Escape closes only the help.
+	function helpKey(e) { if (help && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeHelp(true); } }
+	function openHelp(b, key) {
+		closeHelp(false);
+		const h = HELP[key];
+		const x = el('button', { type: 'button', cls: 'x', 'aria-label': HELP.close, title: HELP.close, text: '✕' });
+		const pop = el('div', { cls: 'hpop', id: 'help-pop', role: 'dialog', 'aria-labelledby': 'help-t', 'aria-describedby': 'help-b', tabindex: '-1' },
+			el('div', { cls: 'hh' }, el('b', { id: 'help-t', text: h.t }), x),
+			el('p', { id: 'help-b', text: h.b }),
+			el('a', { id: 'help-more', href: HELP.url + '#' + encodeURIComponent(h.a), target: '_blank', rel: 'noopener noreferrer' }, HELP.more, el('span', { 'aria-hidden': 'true', text: ' ↗' })));
+		x.addEventListener('click', () => closeHelp(true));
+		pop.addEventListener('focusout', e => { if (help?.pop === pop && e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== b) closeHelp(false); });
+		// Right after its button: Tab goes from the button into the help and on to what follows, also in a dialog (its
+		// focus trap includes the help). Fixed position: it takes no room in the row.
+		b.after(pop);
+		const r = b.getBoundingClientRect(), w = pop.offsetWidth, ht = pop.offsetHeight;
+		const below = r.bottom + 6 + ht <= innerHeight || r.top - 6 - ht < 0;
+		pop.style.top = Math.max(6, below ? r.bottom + 6 : r.top - 6 - ht) + 'px';
+		pop.style.left = Math.max(6, Math.min(r.left - 12, innerWidth - w - 6)) + 'px';
+		help = { pop, btn: b };
+		b.setAttribute('aria-expanded', 'true');
+		b.setAttribute('aria-controls', 'help-pop');
+		document.addEventListener('pointerdown', helpAway, true);
+		window.addEventListener('keydown', helpKey, true);
+		pop.focus();
 	}
 
 	// ---- Search ----

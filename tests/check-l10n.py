@@ -2,8 +2,12 @@
 """Translations of the app's own texts (settings pages and the shared-origin warning).
 - The templates show no text outside $l->t(...) (only the app name), so every visible sentence can be translated.
 - Every string the PHP code passes to t() ('..' or "..") has a German translation in l10n/de.json (informal) and
-  l10n/de_DE.json (formal), with the same %s placeholders and the same HTML tags as the English text (the templates
-  print some texts unescaped); both files are valid Nextcloud l10n JSON; the formal one never says du/dein/dir/dich.
+  l10n/de_DE.json (formal) and a Spanish one in l10n/es.json (machine translation, informal), with the same %s
+  placeholders and the same HTML tags as the English text (the templates print some texts unescaped); all files are
+  valid Nextcloud l10n JSON.
+- Forms of address as in Nextcloud: `de` says du, `de_DE` says Sie, in every text (also the pages of shared links).
+  de_DE never says du/dein/dir/dich; de never addresses with Sie (no "Sie" inside a sentence, no "geben Sie",
+  no Ihnen/Ihr…); es never says usted.
 - Templates: every print_unescaped() that inserts values (a parameter array) escapes each value (sanitizeHTML or
   the $code() helper built on it); other print_unescaped() calls print only a $l->t() text.
 Usage: python3 tests/check-l10n.py
@@ -46,7 +50,15 @@ flat = lambda s: ' '.join(s) if isinstance(s, list) else s  # plural forms: chec
 placeholders = lambda s: sorted(re.findall(r'%(?:\d+\$)?s', flat(s)))
 tags = lambda s: sorted(re.findall(r'<[^>]*>', flat(s)))
 INFORMAL = re.compile(r'\b(du|dein\w*|dir|dich)\b', re.I)
-for lang in ('de', 'de_DE'):
+# Formal address in German: "Sie"/"Ihnen"/"Ihr…" inside a sentence (the pronoun "sie" is lower case there), or a verb
+# before "Sie" ("Geben Sie", "können Sie"). At the start of a sentence "Sie"/"Ihr" is the pronoun (it, they).
+FORMAL = re.compile(r'(?<![.:!?–>“„(]\s)(?<!^)\b(Sie|Ihnen|Ihre?[mnrs]?)\b|\b\w+e?n Sie\b')
+USTED = re.compile(r'\busted(es)?\b', re.I)
+# Self-test of the two patterns on known sentences.
+check('address patterns', all(FORMAL.search(x) for x in ('Geben Sie das Passwort ein.', 'Bitte, wenn Sie wollen.', 'Das gehört Ihnen.', 'Fragen Sie Ihre Administration.'))
+      and not any(FORMAL.search(x) for x in ('Sie muss https sein.', 'Die Notiz: Sie bleibt.', 'Gib das Passwort ein, das du bekommen hast.', 'Sie funktionieren nicht mehr.'))
+      and INFORMAL.search('Bitte frag dich.') and not INFORMAL.search('Bitte fragen Sie.'))
+for lang in ('de', 'de_DE', 'es'):
     f = APP / 'l10n' / f'{lang}.json'
     try:
         data = json.loads(f.read_text())
@@ -65,6 +77,12 @@ for lang in ('de', 'de_DE'):
     if lang == 'de_DE':
         bad = [tr[s] for s in strings if tr.get(s) and INFORMAL.search(flat(tr[s]))]
         check('de_DE.json is formal (no du/dein/dir/dich)', not bad, '; '.join(bad)[:200])
+    if lang == 'de':
+        bad = [tr[s] for s in strings if tr.get(s) and FORMAL.search(flat(tr[s]))]
+        check('de.json is informal (never Sie/Ihnen/Ihr as address)', not bad, '; '.join(bad)[:200])
+    if lang == 'es':
+        bad = [tr[s] for s in strings if tr.get(s) and USTED.search(flat(tr[s]))]
+        check('es.json is informal (no usted)', not bad, '; '.join(bad)[:200])
     unused = [s for s in tr if s not in strings]
     check(f'{lang}.json has no stale entries', not unused, '; '.join(unused)[:200])
 
