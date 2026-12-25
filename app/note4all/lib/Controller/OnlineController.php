@@ -91,13 +91,13 @@ class OnlineController extends Controller {
 		. '.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
 		. '.tw{all:unset;cursor:pointer;width:14px;color:var(--muted);font-size:10px;text-align:center;flex:none}.tw:focus-visible{outline:2px solid var(--ring)}'
 		. '.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c)}.ico{width:16px;text-align:center;flex:none}.ico img{width:16px;height:16px;vertical-align:middle}'
-		. '.cnt{margin-left:auto;color:var(--muted);font:12px var(--fm)}.fav{color:#e2b308;font-size:11px}.st{color:var(--link);font-weight:700;width:12px;text-align:center}'
+		. '.cnt{margin-left:auto;color:var(--muted);font:12px var(--fm)}.fav{color:#8a6100;font-size:11px}.st{color:var(--link);font-weight:700;width:12px;text-align:center}'
 		. '.sec{padding:10px 12px 4px;font:700 12px var(--fh);color:var(--muted)}'
 		. '.row{display:flex;gap:10px;align-items:flex-start;padding:8px 12px 8px var(--ind,12px);border-bottom:1px solid var(--line)}.row:hover{background:var(--hov)}.row.sel{background:var(--sel);box-shadow:inset 4px 0 0 var(--selbar)}.row.fresh{box-shadow:inset 4px 0 0 var(--mag);background:var(--fresh)}.row.fresh.sel{background:var(--sel)}'
 		. '.row>button.go{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start}.row>button.go:focus-visible{outline:2px solid var(--ring)}'
 		. '.row .t{font-weight:500;overflow-wrap:anywhere}.m{font:12px/1.45 var(--fm);color:var(--muted)}.row.done .t{text-decoration:line-through;color:var(--muted)}'
 		. '.chk{width:15px;height:15px;border:1.5px solid var(--field);border-radius:3px;flex:none;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:11px}'
-		. '.chk.on{background:#30a46c;border-color:#30a46c;color:#fff}.due{color:var(--due)}.enc{color:#b45309}'
+		. '.chk.on{background:#1f7a3f;border-color:#1f7a3f;color:#fff}.due{color:var(--due)}.enc{color:#b45309}'
 		. '.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}'
 		. '.tag{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:0 7px;border-radius:9px;background:var(--chip);line-height:18px}.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}'
 		. '.tag:focus-visible{outline:2px solid var(--ring)}.tag.exc{text-decoration:line-through;opacity:.8}.tag .x{font-size:10px;opacity:.7}'
@@ -124,11 +124,11 @@ class OnlineController extends Controller {
 		// Share by link (0.3): icons, marks, pill, dialog, toast, overview "Shared" (mockup, icons)
 		. '.sprite{position:absolute;width:0;height:0;overflow:hidden}'
 		. '.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}'
-		. '.shm{display:inline-flex;color:var(--link);flex:none}.t .shm{margin-left:4px;vertical-align:-2px}.shm.soon{color:#f76b15}.shm.off{color:var(--muted)}'
+		. '.shm{display:inline-flex;color:var(--link);flex:none}.t .shm{margin-left:4px;vertical-align:-2px}.shm.soon{color:#b34a00}.shm.off{color:var(--muted)}'
 		. '.shbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}'
 		. '.pill{display:inline-flex;gap:4px;align-items:center;font-size:11px;padding:1px 8px;border-radius:9px;background:var(--sel);color:var(--fg);border:1px solid var(--acc)}'
 		. '.pill.soon{background:#fff1e7;color:#b34a00;border-color:#f8c9a6}.pill.off{background:var(--chip);color:var(--muted);border-color:var(--line)}'
-		. '.btn.red{color:#c4302b;border-color:#f0c4c2}.btn:disabled{opacity:.5;cursor:default}.btn .ic{margin-right:3px}'
+		. '.btn.red{color:var(--danger);border-color:#f0c4c2}.btn:disabled{opacity:.5;cursor:default}.btn .ic{margin-right:3px}'
 		. '.ov{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center;z-index:20}'
 		. '.dlg{background:var(--bg);color:var(--fg);border-radius:10px;width:min(480px,94vw);box-shadow:0 10px 40px #0005;max-height:92vh;overflow:auto}'
 		. '.dlg h2{margin:0;font:700 17px/1.3 var(--fh);padding:14px 18px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}'
@@ -167,12 +167,13 @@ class OnlineController extends Controller {
 		. '.edit .st{font-size:13px}.edit .ago{color:var(--muted)}#leave-dlg ul{margin:0;padding-left:18px;display:grid;gap:4px}#leave-dlg p{margin:0}'
 		. '.edit .bar .sp{flex:1}.edit .st{flex:none;white-space:nowrap}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
 		. '@media (max-width:760px){.edit .st{white-space:normal;flex:1 1 9em;min-width:0}.edit .bar .btn,.dlg .ft .btn,.sw,#edit-slot .lnk{min-height:44px}#edit-slot .lnk{display:inline-flex;align-items:center}.sw{padding:0 4px}}'
-		. '.spin{width:12px;height:12px;border:2px solid #fff8;border-top-color:#fff;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-2px;animation:n4spin .8s linear infinite}@keyframes n4spin{to{transform:rotate(360deg)}}'
+		. '.spin{width:12px;height:12px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-2px;animation:n4spin .8s linear infinite}@keyframes n4spin{to{transform:rotate(360deg)}}'
 		. 'details.why{margin:8px 0 0;border:1px solid var(--line);border-radius:6px;background:var(--bg2);font-size:12.5px;flex:none;max-height:45vh;overflow:auto}'
 		. 'details.why summary{cursor:pointer;padding:6px 10px;font-weight:600}details.why .in{padding:0 12px 8px}details.why dt{font-weight:700;margin-top:6px}details.why dd{margin:2px 0 0}details.why ul{margin:2px 0;padding-left:18px}'
 		. '#pwa-hint{position:fixed;left:10px;right:10px;bottom:10px;z-index:15;background:var(--toast);color:var(--toastfg);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 4px 18px #0005}'
 		. '#pwa-hint b{display:block;margin-bottom:2px}#pwa-hint .r{display:flex;gap:8px;margin-top:8px}#pwa-hint .btn{border-color:#555;background:#2b2e33;color:#fff}#pwa-hint .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}#pwa-hint ol{margin:6px 0 0;padding-left:18px}'
-		. '@media (prefers-color-scheme:dark){.okb{background:#123222;border-color:#245c3c;color:#8fd6a8}.unsaved{color:#ff9b5c}}'
+		. '@media (prefers-color-scheme:dark){.okb{background:#123222;border-color:#245c3c;color:#8fd6a8}.unsaved{color:#ff9b5c}'
+		. '.err{background:#3b1519;border-color:#6b2a2f;color:#ffb3ba}.fav{color:#e2b308}.enc{color:#f0a060}.shm.soon{color:#ff9b5c}}'
 		. '@media (max-width:760px){#reader .head{padding:12px 14px 0}.edit{padding:0 14px 12px}.msg{margin:0 14px 10px}textarea.md,.edit input.title{font-size:16px}.btns .btn{padding:7px 12px}}'
 		// Page history (0.5 B1, mockup vh1-vh4): list on the right, comparison or whole version in place of the note
 		. '.rwrap{flex:1;display:flex;min-height:0}.rmain{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}'
@@ -191,7 +192,7 @@ class OnlineController extends Controller {
 		. '@media (max-width:760px){.rwrap{flex-direction:column}.hist{width:auto;max-height:38vh;border-left:0;border-bottom:1px solid var(--line);order:-1}#vcmp .vhead{padding:0 14px}#vcmp .vbody{padding:8px 14px 12px}.ver{min-height:44px}}'
 		// Writing beyond the text (0.5 stage C, mockup nw1-nw3, mv1-mv3, tg, mn, up1, up2, img, imgrm, del1-del3)
 		. '.ptitle .newb{margin-left:auto;display:inline-flex;align-items:center;gap:3px;padding:3px 10px;color:var(--on);font:600 12.5px var(--fh);border-radius:6px}.ptitle .newb:focus-visible{outline:2px solid var(--fg);outline-offset:1px}'
-		. '.cmenu button{display:flex;align-items:center;gap:8px}.cmenu .k{margin-left:auto;padding-left:14px;font-size:11.5px;color:var(--muted)}.cmenu button.red{color:#c4302b}'
+		. '.cmenu button{display:flex;align-items:center;gap:8px}.cmenu .k{margin-left:auto;padding-left:14px;font-size:11.5px;color:var(--muted)}.cmenu button.red{color:var(--danger)}'
 		. '.node.drop,.sec.drop{outline:2px dashed var(--ring);outline-offset:-2px;background:var(--sel)}.dragging{opacity:.5}'
 		. '#droptip{position:fixed;z-index:40;background:var(--toast);color:var(--toastfg);font-size:12px;border-radius:6px;padding:3px 8px;pointer-events:none;white-space:nowrap}'
 		. '.pick{border:1px solid var(--line);border-radius:6px;max-height:230px;overflow:auto;padding:4px 0}.pick label{display:flex;gap:7px;align-items:center;padding:4px 8px 4px var(--ind,8px);cursor:pointer}'
@@ -220,7 +221,7 @@ class OnlineController extends Controller {
 		. '.hlp{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border-radius:50%;vertical-align:middle}'
 		. '.hlp span{box-sizing:border-box;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:italic 700 11px/15px Georgia,serif;text-align:center}'
 		. '.hlp:hover span{border-color:var(--fg);color:var(--fg)}.hlp[aria-expanded="true"] span{background:var(--acc);border-color:var(--swon);color:var(--on)}.hlp:focus-visible{outline:2px solid var(--ring)}'
-		. '.hpop{position:fixed;z-index:50;width:min(320px,calc(100vw - 12px));background:var(--bg);color:var(--fg);border:1px solid var(--field);border-top:3px solid var(--acc);border-radius:8px;box-shadow:0 8px 28px #0004;padding:10px 12px;font:13px/1.5 var(--fb);text-align:left;text-transform:none;letter-spacing:0;font-weight:400}'
+		. '.hw{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.hpop{position:fixed;z-index:50;width:min(320px,calc(100vw - 12px));max-height:calc(100vh - 12px);overflow:auto;white-space:normal;background:var(--bg);color:var(--fg);border:1px solid var(--field);border-top:3px solid var(--acc);border-radius:8px;box-shadow:0 8px 28px #0004;padding:10px 12px;font:13px/1.5 var(--fb);text-align:left;text-transform:none;letter-spacing:0;font-weight:400}'
 		. '.hpop:focus-visible{outline:2px solid var(--ring);outline-offset:1px}.hpop .hh{display:flex;align-items:center;gap:8px;font:700 14px/1.3 var(--fh)}'
 		. '.hpop .x{all:unset;cursor:pointer;margin-left:auto;padding:2px 6px;border-radius:4px;color:var(--fg)}.hpop .x:focus-visible,.hpop a:focus-visible{outline:2px solid var(--ring)}'
 		. '.hpop p{margin:6px 0 8px}.hpop a{color:var(--link);font-weight:600}'
@@ -761,7 +762,7 @@ class OnlineController extends Controller {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
 		$text['wys'] = EditorAssetController::texts($this->l); // the formatted editor (0.5, W)
-		$text['help'] = $this->helpTexts();
+		$text['help'] = $this->helpTexts($this->settings->testFeatures($user->getUID()));
 		$editor = EditorAssetController::policy($this->origins);
 		$fonts = $this->origins->app('font/');
 		$css = Theme::css($fonts) . self::PAGE_CSS;
@@ -816,7 +817,7 @@ class OnlineController extends Controller {
 	 * the guide it links to (anchors of docs/guide.*.md, the same in every language). Plain text only: the page
 	 * script puts it in with textContent.
 	 */
-	private function helpTexts(): array {
+	private function helpTexts(bool $test): array {
 		$h = fn (string $title, string $body, string $anchor) => ['t' => $title, 'b' => $body, 'a' => $anchor];
 		return [
 			'url' => self::guideUrl($this->l->getLanguageCode()),
@@ -824,7 +825,7 @@ class OnlineController extends Controller {
 			'more' => $this->l->t('More in the guide'),
 			'close' => $this->l->t('Close help'),
 			'edit' => $h($this->l->t('Edit note'), $this->l->t('Changes the title and text of this note in the browser. “Formatted” shows the note as in Joplin, “Markdown” its source text. Parts the editor cannot keep unchanged stay exactly as written. Your Joplin apps get the change with the next sync.'), 'edit'),
-			'auto' => $h($this->l->t('Save automatically'), $this->l->t('On: saves 2 seconds after you stop typing, when you open another note and when you leave. Off: nothing is saved until you press “Save”. If the note was changed elsewhere in the meantime, nothing is overwritten.'), 'edit-messages'),
+			'auto' => $h($this->l->t('Save automatically'), $this->l->t('On: saves a few seconds after you stop typing, when you open another note and when you leave. Off: nothing is saved until you press “Save”. If the note was changed elsewhere in the meantime, nothing is overwritten.'), 'edit-messages'),
 			'hist' => $h($this->l->t('Page history'), $this->l->t('Earlier versions of this note, kept by Nextcloud. Compare one with now or show it whole, and restore it – as the current version or as a note of its own. The current version stays in the history.'), 'edit'),
 			'linked' => $h($this->l->t('Links'), $this->l->t('Lists the notes that link to this note or that it links to. Only notes you can see. The search finds them as well: link:"title".'), 'search'),
 			'move' => $h($this->l->t('Move to another notebook'), $this->l->t('Moves a note or notebook to another notebook – here, from the menu “…” or by dragging it onto a notebook. Right after, the message offers to undo it.'), 'online-view'),
@@ -833,7 +834,7 @@ class OnlineController extends Controller {
 			'attach' => $h($this->l->t('Attachments and photo data'), $this->l->t('Adds pictures and files to the note, on the phone also straight from the camera. Photo data (time taken, place, camera): with the switch on they stay in the picture, with it off Note4ALL removes them before saving.'), 'attachments'),
 			'maps' => $h($this->l->t('Map links'), $this->l->t('Photos with a place get a link “open map”. It opens the service chosen here; only then do the coordinates go to that service. Note4ALL itself sends nothing to it.'), 'attachments'),
 			'share' => $h($this->l->t('Share by link'), $this->l->t('A read-only link for people without a Nextcloud account: to a note, a notebook or a tag. You choose how long it is valid and whether it needs a password. Revoked links stop working at once.'), 'share'),
-			'menu' => $h($this->l->t('More'), $this->l->t('Move, tags, attachments, page history and trash of this note. With test features switched on also “Export” (test feature): the note as a ZIP download in Markdown; nothing changes in your notes.'), 'online-view'),
+			'menu' => $h($this->l->t('More'), $this->l->t('Move, tags, attachments, page history and trash of this note.') . ($test ? ' ' . $this->l->t('“Export” (test feature): the note as a ZIP download in Markdown; nothing changes in your notes.') : ''), 'online-view'),
 			'view' => $h($this->l->t('View'), $this->l->t('Line spacing, font size, font and width for reading and editing. Only the display changes, never the note. A setting of your account, the same on every device.'), 'online-view'),
 		];
 	}

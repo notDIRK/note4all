@@ -53,11 +53,21 @@ INFORMAL = re.compile(r'\b(du|dein\w*|dir|dich)\b', re.I)
 # Formal address in German: "Sie"/"Ihnen"/"Ihr…" inside a sentence (the pronoun "sie" is lower case there), or a verb
 # before "Sie" ("Geben Sie", "können Sie"). At the start of a sentence "Sie"/"Ihr" is the pronoun (it, they).
 FORMAL = re.compile(r'(?<![.:!?–>“„(]\s)(?<!^)\b(Sie|Ihnen|Ihre?[mnrs]?)\b|\b\w+e?n Sie\b')
-USTED = re.compile(r'\busted(es)?\b', re.I)
+# At the start of a sentence: "Sie" with a verb of address ("Sie können …") or "Ihr…" ("Ihre Notizen …") is formal too.
+FORMAL_START = re.compile(r'(?:^|[.:!?]\s+|[„“(]\s*)(Sie (können|könnten|müssen|haben|sollten|werden|möchten|dürfen|finden|sehen|brauchen|bekommen|erhalten|wollen)|Ihr(e|en|em|er|es)?)\b')
+# An informal imperative at the start of a sentence in de_DE ("Gib …", "Wähle …").
+IMPERATIVE_DU = re.compile(r'(?:^|[.:!?]\s+|[„“(]\s*)(Gib|Wähle|Klicke|Tippe|Öffne|Schließe|Prüfe|Frag|Frage|Melde|Geh|Gehe|Nimm|Sieh|Versuche?|Bitte deine?|Lies|Schreib|Schreibe|Speichere?|Trag|Trage|Leg|Lege|Füge|Entferne|Erstelle|Lösche|Benutze|Nutze|Warte)\b')
+# Spanish formal address: usted, formal imperatives at the start of a sentence, "su cuenta" and the like.
+USTED = re.compile(r'\busted(es)?\b|(?:^|[.:!?¿¡]\s*|[“(]\s*)(Introduzca|Pulse|Haga|Seleccione|Elija|Escriba|Compruebe|Intente|Inicie|Abra|Cierre|Vuelva|Pida|Pregunte|Consulte|Utilice|Guarde|Espere|Añada|Indique|Revise|Active|Desactive|Cree|Borre|Elimine)\b|(?i:\b(su|sus) (cuenta|contraseña|navegador|administrador\w*|dispositivo|teléfono|móvil)\b|\ble recomendamos\b)', re.I)
 # Self-test of the two patterns on known sentences.
 check('address patterns', all(FORMAL.search(x) for x in ('Geben Sie das Passwort ein.', 'Bitte, wenn Sie wollen.', 'Das gehört Ihnen.', 'Fragen Sie Ihre Administration.'))
       and not any(FORMAL.search(x) for x in ('Sie muss https sein.', 'Die Notiz: Sie bleibt.', 'Gib das Passwort ein, das du bekommen hast.', 'Sie funktionieren nicht mehr.'))
       and INFORMAL.search('Bitte frag dich.') and not INFORMAL.search('Bitte fragen Sie.'))
+check('address patterns at the start of a sentence', all(FORMAL_START.search(x) for x in ('Sie können das später ändern.', 'Fertig. Ihre Notizen bleiben.'))
+      and not any(FORMAL_START.search(x) for x in ('Sie bleibt.', 'Die Notizen: Sie sind da.'))
+      and IMPERATIVE_DU.search('Gib das Passwort ein.') and not IMPERATIVE_DU.search('Geben Sie das Passwort ein.')
+      and all(USTED.search(x) for x in ('Introduzca la contraseña.', 'Pregunte a su administrador.', '¿Puede usted?'))
+      and not any(USTED.search(x) for x in ('Pide a tu administrador.', 'hasta que se vuelva a activar', 'Introduce la contraseña.')))
 for lang in ('de', 'de_DE', 'es'):
     f = APP / 'l10n' / f'{lang}.json'
     try:
@@ -75,10 +85,10 @@ for lang in ('de', 'de_DE', 'es'):
     bad = [s for s in strings if tr.get(s) and tags(tr[s]) != tags(s)]
     check(f'{lang}.json keeps the HTML tags of the English text', not bad, '; '.join(bad)[:200])
     if lang == 'de_DE':
-        bad = [tr[s] for s in strings if tr.get(s) and INFORMAL.search(flat(tr[s]))]
+        bad = [tr[s] for s in strings if tr.get(s) and (INFORMAL.search(flat(tr[s])) or IMPERATIVE_DU.search(flat(tr[s])))]
         check('de_DE.json is formal (no du/dein/dir/dich)', not bad, '; '.join(bad)[:200])
     if lang == 'de':
-        bad = [tr[s] for s in strings if tr.get(s) and FORMAL.search(flat(tr[s]))]
+        bad = [tr[s] for s in strings if tr.get(s) and (FORMAL.search(flat(tr[s])) or FORMAL_START.search(flat(tr[s])))]
         check('de.json is informal (never Sie/Ihnen/Ihr as address)', not bad, '; '.join(bad)[:200])
     if lang == 'es':
         bad = [tr[s] for s in strings if tr.get(s) and USTED.search(flat(tr[s]))]

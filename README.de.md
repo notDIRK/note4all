@@ -649,14 +649,16 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-testgate.py       # statisch: jede Test-Route unter online/api/test/ geht zuerst durch TestGate, POST behält CSRF
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
-    python3 tests/check-style.py                 # 31: eine Palette, WCAG AA für 34 Farbpaare hell und dunkel, Cyan nie als
-                                                 # Schrift, eigene Schriften (woff2, OFL.txt, NOTICE.md), keine externe URL
-    python3 tests/check-l10n.py                  # 28: jeder Text in de, de_DE und es; de sagt du, de_DE Sie, es nie usted
+    python3 tests/check-style.py                 # 40: eine Palette, WCAG AA für 34 Farbpaare hell und dunkel und für jede direkt
+                                                 # ins CSS geschriebene Farbe, Cyan nie als Schrift oder Kästchen, eigene
+                                                 # Schriften (woff2, OFL.txt, NOTICE.md), keine externe URL
+    python3 tests/check-l10n.py                  # 29: jeder Text in de, de_DE und es; de sagt du, de_DE Sie, es nie usted
     tests/check-ids.sh                           # keine internen Entscheidungs-IDs in veröffentlichten Dateien
+    [DOCS=<docs>] python3 tests/check-help-anchors.py  # 5: jeder Abschnitt, auf den die Hilfe verweist, steht in guide.{en,de,es}.md
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<Ordner>] tests/online/check-style-browser.sh
-                                     # 80: Stil und Hilfe im Browser, hell und dunkel: Farben, Schriften aus der App, WCAG AA
+                                     # 92: Stil und Hilfe im Browser, hell und dunkel: Farben, Schriften aus der App, WCAG AA
                                      # jedes sichtbaren Texts (Seite, Notiz, Editor, geteilte Seite), die (i)-Popover per Maus,
-                                     # Tastatur und auf dem Handy, Escape in Dialogen, Link zur Anleitung; keine Anfrage nach außen
+                                     # Tastatur (Tab und Escape in Dialogen) und auf dem Handy (Paare, Drehen), Link zur Anleitung; keine Anfrage nach außen
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
                                      # 235 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,

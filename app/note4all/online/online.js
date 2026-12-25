@@ -562,13 +562,12 @@
 				n.tags?.length || (EDIT && !n.enc) ? noteTags(n) : null,
 				el('div', { cls: 'shbar', id: 'share-bar' }),
 				el('div', { cls: 'btns' },
-					editButton(n), helpButton('edit'),
+					helpPair(editButton(n), 'edit'),
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
-					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
-						icon('hist'), el('span', { text: L.history })),
-					n.enc ? null : helpButton('hist'),
-					n.enc ? null : viewButton(), n.enc ? null : helpButton('view'),
+					n.enc ? null : helpPair(el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
+						icon('hist'), el('span', { text: L.history })), 'hist'),
+					n.enc ? null : helpPair(viewButton(), 'view'),
 					...headButtons(n),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
@@ -1452,7 +1451,7 @@
 		const ready = prefs.editor === 'markdown' ? Promise.resolve(false) : toWys().then(ok => { if (ok && document.activeElement === document.body) wys.focus(); return ok; });
 		return {
 			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
-				el('div', { cls: 'modes' }, modes, viewButton(), helpButton('view')), note, host, body],
+				el('div', { cls: 'modes' }, modes, helpPair(viewButton(), 'view')), note, host, body],
 			getContent: () => ({ title: title.value, body: mode === 'wys' && wys ? wys.getBody() : body.value }),
 			focus: () => (mode === 'wys' && wys ? wys.focus() : body.focus()),
 			mode: () => mode,
@@ -2294,7 +2293,7 @@
 			const m = el('button', { type: 'button', cls: 'btn', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'), el('span', { text: L.wMore }));
 			m.addEventListener('click', () => moreMenu(n, m));
 			m.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); moreMenu(n, m); } });
-			out.push(m, helpButton('menu'));
+			out.push(helpPair(m, 'menu'));
 		}
 		return out;
 	}
@@ -2741,6 +2740,8 @@
 		b.addEventListener('click', e => { e.stopPropagation(); if (help?.btn === b) closeHelp(true); else openHelp(b, key); });
 		return b;
 	}
+	// A button and its (i) stay together when a row of buttons wraps (phone); no (i) for a function that is not there.
+	function helpPair(b, key) { return b ? el('span', { cls: 'hw' }, b, helpButton(key)) : null; }
 	function closeHelp(refocus) {
 		if (!help) return;
 		const { pop, btn } = help;
@@ -2750,11 +2751,25 @@
 		btn.removeAttribute('aria-controls');
 		document.removeEventListener('pointerdown', helpAway, true);
 		window.removeEventListener('keydown', helpKey, true);
+		window.removeEventListener('scroll', helpMoved, true);
+		window.removeEventListener('resize', helpMoved);
 		if (refocus && btn.isConnected) btn.focus();
 	}
-	function helpAway(e) { if (help && !help.pop.contains(e.target) && !help.btn.contains(e.target)) closeHelp(false); }
-	// On the window in the capture phase: before the dialogs' own Escape (document, capture), so Escape closes only the help.
-	function helpKey(e) { if (help && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeHelp(true); } }
+	// Gone with a redrawn list or dialog: forget it, so that it swallows no Escape and no click.
+	function helpGone() { if (help && !help.pop.isConnected) closeHelp(false); return !help; }
+	function helpAway(e) { if (!helpGone() && !help.pop.contains(e.target) && !help.btn.contains(e.target)) closeHelp(false); }
+	// Its place is computed once: when the page scrolls (not the help itself) or the window changes, it closes.
+	function helpMoved(e) { if (!helpGone() && !(e?.target instanceof Node && help.pop.contains(e.target))) closeHelp(false); }
+	// On the window in the capture phase: before the dialogs' own keys (document, capture), so Escape closes only the
+	// help, and Tab from the help itself goes to its first control (a dialog's focus trap does not know the help box).
+	function helpKey(e) {
+		if (helpGone()) return;
+		if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeHelp(true); return; }
+		if (e.key === 'Tab' && document.activeElement === help.pop) {
+			e.preventDefault(); e.stopPropagation();
+			(e.shiftKey ? help.btn : help.pop.querySelector('button')).focus();
+		}
+	}
 	function openHelp(b, key) {
 		closeHelp(false);
 		const h = HELP[key];
@@ -2777,6 +2792,8 @@
 		b.setAttribute('aria-controls', 'help-pop');
 		document.addEventListener('pointerdown', helpAway, true);
 		window.addEventListener('keydown', helpKey, true);
+		window.addEventListener('scroll', helpMoved, true);
+		window.addEventListener('resize', helpMoved);
 		pop.focus();
 	}
 

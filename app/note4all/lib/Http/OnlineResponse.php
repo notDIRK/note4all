@@ -18,6 +18,7 @@ class OnlineResponse extends Response implements ICallbackResponse {
 	/** @var resource|null */
 	private $stream = null;
 	private string $prefix = '';
+	private string $cache = 'no-store';
 
 	public function __construct(
 		private ?string $content,
@@ -59,10 +60,17 @@ class OnlineResponse extends Response implements ICallbackResponse {
 		return $this;
 	}
 
+	/** Only for files of the app that are the same for everyone (the fonts): public, for $seconds. */
+	public function cacheable(int $seconds): self {
+		$this->cache = 'public, max-age=' . $seconds;
+		$this->addHeader('Pragma', null);
+		return $this;
+	}
+
 	public function getHeaders(): array {
 		$headers = parent::getHeaders();
 		$headers['Content-Security-Policy'] = $this->csp;
-		$headers['Cache-Control'] = 'no-store';
+		$headers['Cache-Control'] = $this->cache;
 		return $headers;
 	}
 

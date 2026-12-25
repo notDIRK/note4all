@@ -98,11 +98,69 @@ for name, text in css_files.items():
           ', '.join(sorted(set(re.findall(r'#(?:00a3ad|007a82|2bb8c1|00747b)\b', text, re.I)))))
     check(f'{name}: the accent (cyan) is never a text colour', not re.search(r'(?<![-\w])color:\s*var\(--(acc|n4a-acc)\b', text),
           ', '.join(re.findall(r'[^{}]{0,40}(?<![-\w])color:\s*var\(--(?:acc|n4a-acc)\b', text))[:200])
+    # The checked state of a checkbox or radio button is drawn in the accent-color: cyan on white would be 1.4:1.
+    check(f'{name}: checkboxes and radio buttons not in cyan (accent-color)', not re.search(r'accent-color:\s*var\(--(acc|n4a-acc)\b', text),
+          ', '.join(re.findall(r'[^{}]{0,40}accent-color:\s*var\(--(?:acc|n4a-acc)\b', text))[:200])
     blocks = re.findall(r'\{([^{}]*)\}', text)
     white = [b for b in blocks if re.search(r'background(-color)?:\s*var\(--(acc|n4a-acc)\)', b) and re.search(r'(?<![-\w])color:\s*#fff(fff)?\b', b, re.I)]
     check(f'{name}: no white text on cyan', not white, '; '.join(white)[:200])
     check(f'{name}: nothing loaded from elsewhere (no http(s) URL, no @import)',
           not re.search(r'url\(\s*["\']?(https?:)?//|@import', text), '')
+
+# Colours written into the CSS instead of the palette: a text colour with its own background must reach 4.5:1 with
+# it; one without must reach 4.5:1 on the page backgrounds (bg, bg2) of light mode and, unless a dark-mode rule of the
+# same selector changes it, of dark mode too. Colours with transparency and print rules are left out.
+def php_const(text, name):
+    m = re.search(r'const ' + name + r"\s*=(.*?)';\s*\n", text, re.S)
+    return ''.join(x.replace("\\'", "'") for x in re.findall(r"'((?:[^'\\]|\\.)*)'", (m.group(1) + "'") if m else ''))
+
+def rules(css):
+    out, i, stack = [], 0, []  # (media, selector, declarations)
+    for m in re.finditer(r'([^{}]*)\{|\}', css):
+        if m.group(0) == '}':
+            if stack: stack.pop()
+            continue
+        sel = m.group(1).strip()
+        if sel.startswith('@'):
+            stack.append(sel); continue
+        end = css.index('}', m.end())
+        out.append((' '.join(stack), sel, css[m.end():end]))
+        stack.append(None)
+    return out
+
+def opaque(v):
+    v = v.lower()
+    if not re.fullmatch(r'#([0-9a-f]{3}|[0-9a-f]{6})', v): return None
+    return '#' + ''.join(c * 2 for c in v[1:]) if len(v) == 4 else v
+
+ctrl = (APP / 'lib/Controller/OnlineController.php').read_text()
+sheets = {'PAGE_CSS': php_const(ctrl, 'PAGE_CSS'), 'NOTE_CSS': php_const(ctrl, 'NOTE_CSS'),
+          'ShareController CSS': php_const((APP / 'lib/Controller/ShareController.php').read_text(), 'CSS'),
+          'editor.css': re.sub(r'var\(--[\w-]+,(#[0-9a-fA-F]+)\)', 'var(--x)', (APP / 'online/editor.css').read_text())}
+check('literal colours: the style sheets were found', all(len(v) > 500 for v in sheets.values()), str({k: len(v) for k, v in sheets.items()}))
+for name, css in sheets.items():
+    rs = rules(css)
+    dark_sel = {sel for media, sel, d in rs if 'prefers-color-scheme:dark' in media.replace(' ', '') and re.search(r'(?<![-\w])color:', d)}
+    bad = []
+    for media, sel, d in rs:
+        mq = media.replace(' ', '')
+        if 'print' in mq: continue
+        fg = re.search(r'(?<![-\w])color:\s*(#[0-9a-fA-F]+)', d)
+        fg = opaque(fg.group(1)) if fg else None
+        if not fg: continue
+        bgm = re.search(r'background(?:-color)?:\s*(#[0-9a-fA-F]+)\s*[;}]?', d + ';')
+        if bgm and re.search(r'background(?:-color)?:\s*#[0-9a-fA-F]+\s*(;|$)', d):
+            bg = opaque(bgm.group(1))
+            if bg and ratio(fg, bg) < 4.5: bad.append(f'{sel} {fg} on {bg} {ratio(fg, bg):.2f}')
+            continue
+        if re.search(r'background(?:-color)?:', d): continue  # a background from the palette: the pair checks cover it
+        modes = ['dark'] if 'prefers-color-scheme:dark' in mq else ['light'] + ([] if sel in dark_sel else ['dark'])
+        for mode in modes:
+            pal = LIGHT if mode == 'light' else DARK
+            for b in ('bg', 'bg2'):
+                r = ratio(fg, pal[b])
+                if r < 4.5: bad.append(f'{mode} {sel} {fg} on {b} {r:.2f}')
+    check(f'{name}: literal text colours reach 4.5:1 where they are shown', not bad, '; '.join(bad)[:900])
 
 # Fonts: own files, Latin subsets, OFL next to them, listed in NOTICE.md.
 FONTS = APP / 'fonts'

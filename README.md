@@ -604,14 +604,16 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-testgate.py       # static: every test route below online/api/test/ passes TestGate first, POST keeps CSRF
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
-    python3 tests/check-style.py                 # 31: one palette, WCAG AA of 34 colour pairs in light and dark, cyan never
-                                                 # text, own fonts (woff2, OFL.txt, NOTICE.md), no external URL
-    python3 tests/check-l10n.py                  # 28: every text in de, de_DE and es; de says du, de_DE Sie, es never usted
+    python3 tests/check-style.py                 # 40: one palette, WCAG AA of 34 colour pairs in light and dark and of every
+                                                 # colour written into the CSS, cyan never text or checkbox, own fonts
+                                                 # (woff2, OFL.txt, NOTICE.md), no external URL
+    python3 tests/check-l10n.py                  # 29: every text in de, de_DE and es; de says du, de_DE Sie, es never usted
     tests/check-ids.sh                           # no internal decision IDs in published files
+    [DOCS=<docs>] python3 tests/check-help-anchors.py  # 5: every help link's section exists in guide.{en,de,es}.md
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<dir>] tests/online/check-style-browser.sh
-                                     # 80: style and help in the browser, light and dark: colours, fonts from the app, WCAG AA
+                                     # 92: style and help in the browser, light and dark: colours, fonts from the app, WCAG AA
                                      # of every visible text (page, note, editor, shared page), the (i) popovers by mouse,
-                                     # keyboard and on a phone, Escape in dialogs, guide link; no request to elsewhere
+                                     # keyboard (Tab and Escape in dialogs) and on a phone (pairs, turning), guide link; no request to elsewhere
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
                                      # 235 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,

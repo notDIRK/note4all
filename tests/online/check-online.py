@@ -178,8 +178,10 @@ check('page: brand with logo in the header; the style loads only the two fonts o
       and sorted(urls) == [FONT + 'Montserrat.woff2', FONT + 'RobotoMono.woff2'] and '@import' not in style.group(1), str(urls))
 for name in ('Montserrat.woff2', 'RobotoMono.woff2'):
     st, h, body = anon.get(FONT + name)
-    check(f'font {name}: 200 woff2 without login, no-store, nosniff, CORP same-origin', st == 200 and body[:4] == b'wOF2' and h.get('Content-Type') == 'font/woff2'
-          and h.get('Cache-Control') == 'no-store' and h.get('X-Content-Type-Options') == 'nosniff' and h.get('Cross-Origin-Resource-Policy') == 'same-origin', f'{st} {h.get("Content-Type")}')
+    # Cached for a week (the same file for everyone, no user data): a note switch does not fetch it again.
+    check(f'font {name}: 200 woff2 without login, cached (public, a week), nosniff, CORP same-origin', st == 200 and body[:4] == b'wOF2' and h.get('Content-Type') == 'font/woff2'
+          and h.get('Cache-Control') == 'public, max-age=604800' and 'Pragma' not in h and h.get('X-Content-Type-Options') == 'nosniff'
+          and h.get('Cross-Origin-Resource-Policy') == 'same-origin', f'{st} {h.get("Content-Type")} {h.get("Cache-Control")}')
 for bad in ('Other.woff2', 'Montserrat.ttf', '..%2Finfo.xml'):
     st, _, _ = anon.get(FONT + bad)
     check(f'font route refuses {bad}', st == 404, str(st))

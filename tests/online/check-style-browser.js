@@ -155,6 +155,12 @@ const CONTRAST = () => {
 				await b.click();
 				await pop.waitFor({ timeout: 5000 });
 				const inside = await page.evaluate(s => !!document.querySelector(s + ' #help-pop'), dlgSel);
+				// The dialog's focus trap does not jump past the help: Tab goes to its ✕, Shift+Tab back to the (i).
+				await page.keyboard.press('Tab');
+				const toX = await page.evaluate(() => document.activeElement?.closest('#help-pop') && document.activeElement.classList.contains('x'));
+				await page.keyboard.press('Shift+Tab');
+				const back = await page.evaluate(k => document.activeElement?.dataset.help === k, key) && await pop.count() === 1;
+				check(`${scheme}: ${label}: Tab inside the help in the dialog (✕), Shift+Tab back to (i)`, toX && back, `${toX} ${back}`);
 				await page.keyboard.press('Escape');
 				const onlyHelp = await pop.count() === 0 && await d.count() === 1 && await page.evaluate(k => document.activeElement?.dataset.help === k, key);
 				check(`${scheme}: ${label}: help in the dialog, Escape closes only the help`, inside && onlyHelp);
@@ -220,7 +226,17 @@ const CONTRAST = () => {
 		await shot(page, `6-hilfe-handy-${scheme}`);
 		const pb = await pop.boundingBox();
 		check(`${scheme}: phone: the popover fits the screen`, pb && pb.x >= 0 && pb.x + pb.width <= 390 && pb.y >= 0 && pb.y + pb.height <= 844, JSON.stringify(pb));
-		await page.keyboard.press('Escape');
+		await page.setViewportSize({ width: 844, height: 390 });
+		await sleep(300);
+		check(`${scheme}: phone turned: the help closes (its place would be wrong)`, await pop.count() === 0 && await ph.getAttribute('aria-expanded') === 'false');
+		await page.setViewportSize({ width: 390, height: 844 });
+		await sleep(300);
+		// Each (i) stays on the line of its button when the row wraps.
+		const apart = await page.locator('#reader .btns .hw').evaluateAll(ws => ws.map(w => {
+			const [a, i] = [w.firstElementChild.getBoundingClientRect(), w.querySelector('.hlp').getBoundingClientRect()];
+			return Math.abs((a.top + a.bottom) / 2 - (i.top + i.bottom) / 2) > 4 || i.left < a.right - 1 ? w.querySelector('.hlp').dataset.help : null;
+		}).filter(Boolean));
+		check(`${scheme}: phone: every (i) next to its button (${await page.locator('#reader .btns .hw').count()} pairs)`, !apart.length && await page.locator('#reader .btns .hw').count() >= 4, apart.join(','));
 		check(`${scheme}: no request went anywhere but this Nextcloud`, !foreign.length, foreign.slice(0, 5).join(' '));
 
 		// ---- the page of a shared link (created through the dialog once, then opened without login) ----

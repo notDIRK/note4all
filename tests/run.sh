@@ -26,6 +26,8 @@ python3 tests/check-l10n.py >/dev/null
 python3 tests/check-style.py >/dev/null
 # No internal decision IDs in published files.
 tests/check-ids.sh >/dev/null
+# Every help popover's guide section exists in the three guides (skipped without the guides).
+python3 tests/check-help-anchors.py >/dev/null
 python3 tests/check-store.py >/dev/null
 for f in $(git ls-files "*.php"); do php -l "$f" >/dev/null; done
 tests/check-infoxml.sh
