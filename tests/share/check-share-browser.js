@@ -111,6 +111,11 @@ const NOT_SHARED = 'Nicht mitgeteilt: Tags und Multitool-Marken, ausgeblendete N
 	const gen = await dlg.locator('#sh-pw').inputValue();
 	check('dialog: "Erzeugen" makes a visible password of 16+ characters', gen.length >= 16 && await dlg.locator('#sh-pw').getAttribute('type') === 'text', String(gen.length));
 	check('dialog: display name shown by default', await dlg.locator('#sh-name').isChecked());
+	const geo = dlg.locator('#sh-geo');
+	check('dialog: switch "Standortdaten mitteilen", off by default (D-c81)', await geo.getAttribute('role') === 'switch' && await geo.getAttribute('aria-checked') === 'false'
+		&& (await geo.innerText()).includes('Standortdaten mitteilen'), await geo.innerText().catch(() => ''));
+	check('dialog: location switch described (what off and on mean)', await geo.getAttribute('aria-describedby') === 'sh-geo-h'
+		&& /Aus \(Standard\):/.test(await dlg.locator('#sh-geo-h').innerText()) && /An:/.test(await dlg.locator('#sh-geo-h').innerText()), await dlg.locator('#sh-geo-h').innerText().catch(() => ''));
 	check('dialog (new): no link, no revoke yet; button "Link erstellen"', !(await dlg.locator('#sh-link').isVisible().catch(() => false))
 		&& !(await dlg.locator('#sh-revoke').isVisible().catch(() => false)) && await dlg.locator('#sh-ok').innerText() === 'Link erstellen');
 	await dlg.locator('#sh-pw').fill('Garten-Test-Passwort-1');
@@ -120,6 +125,7 @@ const NOT_SHARED = 'Nicht mitgeteilt: Tags und Multitool-Marken, ausgeblendete N
 	const gartenUrl = await dlg.locator('#sh-link').inputValue().catch(() => '');
 	check('create: link shown (…/s/ + 43 characters)', LINK.test(gartenUrl), gartenUrl);
 	check('create: toast', (await toast()).includes('Link erstellt'), await toast());
+	check('create: location data not shared', (await list()).find(s => s.kind === 'folder')?.geo === false);
 	check('create: title switches to "Freigabe: Garten (Notizbuch)", button "Speichern"', await dlg.locator('h2').innerText() === 'Freigabe: Garten (Notizbuch)'
 		&& await dlg.locator('#sh-ok').innerText() === 'Speichern');
 	await dlg.locator('#sh-copy').click();
@@ -207,9 +213,19 @@ const NOT_SHARED = 'Nicht mitgeteilt: Tags und Multitool-Marken, ausgeblendete N
 	check('tag dialog: title', await dlg.locator('h2').innerText() === 'Teilen: familie (Tag)', await dlg.locator('h2').innerText());
 	check('tag dialog: warning "dynamisch"', (await dlg.locator('#sh-tag').innerText()).includes('Tag-Freigaben sind dynamisch') && (await dlg.locator('#sh-tag').innerText()).includes('„familie“'), await dlg.locator('#sh-tag').innerText().catch(() => ''));
 	await dlg.locator('#sh-name').uncheck();
+	await dlg.locator('#sh-geo').press('Space');
+	check('tag dialog: location switch on by keyboard', await dlg.locator('#sh-geo').getAttribute('aria-checked') === 'true');
 	await dlg.locator('#sh-ok').click();
 	await page.waitForFunction(() => /\/s\/[A-Za-z0-9]{43}$/.test(document.getElementById('sh-link')?.value || ''), null, { timeout: 15000 }).catch(() => {});
 	check('tag: link created without display name', LINK.test(await dlg.locator('#sh-link').inputValue()) && (await list()).find(s => s.kind === 'tag')?.showName === false);
+	check('tag: link created with location data', (await list()).find(s => s.kind === 'tag')?.geo === true);
+	await dlg.locator('#sh-geo').click();
+	await dlg.locator('#sh-ok').click();
+	await page.waitForTimeout(800);
+	check('existing link: location switch off again and saved', (await list()).find(s => s.kind === 'tag')?.geo === false);
+	await tag('familie').click({ button: 'right' });
+	await item('Freigabe verwalten …').click().catch(() => {});
+	await dlg.waitFor({ timeout: 10000 }).catch(() => {});
 	await dlg.locator('#sh-cancel').click();
 	await page.waitForTimeout(300);
 	check('mark: tag in the tree', await tag('familie').locator('.shm').count() === 1);

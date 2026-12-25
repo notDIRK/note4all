@@ -780,6 +780,11 @@
 		// display name
 		const name = el('input', { type: 'checkbox', id: 'sh-name' });
 		bd.append(el('div', {}, el('label', {}, name, ' ', L.shName)));
+		// location and photo data of pictures (0.5, D-c81): off by default
+		const geo = el('button', { type: 'button', cls: 'sw', id: 'sh-geo', role: 'switch', 'aria-checked': 'false', 'aria-describedby': 'sh-geo-h', text: L.shGeo });
+		geo.addEventListener('click', () => geo.setAttribute('aria-checked', String(geo.getAttribute('aria-checked') !== 'true')));
+		bd.append(el('div', { cls: 'geo' }, geo, el('div', { cls: 'hint', id: 'sh-geo-h' }, el('b', { text: L.shGeoOffL }), ' ', L.shGeoOff,
+			el('br'), el('b', { text: L.shGeoOnL }), ' ', L.shGeoOn, el('br'), L.shGeoScope)));
 		// link, counter, active, new link (once it exists)
 		const link = el('input', { type: 'text', readonly: 'readonly', id: 'sh-link', 'aria-label': L.shLink });
 		const copy = el('button', { type: 'button', cls: 'btn pri', id: 'sh-copy', on: () => writeClip(link.value, link) }, icon('copy'), L.shCopy);
@@ -804,6 +809,7 @@
 			daysIn.value = String(s ? Math.max(1, Math.ceil((s.expires - now()) / 86400)) : (st.defaultDays ?? 14));
 			daysDirty = false; upd();
 			name.checked = s ? s.showName : true;
+			geo.setAttribute('aria-checked', String(!!s?.geo));
 			pw.value = ''; pw.type = 'password';
 			pw.placeholder = s?.password ? L.shPwKeep : '';
 			pwRemove?.parentNode?.remove(); pwRemove = null;
@@ -839,7 +845,7 @@
 			const days = parseInt(daysIn.value, 10);
 			try {
 				if (!s) {
-					const body = { kind: o.kind, item: o.item, sub: !!sub?.checked, days: Number.isFinite(days) ? days : 0, showName: name.checked };
+					const body = { kind: o.kind, item: o.item, sub: !!sub?.checked, days: Number.isFinite(days) ? days : 0, showName: name.checked, geo: geo.getAttribute('aria-checked') === 'true' };
 					if (pw.value !== '') body.password = pw.value;
 					const r = await shareApi('', body);
 					s = r.share;
@@ -853,6 +859,7 @@
 				if (pw.value !== '') body.password = pw.value;
 				else if (pwRemove?.checked) body.password = '';
 				if (name.checked !== s.showName) body.showName = name.checked;
+				if ((geo.getAttribute('aria-checked') === 'true') !== !!s.geo) body.geo = geo.getAttribute('aria-checked') === 'true';
 				if (Object.keys(body).length) s = (await shareApi('/' + s.id, body)).share;
 				closeDialog(); toast(L.tSaved); afterChange();
 			} catch (e) { showErr(e); }

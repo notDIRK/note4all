@@ -323,7 +323,13 @@
         "iPhone (Safari): Share □↑ → “Add to Home Screen”": "iPhone (Safari): Teilen □↑ → „Zum Home-Bildschirm“",
         "Don’t show again": "Nicht mehr zeigen",
         "Edit note": "Bearbeiten",
-        "This attachment is not shown: it may contain location data that cannot be removed. Its owner can allow location data for this link.": "Dieser Anhang wird nicht gezeigt: Er kann Standortdaten enthalten, die sich nicht entfernen lassen. Wer den Link geteilt hat, kann Standortdaten für diesen Link erlauben."
+        "This attachment is not shown: it may contain location data that cannot be removed. Its owner can allow location data for this link.": "Dieser Anhang wird nicht gezeigt: Er kann Standortdaten enthalten, die sich nicht entfernen lassen. Wer den Link geteilt hat, kann Standortdaten für diesen Link erlauben.",
+        "Share location data": "Standortdaten mitteilen",
+        "Off (default):": "Aus (Standard):",
+        "Photos are shown without place, time taken and camera data. Note4ALL removes them from a copy while sending; your originals stay unchanged.": "Fotos werden ohne Ort, Aufnahmezeit und Kameradaten gezeigt. Note4ALL entfernt sie beim Ausliefern aus einer Kopie; deine Originale bleiben unverändert.",
+        "On:": "An:",
+        "Anyone with the link can read from the photos where and when they were taken – often that is your home address.": "Wer den Link hat, kann aus den Fotos ablesen, wo und wann sie aufgenommen wurden – oft ist das deine Wohnadresse.",
+        "Applies to pictures only (JPEG, PNG, WebP, GIF). While it is off, pictures in formats that cannot be cleaned (HEIC, TIFF, AVIF) are not shown. PDFs and other files stay as they are, with their metadata.": "Gilt nur für Bilder (JPEG, PNG, WebP, GIF). Solange es aus ist, werden Bilder in Formaten, die sich nicht bereinigen lassen (HEIC, TIFF, AVIF), nicht gezeigt. PDFs und andere Dateien bleiben, wie sie sind, mit ihren Metadaten."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }
