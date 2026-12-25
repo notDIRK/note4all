@@ -36,6 +36,9 @@ Details of every version are in the [changelog](CHANGELOG.md).
 
 Aimed at the next release, **0.5.0** (not a promise). What is not safely finished moves to a later release.
 
+- **Edit what you see:** a word-processor-like editor instead of Markdown code — headings, bold, lists,
+  checkboxes, tables and pictures look as they will appear. Markdown stays available, and notes the editor cannot
+  handle safely open in Markdown, so nothing is changed by accident.
 - **Autosave**, with a switch: on, your changes are saved while you type; off, you save by hand as today.
 - **Shared pages without location data:** pictures and notes shown through a link no longer reveal where they were
   made, unless you choose to share it.

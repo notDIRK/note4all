@@ -37,6 +37,9 @@ Die Einzelheiten jeder Version stehen im [Changelog](CHANGELOG.md) (Englisch).
 
 Angepeilt für das nächste Release, **0.5.0** (ohne Zusage). Was nicht sicher fertig wird, kommt in ein späteres Release.
 
+- **Bearbeiten, wie es aussieht:** ein Editor wie in einer Textverarbeitung statt Markdown-Code — Überschriften,
+  Fett, Listen, Häkchen, Tabellen und Bilder sehen schon beim Schreiben so aus wie später. Markdown bleibt verfügbar,
+  und Notizen, die der Editor nicht sicher darstellen kann, öffnen sich in Markdown, damit nichts versehentlich verändert wird.
 - **Automatisch speichern**, mit Schalter: Ist er an, werden Änderungen beim Tippen gespeichert; ist er aus,
   speicherst du wie bisher selbst.
 - **Geteilte Seiten ohne Standortdaten:** Bilder und Notizen, die über einen Link zu sehen sind, verraten nicht mehr,
