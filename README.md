@@ -579,7 +579,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
-                                     # 192 HTTP (+ 107 browser with PW/CHROME: edit UI states, phone, home screen
+                                     # 192 HTTP (+ 107 + 46 browser with PW/CHROME: edit UI states, formatted editor, phone, home screen
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock

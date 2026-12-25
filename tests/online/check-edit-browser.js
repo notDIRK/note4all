@@ -201,7 +201,9 @@ async function login(ctx, u) {
 	const copyLink = warn.locator('a');
 	const href = await copyLink.getAttribute('href');
 	check('(d) link to the copy with its title', /^#note=[0-9a-f]{32}$/.test(href || '') && (await copyLink.innerText()).includes('Edit uiconflict (Kopie aus der Online-Ansicht)'), href);
-	check('(d) the newer version shown below', (await frameText()).includes('Andere Fassung vom Laptop'));
+	const ft = await frameText();
+	if (!ft.includes('Andere Fassung vom Laptop')) { await page.screenshot({ path: path.join(OUT, 'fail-d.png') }); console.log('DEBUG d', JSON.stringify(await page.evaluate(() => [location.hash, document.querySelector('#reader iframe')?.getAttribute('src'), document.querySelector('#reader iframe')?.contentDocument?.URL, document.querySelector('#reader iframe')?.contentDocument?.body?.innerHTML.slice(0, 200)]))); }
+	check('(d) the newer version shown below', ft.includes('Andere Fassung vom Laptop'), JSON.stringify(ft.slice(0, 200)) + ' frames ' + await page.locator('#reader iframe').count());
 	check('(d) the note keeps its title in the header (opened by its link)', (await page.locator('#reader h2').innerText()).includes('Edit uiconflict'), await page.locator('#reader h2').innerText());
 	check('(d) the original file is the other version (not overwritten)', disk(U[0].user, M.uiconflict) === other);
 	const copyRow = page.locator(`#list [data-note="${(href || '').slice(6)}"]`);

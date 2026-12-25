@@ -515,7 +515,7 @@
 			el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals', src: base + 'note/' + n.id }),
 		);
 		shareBar();
-		applyView();
+		applyView(true);
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
 	}
@@ -1134,15 +1134,19 @@
 	let vset = { lh: 'm', fs: 'm', ff: 'sans', w: 'full', ...(prefs.view || {}) };
 	/** The note document (same origin, no script of its own): styles set through the CSSOM, allowed by its policy. */
 	function viewNote(fr) {
-		const b = fr?.contentDocument?.body;
-		if (!b) return;
+		const d = fr?.contentDocument, b = d?.body;
+		if (!b || d.URL === 'about:blank') return; // not the empty start document of a frame that is still loading
 		b.style.lineHeight = VIEW_CSS.lh[vset.lh] || ''; b.style.fontSize = VIEW_CSS.fs[vset.fs] || ''; b.style.fontFamily = VIEW_CSS.ff[vset.ff] || '';
 		const w = VIEW_CSS.w[vset.w] || '';
 		b.style.maxWidth = w; b.style.marginLeft = w ? 'auto' : ''; b.style.marginRight = w ? 'auto' : '';
 	}
-	function applyView() {
+	const viewFrames = new WeakSet();
+	/** fresh: the note frame was just created (only listen for its load: touching a frame that has not loaded yet
+	 * kept it at about:blank in Chromium). */
+	function applyView(fresh = false) {
 		const fr = document.querySelector('#reader iframe');
-		if (fr) { viewNote(fr); if (!fr.dataset.view) { fr.dataset.view = '1'; fr.addEventListener('load', () => viewNote(fr)); } }
+		if (fr && !viewFrames.has(fr)) { viewFrames.add(fr); fr.addEventListener('load', () => viewNote(fr)); }
+		if (fr && !fresh) viewNote(fr);
 		const e = document.querySelector('#reader .edit');
 		if (e) e.className = 'edit n4a-view ' + Object.entries(vset).map(([k, v]) => k + '-' + v).join(' ');
 	}
