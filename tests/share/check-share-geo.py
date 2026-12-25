@@ -3,7 +3,8 @@
 by check-share.sh (environment: NC, CONTAINER, HELPER, GW, USER_1/PASS_1, USER_2/PASS_2):
 - a link without "share location data" (the default) delivers JPEG, PNG, WebP and GIF attachments cleaned: exactly
   what ImageMeta::strip makes of the file (unit-tested in unit-image.php), none of the test data left;
-- a TIFF (location data that cannot be removed here) is withheld (403 with a reason), not sent;
+- a TIFF (location data that cannot be removed here) and videos (MP4, MOV: phones write the place into them) are
+  withheld (403 with a reason), not sent;
 - a (signed) PDF, a file declared as an image that is a PDF, and any other file: byte for byte the file;
 - with "share location data" on: every attachment byte for byte as it is (TIFF too); off again: cleaned again;
 - the owner's own online view still gets the original; the files in the sync folder stay unchanged (SHA-256 before
@@ -90,6 +91,9 @@ files = [  # (id, file name, declared mime, ext, bytes, expected: clean | same |
     ('ab' * 15 + 'd6', 'contract-signed.pdf', 'application/pdf', 'pdf', PDF, 'same'),
     ('ab' * 15 + 'd7', 'not-a-png.png', 'image/png', 'png', PDF, 'same'),
     ('ab' * 15 + 'd8', 'data.bin', 'application/octet-stream', 'bin', b'GPS ' + os.urandom(3000), 'same'),
+    # videos carry the place (phones), not cleaned here: withheld while off (0.5), byte for byte when on
+    ('ab' * 15 + 'db', 'clip.mp4', 'video/mp4', 'mp4', b'\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom' + b'\x00\x00\x00\x08free' + os.urandom(2000), 'withheld'),
+    ('ab' * 15 + 'dc', 'IMG_0001.MOV', 'video/quicktime', 'mov', b'\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  ' + b'\x00\x00\x00\x08wide' + os.urandom(2000), 'withheld'),
     ('ab' * 15 + 'd9', 'photo-as-bin.dat', 'application/octet-stream', 'dat', open(FIX + '/geo-prog.jpg', 'rb').read(), 'clean'),
     # over ImageMeta::MAX_CLEAN (20 MiB; not read into memory on a public link): withheld while off, as stored when on
     ('ab' * 15 + 'da', 'huge.jpg', 'image/jpeg', 'jpg', open(FIX + '/geo.jpg', 'rb').read() + b'\0' * (20 * 1024 * 1024), 'withheld'),

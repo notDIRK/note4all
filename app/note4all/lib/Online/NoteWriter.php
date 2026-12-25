@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OCA\Note4All\Online;
 
 use OCA\Note4All\Service\OnlineSettings;
+use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Events\Node\BeforeNodeWrittenEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
@@ -28,12 +30,18 @@ use Psr\Log\LoggerInterface;
  *    opened, else the user's text is saved as a new note (conflict copy, D-c71) and nothing is overwritten;
  * 3. the new content is built from the current bytes (JoplinFormat::rewrite) and checked before writing;
  * 4. File::putContent(); then read back: the bytes must be exactly the new content.
- * Nextcloud has no atomic conditional write: between step 2 and 4 lies a window of milliseconds; an upload of a
- * Joplin client in exactly that window is overwritten, its version stays in Nextcloud's file versions (if the app
- * files_versions is on) and as the client's own note. Two saves of the same note file never run at once, also not of
+ * Nextcloud's file lock is held from step 2 to step 4 (stage B, critic of stage A): a shared lock on the note file
+ * before it is read; a Joplin upload (WebDAV PUT needs the file alone) then gets 423 and Joplin tries again at its next
+ * sync, so nothing can land between the check and the write. putContent() takes its own shared lock and changes it to
+ * an exclusive one, which Nextcloud allows only to a single holder: the own lock is handed over in Nextcloud's
+ * pre-write hook (BeforeNodeWrittenEvent of this file, fired by the View after its shared lock and before the exclusive
+ * one), so the file is never unlocked in between. Without that hook (fail closed) Nextcloud refuses the exclusive lock:
+ * busy, nothing written. Another client reading the file at that moment: busy too. Two saves of the same note file never run at once, also not of
  * two users with a writable share of one sync folder (own lock n4a-edit/…, keyed by the sync folder's file id and the
  * note id). Not covered: the same files reached through two separate mounts (e.g. each user mounts the same SMB share
- * with own credentials): Nextcloud sees two storages there.
+ * with own credentials) or changed outside Nextcloud (directly on an external storage): Nextcloud sees other storages
+ * or no lock there; an upload in that window is then overwritten, its version stays in Nextcloud's file versions (if
+ * the app files_versions is on) and as the client's own note.
  *
  * Results: ['code' => 'ok'|'conflict'|'stale'|'copylimit'|'busy'|'refused'|'notfound'|'error', ...]; 'refused' carries 'reason'
  * (disabled, e2ee, format, readonly, encrypted, html, locked, trash, toolarge).
@@ -43,13 +51,23 @@ class NoteWriter {
 	private const LOCKS_MAX = 1000;
 	/** Key of the own lock this request holds (released in finally, or at shutdown if the request is killed). */
 	private ?string $held = null;
+	/** The note file whose Nextcloud shared lock this request holds (from the read to the hand-over in the pre-write hook). */
+	private ?File $fileLock = null;
 
 	public function __construct(
 		private Index $index,
 		private OnlineSettings $settings,
 		private ILockingProvider $locks,
 		private LoggerInterface $logger,
+		IEventDispatcher $events,
 	) {
+		// Hand-over of the file lock: Nextcloud's View fires this after it took its own shared lock of the file and
+		// before it changes that one to exclusive (only one holder may), so the own lock can go without a gap.
+		$events->addListener(BeforeNodeWrittenEvent::class, function ($event): void {
+			if ($event instanceof BeforeNodeWrittenEvent && $this->fileLock !== null && $event->getNode()->getId() === $this->fileLock->getId()) {
+				$this->unlockFile();
+			}
+		});
 	}
 
 	/**
@@ -130,8 +148,22 @@ class NoteWriter {
 			$this->logger->warning('Note4ALL edit: saving failed: ' . get_class($e));
 			return ['code' => 'error', 'reason' => 'write'];
 		} finally {
+			$this->unlockFile();
 			$this->release();
 			$this->index->reset();
+		}
+	}
+
+	/** Releases Nextcloud's shared lock of the note file once (taken in saveLocked, handed over before the write). */
+	private function unlockFile(): void {
+		$file = $this->fileLock;
+		if ($file === null) {
+			return;
+		}
+		$this->fileLock = null;
+		try {
+			$file->unlock(ILockingProvider::LOCK_SHARED);
+		} catch (\Throwable $e) {
 		}
 	}
 
@@ -151,6 +183,16 @@ class NoteWriter {
 	private function saveLocked(string $uid, Folder $folder, string $id, string $title, string $body, string $ver, string $copyTitle, bool $copy): array {
 		if ($this->joplinLocked($folder)) {
 			return ['code' => 'busy'];
+		}
+		// Nextcloud's shared lock of the note file from before the read until the write (LockedException: busy).
+		try {
+			$node = $folder->get($id . '.md');
+		} catch (NotFoundException $e) {
+			$node = null;
+		}
+		if ($node instanceof File) {
+			$node->lock(ILockingProvider::LOCK_SHARED);
+			$this->fileLock = $node;
 		}
 		[$file, $bytes] = $this->read($folder, $id);
 		$item = $bytes === null ? null : SyncItem::parse($bytes);
@@ -205,6 +247,7 @@ class NoteWriter {
 		if ($new === null) {
 			return ['code' => 'error', 'reason' => 'format'];
 		}
+		$this->beforeWrite($file);
 		$file->putContent($new);
 		[$after, $back] = $this->readBack($folder, $id);
 		if ($after === null || $back !== $new) {
@@ -212,6 +255,13 @@ class NoteWriter {
 			return ['code' => 'error', 'reason' => 'unconfirmed'];
 		}
 		return ['code' => 'ok', 'ver' => JoplinFormat::version((string)$after->getEtag(), $back)];
+	}
+
+	/**
+	 * Nothing: the moment between the version check and the write, for the test of the file lock only
+	 * (tests/online/check-filelock.sh puts a Joplin upload here; it must get 423).
+	 */
+	protected function beforeWrite(File $file): void {
 	}
 
 	/** The user's text as a new note next to the original (D-c71); never over an existing file. */

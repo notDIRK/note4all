@@ -27,7 +27,9 @@ off; editing stays as it was.
   migration 0.5). Off: JPEG, PNG, WebP and GIF are delivered without EXIF/GPS/XMP/IPTC/comments (segments removed
   from a copy, no re-encoding, only the orientation kept; `lib/Online/ImageMeta.php`); images that cannot be cleaned
   safely (TIFF, HEIC/HEIF/AVIF, JPEG XL, JPEG 2000, unknown image types, over 20 MiB) are not shown (403 with the
-  reason). On: as stored. Videos keep their metadata (the dialog says so). PDFs (also signed ones) and all other files are always delivered byte for byte; the originals never change.
+  reason). Videos (MP4, MOV, 3GP and other ISO media files, also M4A; Matroska/WebM, AVI, anything declared
+  `video/*`) are not delivered either: phones write the place into them. On: as stored. PDFs (also signed ones) and
+  all other files are always delivered byte for byte; the originals never change.
 - Test features basis (D-c8a): admin switch *Allow test features* (off) plus a per-user opt-in in the personal
   settings; while closed every route below `online/api/test/` answers 404 (`TestGate`, also on the notes address and
   without login); `tests/online/check-testgate.py` checks statically that every test route passes the gate first
@@ -36,6 +38,13 @@ off; editing stays as it was.
 - Admin page and edit view say whether Nextcloud keeps file versions (app *Versions*; H3, critic 0.4).
 
 ### Changed
+- Saving in the online editor holds Nextcloud's file lock from the version check to the write (stage B; critic of
+  stage A): a Joplin upload of the same note in that moment gets 423 and comes again with Joplin's next sync, instead
+  of landing in the gap and being overwritten. The own shared lock is handed over to Nextcloud's write inside its
+  pre-write hook (`BeforeNodeWrittenEvent`), so the file is never unlocked in between; without that hook nothing is
+  written (busy). Not covered: changes past Nextcloud (directly on an external storage). Texts in the editor's info
+  box, on the admin page and in the README say so.
+- German texts: Nextcloud's app is called „Versionen“ everywhere (as Nextcloud names it), a state of a note „Fassung“.
 - At most 30 conflict copies per user per hour (H5, critic 0.4): beyond that, saving answers 429, nothing is
   written, the text stays in the page; check, copy and count run under one lock per user.
 - A note opened by its link (`#note=`) shows its title and notebook at once (`api/notes?note=<id>`); the notebook
@@ -44,8 +53,15 @@ off; editing stays as it was.
 
 ### Fixed
 - Online view: U+FFFC in a tag stays a space also after a `>` inside a quoted attribute value (H2, critic 0.4).
+- Read view (A6): a backslash before any ASCII punctuation is an escape as in Joplin (CommonMark): `\<[url](url)\>`
+  from OneNote imports shows "<url>" instead of a visible "\<"; an escaped "<" never opens a tag. An image as the first
+  thing in a list item stands on its own line, the text after it below (no longer pushed to the right of a wide
+  image); also on shared links.
 
 ### Tests
+- New: `tests/online/check-filelock.sh` (a real WebDAV upload in the moment between check and write gets 423, the
+  save is ok, the upload goes through afterwards); unit-writer: file lock order, hand-over, a reader at the moment of
+  writing, no pre-write hook; online unit: escapes (A6); share unit-image/check-share-geo: videos withheld.
 - New: `tests/share/unit-image.php` (metadata removal per format, mutations, segment-swallow attacks),
   `tests/share/check-share-geo.py` (HTTP: cleaned = ImageMeta, on = byte-identical, PDFs and others byte-identical,
   sync folder unchanged), `tests/online/check-testgate.py`; more checks in check-edit (autosave without copy, copy

@@ -27,8 +27,9 @@ namespace OCA\Note4All\Online;
  *
  * Anything that does not parse cleanly gives null: the caller withholds the file then (fail closed, never the
  * original). Image formats that can carry location data but are not cleaned here (TIFF and camera raw files based on
- * it, HEIC/HEIF, AVIF, JPEG XL, JPEG 2000, unknown image types) are withheld (classify). Everything else, PDFs above
- * all (a signed PDF must stay byte for byte, D-c84 B), is passed on unchanged.
+ * it, HEIC/HEIF, AVIF, JPEG XL, JPEG 2000, unknown image types) are withheld (classify); so are videos (0.5: MP4, MOV,
+ * 3GP and other ISO media files, also M4A audio, Matroska/WebM, AVI, anything declared video/*): phones write the place
+ * into them. Everything else, PDFs above all (a signed PDF must stay byte for byte, D-c84 B), is passed on unchanged.
  */
 final class ImageMeta {
 	public const CLEAN = 'clean';
@@ -42,9 +43,6 @@ final class ImageMeta {
 	/** Bytes classify() needs. */
 	public const HEAD = 64;
 
-	/** ISO base media brands of still images (HEIF/HEIC, AVIF, MIAF, Canon CR3); videos (isom, mp4x, qt) are not here. */
-	private const IMAGE_BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1', 'mif2', 'mif3',
-		'heif', 'avif', 'avis', 'avio', 'miaf', 'MiHE', 'MiHA', 'MiHB', 'MiPr', 'MiCm', 'MiAn', 'jxl ', 'crx ', 'avci', 'avcs', 'vvic', 'jpeg'];
 	/** Declared image types without location data that are passed on as they are (BMP has none, SVG/ICO are no photos). */
 	private const PLAIN_IMAGE_TYPES = ['image/bmp', 'image/x-ms-bmp', 'image/svg+xml', 'image/x-icon', 'image/vnd.microsoft.icon'];
 	private const PNG_KEEP = ['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'sBIT', 'bKGD', 'pHYs', 'hIST',
@@ -64,18 +62,22 @@ final class ImageMeta {
 			return self::WITHHOLD;
 		}
 		if (strlen($head) >= 16 && substr($head, 4, 4) === 'ftyp') {
-			$len = unpack('N', substr($head, 0, 4))[1];
-			$end = min(strlen($head), max(16, $len));
-			$brands = [substr($head, 8, 4)];
-			for ($i = 16; $i + 4 <= $end; $i += 4) {
-				$brands[] = substr($head, $i, 4);
-			}
-			return array_intersect($brands, self::IMAGE_BRANDS) !== [] ? self::WITHHOLD : self::KEEP;
+			// ISO base media: still images (HEIF/HEIC, AVIF, MIAF, Canon CR3) and videos alike (MP4, MOV, 3GP; also M4A
+			// audio): QuickTime/MP4 metadata with the place, not cleaned here
+			return self::WITHHOLD;
+		}
+		// Videos without ftyp (old QuickTime: an atom first), Matroska/WebM (EBML), AVI (0.5: they carry the place too)
+		if ((strlen($head) >= 8 && in_array(substr($head, 4, 4), ['moov', 'mdat', 'wide', 'free', 'skip', 'pnot'], true))
+			|| str_starts_with($head, "\x1A\x45\xDF\xA3") || (str_starts_with($head, 'RIFF') && substr($head, 8, 4) === 'AVI ')) {
+			return self::WITHHOLD;
 		}
 		if (str_starts_with($head, '%PDF-')) {
 			return self::KEEP;
 		}
 		$mime = strtolower(trim(explode(';', $mime)[0]));
+		if (str_starts_with($mime, 'video/')) {
+			return self::WITHHOLD;
+		}
 		return str_starts_with($mime, 'image/') && !in_array($mime, self::PLAIN_IMAGE_TYPES, true) ? self::WITHHOLD : self::KEEP;
 	}
 

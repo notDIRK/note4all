@@ -266,10 +266,12 @@ On shared links there is no *Edit*.
   `occ config:app:set note4all edit_enabled --value=no`).
 
 **Does not protect against:**
-- *The last milliseconds:* Nextcloud has no atomic "write only if unchanged". Between the check and the write there
-  is a window of milliseconds; a Joplin upload of the same note in exactly that window is overwritten. Its version
-  then stays in Nextcloud's file versions (app *Versions*, on by default; if an admin switched it off there is no such
-  safety net) and in that Joplin app.
+- *Changes past Nextcloud:* from the check to the write Note4ALL holds Nextcloud's file lock, so a Joplin upload of
+  the same note in that moment gets "locked" and comes again with Joplin's next sync (tested with a real WebDAV
+  upload, `tests/online/check-filelock.sh`). Not covered are files changed past Nextcloud, e.g. directly on an external
+  storage, or the same files reached through two separate mounts: such a change in the moment of saving is
+  overwritten; its version then stays in Nextcloud's file versions (app *Versions*, on by default; if an admin
+  switched it off there is no such safety net) and in that Joplin app.
 - *Two versions to merge:* a conflict copy is a second note; nothing is merged automatically. Tags are not copied.
 - *A Joplin app with its own unsynced change of the same note:* Joplin then makes its own conflict note at its next
   sync (Joplin's normal behaviour).

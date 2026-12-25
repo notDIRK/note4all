@@ -15,7 +15,8 @@ file API (IRootFolder -> user folder -> Node), never past it.
 - All online view routes are GET, except the one POST that stores the page's settings (online#savePrefs): that
   method touches nothing but the user's settings (no index, no file).
 - Editing (0.4, D-c69): NoteWriter is the ONLY class that writes users' files. It may call exactly one putContent (the
-  note) and one newFile (the conflict copy), and its own lock (`$this->locks->acquireLock/releaseLock`, key prefix
+  note) and one newFile (the conflict copy), one shared lock/unlock of the note file (Nextcloud's file lock from the
+  read to the write, stage B), and its own lock (`$this->locks->acquireLock/releaseLock`, key prefix
   n4a-edit/, and n4a-copies/ per user for the copy limit), nothing else of the write list, no PHP file function, no storage/view/cache, and reaches the files only
   through the sync folder Index::syncFolder() gives (no root folder of its own). EditController only reads the request
   and calls NoteWriter (no file API, no Index); the two edit routes are exactly GET .../source and POST .../{id} below
@@ -115,7 +116,8 @@ if not os.path.isfile(wf):
 else:
     w = code(wf)
     calls = [m.group(0) for m in WRITE.finditer(w)]
-    allowed = {'->putContent(': 1, '->newFile(': 1}
+    # Nextcloud's shared lock of the note file from the read to the write (stage B): one lock, one unlock, shared only
+    allowed = {'->putContent(': 1, '->newFile(': 1, '->lock(': 1, '->unlock(': 1}
     seen = {}
     for c0 in calls:
         k = re.sub(r'\s+', '', c0)
@@ -123,7 +125,10 @@ else:
             continue  # checked below: only on the own lock provider
         seen[k] = seen.get(k, 0) + 1
     if seen != allowed:
-        fail.append(f'NoteWriter write calls not exactly one putContent and one newFile: {seen}')
+        fail.append(f'NoteWriter write calls not exactly one putContent, one newFile and one shared lock/unlock: {seen}')
+    for m in re.finditer(r'->\s*(lock|unlock)\s*\(([^)]*)\)', w):
+        if m.group(2).strip() != 'ILockingProvider::LOCK_SHARED':
+            fail.append(f'NoteWriter file lock not shared: {m.group(0)}')
     for m in re.finditer(r'(\S{0,20})->\s*(acquireLock|releaseLock)\s*\(', w):
         if m.group(1) != '$this->locks':
             fail.append(f'NoteWriter lock call not on its own lock provider: {m.group(0)}')

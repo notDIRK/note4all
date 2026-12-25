@@ -284,10 +284,13 @@ geschlossen wird). Auf geteilten Links gibt es kein *Bearbeiten*.
   Standard an, D-c76; oder `occ config:app:set note4all edit_enabled --value=no`).
 
 **Schützt nicht vor:**
-- *Den letzten Millisekunden:* Nextcloud kann nicht atomar „nur schreiben, wenn unverändert“. Zwischen Prüfen und
-  Schreiben liegt ein Fenster von Millisekunden; ein Joplin-Upload derselben Notiz genau in diesem Fenster wird
-  überschrieben. Seine Fassung bleibt dann in Nextclouds Dateiversionen (App *Versions*, standardmäßig an; hat ein
-  Admin sie abgeschaltet, fehlt dieses Netz) und in dieser Joplin-App.
+- *Änderungen an Nextcloud vorbei:* Vom Prüfen bis zum Schreiben hält Note4ALL die Dateisperre von Nextcloud; ein
+  Joplin-Upload derselben Notiz in diesem Moment bekommt „gesperrt“ und kommt mit Joplins nächstem Sync wieder
+  (geprüft mit einem echten WebDAV-Upload, `tests/online/check-filelock.sh`). Nicht abgedeckt sind Dateien, die an
+  Nextcloud vorbei geändert werden, etwa direkt auf einem externen Speicher, oder dieselben Dateien über zwei getrennte
+  Einbindungen: Eine solche Änderung im Moment des Speicherns wird überschrieben; ihre Fassung bleibt dann in den
+  Dateiversionen von Nextcloud (App *Versionen*, standardmäßig an; hat ein Admin sie abgeschaltet, fehlt dieses Netz)
+  und in dieser Joplin-App.
 - *Zwei Fassungen zum Zusammenführen:* Eine Konfliktkopie ist eine zweite Notiz; nichts wird automatisch
   zusammengeführt. Schlagwörter werden nicht kopiert.
 - *Einer Joplin-App mit eigener, nicht synchronisierter Änderung derselben Notiz:* Joplin legt dann beim nächsten Sync

@@ -105,9 +105,9 @@ $modes = [
 		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
 		<p><input id="n4a-edit-enabled" type="checkbox" class="checkbox" name="edit_enabled" value="yes" <?php if ($_['editEnabled']) { p('checked'); } ?>>
 		<label for="n4a-edit-enabled"><?php p($l->t('Allow editing notes in the online view')); ?></label></p>
-		<p><em><?php p($l->t('Nextcloud cannot check and write a file in one step: if a Joplin app uploads the same note within the same few milliseconds, the online version wins; the other version stays in the file versions of Nextcloud (app Versions) and in that Joplin app.')); ?></em></p>
-		<?php if ($_['versions']) { ?><p class="n4a-ok" id="n4a-versions" data-on="1"><?php p($l->t('Nextcloud keeps earlier versions of files (app Versions is enabled): if a Joplin upload is overwritten in those milliseconds, its version can be restored in Files → Versions.')); ?></p>
-		<?php } else { ?><p class="n4a-warn" id="n4a-versions" data-on="0"><strong><?php p($l->t('Nextcloud keeps no earlier versions of files (app Versions is disabled): a Joplin upload overwritten in those milliseconds can then only be recovered from that Joplin app. Enable the app Versions for this safety net.')); ?></strong></p><?php } ?>
+		<p><em><?php p($l->t('From the check to the write Note4ALL holds Nextcloud’s file lock: a Joplin upload of the same note in that moment is refused and comes again with the next sync. Not covered: files changed past Nextcloud (directly on an external storage); there the online version wins, the other one stays in the file versions of Nextcloud (app Versions) and in that Joplin app.')); ?></em></p>
+		<?php if ($_['versions']) { ?><p class="n4a-ok" id="n4a-versions" data-on="1"><?php p($l->t('Nextcloud keeps earlier versions of files (app Versions is enabled): users see the earlier versions of a note in the online view (version history) and can restore them; also in Files → Versions.')); ?></p>
+		<?php } else { ?><p class="n4a-warn" id="n4a-versions" data-on="0"><strong><?php p($l->t('Nextcloud keeps no earlier versions of files (app Versions is disabled): the online view has no version history, and an earlier state of a note can only be recovered from a Joplin app. Enable the app Versions for this safety net.')); ?></strong></p><?php } ?>
 		<p><button type="submit" class="primary" id="n4a-edit-save"><?php p($l->t('Save')); ?></button></p>
 	</form>
 	</section>

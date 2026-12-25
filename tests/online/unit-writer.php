@@ -29,6 +29,16 @@ namespace OCP {
 	interface IConfig {}
 	interface IAppConfig {}
 }
+namespace OCP\EventDispatcher {
+	class Event {}
+	interface IEventDispatcher {}
+}
+namespace OCP\Files\Events\Node {
+	class BeforeNodeWrittenEvent extends \OCP\EventDispatcher\Event {
+		public function __construct(private $node) {}
+		public function getNode() { return $this->node; }
+	}
+}
 namespace Psr\Log {
 	interface LoggerInterface {}
 }
@@ -83,14 +93,38 @@ namespace {
 			$h = fopen('php://memory', 'w+');
 			fwrite($h, $this->d->readBack[$this->name] ?? $this->d->files[$this->name][0]);
 			rewind($h);
+			if (isset($GLOBALS['onRead'])) {
+				($GLOBALS['onRead'])($this->name);
+			}
 			return $h;
 		}
+		public function getId(): int { return crc32($this->name); }
+		/** Nextcloud's file lock of this file (View::lockFile/unlockFile through the node). */
+		public function lock(int $type): void {
+			logged('flock ' . $type . ' ' . $this->name);
+			$this->d->flock($this->name, $type);
+		}
+		public function unlock(int $type): void {
+			logged('funlock ' . $type . ' ' . $this->name);
+			$this->d->funlock($this->name, $type);
+		}
+		/** As View::file_put_contents: own shared lock, pre hooks (BeforeNodeWrittenEvent), shared -> exclusive, write. */
 		public function putContent($data): void {
-			logged('write ' . $this->name);
-			if ($this->d->writeLocked) {
+			if (isset($GLOBALS['beforePut'])) { // the window between the version check and the write
+				($GLOBALS['beforePut'])($this->name);
+			}
+			$this->d->flock($this->name, 1);
+			if ($this->d->hooks) {
+				($GLOBALS['events'])->dispatchTyped(new \OCP\Files\Events\Node\BeforeNodeWrittenEvent($this));
+			}
+			if ($this->d->writeLocked || ($this->d->fl[$this->name]['s'] ?? 0) !== 1) {
+				$this->d->funlock($this->name, 1);
+				logged('write refused ' . $this->name);
 				throw new LockedException('locked');
 			}
+			logged('write ' . $this->name);
 			$this->d->files[$this->name] = [(string)$data, time(), bin2hex(random_bytes(4))];
+			$this->d->funlock($this->name, 1);
 			if (isset($GLOBALS['onWrite'])) {
 				($GLOBALS['onWrite'])();
 			}
@@ -103,6 +137,41 @@ namespace {
 		public bool $writeLocked = false;
 		public ?MemFolder $locks = null;
 		public int $fid = 7;
+		/** Nextcloud's file locks: name => ['s' => shared count, 'x' => exclusive] */
+		public array $fl = [];
+		/** View emits its pre hooks (BeforeNodeWrittenEvent) between its shared lock and the exclusive one. */
+		public bool $hooks = true;
+		public function flock(string $name, int $type): void {
+			$l = $this->fl[$name] ?? ['s' => 0, 'x' => false];
+			if ($l['x'] || ($type === 2 && $l['s'] > 0)) {
+				throw new LockedException($name);
+			}
+			$type === 2 ? $l['x'] = true : $l['s']++;
+			$this->fl[$name] = $l;
+		}
+		public function funlock(string $name, int $type): void {
+			$l = $this->fl[$name] ?? ['s' => 0, 'x' => false];
+			$type === 2 ? $l['x'] = false : $l['s'] = max(0, $l['s'] - 1);
+			$this->fl[$name] = $l;
+		}
+		/** A Joplin client's WebDAV PUT (Sabre: shared lock, then exclusive): 423 while anybody else holds the file. */
+		public function joplinPut(string $name, string $content): int {
+			try {
+				$this->flock($name, 1);
+			} catch (LockedException $e) {
+				return 423;
+			}
+			if (($this->fl[$name]['s'] ?? 0) !== 1) {
+				$this->funlock($name, 1);
+				logged('joplin put refused ' . $name);
+				return 423;
+			}
+			logged('joplin put ' . $name);
+			$this->files[$name] = [$content, time(), bin2hex(random_bytes(4))];
+			$this->funlock($name, 1);
+			return 204;
+		}
+		public function noLocks(): bool { return array_filter($this->fl, fn ($l) => $l['s'] > 0 || $l['x']) === []; }
 		public function getId(): int { return $this->fid; }
 		public function get(string $name) {
 			if ($name === 'locks' && $this->locks !== null) {
@@ -151,6 +220,17 @@ namespace {
 			unset($this->held[$path]);
 		}
 	}
+	class FakeEvents implements \OCP\EventDispatcher\IEventDispatcher {
+		public array $listeners = [];
+		public function addListener(string $event, callable $listener, int $priority = 0): void { $this->listeners[$event][] = $listener; }
+		public function dispatchTyped(\OCP\EventDispatcher\Event $event): void {
+			logged('event ' . get_class($event));
+			foreach ($this->listeners[get_class($event)] ?? [] as $l) {
+				$l($event);
+			}
+		}
+	}
+	$GLOBALS['events'] = new FakeEvents();
 	class NullLogger implements \Psr\Log\LoggerInterface {
 		public function warning($m, array $c = []): void { logged('warning'); }
 	}
@@ -168,7 +248,8 @@ namespace {
 		$f = new MemFolder();
 		$f->files = [$id . '.md' => [$note, time(), 'e1'], 'info.json' => [$info, time(), 'e0']];
 		$locks = new MemLocks();
-		$w = new NoteWriter(new FakeIndex($f), new FakeSettings(), $locks, new NullLogger());
+		$GLOBALS['events'] = new FakeEvents();
+		$w = new NoteWriter(new FakeIndex($f), new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
 		return [$f, $locks, $w];
 	}
 	$ver = JoplinFormat::version('e1', $note);
@@ -180,10 +261,70 @@ namespace {
 	$key = $log[1] ?? '';
 	check('own lock taken before the note is read (after info.json)', ($log[0] ?? '') === 'read info.json' && str_starts_with($key, 'lock n4a-edit/'), implode(', ', $log));
 	check('own lock key fits oc_file_locks.key (64)', strlen(substr($key, 5)) <= 64, $key);
-	check('then read, write, read back, unlock', array_slice($log, 2) === ['read ' . $id . '.md', 'write ' . $id . '.md', 'read ' . $id . '.md', 'un' . $key],
+	$BW = 'event OCP\\Files\\Events\\Node\\BeforeNodeWrittenEvent';
+	check('then Nextcloud\'s shared file lock, read, hand-over in the pre-write hook, write, read back, unlock',
+		array_slice($log, 2) === ['flock 1 ' . $id . '.md', 'read ' . $id . '.md', $BW, 'funlock 1 ' . $id . '.md', 'write ' . $id . '.md', 'read ' . $id . '.md', 'un' . $key],
 		implode(', ', $log));
+	check('Nextcloud file locks all released', $f->noLocks(), json_encode($f->fl));
 	check('lock released', $locks->held === []);
 	check('written as JoplinFormat::rewrite', ($f->files[$id . '.md'][0] ?? '') !== $note && str_starts_with($f->files[$id . '.md'][0], "Neu\n\nneu\n\nid: $id"));
+
+	// Stage B (critic of stage A): Nextcloud's file lock is held from the read to the write, so a Joplin upload
+	// (WebDAV PUT) cannot land between the version check and the write; it gets 423 and Joplin tries again later.
+	[$f, $locks, $w] = setup($note, $info);
+	$puts = [];
+	$GLOBALS['beforePut'] = function (string $name) use ($f, &$puts, $id) {
+		if ($name === $id . '.md' && $puts === []) { // after the version check, before the write: a Joplin client uploads
+			$puts[] = $f->joplinPut($name, str_replace("Titel\n\nText", "Titel\n\nJoplin-Text", $f->files[$name][0]));
+		}
+	};
+	$r = $w->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
+	unset($GLOBALS['beforePut']);
+	eq('a Joplin upload between check and write: refused with 423 (Joplin retries)', [423], $puts);
+	check('a Joplin upload between check and write: the save is ok', $r['code'] === 'ok', json_encode($r) . ' ' . implode(', ', $log));
+	check('an upload that landed is never overwritten unseen', $puts === [423] || str_contains($f->files[$id . '.md'][0], 'Joplin-Text'),
+		json_encode($puts) . ' ' . implode(', ', $log));
+	check('after the save the Joplin upload goes through (lock free again)', $f->joplinPut($id . '.md', 'x') === 204 && $f->noLocks(), json_encode($f->fl));
+	// Calibration of the stand-in: without any lock of the writer the upload lands in the window (the lost update).
+	$f0 = new MemFolder();
+	$f0->files = [$id . '.md' => [$note, time(), 'e1']];
+	check('calibration: without a lock the upload lands', $f0->joplinPut($id . '.md', 'joplin') === 204);
+	// A Joplin upload in progress (it holds the file) when the save starts: busy, nothing written, nothing left locked.
+	[$f, $locks, $w] = setup($note, $info);
+	$f->flock($id . '.md', 2);
+	$log = [];
+	$r = $w->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
+	check('file locked by an upload: busy, not read, not written', $r['code'] === 'busy' && !in_array('read ' . $id . '.md', $log, true) && !preg_grep('/^write /', $log),
+		json_encode($r) . ' ' . implode(', ', $log));
+	$f->funlock($id . '.md', 2);
+	check('file locked by an upload: own locks released', $f->noLocks() && $locks->held === [], json_encode($f->fl));
+	// Another client reads the file at the moment of the write (its shared lock): Nextcloud refuses the exclusive lock,
+	// nothing is written: busy.
+	[$f, $locks, $w] = setup($note, $info);
+	$GLOBALS['onRead'] = function (string $name) use ($f, $id) {
+		static $once = false;
+		if ($name === $id . '.md' && !$once) {
+			$once = true;
+			$f->flock($name, 1); // a reader that is still reading
+		}
+	};
+	$r = $w->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
+	unset($GLOBALS['onRead']);
+	check('another reader at the moment of writing: busy, file unchanged', $r['code'] === 'busy' && $f->files[$id . '.md'][0] === $note, json_encode($r));
+	$f->funlock($id . '.md', 1);
+	check('another reader: own locks released', $f->noLocks() && $locks->held === [], json_encode($f->fl));
+	// A Nextcloud without the pre-write hook (never seen; fail closed): the own shared lock stays, Nextcloud refuses the
+	// exclusive lock: busy, nothing written, the lock released afterwards.
+	[$f, $locks, $w] = setup($note, $info);
+	$f->hooks = false;
+	$r = $w->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
+	check('no pre-write hook: busy, nothing written', $r['code'] === 'busy' && $f->files[$id . '.md'][0] === $note, json_encode($r));
+	check('no pre-write hook: own file lock released', $f->noLocks() && $locks->held === [], json_encode($f->fl));
+	// The hook of another file (e.g. a conflict copy written in the same request) does not release the lock.
+	[$f, $locks, $w] = setup($note, $info);
+	($GLOBALS['events'])->dispatchTyped(new \OCP\Files\Events\Node\BeforeNodeWrittenEvent(new MemFile($f, 'info.json')));
+	$r = $w->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
+	check('a pre-write hook of another file before the save: no effect, save ok', $r['code'] === 'ok' && $f->noLocks(), json_encode($r));
 
 	// Another save of the same note holds the own lock: busy, nothing read or written.
 	[$f, $locks, $w] = setup($note, $info);
@@ -220,14 +361,14 @@ namespace {
 		public int $reads = 0;
 		public function get(string $name) {
 			$file = parent::get($name);
-			if ($name !== 'info.json' && ++$this->reads === 2) {
+			if ($name !== 'info.json' && ++$this->reads === 3) { // file lock, check read, read back
 				$this->readBack[$name] = 'anders';
 			}
 			return $file;
 		}
 	};
 	$f2->files = $f->files;
-	$w2 = new NoteWriter(new FakeIndex($f2), new FakeSettings(), $locks, new NullLogger());
+	$w2 = new NoteWriter(new FakeIndex($f2), new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
 	$r = $w2->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
 	check('not read back as written: error unconfirmed', $r['code'] === 'error' && ($r['reason'] ?? '') === 'unconfirmed', json_encode($r));
 	check('not read back: own lock released', $locks->held === []);
@@ -251,7 +392,7 @@ namespace {
 			}
 		};
 		$f3->files = $f->files;
-		$w4 = new NoteWriter(new FakeIndex($f3), new FakeSettings(), $locks, new NullLogger());
+		$w4 = new NoteWriter(new FakeIndex($f3), new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
 		$GLOBALS['onWrite'] = fn () => $f3->written = true;
 		$r = $w4->save('u', $id, 'Neu', 'neu', $v, 'Neu (Kopie)');
 		check("$what written, read-back locked: error unconfirmed, not busy", $r['code'] === 'error' && ($r['reason'] ?? '') === 'unconfirmed', json_encode($r));
@@ -287,7 +428,7 @@ namespace {
 	[$f, $locks, $w] = setup($note, $info);
 	$lim = new FakeSettings();
 	$lim->copies = OnlineSettings::COPIES_PER_HOUR;
-	$wl = new NoteWriter(new FakeIndex($f), $lim, $locks, new NullLogger());
+	$wl = new NoteWriter(new FakeIndex($f), $lim, $locks, new NullLogger(), $GLOBALS['events']);
 	$log = [];
 	$r = $wl->save('u', $id, 'Meins', 'mein Text', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)');
 	check('copy limit reached: "copylimit", nothing created', $r['code'] === 'copylimit' && !preg_grep('/^new /', $log) && !preg_grep('/^write /', $log), json_encode($r) . ' ' . implode(', ', $log));
@@ -308,7 +449,7 @@ namespace {
 		public function nodeExists(string $name): bool { return $name !== 'locks'; }
 	};
 	$full->files = $f->files;
-	$w3 = new NoteWriter(new FakeIndex($full), new FakeSettings(), $locks, new NullLogger());
+	$w3 = new NoteWriter(new FakeIndex($full), new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
 	$r = $w3->save('u', $id, 'Meins', 'mein', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)');
 	check('conflict, every new name taken: error, nothing created', $r['code'] === 'error' && !preg_grep('/^new /', $log), json_encode($r) . ' ' . implode(', ', $log));
 
@@ -327,7 +468,7 @@ namespace {
 	check('E2EE target: refused e2ee', $r['code'] === 'refused' && $r['reason'] === 'e2ee', json_encode($r));
 	check('E2EE target: note not read', !in_array('read ' . $id . '.md', $log, true), implode(', ', $log));
 	[$f, $locks, $w] = setup($note, $info);
-	$w = new NoteWriter(new FakeIndex($f), new FakeSettings(false), $locks, new NullLogger());
+	$w = new NoteWriter(new FakeIndex($f), new FakeSettings(false), $locks, new NullLogger(), $GLOBALS['events']);
 	$r = $w->save('u', $id, 'Neu', 'neu', $ver, 'Neu (Kopie)');
 	check('switch off: refused disabled', $r['code'] === 'refused' && $r['reason'] === 'disabled', json_encode($r));
 	check('switch off: nothing read', $log === [], implode(', ', $log));
@@ -348,7 +489,7 @@ namespace {
 		$f->files = ['info.json' => [$info, time(), 'e0']];
 		$fi = new FakeIndex($f);
 		$fi->items = $items;
-		return [$f, new NoteWriter($fi, new FakeSettings(), new MemLocks(), new NullLogger())];
+		return [$f, new NoteWriter($fi, new FakeSettings(), new MemLocks(), new NullLogger(), $GLOBALS['events'])];
 	};
 	$parentOf = function (MemFolder $f, array $r): ?string {
 		$c = $f->files[($r['copyId'] ?? '') . '.md'][0] ?? null;
@@ -397,7 +538,7 @@ namespace {
 			$bad->ex = $cls;
 			$bad->where = $where;
 			$bad->files = $f->files;
-			$wb = new NoteWriter(new FakeIndex($bad), new FakeSettings(), $locks, new NullLogger());
+			$wb = new NoteWriter(new FakeIndex($bad), new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
 			try {
 				$r = $wb->open('u', $id);
 				check("open, $ex at $where: $code $reason", $r['code'] === $code && ($r['reason'] ?? '') === $reason, json_encode($r));

@@ -64,7 +64,7 @@ class ShareController extends Controller {
 		. 'nav a{display:block;padding:6px 12px 6px calc(12px + var(--ind,0px));color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}nav a:hover{background:var(--sel)}nav a.sel{background:var(--sel);font-weight:600}'
 		. '.m{font-size:12px;color:var(--muted)}.n4a-enc,.empty{font-size:12px;color:var(--muted);margin:10px 12px}'
 		. 'article{flex:1;min-width:0;padding:16px 24px;overflow-wrap:anywhere}article h2{margin:0 0 4px;font-size:22px}article .back{display:none}'
-		. 'article img{max-width:100%;height:auto}pre{background:var(--bg2);padding:8px;overflow:auto}code{background:var(--bg2);padding:0 2px}'
+		. 'article img{max-width:100%;height:auto}li>img:first-child,li>p:first-child>img:first-child{display:block;margin:4px 0}pre{background:var(--bg2);padding:8px;overflow:auto}code{background:var(--bg2);padding:0 2px}'
 		. 'table{border-collapse:collapse}td,th{border:1px solid var(--line);padding:3px 6px}blockquote{border-left:4px solid var(--line);margin:0;padding-left:12px;color:var(--muted)}'
 		. '.n4a-unshared{color:var(--muted)}.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;color:#222;padding:8px 12px}a{color:var(--acc)}'
 		. 'footer{font-size:12px;color:var(--muted);text-align:center;padding:8px;border-top:1px solid var(--line)}'

@@ -613,6 +613,19 @@ $html = $r->body('<p>HTML-Notiz <img src=x onerror=alert(1)></p>', 2);
 check('html note sanitized', str_contains($html, 'HTML-Notiz') && !str_contains($html, 'onerror'), $html);
 $html = $r->body("Zeile1\nZeile2", 1);
 check('md newline is a line break (Joplin default)', str_contains($html, '<br'), $html);
+// A6 (0.5): escaped angle brackets around a link (OneNote import: `\<[url](url)\>`) show as "<" and ">" like in
+// Joplin (CommonMark: any ASCII punctuation can be escaped), never as a visible backslash; an escaped "<" never opens a tag.
+$rid = str_repeat('5', 32);
+$html = $r->body('- ![T image 5cc979b5efe96f18.jpeg](:/' . $rid . ') \> From \<[https://example.com/x](https://example.com/x)\>', 1);
+check('A6 md \< before a link: "<" shown, no backslash', str_contains($html, 'From &lt;<a href="https://example.com/x"') && !str_contains($html, '\\'), $html);
+check('A6 md \> after a link: ">" shown', (bool)preg_match('#</a>&gt;</li>#', $html), $html);
+$html = $r->body('\<b>nicht fett\</b> \& \~ \= \" \' \@', 1);
+check('A6 md escaped "<" never opens a tag', !str_contains($html, '<b>') && str_contains($html, '&lt;b&gt;nicht fett&lt;/b&gt;'), $html);
+check('A6 md other escaped punctuation without backslash', !str_contains($html, '\\'), $html);
+$html = $r->body("`\\<code>` und\n\n    \\<eingerückt>", 1);
+check('A6 md backslash stays in code', substr_count($html, '\\&lt;') === 2, $html);
+$html = $r->body('C:\\Users\\x und \\a', 1);
+check('A6 md backslash before a letter stays (CommonMark)', str_contains($html, 'C:\\Users\\x und \\a'), $html);
 
 // ---- U+FFFC (object replacement character, shown as "OBJ" where an import lost line breaks) is a line break (D-c66) ----
 $obj = "\u{FFFC}";

@@ -193,7 +193,7 @@ class OnlineController extends Controller {
 		. '</svg>';
 
 	private const NOTE_CSS = 'body{font:15px/1.55 system-ui,sans-serif;color:#222;margin:16px;overflow-wrap:anywhere}'
-		. 'img{max-width:100%;height:auto}pre{background:#f6f8fa;padding:8px;overflow:auto}code{background:#f6f8fa;padding:0 2px}'
+		. 'img{max-width:100%;height:auto}li>img:first-child,li>p:first-child>img:first-child{display:block;margin:4px 0}pre{background:#f6f8fa;padding:8px;overflow:auto}code{background:#f6f8fa;padding:0 2px}'
 		. 'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:3px 6px}blockquote{border-left:4px solid #ddd;margin:0;padding-left:12px;color:#555}'
 		. '.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;padding:8px 12px}'
 		. '@media (prefers-color-scheme:dark){body{background:#171717;color:#ebebeb}pre,code{background:#262626}a{color:#5cc8ff}.n4a-notice{background:#3a2a17}}'
@@ -315,10 +315,10 @@ class OnlineController extends Controller {
 			'shName' => $this->l->t('show my display name to the recipient'),
 			'shGeo' => $this->l->t("Share location data"),
 			'shGeoOffL' => $this->l->t("Off (default):"),
-			'shGeoOff' => $this->l->t("Photos are shown without place, time taken and camera data. Note4ALL removes them from a copy while sending; your originals stay unchanged."),
+			'shGeoOff' => $this->l->t("Photos are shown without place, time taken and camera data; videos are not shown. Note4ALL removes the data from a copy while sending; your originals stay unchanged."),
 			'shGeoOnL' => $this->l->t("On:"),
-			'shGeoOn' => $this->l->t("Anyone with the link can read from the photos where and when they were taken – often that is your home address."),
-			'shGeoScope' => $this->l->t('Applies to pictures only (JPEG, PNG, WebP, GIF). While the switch is off, pictures that cannot be cleaned (HEIC, TIFF, AVIF, over 20 MB) are not shown. Videos, PDFs and other files stay as they are, with their metadata – videos from a phone often contain the place. Takes effect with “Save” or “Create link”.'),
+			'shGeoOn' => $this->l->t("Anyone with the link can read from the photos and videos where and when they were taken – often that is your home address."),
+			'shGeoScope' => $this->l->t('Applies to pictures and videos. While the switch is off, pictures are cleaned (JPEG, PNG, WebP, GIF); pictures that cannot be cleaned (HEIC, TIFF, AVIF, over 20 MB) and videos (MP4, MOV and others – phones write the place into them) are not shown. PDFs and other files stay as they are, with their metadata. Takes effect with “Save” or “Create link”.'),
 			'shLink' => $this->l->t('Link'),
 			'shCopy' => $this->l->t('Copy'),
 			'shHits0' => $this->l->t('No views yet (no IP addresses stored)'),
@@ -474,17 +474,17 @@ class OnlineController extends Controller {
 			'eAgoNow' => $this->l->t('just now'),
 			'eAutoFoot2' => $this->l->t('Writes only this one note'),
 			'eLimitT' => $this->l->t('Too many copies this hour (at most 30). Nothing was written; your text stays here. Copy it, or try again later.'),
-			'eNoVersions' => $this->l->t('Rare case without a safety copy: Nextcloud keeps no earlier versions of your files (the app Versions is off). If a Joplin app saves this note at the very same moment, its version is then kept only in that app. Ask your admin to switch Versions on.'),
+			'eNoVersions' => $this->l->t('Without a safety net: Nextcloud keeps no earlier versions of your files (the app Versions is off). There is no version history, and an earlier state of this note cannot be brought back here. Ask your admin to switch Versions on.'),
 			'whyGoal' => $this->l->t('Goal'),
 			'whyGoalT' => $this->l->t('Change a note quickly in the browser, without a Joplin app and without anything being loaded beforehand.'),
 			'whyHow' => $this->l->t('How it works'),
 			'whyHowT' => $this->l->t('The server writes only the file of this one note into your Joplin folder in Nextcloud – and only if it is unchanged since you opened it (Nextcloud’s ETag and a checksum of the content). Then it reads it back and checks it. Your Joplin apps fetch the change at the next sync.'),
 			'whyProt' => $this->l->t('Protects against'),
 			'whyProt1' => $this->l->t('Overwriting: if the note was changed elsewhere in the meantime, nothing is overwritten – your version is saved as a new note in the same notebook (without tags).'),
-			'whyProt2' => $this->l->t('Writing while Nextcloud has the file locked or an older Joplin app holds a sync lock: then nothing is written.'),
+			'whyProt2' => $this->l->t('Writing while Nextcloud has the file locked or an older Joplin app holds a sync lock: then nothing is written. From the check to the write Note4ALL holds the file lock itself, so no Joplin upload can slip in between.'),
 			'whyProt3' => $this->l->t('A copy of your notes in the browser: nothing is stored on the device.'),
 			'whyNot' => $this->l->t('Does not protect against'),
-			'whyNot1' => $this->l->t('Nextcloud has no atomic “write only if unchanged”: between the check and the write a window of milliseconds remains. If a Joplin app uploads the same note exactly then, your version wins; the other one stays in the file versions of Nextcloud (if the app Versions is enabled).'),
+			'whyNot1' => $this->l->t('Changes past Nextcloud: Nextcloud’s file lock covers what goes through Nextcloud (Joplin apps, Files, WebDAV). A file changed directly on an external storage in the moment of saving is overwritten; the other version stays in the file versions of Nextcloud (if the app Versions is enabled).'),
 			'whyNot2' => $this->l->t('While you type, the text is in the browser’s memory. Whoever uses your unlocked device can see it.'),
 			'whyNot3' => $this->l->t('Unsaved text is lost when you close the window or the connection breaks (on purpose there is no draft store).'),
 			'whyNot4' => $this->l->t('Two people change the same note: in the end there are two versions that you merge by hand. A Joplin app with its own unsynced change of the note creates a conflict note at its next sync (Joplin’s normal behaviour).'),

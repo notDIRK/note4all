@@ -74,8 +74,20 @@ foreach (['heic', 'heix', 'mif1', 'msf1', 'avif', 'avis', 'heim', 'heis', 'hevc'
 	eq("classify: ISO media brand '$b' (HEIF/AVIF/raw) withheld", ImageMeta::WITHHOLD, ImageMeta::classify($ftyp($b), 'application/octet-stream'));
 }
 eq('classify: HEIF as a compatible brand withheld', ImageMeta::WITHHOLD, ImageMeta::classify($ftyp('isom', 'mif1', 'heic'), ''));
-eq('classify: MP4 video passed on (not an image)', ImageMeta::KEEP, ImageMeta::classify($ftyp('isom', 'iso2', 'mp41'), 'video/mp4'));
-eq('classify: QuickTime video passed on', ImageMeta::KEEP, ImageMeta::classify($ftyp('qt  ', 'qt  '), 'video/quicktime'));
+// Videos (0.5): phones write the place into them (QuickTime ©xyz, MP4 udta/meta); not cleaned here, so withheld.
+eq('classify: MP4 video withheld', ImageMeta::WITHHOLD, ImageMeta::classify($ftyp('isom', 'iso2', 'mp41'), 'video/mp4'));
+eq('classify: QuickTime (ftyp qt) withheld', ImageMeta::WITHHOLD, ImageMeta::classify($ftyp('qt  ', 'qt  '), 'video/quicktime'));
+eq('classify: 3GP withheld', ImageMeta::WITHHOLD, ImageMeta::classify($ftyp('3gp4', '3gp4', 'isom'), ''));
+eq('classify: MP4 declared as octet-stream withheld (by the bytes)', ImageMeta::WITHHOLD, ImageMeta::classify($ftyp('mp42', 'mp42', 'isom'), 'application/octet-stream'));
+eq('classify: M4A (MP4 container) withheld', ImageMeta::WITHHOLD, ImageMeta::classify($ftyp('M4A ', 'M4A ', 'mp42'), 'audio/mp4'));
+foreach (['moov', 'mdat', 'wide', 'free', 'skip'] as $atom) {
+	eq("classify: old QuickTime without ftyp ('$atom' first) withheld", ImageMeta::WITHHOLD, ImageMeta::classify(pack('N', 8) . $atom . str_repeat("\0", 24), ''));
+}
+eq('classify: Matroska/WebM withheld', ImageMeta::WITHHOLD, ImageMeta::classify("\x1A\x45\xDF\xA3" . str_repeat("\0", 28), 'video/webm'));
+eq('classify: AVI withheld', ImageMeta::WITHHOLD, ImageMeta::classify('RIFF' . pack('V', 1000) . 'AVI LIST' . str_repeat("\0", 20), 'video/x-msvideo'));
+eq('classify: unknown bytes declared as a video withheld', ImageMeta::WITHHOLD, ImageMeta::classify(str_repeat('x', 40), 'Video/MP2T'));
+eq('classify: WAV (RIFF, no video) passed on', ImageMeta::KEEP, ImageMeta::classify('RIFF' . pack('V', 1000) . 'WAVEfmt ' . str_repeat("\0", 20), 'audio/wav'));
+eq('classify: MP3 passed on', ImageMeta::KEEP, ImageMeta::classify('ID3' . str_repeat("\0", 29), 'audio/mpeg'));
 eq('classify: JPEG XL codestream withheld', ImageMeta::WITHHOLD, ImageMeta::classify("\xFF\x0A" . str_repeat("\0", 30), ''));
 eq('classify: JPEG XL container withheld', ImageMeta::WITHHOLD, ImageMeta::classify("\x00\x00\x00\x0CJXL \x0D\x0A\x87\x0A" . str_repeat("\0", 20), ''));
 eq('classify: JPEG 2000 withheld', ImageMeta::WITHHOLD, ImageMeta::classify("\x00\x00\x00\x0CjP  \x0D\x0A\x87\x0A" . str_repeat("\0", 20), ''));

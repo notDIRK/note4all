@@ -51,6 +51,7 @@ CONTAINER=$C tests/online/unit-in-container.sh >/dev/null
 CONTAINER=$C NC=$NC tests/online/check-online.sh
 CONTAINER=$C NC=$NC tests/online/check-edit.sh
 CONTAINER=$C tests/online/check-lock.sh
+CONTAINER=$C NC=$NC tests/online/check-filelock.sh
 CONTAINER=$C tests/online/check-folder-gone.sh
 CONTAINER=$C tests/online/check-bad-files.sh
 CONTAINER=$C NC=$NC NOTES=$NOTES tests/share/check-share.sh

@@ -103,7 +103,7 @@ async function login(ctx, u) {
 	const whyText = await why.innerText();
 	check('(b) info box: Ziel / Schützt vor / Schützt nicht vor', (await why.locator('summary').innerText()).trim() === 'Was beim Bearbeiten passiert'
 		&& ['Ziel', 'Schützt vor', 'Schützt nicht vor'].every(t => whyText.includes(t)), whyText.slice(0, 200));
-	check('(b) info box names the honest limit (no atomic write, milliseconds, file versions)', /Millisekunden/.test(whyText) && /versionen/i.test(whyText) && /nicht atomar|kein atomares/i.test(whyText), whyText);
+	check('(b) info box names the file lock and its honest limit (changes past Nextcloud, file versions)', /Dateisperre/.test(whyText) && /versionen/i.test(whyText) && /an Nextcloud vorbei/i.test(whyText), whyText);
 	check('(b) info box: shared links stay read only', /Geteilte Links/.test(whyText));
 	await page.screenshot({ path: path.join(OUT, 'edit-info-desktop.png') });
 	await why.locator('summary').click();
