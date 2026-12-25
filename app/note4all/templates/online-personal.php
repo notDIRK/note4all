@@ -19,7 +19,7 @@
 	<form method="post" action="<?php p($_['testAction']); ?>">
 		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
 		<p><input id="n4a-test-optin" type="checkbox" class="checkbox" name="test_features" value="on" <?php if ($_['testOptIn']) { p('checked'); } ?>>
-		<label for="n4a-test-optin"><?php p($l->t('Show test features in the online view (unfinished, without any promise; marked "Test"; there are none yet)')); ?></label></p>
+		<label for="n4a-test-optin"><?php p($l->t('Show test features in the online view (unfinished, without any promise; marked "Test"; now: export of a note)')); ?></label></p>
 		<button type="submit" id="n4a-test-save"><?php p($l->t('Save')); ?></button>
 	</form>
 	<?php } else { ?><p id="n4a-test-off"><?php p($l->t('Your admin has not allowed test features.')); ?></p><?php } ?>

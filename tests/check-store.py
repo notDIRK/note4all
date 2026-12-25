@@ -82,6 +82,11 @@ for where, text in [('info.xml ' + e.get('lang', 'en') + ' ' + e.tag, e.text or 
         [(str(f.relative_to(REPO)), f.read_text()) for f in sorted((APP / 'templates').glob('*.php')) + sorted((APP / 'l10n').glob('*.json'))]:
     stale = [m.group(0) for m in STALE.finditer(text)]
     check(f'{where}: the online view is not called read only (it edits since 0.4)', not stale, ' | '.join(stale)[:200])
+# Since 0.5 there is a test feature (export): no text may still say there are none.
+NONE_YET = re.compile(r'no test features yet|there are none yet|noch keine Testfunktionen|es gibt noch keine|todavía no hay funciones de prueba|aún no hay ninguna', re.I)
+for f in sorted((APP / 'templates').glob('*.php')) + sorted((APP / 'l10n').glob('*.json')):
+    old = [m.group(0) for m in NONE_YET.finditer(f.read_text())]
+    check(f'{f.relative_to(REPO)}: does not say there are no test features (export since 0.5)', not old, ' | '.join(old)[:200])
 # ... and the store text says so honestly: edit title and text, the admin can switch it off, saved automatically (0.5,
 # A1: on by default, can be switched off), nothing overwritten
 for e in info.findall('description'):
