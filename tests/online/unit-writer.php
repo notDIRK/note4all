@@ -555,6 +555,49 @@ namespace {
 		}
 	}
 
+	// B1 (0.5): an earlier version as a note of its own: a new file next to the note, the note untouched.
+	[$f, $locks, $w] = setup($note, $info);
+	$r = $w->saveCopy('u', $id, 'Titel (Fassung vom 1.1.)', "alter Text");
+	$c = $f->files[($r['copyId'] ?? '') . '.md'][0] ?? '';
+	$ci = \OCA\Note4All\Online\SyncItem::parse($c);
+	check('saveCopy: copied, a new note with the old text in the same notebook', $r['code'] === 'copied' && $ci !== null && $ci['title'] === 'Titel (Fassung vom 1.1.)'
+		&& $ci['body'] === 'alter Text' && $ci['parent_id'] === $pid && $ci['id'] === $r['copyId'] && $ci['id'] !== $id, json_encode($r) . ' ' . $c);
+	check('saveCopy: the note itself untouched, no write of it', $f->files[$id . '.md'][0] === $note && !preg_grep('/^write /', $log), implode(', ', $log));
+	check('saveCopy: locks released', $locks->held === [] && $f->noLocks());
+	$lim = new FakeSettings();
+	$lim->copies = OnlineSettings::COPIES_PER_HOUR;
+	$wl = new NoteWriter(new FakeIndex($f), $lim, $locks, new NullLogger(), $GLOBALS['events']);
+	$log = [];
+	$r = $wl->saveCopy('u', $id, 'X', 'x');
+	check('saveCopy: under the copy limit (H5)', $r['code'] === 'copylimit' && !preg_grep('/^new /', $log), json_encode($r));
+	[$f, $locks, $w] = setup($note, '{"version":3,"e2ee":{"value":true}}');
+	$r = $w->saveCopy('u', $id, 'X', 'x');
+	check('saveCopy: E2EE target refused, nothing created', $r['code'] === 'refused' && $r['reason'] === 'e2ee' && !preg_grep('/^new /', $log), json_encode($r));
+	[$f, $locks, $w] = setup($note, $info);
+	$w = new NoteWriter(new FakeIndex($f), new FakeSettings(false), $locks, new NullLogger(), $GLOBALS['events']);
+	$r = $w->saveCopy('u', $id, 'X', 'x');
+	check('saveCopy: switch off refused', $r['code'] === 'refused' && $r['reason'] === 'disabled', json_encode($r));
+	[$f, $locks, $w] = setup($note, $info);
+	$f->locks = new MemFolder();
+	$f->locks->files = ['2_1_abc.json' => ['{}', time() - 5, 'l']];
+	$r = $w->saveCopy('u', $id, 'X', 'x');
+	check('saveCopy: Joplin lock file: busy, nothing created', $r['code'] === 'busy' && !preg_grep('/^new /', $log), json_encode($r));
+	[$f, $locks, $w] = setup($note, $info);
+	$r = $w->saveCopy('u', str_repeat('c', 32), 'X', 'x');
+	check('saveCopy: unknown note: notfound, nothing created', $r['code'] === 'notfound' && !preg_grep('/^new /', $log), json_encode($r));
+	$enc = str_replace("encryption_applied: 0", "encryption_applied: 1", str_replace("encryption_cipher_text: ", "encryption_cipher_text: JED01abc", $note));
+	[$f, $locks, $w] = setup($enc, $info);
+	$r = $w->saveCopy('u', $id, 'X', 'x');
+	check('saveCopy: encrypted note refused, nothing created', $r['code'] === 'refused' && !preg_grep('/^new /', $log), json_encode($r));
+	$trash = str_repeat('d', 32);
+	[$f, $locks, $w] = setup($note, $info);
+	$fi = new FakeIndex($f);
+	$fi->items = [$pid => ['t' => 2, 'p' => '', 'f' => 1]];
+	$w = new NoteWriter($fi, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
+	$r = $w->saveCopy('u', $id, 'X', 'x');
+	$ci = \OCA\Note4All\Online\SyncItem::parse($f->files[($r['copyId'] ?? '') . '.md'][0] ?? '');
+	check('saveCopy: never into a notebook in the trash (H1)', $r['code'] === 'copied' && $ci !== null && $ci['parent_id'] === '', json_encode($r));
+
 	echo "$n checks, $fail failed\n";
 	exit($fail === 0 ? 0 : 1);
 }

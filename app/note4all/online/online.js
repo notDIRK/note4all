@@ -245,6 +245,14 @@
 		ul.append(el('li', {}, el('div', { cls: 'sec', text: L.notebooks }), branch('', 0)));
 		if (T.orphans) ul.append(el('li', {}, node([el('span', { cls: 'ico', text: '📄' }), el('span', { cls: 'name', text: L.orphans }), el('span', { cls: 'cnt', text: String(T.orphans) })], { view: 'orphans', sel: isSel('view', 'orphans'), go: () => goView('orphans') })));
 		if (T.conflicts) ul.append(el('li', {}, node([el('span', { cls: 'conf', text: '!' }), el('span', { cls: 'name', text: L.conflicts }), el('span', { cls: 'cnt', text: String(T.conflicts) })], { view: 'conflicts', sel: isSel('view', 'conflicts'), go: () => goView('conflicts') })));
+		// B2 (0.5, mockup bl): links between notes as a filter like tags: the notes linking to the open note, and
+		// the notes without any link (to or from another note)
+		if (typeof T.unlinked === 'number') {
+			const ll = el('ul', {}, el('li', { id: 'linked-with' }));
+			ll.append(el('li', {}, node([el('span', { cls: 'ico', text: '◌', 'aria-hidden': 'true' }), el('span', { cls: 'name', text: L.unlinked }), el('span', { cls: 'cnt', text: String(T.unlinked) })],
+				{ view: 'unlinked', sel: isSel('view', 'unlinked'), go: () => goView('unlinked') })));
+			ul.append(el('li', {}, el('div', { cls: 'sec', text: L.links }), ll));
+		}
 		if ((T.tags || []).length) {
 			const tl = el('ul');
 			for (const g of T.tags) {
@@ -298,6 +306,20 @@
 			ul.append(li);
 		}
 		nav.append(ul);
+		updateLinked();
+	}
+	// "Linked with „…“": the notes that link to the note open in column 3 (or the one the list shows)
+	function updateLinked() {
+		const li = $('linked-with');
+		if (!li) return;
+		li.textContent = '';
+		const n = view.kind === 'link' ? { id: view.id, title: view.title } : current;
+		if (!n || n.enc || !ID.test(n.id || '')) return;
+		const sel = !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === 'link' && view.id === n.id;
+		li.append(node([icon('link'), el('span', { cls: 'name', text: fmt(L.linkedWith, n.title || L.untitled) })], { view: 'linked', sel, go: () => goLinked(n) }));
+	}
+	function goLinked(n) {
+		leaveShared(); view = { kind: 'link', id: n.id, title: n.title || '' }; query = ''; $('q').value = ''; renderTree(); showList(); level(2);
 	}
 
 	async function saveHidden(key, ids) {
@@ -341,7 +363,9 @@
 				if (i) c.append(' › ');
 				c.append(el('button', { type: 'button', text: folderTitle(f), on: () => goFolder(f.id) }));
 			});
-		} else c.append({ all: L.all, orphans: L.orphans, conflicts: L.conflicts }[view.view] || '');
+		} else if (view.kind === 'link') c.append(L.links + ' › ' + fmt(L.linkedWith, view.title || L.untitled));
+		else if (view.view === 'unlinked') c.append(L.links + ' › ' + L.unlinked);
+		else c.append({ all: L.all, orphans: L.orphans, conflicts: L.conflicts }[view.view] || '');
 	}
 
 	function filterBar() {
@@ -381,7 +405,7 @@
 		const filtering = filter.inc.length || filter.exc.length;
 		const params = query || filtering
 			? { q: query, inc: filter.inc.join(','), exc: filter.exc.join(','), mode: filter.mode, offset }
-			: view.kind === 'folder' ? { folder: view.id, offset } : { view: view.view, offset };
+			: view.kind === 'folder' ? { folder: view.id, offset } : view.kind === 'link' ? { link: view.id, offset } : { view: view.view, offset };
 		const r = await api('notes', params);
 		if (my !== listToken) return; // a newer list was asked for
 		if (!offset) {
@@ -408,7 +432,7 @@
 			if (r.updating && retries > 0) setTimeout(() => { if (my === listToken) list(0, retries - 1).catch(fail); }, 1000);
 		}
 		box.querySelector('.more')?.remove();
-		const showFolder = !!(query || filtering || view.kind === 'view');
+		const showFolder = !!(query || filtering || view.kind === 'view' || view.kind === 'link');
 		// Subpages (Multitool): children right below their parent, indented (at most 20 steps). Parent loops in broken
 		// data (own parent, A <-> B; the server breaks them too): their members at the top level. Every note once.
 		const parent = new Map(r.notes.map(n => [n.id, n.parent || '']));
@@ -507,6 +531,8 @@
 					editButton(n),
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
+					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => openHistory(n) },
+						icon('hist'), el('span', { text: L.history })),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
 			// No allow-scripts: nothing in the note can run. allow-same-origin only so that the note's images load
@@ -514,8 +540,208 @@
 			el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals', src: base + 'note/' + n.id }),
 		);
 		shareBar();
+		updateLinked();
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
+	}
+	// ---- Page history (0.5 B1, D-c86; mockup vh1-vh4): Nextcloud's earlier versions of the note's file ----
+	// The list on the right; an earlier version in place of the note: its changes against now (line diff, + and −
+	// marked by sign and colour) or the whole version (rendered by the server like a note). Restoring asks first and
+	// writes the old text as a new current version (the server's conditional write; the current one stays in the
+	// history), or as a note of its own.
+	const kb = b => b < 1024 ? b + ' B' : (b / 1024).toLocaleString(lang, { maximumFractionDigits: 1 }) + ' KB';
+	const getJson = async url => {
+		try {
+			const r = await fetch(url, { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
+			return { status: r.status, j: await r.json().catch(() => ({})) };
+		} catch { return { status: 0, j: {} }; }
+	};
+	async function openHistory(n) {
+		if (selected !== n.id || ed) return;
+		const reader = $('reader');
+		let main = $('rmain');
+		if (!main) {
+			main = el('div', { cls: 'rmain', id: 'rmain' });
+			main.append(...reader.childNodes);
+			reader.append(el('div', { cls: 'rwrap', id: 'rwrap' }, main));
+		}
+		$('hist')?.remove();
+		const lst = el('div', { cls: 'lst' }, el('div', { cls: 'pad', role: 'status', text: L.histLoading }));
+		const close = el('button', { type: 'button', cls: 'x', id: 'hist-close', 'aria-label': L.histClose, title: L.histClose, text: '✕' });
+		close.addEventListener('click', () => closeHistory(n));
+		const aside = el('aside', { cls: 'hist', id: 'hist', 'aria-labelledby': 'hist-h' }, el('h3', { id: 'hist-h' }, icon('hist'), el('span', { text: L.history }), close), lst);
+		aside.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlgEl) { e.preventDefault(); closeHistory(n); } });
+		$('rwrap').append(aside);
+		$('history-btn')?.setAttribute('aria-expanded', 'true');
+		const { status, j } = await getJson(base + 'api/note/' + n.id + '/versions');
+		if (selected !== n.id || !aside.isConnected) return;
+		lst.textContent = '';
+		if (status === 200 && j.available === false) { lst.append(el('div', { cls: 'pad', id: 'hist-off', text: L.histOff })); close.focus(); return; }
+		if (status !== 200 || !Array.isArray(j.versions)) {
+			lst.append(el('div', { cls: 'pad', role: 'alert', text: status === 403 ? L.rEncrypted : fmt(L.error, status ? 'HTTP ' + status : L.eNet) }));
+			close.focus();
+			return;
+		}
+		for (const v of j.versions) {
+			const b = el('button', { type: 'button', cls: 'ver' + (v.current ? ' sel' : ''), 'aria-pressed': String(!!v.current), 'data-rev': v.rev },
+				el('b', { text: date(v.time * 1000) }), el('div', { cls: 'm', text: [v.current ? L.histCurrent : '', v.label || '', kb(v.size)].filter(Boolean).join(' · ') }));
+			b.addEventListener('click', () => showVersion(n, v, b));
+			lst.append(b);
+		}
+		if (j.versions.length <= 1) lst.append(el('div', { cls: 'pad', text: L.histNone }));
+		lst.append(el('div', { cls: 'pad', text: L.histAbout }));
+		(lst.querySelector('.ver:not(.sel)') || lst.querySelector('.ver') || close).focus();
+	}
+	function closeHistory(n) {
+		if (dlgEl) return;
+		openNote(n);
+		$('history-btn')?.focus();
+	}
+	async function showVersion(n, v, btn) {
+		const main = $('rmain');
+		if (!main) return;
+		for (const b of document.querySelectorAll('#hist .ver')) { const on = b === btn; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }
+		const frame = main.querySelector(':scope > iframe');
+		$('vcmp')?.remove();
+		if (v.current) { if (frame) frame.hidden = false; return; }
+		if (frame) frame.hidden = true;
+		const box = el('div', { id: 'vcmp' }, el('div', { cls: 'vbody', role: 'status', text: L.histLoading }));
+		main.append(box);
+		const { status, j } = await getJson(base + 'api/note/' + n.id + '/versions/' + encodeURIComponent(v.rev));
+		if (!box.isConnected || btn.getAttribute('aria-pressed') !== 'true') return;
+		box.textContent = '';
+		if (status !== 200 || typeof j.body !== 'string' || typeof j.current?.body !== 'string') {
+			box.append(el('div', { cls: 'vbody', role: 'alert', text: status === 403 ? (REASON[j.reason] || fmt(L.error, 'HTTP 403')) : fmt(L.error, status ? 'HTTP ' + status : L.eNet) }));
+			return;
+		}
+		const when = date(v.time * 1000);
+		const canRestore = EDIT && !n.enc && j.markup === 1;
+		const bRestore = canRestore ? el('button', { type: 'button', cls: 'btn pri', id: 'hist-restore' }, icon('restore'), el('span', { text: L.histRestore })) : null;
+		bRestore?.addEventListener('click', () => restoreDialog(n, v, j, bRestore));
+		const bChanges = el('button', { type: 'button', cls: 'btn', id: 'hist-changes', 'aria-pressed': 'true', text: L.histChanges });
+		const bWhole = el('button', { type: 'button', cls: 'btn', id: 'hist-whole', 'aria-pressed': 'false', text: L.histWhole });
+		const body = el('div', { cls: 'vbody' });
+		const why = !canRestore ? el('span', { id: 'hist-why', cls: 'vnote', text: !EDIT ? L.histNoEdit : j.markup !== 1 ? L.histHtml : '' }) : null;
+		box.append(el('div', { cls: 'vhead' }, el('div', { cls: 'm', text: fmt(L.histCompare, when) }),
+			el('div', { cls: 'btns' }, bRestore, el('span', { cls: 'seg', role: 'group', 'aria-label': L.histShow }, bChanges, bWhole), why)), body);
+		const show = whole => {
+			bChanges.setAttribute('aria-pressed', String(!whole)); bWhole.setAttribute('aria-pressed', String(whole));
+			body.textContent = '';
+			body.hidden = false;
+			box.querySelector(':scope > iframe')?.remove();
+			if (whole) {
+				body.hidden = true;
+				box.append(el('iframe', { title: fmt(L.histCompare, when), referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals',
+					src: base + 'note/' + n.id + '?version=' + encodeURIComponent(v.rev) }));
+				return;
+			}
+			const d = lineDiff(j.body.split('\n'), j.current.body.split('\n'));
+			if (d === null) { body.append(el('p', { cls: 'vnote', text: L.histBig })); show(true); return; }
+			body.append(el('div', { cls: 'leg' }, el('span', { cls: 'la', text: L.histAdded }), el('span', { cls: 'ld', text: L.histRemoved })),
+				el('p', { cls: 'vnote', style: null, text: j.title === j.current.title ? L.histTitleSame : fmt(L.histTitleWas, j.title || L.untitled) }));
+			if (!d.some(x => x[0] !== 's')) body.append(el('p', { text: L.histSame }));
+			else body.append(diffView(d));
+			body.append(el('p', { cls: 'vnote', text: L.histTextOnly }));
+		};
+		bChanges.addEventListener('click', () => show(false));
+		bWhole.addEventListener('click', () => show(true));
+		show(false);
+	}
+	/**
+	 * Line diff of the text then (a) and now (b): [['s'|'d'|'a', line], …] (s same, d only then = removed since,
+	 * a only now = added since). Common start and end first; the rest by the longest common subsequence, at most
+	 * 2 000 000 cells (else null: too long to compare).
+	 */
+	function lineDiff(a, b) {
+		let i = 0, ea = a.length, eb = b.length;
+		while (i < ea && i < eb && a[i] === b[i]) i++;
+		while (ea > i && eb > i && a[ea - 1] === b[eb - 1]) { ea--; eb--; }
+		const x = a.slice(i, ea), y = b.slice(i, eb), n = x.length, m = y.length;
+		if (n * m > 2000000) return null;
+		const w = m + 1, t = new Uint32Array((n + 1) * w);
+		for (let p = n - 1; p >= 0; p--) for (let q = m - 1; q >= 0; q--) t[p * w + q] = x[p] === y[q] ? t[(p + 1) * w + q + 1] + 1 : Math.max(t[(p + 1) * w + q], t[p * w + q + 1]);
+		const out = a.slice(0, i).map(l => ['s', l]);
+		let p = 0, q = 0;
+		while (p < n || q < m) {
+			if (p < n && q < m && x[p] === y[q]) { out.push(['s', x[p]]); p++; q++; }
+			else if (q < m && (p >= n || t[p * w + q + 1] >= t[(p + 1) * w + q])) out.push(['a', y[q++]]);
+			else out.push(['d', x[p++]]);
+		}
+		for (const l of a.slice(ea)) out.push(['s', l]);
+		return out;
+	}
+	// Long unchanged runs shortened to 3 lines before and after (a line "⋯ n unchanged lines").
+	function diffView(d) {
+		const box = el('div', { cls: 'diff', id: 'hist-diff', role: 'region', 'aria-label': L.histDiff });
+		const sr = { a: L.histAdded.replace(/^\S+\s*/, ''), d: L.histRemoved.replace(/^\S+\s*/, '') };
+		for (let k = 0; k < d.length;) {
+			if (d[k][0] !== 's') { box.append(el('div', { cls: d[k][0], title: sr[d[k][0]], text: d[k][1] })); k++; continue; }
+			let e = k;
+			while (e < d.length && d[e][0] === 's') e++;
+			const run = d.slice(k, e), head = k === 0 ? 0 : 3, tail = e === d.length ? 0 : 3;
+			if (run.length > head + tail + 2) {
+				for (const r of run.slice(0, head)) box.append(el('div', { cls: 's', text: r[1] }));
+				box.append(el('div', { cls: 'gap', text: fmt(L.histGap, run.length - head - tail) }));
+				for (const r of run.slice(run.length - tail)) box.append(el('div', { cls: 's', text: r[1] }));
+			} else for (const r of run) box.append(el('div', { cls: 's', text: r[1] }));
+			k = e;
+		}
+		return box;
+	}
+	/** Mockup vh4: restore asks first; Escape / Cancel = nothing; focus stays in the dialog and goes back after. */
+	function restoreDialog(n, v, j, opener) {
+		closeDialog();
+		const when = date(v.time * 1000);
+		const cb = el('input', { type: 'checkbox', id: 'hist-asnote' });
+		const err = el('div', { cls: 'err', id: 'hist-err', role: 'alert', hidden: 'hidden' });
+		const bOk = el('button', { type: 'button', cls: 'btn pri', id: 'hist-do' }, icon('restore'), el('span', { text: L.histDoRestore }));
+		const bCancel = el('button', { type: 'button', cls: 'btn', id: 'hist-cancel', text: L.eCancel });
+		const box = el('div', { cls: 'dlg', id: 'restore-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hist-dt', 'aria-describedby': 'hist-db' },
+			el('h2', { id: 'hist-dt', text: fmt(L.histRestoreT, when) }),
+			el('div', { cls: 'bd' }, el('p', { id: 'hist-db', text: L.histRestoreB }),
+				el('div', {}, el('label', {}, cb, ' ', fmt(L.histAsNote, j.copyTitle || ''))), err),
+			el('div', { cls: 'ft' }, el('span', { cls: 'sp' }), bCancel, bOk));
+		const ov = el('div', { cls: 'ov' }, box);
+		dlgEl = ov;
+		const done = () => { closeDialog(); if (opener.isConnected) opener.focus(); };
+		const trap = e => {
+			if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!bOk.disabled) done(); return; }
+			if (e.key !== 'Tab') return;
+			const fs = [cb, bCancel, bOk], k = fs.indexOf(document.activeElement);
+			e.preventDefault(); fs[(k + (e.shiftKey ? fs.length - 1 : 1)) % fs.length].focus();
+		};
+		box.addEventListener('keydown', trap);
+		ov.addEventListener('click', e => { if (e.target === ov && !bOk.disabled) done(); });
+		bCancel.addEventListener('click', done);
+		bOk.addEventListener('click', async () => {
+			bOk.disabled = true; bCancel.disabled = true; cb.disabled = true;
+			const copy = cb.checked;
+			let r;
+			try {
+				const res = await fetch(base + 'api/note/' + n.id + '/restore', {
+					method: 'POST', cache: 'no-store', credentials: 'same-origin', body: JSON.stringify(copy ? { rev: v.rev, copy } : { rev: v.rev, ver: j.current.ver, copy }),
+					headers: { 'X-Note4ALL': '1', requesttoken: token, 'Content-Type': 'application/json' },
+				});
+				r = { status: res.status, j: await res.json().catch(() => ({})) };
+			} catch { r = { status: 0, j: {} }; }
+			const copyId = ID.test(r.j.copyId || '') ? r.j.copyId : null;
+			if (r.status === 200 && r.j.ok === true) {
+				closeDialog(); toast(L.histRestored); showList(3); openNote(n); $('history-btn')?.focus(); return;
+			}
+			if ((r.status === 200 && r.j.copied === true || r.status === 409 && r.j.conflict === true) && copyId) {
+				fresh.add(copyId); loadTree().catch(() => {}); showList(3);
+				closeDialog(); toast(fmt(r.status === 409 ? L.histConflict : L.histCopied, String(r.j.copyTitle || '')));
+				if (r.status === 409) { openNote(n); $('history-btn')?.focus(); } else if (opener.isConnected) opener.focus();
+				return;
+			}
+			bOk.disabled = false; bCancel.disabled = false; cb.disabled = false;
+			err.textContent = r.status === 423 ? L.eBusyB : r.status === 429 ? L.eLimitT : r.status === 403 ? (REASON[r.j.reason] || (r.j.reason === 'off' ? L.histOff : fmt(L.error, 'HTTP 403')))
+				: r.status === 404 ? L.rGone : fmt(L.error, r.status ? 'HTTP ' + r.status : L.eNet);
+			err.hidden = false;
+			bOk.focus();
+		});
+		document.body.append(ov);
+		bOk.focus();
 	}
 	function copyLink() {
 		const u = location.origin + location.pathname + '#note=' + selected;
@@ -1075,16 +1301,27 @@
 			if (r.status === 200 && !cur.saver.dirty()) return true;
 		}
 		if (!cur.saver.dirty()) return true;
+		const from = document.activeElement; // what the user went to (a list entry, a notebook, "Close" …)
 		const choice = await leaveDialog(cur);
-		if (choice === 'discard') return true;
+		if (choice === 'discard') { refocus(from); return true; }
 		if (choice !== 'save') { cur.focus(); return false; }
 		const r = await cur.saver.write(true);
 		if (r.status === 200 || (r.status === 409 && r.j.conflict === true && ID.test(r.j.copyId || ''))) {
 			if (r.status === 409) { fresh.add(r.j.copyId); loadTree().catch(() => {}); toast(fmt(L.eLeftCopy, String(r.j.copyTitle || ''))); }
+			refocus(from);
 			return true;
 		}
 		showSaveResult(cur, r);
 		return false;
+	}
+	// After leaving the editor through the dialog the focus is not lost on the page: back on what the user went to
+	// if it is still there (a list entry, a notebook), else on "Edit" of the note shown now, else its title.
+	function refocus(from) {
+		setTimeout(() => {
+			if (document.activeElement && document.activeElement !== document.body) return;
+			const t = from?.isConnected && !from.closest('.edit') ? from : $('edit-note') || document.querySelector('#reader h2');
+			if (t) { if (t.tagName === 'H2') t.setAttribute('tabindex', '-1'); t.focus(); }
+		}, 0);
 	}
 	/** Mockup as3: Speichern / Verwerfen / Abbrechen; Escape = Abbrechen; focus stays in the dialog. */
 	function leaveDialog(cur) {

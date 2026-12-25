@@ -6,21 +6,43 @@ namespace OCA\Note4All\Online;
 
 /**
  * Search and tag filter of the online view (pure functions; the controller applies them to the index).
- * Query: words (each must be found in the title, the note's text or a tag name, case-insensitive) and `#prefix`
- * terms (each must be the beginning of one of the note's tag names). Tag filter: included tags (all of them or any
+ * Query: words (each must be found in the title, the note's text or a tag name, case-insensitive), `#prefix`
+ * terms (each must be the beginning of one of the note's tag names) and `link:` terms (each: the note links to a
+ * note with that in its title, or with that id; matched by the controller). Tag filter: included tags (all of them or any
  * of them) and excluded tags (none of them), by tag id.
  */
 class Search {
 	private const MAX_TERMS = 10;
 	private const MAX_IDS = 20;
 
-	/** @return array{words: list<string>, tags: list<string>} */
+	/**
+	 * Words, `#prefix` terms and `link:` terms (B2, 0.5: `link:word`, `link:"several words"` or `link:<note id>`; the
+	 * notes that link to such a note; the controller resolves them with Links::targets).
+	 * @return array{words: list<string>, tags: list<string>, links: list<string>}
+	 */
 	public static function parse(string $q): array {
-		$out = ['words' => [], 'tags' => []];
+		$out = ['words' => [], 'tags' => [], 'links' => []];
 		$n = 0;
-		foreach (preg_split('/\s+/u', mb_strtolower(trim($q)), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $term) {
+		// a quoted link: term may hold spaces (an unclosed quote takes the rest); whitespace in it collapsed
+		preg_match_all('/link:"([^"]*)"?|(\S+)/u', mb_strtolower(trim($q)), $mm, PREG_SET_ORDER);
+		foreach ($mm as $m) {
 			if ($n >= self::MAX_TERMS) {
 				break;
+			}
+			if (isset($m[2]) && $m[2] !== '') {
+				$term = $m[2];
+			} else {
+				$phrase = trim((string)preg_replace('/\s+/u', ' ', $m[1]));
+				if ($phrase !== '') {
+					$out['links'][] = $phrase;
+					$n++;
+				}
+				continue;
+			}
+			if (str_starts_with($term, 'link:') && $term !== 'link:') {
+				$out['links'][] = substr($term, 5);
+				$n++;
+				continue;
 			}
 			if ($term[0] === '#') {
 				$term = mb_substr($term, 1);
@@ -43,7 +65,7 @@ class Search {
 	 * @param array<string, true> $inText
 	 */
 	public static function matches(string $title, string $text, array $tagTitles, array $q, array $inText = []): bool {
-		if ($q['words'] === [] && $q['tags'] === []) {
+		if ($q['words'] === [] && $q['tags'] === [] && ($q['links'] ?? []) === []) {
 			return false;
 		}
 		$tags = array_map('mb_strtolower', $tagTitles);

@@ -46,5 +46,7 @@ python3 tests/online/check-readonly-code.py
 python3 tests/online/check-testgate.py
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-online.sh
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-edit.sh
+CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-filelock.sh
+CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-history.sh
 CONTAINER=$C NC=http://127.0.0.1:$P NOTES=http://notes.n4a.test:$P tests/share/check-share.sh
 tests/check-static.sh

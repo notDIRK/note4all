@@ -13,6 +13,8 @@ algorithm of a remote Nextcloud) to the user's folder Joplin/, which is also the
    normal note (D-c71), which A receives as a normal note;
  6 a fresh client B syncs everything: same notebooks and notes as A, including A's conflict note (Joplin 3.7 syncs a
    conflict note that has a conflict_original_id: BaseItem.itemsThatNeedSync, @joplin/lib 3.7.1 models/BaseItem.js 639);
+ 6b the server restores an earlier version of X (0.5 B1, Nextcloud Versions): A and B fetch it as a normal change, no
+   conflict, nothing uploaded back; restored as a note of its own it reaches A as a new normal note;
  7 A turns on end-to-end encryption and syncs: the server refuses to open or save (D-c73), nothing written.
 Each server write waits a little over a second after the last sync: Joplin's WebDAV delta sees file times in whole
 seconds (a second write in the same second as a fetch is seen only with the next change, BEARBEITEN-0.4.md §6.2).
@@ -124,6 +126,16 @@ class Session:
         tok = json.loads(self.req(NC + '/index.php/csrftoken')[2])['token']
         h = {'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Note4ALL': '1', 'requesttoken': tok}
         st, _, b = self.req(ONLINE + f'api/note/{nid}', data=json.dumps({'title': title, 'body': body, 'ver': ver}).encode(), headers=h, method='POST')
+        return st, self._json(b)
+
+    def versions(self, nid, rev=''):
+        st, _, body = self.req(ONLINE + f'api/note/{nid}/versions' + (f'/{rev}' if rev else ''), headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'})
+        return st, self._json(body)
+
+    def restore(self, nid, data):
+        tok = json.loads(self.req(NC + '/index.php/csrftoken')[2])['token']
+        h = {'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Note4ALL': '1', 'requesttoken': tok}
+        st, _, b = self.req(ONLINE + f'api/note/{nid}/restore', data=json.dumps(data).encode(), headers=h, method='POST')
         return st, self._json(b)
 
     def etag(self, nid):
@@ -330,6 +342,45 @@ check('6 B has the same notebooks as A', A.folders() == B.folders())
 check('6 B has A\'s conflict note with A\'s local text', [c['body'] for c in B.conflicts()] == [LOCAL_BODY], str([c['title'] for c in B.conflicts()]))
 check('6 B has X as the server wrote it last', (B.note(X) or {}).get('body') == SRV4_BODY)
 check('6 B has the copy as a normal note', (B.note(COPY) or {}).get('is_conflict') == 0 and (B.note(COPY) or {}).get('body') == SRV_Y)
+
+# 6b. Restore an earlier version (0.5 B1): the server writes the old text as a new current version; the clients fetch it
+# as a normal change (no conflict note, nothing uploaded back); as a note of its own it arrives as a new normal note.
+step('6b', 'the server restores an earlier version of X (Nextcloud Versions); A and B sync')
+st, j = s.versions(X)
+vs = j.get('versions', [])
+old_rev = None
+for v in vs:
+    if v['current']:
+        continue
+    st2, j2 = s.versions(X, v['rev'])
+    if st2 == 200 and j2.get('body') == 'Body of X from the client':
+        old_rev, cur_ver, old_title = v['rev'], j2['current']['ver'], j2['title']
+        break
+check('6b X has versions in Nextcloud, one with the first client text', st == 200 and j.get('available') is True and old_rev is not None, f'{st} {len(vs)}')
+n_conf = len(A.conflicts())
+pause()
+st, j = s.restore(X, {'rev': old_rev or 'x', 'ver': cur_ver if old_rev else 'a:' + '0' * 64, 'copy': False})
+check('6b restore: 200 ok', st == 200 and j.get('ok') is True, f'{st} {j}')
+x_srv = joplin_read(disk(X))
+check('6b server file of X has the old title and text again', x_srv['title'] == old_title and x_srv['body'] == 'Body of X from the client' if old_rev else False, str(x_srv)[:200])
+x_file = disk(X)
+rep = A.sync()
+check('6b A shows the restored text, as a normal update', A.note(X)['body'] == 'Body of X from the client' and rep.get('Updated local items') == 1 and not uploads(rep), f'{rep} {A.note(X)["body"]!r}')
+check('6b no new conflict note in A', len(A.conflicts()) == n_conf)
+rep = A.sync()
+check('6b second sync: nothing uploaded or fetched, the file as the server wrote it', not rep and disk(X) == x_file, str(rep))
+B.sync()
+check('6b B has the restored text', (B.note(X) or {}).get('body') == 'Body of X from the client')
+pause()
+ids_before = disk_ids()
+st, j = s.restore(X, {'rev': old_rev or 'x', 'copy': True})
+NEWC = j.get('copyId', '')
+check('6b restore as a note of its own: 200 copied, exactly one new file', st == 200 and j.get('copied') is True and sorted(set(disk_ids()) - set(ids_before)) == [NEWC], f'{st} {j}')
+rep = A.sync()
+an = A.note(NEWC) if NEWC else None
+check('6b A received it as a normal note in the notebook with the old text', an is not None and an['is_conflict'] == 0 and an['parent_id'] == BOOK
+      and an['body'] == 'Body of X from the client' and an['title'] == j.get('copyTitle') and rep.get('Created local items') == 1 and not uploads(rep), f'{rep} {str(an)[:200]}')
+check('6b X in A unchanged by it', A.note(X)['body'] == 'Body of X from the client')
 
 # 7. End-to-end encryption on in the client: the server refuses to edit (D-c73).
 step(7, 'client A turns on end-to-end encryption, syncs; the server refuses')

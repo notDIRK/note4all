@@ -43,7 +43,7 @@ use Psr\Log\LoggerInterface;
  * or no lock there; an upload in that window is then overwritten, its version stays in Nextcloud's file versions (if
  * the app files_versions is on) and as the client's own note.
  *
- * Results: ['code' => 'ok'|'conflict'|'stale'|'copylimit'|'busy'|'refused'|'notfound'|'error', ...]; 'refused' carries 'reason'
+ * Results: ['code' => 'ok'|'conflict'|'copied'|'stale'|'copylimit'|'busy'|'refused'|'notfound'|'error', ...]; 'refused' carries 'reason'
  * (disabled, e2ee, format, readonly, encrypted, html, locked, trash, toolarge).
  */
 class NoteWriter {
@@ -216,25 +216,7 @@ class NoteWriter {
 			if (!$copy) {
 				return ['code' => 'stale']; // autosave: changed elsewhere, nothing written, no copy (A1)
 			}
-			// H5: check, copy and count under one lock per user, so that parallel saves of several notes cannot pass the
-			// limit together (critic 0.5); taken = another copy of this user is being made right now: busy.
-			$ukey = 'n4a-copies/' . substr(hash('sha256', $uid), 0, 40);
-			$this->locks->acquireLock($ukey, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL copies');
-			try {
-				if (!$this->settings->copyAllowed($uid)) {
-					return ['code' => 'copylimit']; // nothing written, the text stays in the page
-				}
-				$r = $this->conflict($folder, $id, $bytes, $title, $body, $copyTitle, $parent);
-				if ($r['code'] === 'conflict') {
-					$this->settings->countCopy($uid);
-				}
-				return $r;
-			} finally {
-				try {
-					$this->locks->releaseLock($ukey, ILockingProvider::LOCK_EXCLUSIVE);
-				} catch (\Throwable $e) {
-				}
-			}
+			return $this->limitedCopy($uid, $folder, $id, $bytes, $title, $body, $copyTitle, $parent);
 		}
 		$why = JoplinFormat::noteReason($item, $id);
 		if ($why !== null) {
@@ -255,6 +237,80 @@ class NoteWriter {
 			return ['code' => 'error', 'reason' => 'unconfirmed'];
 		}
 		return ['code' => 'ok', 'ver' => JoplinFormat::version((string)$after->getEtag(), $back)];
+	}
+
+	/**
+	 * A conflict copy under the per-user copy limit (H5): check, copy and count under one lock per user, so that
+	 * parallel saves of several notes cannot pass the limit together (critic 0.5); taken = another copy of this user
+	 * is being made right now: busy (LockedException).
+	 */
+	private function limitedCopy(string $uid, Folder $folder, string $id, ?string $bytes, string $title, string $body, string $copyTitle, string $parent): array {
+		$ukey = 'n4a-copies/' . substr(hash('sha256', $uid), 0, 40);
+		$this->locks->acquireLock($ukey, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL copies');
+		try {
+			if (!$this->settings->copyAllowed($uid)) {
+				return ['code' => 'copylimit']; // nothing written, the text stays in the page
+			}
+			$r = $this->conflict($folder, $id, $bytes, $title, $body, $copyTitle, $parent);
+			if ($r['code'] === 'conflict') {
+				$this->settings->countCopy($uid);
+			}
+			return $r;
+		} finally {
+			try {
+				$this->locks->releaseLock($ukey, ILockingProvider::LOCK_EXCLUSIVE);
+			} catch (\Throwable $e) {
+			}
+		}
+	}
+
+	/**
+	 * B1 (0.5): an earlier version as a note of its own ("as a note of its own"), next to the note (its notebook, never
+	 * the trash), like a conflict copy (same format checks, read back, the copy limit H5); the note itself is not
+	 * touched. $title (the copy's title) and $body must come from JoplinFormat::cleanTitle()/cleanBody().
+	 * @return array{code: string, reason?: string, copyId?: string, copyTitle?: string} code 'copied' on success
+	 */
+	public function saveCopy(string $uid, string $id, string $title, string $body): array {
+		$folder = $this->folder($uid, $id);
+		if (is_array($folder)) {
+			return $folder;
+		}
+		try {
+			if ($this->joplinLocked($folder)) {
+				return ['code' => 'busy'];
+			}
+			[$file, $bytes] = $this->read($folder, $id);
+			$item = $bytes === null ? null : SyncItem::parse($bytes);
+			if ($file === null || ($item !== null && ($item['type'] !== SyncItem::NOTE || $item['id'] !== $id))) {
+				return ['code' => 'notfound'];
+			}
+			if ($item !== null && $item['encrypted']) {
+				return ['code' => 'refused', 'reason' => 'encrypted'];
+			}
+			$parent = $item !== null ? $item['parent_id'] : '';
+			$items = $this->index->storedItems($uid, $folder->getId());
+			$prow = $items[$parent] ?? null;
+			if ($parent === '' && is_array($items[$id] ?? null)) {
+				$parent = (string)($items[$id]['p'] ?? '');
+				$prow = $items[$parent] ?? null;
+			}
+			if (is_array($prow) && ($prow['t'] ?? null) === SyncItem::FOLDER && (((int)($prow['f'] ?? 0)) & 1) === 1) {
+				$parent = ''; // never into the trash (H1)
+			}
+			$r = $this->limitedCopy($uid, $folder, $id, $bytes, $title, $body, $title, $parent);
+			return $r['code'] === 'conflict' ? ['code' => 'copied'] + $r : $r;
+		} catch (LockedException $e) {
+			return ['code' => 'busy'];
+		} catch (NotPermittedException $e) {
+			return ['code' => 'refused', 'reason' => 'readonly'];
+		} catch (StorageNotAvailableException|StorageInvalidException $e) {
+			return ['code' => 'error', 'reason' => 'storage'];
+		} catch (\Exception $e) {
+			$this->logger->warning('Note4ALL edit: saving a copy failed: ' . get_class($e));
+			return ['code' => 'error', 'reason' => 'write'];
+		} finally {
+			$this->index->reset();
+		}
 	}
 
 	/**

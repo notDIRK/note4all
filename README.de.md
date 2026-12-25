@@ -203,6 +203,24 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   zu lange oder zu viel Speicher, bleibt es beim reinen Text („zu komplex“). Je Benutzer eine solche Anfrage zur Zeit.
 - **Lesen ändert nichts:** Anzeigen, Suchen und Filtern ändern nie eine Datei in deinem Sync-Ordner (geprüft:
   Dateien und Nextclouds Datei-Cache sind vorher und nachher gleich).
+- **Verweise zwischen Notizen (0.5):** Unter einer Notiz zeigt *Verlinkt von (n)* die Notizen, die auf sie verweisen
+  (Titel und Notizbuch; nur Notizen, die du sehen darfst: keine Konfliktkopien, nichts aus dem Papierkorb oder von dir
+  Ausgeblendetes). Die erste Spalte hat einen Abschnitt *Verweise*: *Verlinkt mit „…“* (die Notizen, die auf die
+  offene Notiz verweisen) und *Ohne Verweise* (Notizen ohne Verweis zu oder von einer anderen Notiz). Im Suchfeld
+  findet `link:"Kickoff Nordlicht"` (oder `link:wort`, oder `link:<Notiz-ID>`) die Notizen, die auf eine solche Notiz
+  verweisen; das lässt sich mit Wörtern und `#tag` kombinieren. Bei großen Notizen (über 256 KB) werden die Verweise
+  aus der ganzen Datei gelesen; ein Index aus 0.4 holt sie bei der nächsten Änderung im Sync-Ordner nach.
+- **Seitenverlauf (0.5):** *Seitenverlauf* neben *Link kopieren* zeigt die früheren Fassungen, die Nextcloud von der
+  Notizdatei aufhebt (Nextcloud-App *Versionen*: Jeder Upload einer Joplin-App und jedes Speichern in der
+  Online-Ansicht hinterlässt eine; Nextcloud dünnt sie mit der Zeit aus). Eine Fassung wählen zeigt ihre Änderungen
+  gegenüber jetzt (+ seit damals hinzugekommen, − seitdem entfernt, auch am Zeichen erkennbar) oder die ganze
+  Fassung. *Als neue Fassung wiederherstellen* speichert Titel und Text von damals als neue, aktuelle Fassung über
+  denselben geprüften Schreibweg wie das Bearbeiten: Der jetzige Text geht nicht verloren, er wird eine Fassung im
+  Verlauf; wurde die Notiz inzwischen geändert, wird nichts überschrieben und der alte Text wird eine eigene Notiz.
+  Oder *Stattdessen als eigene Notiz anlegen* ankreuzen. Wiederherstellen braucht eingeschaltetes Bearbeiten; es holt
+  nur Titel und Text zurück (Notizbuch, Tags, Anhänge bleiben wie jetzt); HTML-Fassungen und verschlüsselte Notizen
+  lassen sich nicht wiederherstellen. Ohne die App *Versionen* sagt der Seitenverlauf das (ebenso die
+  Bearbeiten-Ansicht und die Admin-Seite).
 - **Notiz bearbeiten (0.4):** Der Knopf *Bearbeiten* neben *In Joplin öffnen* ändert Titel und Markdown-Text dieser
   Notiz. Siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht) unten.
 - **Auf dem Startbildschirm (0.4):** Auf dem Handy öffnet *Zum Startbildschirm hinzufügen* (Android: Chrome-Menü;
@@ -340,6 +358,13 @@ Notizen sichtbar werden.
   wieder aktivieren, einen neuen Link erzeugen (der alte gilt dann nicht mehr) oder ihn endgültig widerrufen. Ein
   Zähler zeigt, wie oft er geöffnet wurde (keine IP-Adressen). Deine Links: Filter *Geteilt* oben in der ersten
   Spalte; geteilte Einträge tragen ein Personen-Symbol.
+- **Standortdaten:** Je Link ist *Standortdaten mitteilen* zunächst aus (auch für Links von vor 0.5). Dann werden
+  Fotos (JPEG, PNG, WebP, GIF) ohne EXIF-/GPS-/XMP-Daten ausgeliefert (eine bereinigte Kopie; das Original bleibt
+  unverändert); Bilder, die sich nicht sicher bereinigen lassen (TIFF, HEIC, AVIF, …), und **Videos** (MP4, MOV, 3GP,
+  M4A, WebM, AVI) werden gar nicht ausgeliefert, weil Handys den Ort hineinschreiben. An: alles wie gespeichert. PDFs
+  und andere Dateien werden immer wie gespeichert ausgeliefert.
+- **Verweise zwischen Notizen:** *Verlinkt von* unter einer geteilten Notiz nennt nur Notizen aus demselben Link;
+  kein Titel einer Notiz außerhalb wird gezeigt.
 - **Nie geteilt:** Tags und Notebook-Multitool-Marken der Notizen, Notizen und Notizbücher, die du in der
   Online-Ansicht ausgeblendet hast (auch wenn du sie erst später ausblendest), Notizen mit Joplins
   Ende-zu-Ende-Verschlüsselung, Konfliktkopien, der Papierkorb. Ein ungültiger Link (unbekannt, abgelaufen,
@@ -613,6 +638,12 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
                                      # Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
                                      # (WebDAV, Platte, Papierkorb, gelöscht), Sperrdateien, Nextcloud-Dateisperre, 4 Sitzungen
                                      # gleichzeitig, E2EE-Ziel, nur lesbare Freigabe, geteilte Links, Admin-Schalter
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
+                                     # 6: ein echter WebDAV-Upload zwischen Prüfung und Schreiben bekommt 423
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-history.sh
+                                     # 72 HTTP (+ 34 Browser): Seitenverlauf (Liste, Lesen, ganze Fassung, Wiederherstellen,
+                                     # als eigene Notiz, Ablehnungen), Verweise (Verlinkt von, link:, Ohne Verweise, große
+                                     # Notizen, Index aus 0.4, geteilte Links zeigen keinen fremden Titel), A6
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
                                                  # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert;
                                                  # Herzschlag auf der Platte weg = belegt, kein Serverfehler

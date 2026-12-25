@@ -194,6 +194,21 @@ the web app).
   too much memory, the note stays plain text ("too complex"). One such request per user at a time.
 - **Reading changes nothing:** showing, searching and filtering never change a file in your sync folder (tested:
   files and Nextcloud's file cache are identical before and after).
+- **Links between notes (0.5):** below a note, *Linked from (n)* lists the notes that link to it (title and
+  notebook; only notes you can see: no conflict copies, nothing from the trash or hidden by you). The first column has
+  a section *Links*: *Linked with "…"* (the notes linking to the open note) and *Without links* (notes with no link to
+  or from another note). In the search box `link:"Kickoff Nordlicht"` (or `link:word`, or `link:<note id>`) finds the
+  notes linking to such a note; it combines with words and `#tag`. The links of large notes (over 256 KB) are read
+  from the whole file; an index built by 0.4 picks them up when the sync folder next changes.
+- **Page history (0.5):** *Page history* next to *Copy link* lists the earlier versions Nextcloud keeps of the note's
+  file (Nextcloud's app *Versions*: every upload from a Joplin app and every save in the online view leaves one;
+  Nextcloud thins them out over time). Pick one to see its changes against now (+ added since then, − removed since
+  then, also marked by sign) or the whole version. *Restore as new version* saves the old title and text as the new
+  current version through the same checked write as editing: the current text is not lost, it becomes a version in
+  the history; if the note changed in between, nothing is overwritten and the old text becomes a note of its own.
+  Or tick *Instead, create it as a note of its own*. Restoring needs editing switched on; it brings back title and
+  text only (notebook, tags, attachments stay as they are now); HTML versions and encrypted notes cannot be restored.
+  Without the app *Versions* the page history says so (and so does the edit view and the admin page).
 - **Edit a note (0.4):** the button *Edit* next to *Open in Joplin* changes title and Markdown text of that note. See
   [Editing](#editing-in-the-online-view) below.
 - **On the home screen (0.4):** on a phone, *Add to home screen* (Android: Chrome menu; iPhone: Safari's share menu)
@@ -316,6 +331,13 @@ context menu key) and choose *Share …*; the dialog shows how many notes become
   can extend it, change the password, show or hide your display name, deactivate and activate the link, make a new
   link (the old one stops) or revoke it for good. A view counter shows how often it was opened (no IP addresses).
   Your links: filter *Shared* at the top of the first column; shared items carry a people icon.
+- **Location data:** per link, *Share location data* is off by default (also for links made before 0.5). Then photos
+  (JPEG, PNG, WebP, GIF) are delivered without EXIF/GPS/XMP data (a cleaned copy; the original never changes);
+  images that cannot be cleaned safely (TIFF, HEIC, AVIF, …) and **videos** (MP4, MOV, 3GP, M4A, WebM, AVI) are not
+  delivered at all, because phones write the place into them. On: everything as stored. PDFs and other files are
+  always delivered as stored.
+- **Links between notes:** *Linked from* below a shared note lists only notes inside the same link; no title of a
+  note outside it is shown.
 - **Never shared:** tags and Notebook Multitool marks of the notes, notes and notebooks you hid in the online view
   (also when you hide them later), notes with Joplin's end-to-end encryption, conflict copies, the trash. A link
   that is not valid (unknown, expired, deactivated, revoked, its item gone) shows the same "not valid" page.
@@ -572,6 +594,12 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
+                                     # 6: a real WebDAV upload between check and write gets 423, the save is ok
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-history.sh
+                                     # 72 HTTP (+ 34 browser): page history (list, read, whole, restore, as a note,
+                                     # refusals, edit off, Versions off), links between notes (Linked from, link:,
+                                     # Without links, large notes, a 0.4 index, shared links show no outside title), A6
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
                                      # 49, slow, opt-in (run.sh: JOPLIN_SYNC=1): a real Joplin client (Nextcloud target)
                                      # against the edit routes in its own throwaway container: takes the edit, Joplin's own

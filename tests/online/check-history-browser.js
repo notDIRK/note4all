@@ -1,0 +1,198 @@
+// Browser test of 0.5 stage B (mockup states vh1-vh4, bl) and of the A6 rendering fixes, headless Chromium via
+// playwright-core. Run by tests/online/check-history.sh after its HTTP checks when PW and CHROME are set (its user 1;
+// synthetic data of check-history.py --gen; note H has several versions by then).
+// env: PW, CHROME, NC, CONTAINER, DATA, MANIFEST, USER_1, PASS_1, OUT (screenshots). Passwords are never printed.
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { chromium } = require(process.env.PW);
+const NC = process.env.NC;
+const C = process.env.CONTAINER;
+const DATA = process.env.DATA;
+const I = JSON.parse(fs.readFileSync(process.env.MANIFEST, 'utf8'));
+const OUT = process.env.OUT || '.';
+const U1 = { user: process.env.USER_1, pass: process.env.PASS_1 };
+const ONLINE = NC + '/index.php/apps/note4all/online/';
+let fails = 0, n = 0, at = '';
+const check = (name, ok, detail = '') => { n++; at = name; console.log((ok ? 'PASS ' : 'FAIL ') + name + (!ok && detail ? ': ' + detail : '')); if (!ok) fails++; };
+const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a], { encoding: 'utf8' });
+const disk = id => { try { return execFileSync('docker', ['exec', C, 'cat', `${DATA}/${U1.user}/files/Joplin/${id}.md`], { encoding: 'utf8' }); } catch { return ''; } };
+const files = () => execFileSync('docker', ['exec', C, 'ls', `${DATA}/${U1.user}/files/Joplin`], { encoding: 'utf8' }).split('\n').filter(Boolean);
+const title = s => s.split('\n')[0];
+
+(async () => {
+	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
+	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
+	const page = await ctx.newPage();
+	const errors = [];
+	page.on('pageerror', e => errors.push(String(e)));
+	page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+	await page.goto(NC + '/index.php/login');
+	await page.fill('#user', U1.user);
+	await page.fill('#password', U1.pass);
+	await Promise.all([page.waitForURL(x => !x.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
+	const openNote = async id => {
+		await page.goto(ONLINE + '#note=' + id);
+		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 });
+	};
+	const frame = () => page.frameLocator('#reader .rmain > iframe, #reader > iframe').first();
+	const shot = async name => page.screenshot({ path: path.join(OUT, name) }).catch(() => {});
+
+	// ---- B2: "Verlinkt von" below the note, a link opens the note ----
+	await openNote(I.A);
+	const bl = frame().locator('#n4a-backlinks');
+	await bl.waitFor({ timeout: 15000 });
+	const blText = await bl.innerText();
+	check('(bl) "Verlinkt von (3)" below the note with titles and notebooks', /Verlinkt von \(3\)/.test(blText) && /Besprechung/.test(blText) && /Grosses Protokoll/.test(blText) && /Privat/.test(blText), blText);
+	check('(bl) the search hint', /Suche: link:"Kickoff Nordlicht"/.test(blText), blText);
+	await shot('history-bl-note.png');
+	await frame().locator('#n4a-backlinks a', { hasText: 'Besprechung' }).click();
+	await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), I.B, { timeout: 15000 }).catch(() => {});
+	check('(bl) a link in "Verlinkt von" opens that note in the online view', (await page.locator('#reader h2').innerText()).includes('Besprechung') && page.url().endsWith('#note=' + I.B), page.url());
+	// sidebar: section "Verweise" with "Verlinkt mit …" (the open note) and "Ohne Verweise"
+	await openNote(I.A);
+	const sec = page.locator('#tree .sec', { hasText: 'Verweise' });
+	check('(bl) sidebar section "Verweise"', await sec.count() === 1);
+	const lw = page.locator('#linked-with button.go');
+	check('(bl) "Verlinkt mit „Kickoff Nordlicht“" for the open note', (await lw.innerText()).includes('Verlinkt mit „Kickoff Nordlicht“'), await lw.innerText().catch(() => ''));
+	await lw.click();
+	await page.locator('#notes-count').waitFor();
+	await page.waitForFunction(() => /\(3\)/.test(document.getElementById('notes-count')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+	const crumb = await page.locator('#crumb').innerText();
+	check('(bl) the list: the 3 notes linking to it, crumb "Verweise › Verlinkt mit …"', /Verweise › Verlinkt mit „Kickoff Nordlicht“/.test(crumb)
+		&& await page.locator('#list .row[data-note]').count() === 3, crumb);
+	await shot('history-bl-list.png');
+	await page.locator('#tree button.go[data-view="unlinked"]').click();
+	await page.waitForFunction(z => !!document.querySelector(`#list .row[data-note="${z}"]`), I.Z, { timeout: 15000 }).catch(() => {});
+	const ids = await page.$$eval('#list .row[data-note]', rs => rs.map(r => r.dataset.note));
+	check('(bl) "Ohne Verweise": the lone notes', ids.includes(I.Z) && !ids.includes(I.A) && !ids.includes(I.B), ids.join(','));
+	await page.fill('#q', 'link:"Kickoff Nordlicht"');
+	await page.press('#q', 'Enter');
+	await page.waitForFunction(() => /Suche/.test(document.getElementById('crumb')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+	await page.waitForFunction(() => document.querySelectorAll('#list .row[data-note]').length === 3, null, { timeout: 15000 }).catch(() => {});
+	check('(bl) search link:"Kickoff Nordlicht": 3 notes', await page.locator('#list .row[data-note]').count() === 3);
+
+	// ---- B1: page history ----
+	await openNote(I.H);
+	const hb = page.locator('#history-btn');
+	check('(vh1) "Seitenverlauf" button on the note', (await hb.innerText()).trim() === 'Seitenverlauf' && await hb.getAttribute('aria-expanded') === 'false');
+	await hb.click();
+	await page.locator('#hist .ver').first().waitFor({ timeout: 15000 });
+	const vers = await page.$$eval('#hist .ver', bs => bs.map(b => ({ rev: b.dataset.rev, t: b.innerText, sel: b.getAttribute('aria-pressed') })));
+	check('(vh1) the list: newest first, the first "aktuell", sizes', vers.length >= 4 && /aktuell/.test(vers[0].t) && vers[0].sel === 'true' && /\d+ B|KB/.test(vers[1].t), JSON.stringify(vers));
+	check('(vh1) the button says the panel is open', await hb.getAttribute('aria-expanded') === 'true');
+	check('(vh1) focus on the first earlier version', await page.evaluate(() => document.activeElement?.classList.contains('ver') && document.activeElement.getAttribute('aria-pressed') === 'false'));
+	check('(vh1) the note is still shown next to the list', await page.locator('#rmain > iframe').isVisible());
+	check('(vh1) the hint about thinning out', /dünnt alte Fassungen/.test(await page.locator('#hist').innerText()));
+	await shot('history-vh1.png');
+	// the earlier version with the text "neu" (v3 of the HTTP check; the note is v1's text now)
+	const v3 = vers[1]; // the newest earlier version: v3 (the HTTP check restored v1's text)
+	await page.locator(`#hist .ver[data-rev="${v3.rev}"]`).click();
+	await page.locator('#hist-diff, #vcmp .vbody p').first().waitFor({ timeout: 15000 });
+	const vtext = await page.locator('#vcmp').innerText();
+	check('(vh2) comparison "Fassung vom … ↔ jetzt", legend, title then', /Vergleich: Fassung vom .* ↔ jetzt/.test(vtext) && /hinzugekommen seit damals/.test(vtext)
+		&& /Titel damals: „Plan dritte Fassung“/.test(vtext), vtext.slice(0, 400));
+	const lines = await page.$$eval('#hist-diff > div', ds => ds.map(d => [d.className, d.textContent]));
+	check('(vh2) + and − lines: "Zeile zwei" added since, "neu" removed since', JSON.stringify(lines) === JSON.stringify([['s', 'Zeile eins'], ['a', 'Zeile zwei'], ['d', 'neu']])
+		|| JSON.stringify(lines) === JSON.stringify([['s', 'Zeile eins'], ['d', 'neu'], ['a', 'Zeile zwei']]), JSON.stringify(lines));
+	const signs = await page.evaluate(() => ['a', 'd'].map(c => getComputedStyle(document.querySelector('#hist-diff .' + c), '::before').content));
+	check('(vh2) changes marked by a sign, not only by colour', signs[0] === '"+ "' && signs[1] === '"− "', JSON.stringify(signs));
+	check('(vh2) the note frame is hidden while comparing', !(await page.locator('#rmain > iframe').isVisible()));
+	await shot('history-vh2.png');
+	await page.locator('#hist-whole').click();
+	const wf = page.frameLocator('#vcmp iframe');
+	await wf.locator('body').waitFor({ timeout: 15000 });
+	check('(vh2) "Ganze Fassung": the version rendered', /neu/.test(await wf.locator('body').innerText()) && (await page.locator('#vcmp iframe').getAttribute('src')).includes('?version='));
+	await page.locator('#hist-changes').click();
+	// restore dialog: Escape = nothing, focus back
+	const before = disk(I.H), nfiles = files().length;
+	await page.locator('#hist-restore').click();
+	await page.locator('#restore-dlg').waitFor();
+	const dtext = await page.locator('#restore-dlg').innerText();
+	check('(vh4) dialog: question, "bleibt im Seitenverlauf", checkbox "als eigene Notiz"', /Fassung vom .* wiederherstellen\?/.test(dtext) && /bleibt im Seitenverlauf/.test(dtext)
+		&& /Stattdessen als eigene Notiz anlegen: „Plan dritte Fassung \(Fassung vom /.test(dtext), dtext);
+	check('(vh4) focus on "Wiederherstellen"', await page.evaluate(() => document.activeElement?.id === 'hist-do'));
+	await shot('history-vh4.png');
+	await page.keyboard.press('Escape');
+	check('(vh4) Escape: dialog closed, focus back on the button, nothing written', await page.locator('#restore-dlg').count() === 0
+		&& await page.evaluate(() => document.activeElement?.id === 'hist-restore') && disk(I.H) === before && files().length === nfiles);
+	// as a note of its own
+	await page.locator('#hist-restore').click();
+	await page.locator('#hist-asnote').check();
+	await page.locator('#hist-do').click();
+	await page.waitForFunction(() => !document.getElementById('restore-dlg'), null, { timeout: 15000 });
+	const nf = files();
+	const added = nf.filter(f => f.endsWith('.md')).map(f => f.slice(0, 32)).filter(id => title(disk(id)).startsWith('Plan dritte Fassung (Fassung vom '));
+	check('(vh4) as a note of its own: a new note with the old text, the note itself unchanged', added.length >= 1 && disk(I.H) === before, nf.length + ' ' + added.join(','));
+	check('(vh4) as a note of its own: a message', /Als eigene Notiz angelegt/.test(await page.locator('body').innerText()));
+	// restore proper
+	await page.locator('#hist-restore').click();
+	await page.locator('#hist-do').click();
+	await page.waitForFunction(() => !document.getElementById('restore-dlg'), null, { timeout: 15000 });
+	await page.waitForFunction(() => !document.getElementById('hist'), null, { timeout: 15000 }).catch(() => {});
+	const now = disk(I.H);
+	check('(vh4) restored: the old text is the note now', title(now) === 'Plan dritte Fassung' && now.includes('\n\nZeile eins\nneu\n\n'), now.slice(0, 120));
+	check('(vh4) restored: the note shown again, focus on "Seitenverlauf"', await page.locator('#reader iframe').first().isVisible()
+		&& await page.evaluate(() => document.activeElement?.id === 'history-btn'));
+	check('(vh4) restored: a message', /Fassung wiederhergestellt/.test(await page.locator('body').innerText()));
+	await hb.click();
+	await page.locator('#hist .ver').first().waitFor();
+	check('(vh4) the replaced version is in the history', await page.locator('#hist .ver').count() === vers.length + 1);
+	await page.keyboard.press('Escape');
+	check('Escape closes the page history, focus on its button', await page.locator('#hist').count() === 0 && await page.evaluate(() => document.activeElement?.id === 'history-btn'));
+	// files_versions off: said openly
+	occ('app:disable', 'files_versions');
+	try {
+		// Nextcloud caches the app list for a few seconds (occ runs in another process): wait until the server says so
+		for (let k = 0; k < 40; k++) {
+			const off = await page.evaluate(u => fetch(u, { headers: { 'X-Note4ALL': '1' } }).then(r => r.json()).then(j => j.available === false, () => false), ONLINE + 'api/note/' + I.H + '/versions');
+			if (off) break;
+			await page.waitForTimeout(500);
+		}
+		await openNote(I.H);
+		await page.locator('#history-btn').click();
+		await page.locator('#hist-off').waitFor({ timeout: 20000 });
+		check('(vh3) Versions off: "Keine früheren Fassungen verfügbar … „Versionen“ ist … aus"', /Keine früheren Fassungen verfügbar.*„Versionen“ ist auf diesem Server aus/.test(await page.locator('#hist-off').innerText()));
+		await shot('history-vh3.png');
+	} finally {
+		occ('app:enable', 'files_versions');
+	}
+	for (let k = 0; k < 40; k++) {
+		const on = await page.evaluate(u => fetch(u, { headers: { 'X-Note4ALL': '1' } }).then(r => r.json()).then(j => j.available === true, () => false), ONLINE + 'api/note/' + I.H + '/versions');
+		if (on) break;
+		await page.waitForTimeout(500);
+	}
+	// phone width: the list above the comparison, nothing cut off
+	await page.setViewportSize({ width: 390, height: 800 });
+	await openNote(I.H);
+	await page.locator('#history-btn').click();
+	await page.locator('#hist .ver').nth(1).waitFor({ timeout: 15000 });
+	await page.locator('#hist .ver').nth(1).click();
+	await page.locator('#hist-diff, #vcmp .vbody p').first().waitFor({ timeout: 15000 });
+	const box = await page.evaluate(() => { const h = document.getElementById('hist').getBoundingClientRect(), v = document.getElementById('vcmp').getBoundingClientRect(); return { h: [h.top, h.bottom, h.width], v: [v.top, v.width] }; });
+	check('(phone) the list above the comparison, full width', box.h[1] <= box.v[0] + 1 && box.h[2] >= 380 && box.v[1] >= 380, JSON.stringify(box));
+	await shot('history-phone.png');
+	await page.setViewportSize({ width: 1400, height: 850 });
+
+	// ---- A6: escaped "<" before a link, an image first in a list item ----
+	await openNote(I.A6);
+	const a6 = frame();
+	await a6.locator('li img').first().waitFor({ timeout: 15000 });
+	await page.waitForTimeout(300);
+	const geo = await a6.locator('body').evaluate(() => {
+		const img = document.querySelector('li img'), li = img.closest('li');
+		const r = document.createRange();
+		const t = [...li.childNodes].find(x => x.nodeType === 3 && x.textContent.includes('Text unter'));
+		r.selectNodeContents(t);
+		const tr = r.getBoundingClientRect(), ir = img.getBoundingClientRect(), lr = li.getBoundingClientRect();
+		return { img: [ir.left, ir.bottom], text: [tr.left, tr.top], li: lr.left, p: document.querySelector('article p:last-of-type')?.textContent };
+	});
+	check('(A6) image first in a list item: the text below it, not pushed right', geo.text[1] >= geo.img[1] - 1 && Math.abs(geo.text[0] - geo.img[0]) < 4, JSON.stringify(geo));
+	check('(A6) \\< before a link: shown as "<", no backslash', /Siehe <https:\/\/example\.org>/.test(geo.p || '') && !/\\/.test(geo.p || ''), geo.p);
+	await shot('history-a6.png');
+
+	check('no script errors on the page', errors.length === 0, errors.join(' | ').slice(0, 400));
+	await browser.close();
+	console.log(`${n} checks, ${fails} failed`);
+	process.exit(fails ? 1 : 0);
+})().catch(e => { console.log('FAIL browser run (after: ' + at + '): ' + e.message.split('\n')[0]); process.exit(1); });

@@ -8,6 +8,7 @@ use OCA\Note4All\BackgroundJob\BuildOnlineIndex;
 use OCA\Note4All\Http\OnlineResponse;
 use OCA\Note4All\Online\ImageMeta;
 use OCA\Note4All\Online\Index;
+use OCA\Note4All\Online\Links;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Sanitizer;
 use OCA\Note4All\Online\ShareScope;
@@ -66,6 +67,7 @@ class ShareController extends Controller {
 		. 'article{flex:1;min-width:0;padding:16px 24px;overflow-wrap:anywhere}article h2{margin:0 0 4px;font-size:22px}article .back{display:none}'
 		. 'article img{max-width:100%;height:auto}li>img:first-child,li>p:first-child>img:first-child{display:block;margin:4px 0}pre{background:var(--bg2);padding:8px;overflow:auto}code{background:var(--bg2);padding:0 2px}'
 		. 'table{border-collapse:collapse}td,th{border:1px solid var(--line);padding:3px 6px}blockquote{border-left:4px solid var(--line);margin:0;padding-left:12px;color:var(--muted)}'
+		. '.n4a-bl{margin-top:28px;border-top:1px solid var(--line);padding-top:6px}.n4a-bl h3{font-size:13px;color:var(--muted);margin:6px 0}.n4a-bl li{margin:3px 0}'
 		. '.n4a-unshared{color:var(--muted)}.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;color:#222;padding:8px 12px}a{color:var(--acc)}'
 		. 'footer{font-size:12px;color:var(--muted);text-align:center;padding:8px;border-top:1px solid var(--line)}'
 		. '.box{max-width:28em;margin:3em auto;padding:0 1em}.box input{font:inherit;padding:6px 8px;width:100%;margin:8px 0}.box button{font:inherit;padding:6px 14px;background:var(--acc);color:#fff;border:0;border-radius:6px}'
@@ -419,6 +421,14 @@ class ShareController extends Controller {
 		if ($large || strlen($item['body']) > Renderer::MAX_PLAIN) {
 			$body = '<p class="n4a-notice">' . $e($this->l->t('This note is very large; only its beginning is shown.')) . '</p>' . $body;
 		}
+		// B2: "Linked from" only from notes inside this share (no title of a note outside it), notebook only if shared
+		$entries = [];
+		foreach (Links::backlinks($items, $id, fn (string $nid) => isset($scope['notes'][$nid])) as $nid) {
+			$entries[] = ['href' => $base . '/n/' . ShareScope::ref($th, $nid), 'title' => $items[$nid]['n'] !== '' ? $items[$nid]['n'] : $this->l->t('(untitled)'),
+				'path' => Links::path($items, $nid, fn (string $fid) => isset($scope['folders'][$fid]), $this->l->t('(encrypted)'))];
+		}
+		usort($entries, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
+		$body .= Links::section($entries, $this->l->t('Linked from (%s)', [(string)count($entries)]), '', '');
 		$r = $items[$id];
 		$back = $row['kind'] === 'note' ? '' : '<a class="back" href="' . $e($base) . '">‹ ' . $e($this->l->t('Back')) . '</a>';
 		return '<article>' . $back . '<h2>' . $e($r['n'] !== '' ? $r['n'] : $this->l->t('(untitled)')) . '</h2>'

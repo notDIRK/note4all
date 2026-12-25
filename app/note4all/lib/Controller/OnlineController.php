@@ -8,11 +8,13 @@ use OCA\Note4All\BackgroundJob\BuildOnlineIndex;
 use OCA\Note4All\Http\OnlineResponse;
 use OCA\Note4All\Online\Index;
 use OCA\Note4All\Online\IndexStore;
+use OCA\Note4All\Online\Links;
 use OCA\Note4All\Online\Marks;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Sanitizer;
 use OCA\Note4All\Online\Search;
 use OCA\Note4All\Online\SyncItem;
+use OCA\Note4All\Online\Versions;
 use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
 use OCP\App\IAppManager;
@@ -168,7 +170,22 @@ class OnlineController extends Controller {
 		. '#pwa-hint{position:fixed;left:10px;right:10px;bottom:10px;z-index:15;background:#1d1f23;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 4px 18px #0005}'
 		. '#pwa-hint b{display:block;margin-bottom:2px}#pwa-hint .r{display:flex;gap:8px;margin-top:8px}#pwa-hint .btn{border-color:#555;background:#2b2e33;color:#fff}#pwa-hint .btn.pri{background:var(--acc);border-color:var(--acc)}#pwa-hint ol{margin:6px 0 0;padding-left:18px}'
 		. '@media (prefers-color-scheme:dark){.okb{background:#123222;border-color:#245c3c;color:#8fd6a8}.unsaved{color:#ff9b5c}}'
-		. '@media (max-width:760px){#reader .head{padding:12px 14px 0}.edit{padding:0 14px 12px}.msg{margin:0 14px 10px}textarea.md,.edit input.title{font-size:16px}.btns .btn{padding:7px 12px}}';
+		. '@media (max-width:760px){#reader .head{padding:12px 14px 0}.edit{padding:0 14px 12px}.msg{margin:0 14px 10px}textarea.md,.edit input.title{font-size:16px}.btns .btn{padding:7px 12px}}'
+		// Page history (0.5 B1, mockup vh1-vh4): list on the right, comparison or whole version in place of the note
+		. '.rwrap{flex:1;display:flex;min-height:0}.rmain{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}'
+		. '.hist{width:300px;flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--bg)}'
+		. '.hist h3{margin:0;font-size:14px;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px}'
+		. '.hist h3 .x{margin-left:auto;border:0;background:none;cursor:pointer;font-size:15px;color:var(--fg);padding:2px 6px}.hist .lst{overflow:auto;flex:1}'
+		. '.hist .pad{padding:10px 14px;font-size:12px;color:var(--muted)}.ver{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 14px;cursor:pointer;color:var(--fg);font:inherit}'
+		. '.ver:hover{background:var(--hov)}.ver.sel{background:var(--sel)}.ver .m{font-size:12px;color:var(--muted)}.ver:focus-visible,.hist .x:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}'
+		. '#vcmp{flex:1;display:flex;flex-direction:column;min-height:0}#vcmp .vhead{padding:0 22px}#vcmp .vbody{flex:1;overflow:auto;padding:8px 22px 16px;border-top:1px solid var(--line)}'
+		. '.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.seg .btn{border:0;border-radius:0}.seg .btn[aria-pressed=true]{background:var(--sel);font-weight:600}'
+		. '.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;margin:0 0 8px}.leg .la{color:#0f4d24}.leg .ld{color:#7d1420}.vnote{font-size:12px;color:var(--muted);margin:8px 0 0}'
+		. '.diff{font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:6px;overflow:auto;margin:0}.diff div{padding:0 10px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.55em}'
+		. '.diff .a{background:#e3f5e8;color:#0f4d24}.diff .d{background:#fde7e9;color:#7d1420;text-decoration:line-through}.diff .a::before{content:"+ ";font-weight:700}.diff .d::before{content:"− ";font-weight:700}'
+		. '.diff .s::before{content:"  "}.diff .gap{color:var(--muted);font-style:italic}'
+		. '@media (prefers-color-scheme:dark){.diff .a{background:#123222;color:#8fd6a8}.diff .d{background:#3b1519;color:#ffb3ba}.leg .la{color:#8fd6a8}.leg .ld{color:#ffb3ba}}'
+		. '@media (max-width:760px){.rwrap{flex-direction:column}.hist{width:auto;max-height:38vh;border-left:0;border-bottom:1px solid var(--line);order:-1}#vcmp .vhead{padding:0 14px}#vcmp .vbody{padding:8px 14px 12px}.ver{min-height:44px}}';
 
 	/**
 	 * Icons of "share by link" (0.3): own line icons in the Fluent style of the approved mockup (D-c37: own SVGs, no
@@ -189,6 +206,8 @@ class OnlineController extends Controller {
 		. '<symbol id="i-lock" viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></symbol>'
 		. '<symbol id="i-ok" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M6.8 10.2l2.2 2.2 4.2-4.6"/></symbol>'
 		. '<symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 3.5l7 12.5H3z"/><path d="M10 8.5v3.5M10 14.3v.1"/></symbol>'
+		. '<symbol id="i-hist" viewBox="0 0 20 20"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7"/><path d="M3.5 3.5v3h3"/><path d="M10 6.5V10l2.5 1.5"/></symbol>'
+		. '<symbol id="i-restore" viewBox="0 0 20 20"><path d="M4 9a6 6 0 1 1 1.8 4.3"/><path d="M4 4.5V9h4.5"/></symbol>'
 		. '<symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 5.75h12M8.25 5.75V4.5h3.5v1.25M5.5 5.75l.7 9.6a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9.6"/></symbol>'
 		. '</svg>';
 
@@ -196,7 +215,8 @@ class OnlineController extends Controller {
 		. 'img{max-width:100%;height:auto}li>img:first-child,li>p:first-child>img:first-child{display:block;margin:4px 0}pre{background:#f6f8fa;padding:8px;overflow:auto}code{background:#f6f8fa;padding:0 2px}'
 		. 'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:3px 6px}blockquote{border-left:4px solid #ddd;margin:0;padding-left:12px;color:#555}'
 		. '.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;padding:8px 12px}'
-		. '@media (prefers-color-scheme:dark){body{background:#171717;color:#ebebeb}pre,code{background:#262626}a{color:#5cc8ff}.n4a-notice{background:#3a2a17}}'
+		. '.n4a-bl{margin-top:28px;border-top:1px solid #ddd;padding-top:6px}.n4a-bl h3{font-size:13px;color:#555;margin:6px 0}.n4a-bl ul{margin:4px 0;padding-left:20px}.n4a-bl li{margin:3px 0}.n4a-bl .m{font-size:12px;color:#666}'
+		. '@media (prefers-color-scheme:dark){body{background:#171717;color:#ebebeb}pre,code{background:#262626}a{color:#5cc8ff}.n4a-notice{background:#3a2a17}.n4a-bl{border-color:#3a3a3a}.n4a-bl h3,.n4a-bl .m{color:#a4a4a4}}'
 		. '@media print{body{margin:0}}';
 
 	public function __construct(
@@ -211,6 +231,7 @@ class OnlineController extends Controller {
 		private IJobList $jobs,
 		private IL10N $l,
 		private IAppManager $appManager,
+		private Versions $versions,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -474,6 +495,40 @@ class OnlineController extends Controller {
 			'eAgoNow' => $this->l->t('just now'),
 			'eAutoFoot2' => $this->l->t('Writes only this one note'),
 			'eLimitT' => $this->l->t('Too many copies this hour (at most 30). Nothing was written; your text stays here. Copy it, or try again later.'),
+			// Page history (0.5 B1) and links between notes (B2)
+			'history' => $this->l->t('Page history'),
+			'histClose' => $this->l->t('Close page history'),
+			'histCurrent' => $this->l->t('current'),
+			'histLoading' => $this->l->t('Loading …'),
+			'histAbout' => $this->l->t('Versions from Nextcloud’s app Versions. Nextcloud thins out old versions over time (for example one per day after a day, one per week after 30 days) and deletes them when space runs short.'),
+			'histOff' => $this->l->t('No earlier versions available: Nextcloud’s app Versions is off on this server. Ask your admin to switch it on. The Joplin desktop app has a note history of its own.'),
+			'histNone' => $this->l->t('No earlier versions of this note yet. Nextcloud keeps one each time the note file is changed.'),
+			'histCompare' => $this->l->t('Comparison: version of %s ↔ now', ['%s']),
+			'histChanges' => $this->l->t('Changes'),
+			'histWhole' => $this->l->t('Whole version'),
+			'histShow' => $this->l->t('Display'),
+			'histAdded' => $this->l->t('+ added since then'),
+			'histRemoved' => $this->l->t('− removed since then'),
+			'histTitleSame' => $this->l->t('Title: unchanged.'),
+			'histTitleWas' => $this->l->t('Title then: “%s”', ['%s']),
+			'histDiff' => $this->l->t('Differences'),
+			'histSame' => $this->l->t('The text is the same as now.'),
+			'histGap' => $this->l->t('⋯ %s unchanged lines', ['%s']),
+			'histBig' => $this->l->t('Too long to compare line by line – here is the whole version.'),
+			'histTextOnly' => $this->l->t('The text is compared. Attachments are not part of the history.'),
+			'histRestore' => $this->l->t('Restore as new version'),
+			'histRestoreT' => $this->l->t('Restore the version of %s?', ['%s']),
+			'histRestoreB' => $this->l->t('The text from then is saved as the new, current version. The current version is not lost: it stays in the page history.'),
+			'histAsNote' => $this->l->t('Instead, create it as a note of its own: “%s”', ['%s']),
+			'histDoRestore' => $this->l->t('Restore'),
+			'histRestored' => $this->l->t('Version restored. The previous one is in the page history.'),
+			'histCopied' => $this->l->t('Created as a note of its own: “%s”', ['%s']),
+			'histConflict' => $this->l->t('The note was changed elsewhere in the meantime – nothing was overwritten; the version from then is now the note “%s”.', ['%s']),
+			'histHtml' => $this->l->t('This version is an HTML note; only Markdown versions can be restored here.'),
+			'histNoEdit' => $this->l->t('Restoring needs editing in the online view, which is switched off.'),
+			'links' => $this->l->t('Links'),
+			'linkedWith' => $this->l->t('Linked with “%s”', ['%s']),
+			'unlinked' => $this->l->t('Without links'),
 			'eNoVersions' => $this->l->t('Without a safety net: Nextcloud keeps no earlier versions of your files (the app Versions is off). There is no version history, and an earlier state of this note cannot be brought back here. Ask your admin to switch Versions on.'),
 			'whyGoal' => $this->l->t('Goal'),
 			'whyGoalT' => $this->l->t('Change a note quickly in the browser, without a Joplin app and without anything being loaded beforehand.'),
@@ -706,7 +761,11 @@ class OnlineController extends Controller {
 		}
 		usort($tagList, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
 		usort($hiddenTagList, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
+		// B2: notes without links to or from another visible note ("Ohne Verweise")
+		$linked = Links::linked($idx['items'], fn (string $nid) => isset($visibleNotes[$nid]));
+		$unlinked = count(array_diff_key($visibleNotes, $linked));
 		$out = ['folders' => $list, 'hidden' => $hiddenList, 'tags' => $tagList, 'hiddenTags' => $hiddenTagList, 'all' => $all, 'conflicts' => $conflicts, 'orphans' => $orphans,
+			'unlinked' => $unlinked,
 			'encrypted' => $encrypted, 'items' => count($idx['items']), 'index' => $stats,
 			'unreadable' => count($idx['bad'] ?? []), 'noText' => count($idx['noText'] ?? [])];
 		if (!$idx['complete']) {
@@ -724,7 +783,7 @@ class OnlineController extends Controller {
 	#[PublicPage]
 	#[NoCSRFRequired]
 	public function notes(string $folder = '', string $view = '', string $q = '', string $inc = '', string $exc = '',
-		string $mode = 'all', int $offset = 0, string $note = ''): Response {
+		string $mode = 'all', int $offset = 0, string $note = '', string $link = ''): Response {
 		$t0 = hrtime(true);
 		$user = $this->apiUser();
 		if ($user instanceof Response) {
@@ -733,7 +792,8 @@ class OnlineController extends Controller {
 		$include = Search::ids($inc, true);
 		$exclude = Search::ids($exc, true);
 		if (($folder !== '' && !preg_match(SyncItem::ID, $folder)) || ($note !== '' && !preg_match(SyncItem::ID, $note)) || $include === null || $exclude === null
-			|| !in_array($view, ['', 'all', 'conflicts', 'orphans'], true) || !in_array($mode, ['all', 'any'], true)
+			|| ($link !== '' && !preg_match(SyncItem::ID, $link))
+			|| !in_array($view, ['', 'all', 'conflicts', 'orphans', 'unlinked'], true) || !in_array($mode, ['all', 'any'], true)
 			|| mb_strlen($q) > 200 || $offset < 0) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
@@ -741,7 +801,7 @@ class OnlineController extends Controller {
 		$idx = $this->load($uid);
 		$items = ($idx['built'] ?? false) ? $idx['items'] : [];
 		$query = Search::parse($q);
-		$searching = $query['words'] !== [] || $query['tags'] !== [];
+		$searching = $query['words'] !== [] || $query['tags'] !== [] || $query['links'] !== [];
 		$filtering = $include !== [] || $exclude !== [];
 		$textHits = $this->index->textHits($uid, $query['words']); // words found in each note's text
 		$noteTags = $this->noteTags($items);
@@ -754,6 +814,11 @@ class OnlineController extends Controller {
 				$tagTitles[$id] = $r['n'];
 			}
 		}
+		// B2: links between notes count only among the notes this list could show (no conflict, not hidden)
+		$visible = self::shownNote($items, $hidden, $hiddenNotes);
+		$linkTargets = array_map(fn (string $term) => Links::targets($items, $term, $visible), $query['links']);
+		$backlinks = $link !== '' ? array_flip(Links::backlinks($items, $link, $visible)) : [];
+		$linked = $view === 'unlinked' ? Links::linked($items, $visible) : [];
 		$hits = [];
 		$hiddenHits = [];
 		foreach ($items as $id => $r) {
@@ -764,16 +829,22 @@ class OnlineController extends Controller {
 			$tags = $noteTags[$id] ?? [];
 			if ($note !== '') {
 				$ok = $id === $note; // one note by its id (opened by its link, A5): its list entry, wherever it is
+			} elseif ($link !== '' && !$searching && !$filtering) {
+				$ok = isset($backlinks[$id]); // B2: the notes that link to this one ("Verlinkt mit …")
 			} elseif (isset($hidden[$r['p']]) && ($searching || $filtering || $view !== '')) {
 				continue; // hidden notebooks: only when opened themselves
 			} elseif ($searching || $filtering) {
 				$ok = !$conflict && (!$filtering || Search::tagFilter($tags, $include, $exclude, $mode))
 					&& (!$searching || Search::matches($r['n'], '', self::titles($tagTitles, $tags), $query, $textHits[$id] ?? []));
+				foreach ($linkTargets as $targets) { // every link: term: the note links to one of its notes
+					$ok = $ok && Links::linksTo($r, $targets);
+				}
 			} else {
 				$ok = match (true) {
 					$view === 'conflicts' => $conflict,
 					$view === 'all' => !$conflict,
 					$view === 'orphans' => !$conflict && !$this->isFolder($items, $r['p']),
+					$view === 'unlinked' => !$conflict && !isset($linked[$id]),
 					default => !$conflict && $r['p'] === $folder,
 				};
 			}
@@ -825,7 +896,7 @@ class OnlineController extends Controller {
 	/** One note as a document of its own, rendered and sanitized, for the page's sandboxed iframe. */
 	#[PublicPage]
 	#[NoCSRFRequired]
-	public function note(string $id, string $formatted = ''): Response {
+	public function note(string $id, string $formatted = '', string $version = ''): Response {
 		$t0 = hrtime(true);
 		$user = $this->docUser();
 		if ($user instanceof Response) {
@@ -840,16 +911,30 @@ class OnlineController extends Controller {
 		if ($row === null || $row['t'] !== SyncItem::NOTE || ($row['f'] & 1)) {
 			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
 		}
-		if ($row['f'] & 4) {
+		$old = null; // B1: an earlier version of the note ("Whole version"), rendered like the note
+		if ($version !== '') {
+			$old = ($row['f'] & 4) ? ['code' => 'refused'] : $this->versions->read($uid, $id, $version);
+			if ($old['code'] !== 'ok') {
+				return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
+			}
+		}
+		if ($old !== null) {
+			$raw = null;
+			$large = false;
+			$item = $old['item'];
+		}
+		if ($old === null && ($row['f'] & 4)) {
 			$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is end-to-end encrypted (Joplin E2EE). The online view cannot decrypt it; the key stays in your Joplin apps.')) . '</p>';
 		} else {
-			$raw = $this->index->readNote($uid, $id, self::MAX_NOTE + 1);
-			$large = $raw !== null && strlen($raw) > self::MAX_NOTE;
-			if ($large) { // cut: props from the file's end, the beginning of the text from what was read
-				$tail = $this->index->readNoteTail($uid, $id, 65536);
-				$item = $tail === null ? null : SyncItem::parseLarge($raw, $tail);
-			} else {
-				$item = $raw === null ? null : SyncItem::parse($raw);
+			if ($old === null) {
+				$raw = $this->index->readNote($uid, $id, self::MAX_NOTE + 1);
+				$large = $raw !== null && strlen($raw) > self::MAX_NOTE;
+				if ($large) { // cut: props from the file's end, the beginning of the text from what was read
+					$tail = $this->index->readNoteTail($uid, $id, 65536);
+					$item = $tail === null ? null : SyncItem::parseLarge($raw, $tail);
+				} else {
+					$item = $raw === null ? null : SyncItem::parse($raw);
+				}
 			}
 			if ($item === null || $item['id'] !== $id) {
 				return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
@@ -894,6 +979,9 @@ class OnlineController extends Controller {
 				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is very large; only its beginning is shown.')) . '</p>' . $body;
 			}
 		}
+		if ($old === null) {
+			$body .= $this->backlinks($uid, $idx['items'], $id);
+		}
 		$html = '<!DOCTYPE html><html lang="' . Sanitizer::e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
 			. '<style>' . self::NOTE_CSS . '</style></head><body><article>' . $body . '</article></body></html>';
 		$res = $this->origins->app('online/res/');
@@ -904,6 +992,123 @@ class OnlineController extends Controller {
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 		$r->addHeader('Server-Timing', 'index;dur=' . ($this->index->stats['total_ms'] ?? 0) . ', total;dur=' . round((hrtime(true) - $t0) / 1e6, 1));
 		return $r;
+	}
+
+	/**
+	 * B1 (0.5, D-c86): the earlier versions Nextcloud keeps of a note's file (app files_versions), newest first; READ
+	 * ONLY. 200 {versions: [{rev, time, size, current, label}]}, 200 {available: false} when Nextcloud keeps none
+	 * (the app is off), 403 {reason: encrypted} (Joplin E2EE: no key on the server), 404, 503 {error}.
+	 */
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function versions(string $id): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$uid = $user->getUID();
+		$row = $this->noteRow($uid, $id);
+		if ($row === null) {
+			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
+		}
+		if ($row['f'] & 4) {
+			return self::status(['reason' => 'encrypted'], Http::STATUS_FORBIDDEN);
+		}
+		$r = $this->versions->list($uid, $id);
+		return match ($r['code']) {
+			'ok' => OnlineResponse::json(['available' => true, 'versions' => $r['versions']]),
+			'refused' => OnlineResponse::json(['available' => false, 'versions' => []]),
+			'notfound' => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),
+			default => self::status(['error' => true], Http::STATUS_SERVICE_UNAVAILABLE),
+		};
+	}
+
+	/**
+	 * B1: one version's title and text (for the comparison in the page) and the current ones with their version token
+	 * (a restore is a conditional write against it). 200 {title, body, time, markup, current: {title, body, ver}},
+	 * 403 {reason} (encrypted, toolarge, format), 404, 423 {busy}, 503 {error}.
+	 */
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function version(string $id, string $rev): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$uid = $user->getUID();
+		$row = $this->noteRow($uid, $id);
+		if ($row === null) {
+			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
+		}
+		if ($row['f'] & 4) {
+			return self::status(['reason' => 'encrypted'], Http::STATUS_FORBIDDEN);
+		}
+		$v = $this->versions->read($uid, $id, $rev);
+		$c = $v['code'] === 'ok' ? $this->versions->read($uid, $id, 'current') : $v;
+		if ($v['code'] !== 'ok' || $c['code'] !== 'ok') {
+			$r = $v['code'] !== 'ok' ? $v : $c;
+			return match ($r['code']) {
+				'refused' => self::status(['reason' => $r['reason'] ?? ''], Http::STATUS_FORBIDDEN),
+				'notfound' => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),
+				'busy' => self::status(['busy' => true], Http::STATUS_LOCKED),
+				default => self::status(['error' => true], Http::STATUS_SERVICE_UNAVAILABLE),
+			};
+		}
+		return OnlineResponse::json(['title' => $v['item']['title'], 'body' => $v['item']['body'], 'time' => $v['time'], 'markup' => $v['item']['markup'],
+			'currentVersion' => $v['current'], 'copyTitle' => Versions::copyTitle($this->l, $v['item']['title'], $v['time']),
+			'current' => ['title' => $c['item']['title'], 'body' => $c['item']['body'], 'markup' => $c['item']['markup'],
+				'ver' => \OCA\Note4All\Online\JoplinFormat::version($c['etag'], $c['bytes'])]]);
+	}
+
+	/** The index row of a note of this user that is not in the trash, or null (also for a malformed id). */
+	private function noteRow(string $uid, string $id): ?array {
+		if (!preg_match(SyncItem::ID, $id)) {
+			return null;
+		}
+		$idx = $this->load($uid);
+		$row = $idx['items'][$id] ?? null;
+		return is_array($row) && $row['t'] === SyncItem::NOTE && !($row['f'] & 1) ? $row : null;
+	}
+
+	private static function status(array $data, int $status): Response {
+		$r = OnlineResponse::json($data);
+		$r->setStatus($status);
+		return $r;
+	}
+
+	/**
+	 * B2 (0.5, D-c88): "Linked from (n)" below the note: the notes that link to it, among those the owner's lists show
+	 * (no conflict, not in the trash, not hidden), with their notebook; a link opens the note in the online view.
+	 */
+	private function backlinks(string $uid, array $items, string $id): string {
+		$hidden = $this->hiddenFolders($uid, $items);
+		$from = Links::backlinks($items, $id, self::shownNote($items, $hidden, array_flip($this->settings->hidden($uid, 'notes'))));
+		if ($from === []) {
+			return '';
+		}
+		$entries = [];
+		foreach ($from as $nid) {
+			$entries[] = ['href' => $this->origins->app('online/') . '#note=' . $nid,
+				'title' => ($items[$nid]['f'] & 4) ? $this->l->t('(encrypted)') : ($items[$nid]['n'] !== '' ? $items[$nid]['n'] : $this->l->t('(untitled)')),
+				'path' => Links::path($items, $nid, fn (string $fid) => !($items[$fid]['f'] & 1), $this->l->t('(encrypted)'))];
+		}
+		usort($entries, fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
+		$title = ($items[$id]['f'] & 4) ? '' : (string)$items[$id]['n'];
+		$hint = $title === '' ? $this->l->t('Only notes you can see.')
+			: $this->l->t('Only notes you can see. Search: %s', ['link:"' . str_replace('"', '', $title) . '"']);
+		return Links::section($entries, $this->l->t('Linked from (%s)', [(string)count($from)]), $hint, '_top');
+	}
+
+	/**
+	 * Whether a note is one the owner's lists show (B2): a note, not in the trash, no conflict, not hidden by the user,
+	 * not in a hidden notebook.
+	 * @param array<string, true> $hiddenFolders
+	 * @param array<string, int> $hiddenNotes
+	 * @return \Closure(string): bool
+	 */
+	private static function shownNote(array $items, array $hiddenFolders, array $hiddenNotes): \Closure {
+		return fn (string $nid): bool => ($items[$nid]['t'] ?? 0) === SyncItem::NOTE && !($items[$nid]['f'] & 3)
+			&& !isset($hiddenNotes[$nid]) && !isset($hiddenFolders[$items[$nid]['p']]);
 	}
 
 	/** An attachment's data, streamed (images inline, everything else as a download), only when asked for. */

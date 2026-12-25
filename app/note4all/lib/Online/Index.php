@@ -44,6 +44,8 @@ class Index {
 	private const MAX_TRIES = 2; // steps that may die on one large file before it is skipped
 	private const HEAD_TEXT = 81920; // first bytes of a large note: its title and the beginning of its text
 	private const TEXT_MAX = 20000; // characters of a note's text kept for the full-text search
+	private const LINK_CHUNK = 1048576; // the rest of a large note is read in chunks of this size for its links
+	private const MAX_LINKS = 200; // as Marks::note
 	private const TAIL = 65536;
 	private const INDEXED = [SyncItem::NOTE, SyncItem::FOLDER, SyncItem::RESOURCE, SyncItem::TAG, SyncItem::NOTE_TAG];
 	public const NAME = '/^([0-9a-f]{32})\.md\z/';
@@ -289,7 +291,10 @@ class Index {
 			$this->stats['listed']++;
 			$seen[$name] = true;
 			$sig = [(string)$node->getEtag(), (int)$node->getSize(), (int)$node->getMTime()];
-			if (($index['files'][$name] ?? null) !== $sig) {
+			$row = $index['items'][substr($name, 0, 32)] ?? null;
+			// a large note indexed before 0.5 (links of its head only): read again once, for all of its links (B2)
+			$old = $sig[1] > self::FULL_READ && is_array($row) && $row['t'] === SyncItem::NOTE && !($row['f'] & 4) && !isset($row['lf']);
+			if (($index['files'][$name] ?? null) !== $sig || $old) {
 				$pending[] = [$name, $sig];
 			}
 		}
@@ -462,8 +467,12 @@ class Index {
 			if ($marks['due']) {
 				$r['due'] = $marks['due'];
 			}
-			if ($marks['links']) {
-				$r['l'] = $marks['links']; // large notes (read by head and tail): those in their first 80 KB
+			$links = $item['links'] ?? $marks['links']; // large notes: readItem found them in the whole file
+			if ($links) {
+				$r['l'] = $links;
+			}
+			if ($size > self::FULL_READ) {
+				$r['lf'] = 1; // a large note whose links were read from the whole file (indexes before 0.5: the head only)
 			}
 		} elseif ($item['type'] === SyncItem::FOLDER) {
 			$marks = Marks::folder($item['props']);
@@ -493,9 +502,31 @@ class Index {
 			}
 			// Title and the beginning of the text from the head (for the full-text search), props from the tail.
 			$head = (string)stream_get_contents($h, self::HEAD_TEXT);
+			// B2 (0.5): the links of the whole note (backlinks), not only of its head: the rest read in chunks, up to
+			// MAX_WHOLE bytes (a link split by a chunk border is found by the overlap); nothing of it is kept but ids.
+			$links = [];
+			$seen = 0;
+			$prev = $head;
+			while (!feof($h) && $seen < self::MAX_WHOLE && count($links) < self::MAX_LINKS) {
+				$chunk = fread($h, self::LINK_CHUNK);
+				if ($chunk === false || $chunk === '') {
+					break;
+				}
+				$seen += strlen($chunk);
+				preg_match_all('/:\/([0-9a-f]{32})(?![0-9a-f])/', substr($prev, -40) . $chunk, $mm);
+				foreach ($mm[1] as $lid) {
+					$links[$lid] = true;
+				}
+				$prev = $chunk;
+			}
 			$meta = null;
 			if (fseek($h, -self::TAIL, SEEK_END) === 0) {
 				$meta = SyncItem::parseLarge(mb_strcut($head, 0, self::HEAD_TEXT, 'UTF-8'), (string)stream_get_contents($h));
+				if ($meta !== null && $meta['type'] === SyncItem::NOTE && !$meta['encrypted']) {
+					// the head's links first (in order), then the rest's; the props block holds no `:/<id>` of the body
+					$first = Marks::note($meta)['links'];
+					$meta['links'] = array_slice(array_values(array_unique(array_merge($first, array_map('strval', array_keys($links))))), 0, self::MAX_LINKS);
+				}
 			}
 			if ($meta === null) { // props longer than the tail (e.g. a large encrypted note), or no seeking: whole file
 				if ($size > self::MAX_WHOLE) {

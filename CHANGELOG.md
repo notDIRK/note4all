@@ -36,6 +36,21 @@ off; editing stays as it was.
   and that no non-GET test route skips the CSRF check.
   No test feature yet.
 - Admin page and edit view say whether Nextcloud keeps file versions (app *Versions*; H3, critic 0.4).
+- Page history (B1, D-c86; mockup vh1–vh4): *Page history* lists the earlier versions Nextcloud keeps of a note's
+  file (`GET api/note/{id}/versions`, `…/versions/{rev}`; `lib/Online/Versions.php`, read only: Nextcloud's version
+  manager is only asked to list and read, never to roll back or change a version), compares one with now (line diff
+  in the page, + / − by sign and colour) or shows it whole (`note/{id}?version=`, the note's document policy).
+  *Restore as new version* (`POST api/note/{id}/restore` {rev, ver, copy}) writes the old title and text through
+  NoteWriter's checked write (lock, version token, read back): the replaced text stays in the history; changed in
+  between = conflict copy, nothing overwritten; `copy: true` makes a note of its own "<title> (version of <date>)"
+  next to it (copy limit, never into the trash). Only with editing on, Markdown versions, not for encrypted notes;
+  without the app *Versions* the history says so.
+- Links between notes (B2, D-c88; mockup bl): *Linked from (n)* below the note (server-rendered, only notes the list
+  could show), sidebar section *Links* with *Linked with "…"* (`api/notes?link=<id>`) and *Without links*
+  (`view=unlinked`, count in the tree), search term `link:"…"`/`link:<id>`; on shared links only notes inside the
+  share (`lib/Online/Links.php`). The index now reads the links of a large note (over 256 KB) from the whole file in
+  1 MiB chunks (before: its first 80 KB); a large note indexed by 0.4 is read again once at the next change of the
+  sync folder (no rebuild of the whole index).
 
 ### Changed
 - Saving in the online editor holds Nextcloud's file lock from the version check to the write (stage B; critic of
@@ -50,6 +65,8 @@ off; editing stays as it was.
 - A note opened by its link (`#note=`) shows its title and notebook at once (`api/notes?note=<id>`); the notebook
   tree counts a new conflict copy; the copy, not the original, is highlighted; encrypted notes have no *Copy link*.
 - Store text, README and personal settings: a note is saved automatically (no longer "only when you press Save").
+- Leaving the editor through its dialog (*Discard* or *Save*) puts the focus on what you went to, else on *Edit* of
+  the note shown, never on nothing.
 
 ### Fixed
 - Online view: U+FFFC in a tag stays a space also after a `>` inside a quoted attribute value (H2, critic 0.4).
@@ -59,6 +76,11 @@ off; editing stays as it was.
   image); also on shared links.
 
 ### Tests
+- New: `tests/online/check-history.sh` (HTTP + browser: versions list/read/whole/restore/as a note, refusals, edit
+  off, Versions off; backlinks, `link:`, *Without links*, the large note, a 0.4 index, no leak on shared links; A6
+  layout in the browser); check-joplin-sync step 6b (a real Joplin client fetches a restore as a normal change, the
+  restored copy as a normal note; probe `SABOTAGE=restore`); unit: `Links`, `Search` `link:`, `NoteWriter::saveCopy`;
+  check-readonly-code: only `Versions` uses the version manager, and only to list and read.
 - New: `tests/online/check-filelock.sh` (a real WebDAV upload in the moment between check and write gets 423, the
   save is ok, the upload goes through afterwards); unit-writer: file lock order, hand-over, a reader at the moment of
   writing, no pre-write hook; online unit: escapes (A6); share unit-image/check-share-geo: videos withheld.

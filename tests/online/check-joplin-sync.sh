@@ -13,11 +13,12 @@
 #   mkdir jcli && cd jcli && echo '{"private":true}' > package.json && npm install joplin@3.7.1 \
 #     && npm rebuild sqlite3 --ignore-scripts=false
 # Usage: JOPLIN=<jcli>/node_modules/joplin/main.js [IMAGE=nextcloud:34-apache] [PORT=8190] [KEEP=1] \
-#        [SABOTAGE=notime|overwrite|conflictflag|e2ee|presync|dropfile] tests/online/check-joplin-sync.sh
+#        [SABOTAGE=notime|overwrite|conflictflag|e2ee|presync|dropfile|restore] tests/online/check-joplin-sync.sh
 # SABOTAGE runs a probe that must make the checks fail (exit 1): notime = the server keeps updated_time (step 3),
 # overwrite = the version check is skipped (step 5), conflictflag = the copy is written with is_conflict 1 (step 5),
 # e2ee = the E2EE refusal is removed (step 7), presync = A syncs its local change first (step 4), dropfile = a note
-# file is missing on the server before client B syncs (step 6). The first four patch the deployed app in the container.
+# file is missing on the server before client B syncs (step 6), restore = a restore writes another text (step 6b). The
+# first four and restore patch the deployed app in the container.
 set -u
 cd "$(dirname "$0")/../.."
 JOPLIN=${JOPLIN:?JOPLIN missing: path to the Joplin terminal app main.js (see the header of this script)}
@@ -27,7 +28,7 @@ PORT=${PORT:-8190}
 C=n4a-synctest
 NC=http://127.0.0.1:$PORT
 SAB=${SABOTAGE:-}
-case $SAB in ''|notime|overwrite|conflictflag|e2ee|presync|dropfile) ;; *) echo "unknown SABOTAGE $SAB" >&2; exit 2;; esac
+case $SAB in ''|notime|overwrite|conflictflag|e2ee|presync|dropfile|restore) ;; *) echo "unknown SABOTAGE $SAB" >&2; exit 2;; esac
 WORK=$(mktemp -d)
 cleanup() {
 	[[ -z ${KEEP:-} ]] && docker rm -f -v "$C" >/dev/null 2>&1
@@ -63,6 +64,7 @@ case $SAB in
 	overwrite) patch NoteWriter.php 's/if (\$current === null || !hash_equals(\$current, \$ver))/if ($current === null)/' ;;
 	conflictflag) patch JoplinFormat.php "s/'is_conflict' => '0', 'is_shared' => '0', 'share_id' => '', 'conflict_original_id'/'is_conflict' => '1', 'is_shared' => '0', 'share_id' => '', 'conflict_original_id'/" ;;
 	e2ee) patch JoplinFormat.php "s/return \$v ? 'e2ee' : null;/return null;/" ;;
+	restore) patch ../Controller/EditController.php "s/\$body = JoplinFormat::cleanBody(\$v\['item'\]\['body'\]);/\$body = 'not the old text';/" ;;
 esac
 
 U=n4a-st1

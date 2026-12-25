@@ -7,6 +7,7 @@ namespace OCA\Note4All\Controller;
 use OCA\Note4All\Http\OnlineResponse;
 use OCA\Note4All\Online\JoplinFormat;
 use OCA\Note4All\Online\NoteWriter;
+use OCA\Note4All\Online\Versions;
 use OCA\Note4All\Service\Origins;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -19,7 +20,8 @@ use OCP\IUser;
 use OCP\IUserSession;
 
 /**
- * Edit a note in the online view (0.4, D-c69): the two routes below online/api/note/ (BEARBEITEN-0.4.md §3).
+ * Edit a note in the online view (0.4, D-c69): the routes below online/api/note/ (BEARBEITEN-0.4.md §3); 0.5 B1 adds
+ * restoring an earlier version (read through Versions, written through NoteWriter like a save).
  * Only the logged-in owner, for a note of the own sync folder (there is no parameter for a user or a path: NoteWriter
  * takes the sync folder of the session's user and `<id>.md` with a checked id). Protection as the online view's
  * savePrefs: header X-Note4ALL, Sec-Fetch-Site not cross-site/same-site, Nextcloud login, never on the notes address
@@ -44,6 +46,7 @@ class EditController extends Controller {
 		private Origins $origins,
 		private NoteWriter $writer,
 		private IL10N $l,
+		private Versions $versions,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -90,6 +93,63 @@ class EditController extends Controller {
 			'conflict' => self::status(['conflict' => true, 'copyId' => $r['copyId'], 'copyTitle' => $r['copyTitle']], Http::STATUS_CONFLICT),
 			'busy' => self::status(['busy' => true], Http::STATUS_LOCKED),
 			'stale' => self::status(['conflict' => true, 'stale' => true], Http::STATUS_CONFLICT),
+			'copylimit' => self::status(['copyLimit' => true], Http::STATUS_TOO_MANY_REQUESTS),
+			'refused' => self::status(['reason' => $r['reason']], Http::STATUS_FORBIDDEN),
+			'notfound' => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),
+			default => self::status(['error' => true, 'reason' => $r['reason'] ?? ''], Http::STATUS_INTERNAL_SERVER_ERROR),
+		};
+	}
+
+	/**
+	 * B1 (0.5, D-c86; mockup vh4): restores an earlier version (JSON {rev, ver, copy}). copy false: its title and text
+	 * are saved as a new current version through the same conditional write as editing (ver = the current version the
+	 * page compared with; the current text stays in Nextcloud's version history; changed meanwhile = the old text as
+	 * a conflict copy, nothing overwritten). copy true: a note of its own "<title> (version of <date>)" next to it.
+	 * Only Markdown versions of this note (an HTML version: 403 html); everything else as save().
+	 * Answers 200 {ok, ver} | 200 {copied, copyId, copyTitle} | 409 {conflict, copyId, copyTitle} | as save().
+	 */
+	#[PublicPage] // login checked here (apiUser), so that the notes address answers 404; the CSRF check stays
+	public function restore(string $id): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$rev = $this->request->getParam('rev');
+		$ver = $this->request->getParam('ver');
+		$copy = $this->request->getParam('copy', false);
+		if (!is_string($rev) || !preg_match('/^[A-Za-z0-9._-]{1,128}\z/', $rev) || $rev === 'current' || !is_bool($copy)
+			|| (!$copy && (!is_string($ver) || !preg_match(self::VER, $ver)))) {
+			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
+		}
+		$uid = $user->getUID();
+		$v = $this->versions->read($uid, $id, $rev);
+		if ($v['code'] !== 'ok') {
+			return match ($v['code']) {
+				'refused' => self::status(['reason' => $v['reason'] ?? ''], Http::STATUS_FORBIDDEN),
+				'busy' => self::status(['busy' => true], Http::STATUS_LOCKED),
+				'notfound' => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),
+				default => self::status(['error' => true, 'reason' => 'storage'], Http::STATUS_SERVICE_UNAVAILABLE),
+			};
+		}
+		if ($v['current']) {
+			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request'); // the current version: nothing to restore
+		}
+		if ($v['item']['markup'] !== 1) {
+			return self::status(['reason' => 'html'], Http::STATUS_FORBIDDEN);
+		}
+		$title = JoplinFormat::cleanTitle($v['item']['title']);
+		$body = JoplinFormat::cleanBody($v['item']['body']);
+		if ($title === null || $body === null) {
+			return self::status(['reason' => 'format'], Http::STATUS_FORBIDDEN);
+		}
+		$copyTitle = Versions::copyTitle($this->l, $title, $v['time']);
+		$r = $copy ? $this->writer->saveCopy($uid, $id, $copyTitle, $body)
+			: $this->writer->save($uid, $id, $title, $body, (string)$ver, $copyTitle, true);
+		return match ($r['code']) {
+			'ok' => OnlineResponse::json(['ok' => true, 'ver' => $r['ver']]),
+			'copied' => OnlineResponse::json(['copied' => true, 'copyId' => $r['copyId'], 'copyTitle' => $r['copyTitle']]),
+			'conflict' => self::status(['conflict' => true, 'copyId' => $r['copyId'], 'copyTitle' => $r['copyTitle']], Http::STATUS_CONFLICT),
+			'busy' => self::status(['busy' => true], Http::STATUS_LOCKED),
 			'copylimit' => self::status(['copyLimit' => true], Http::STATUS_TOO_MANY_REQUESTS),
 			'refused' => self::status(['reason' => $r['reason']], Http::STATUS_FORBIDDEN),
 			'notfound' => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),

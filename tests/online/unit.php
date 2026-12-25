@@ -15,6 +15,7 @@ require $lib . '/Online/Renderer.php';
 require $lib . '/Service/OnlineSettings.php';
 require $lib . '/Online/Marks.php';
 require $lib . '/Online/Search.php';
+require $lib . '/Online/Links.php';
 require $lib . '/Online/Index.php';
 
 use OCA\Note4All\Online\Marks;
@@ -22,6 +23,7 @@ use OCA\Note4All\Online\Index;
 use OCA\Note4All\Online\HtmlNormalizer;
 use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Search;
+use OCA\Note4All\Online\Links;
 use OCA\Note4All\Online\Sanitizer;
 use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Service\OnlineSettings;
@@ -443,8 +445,46 @@ foreach ([null, 'x', [], [1, 2], ['w1' => '300'], ['w1' => NAN], ['w1' => INF], 
 }
 
 // ---- Search: words in title, text or tag names; "#tag" = tag name prefix; all terms must match ----
-eq('search parse: words and tags, lower case', ['words' => ['angebot', 'kunde'], 'tags' => ['wich']], Search::parse('  Angebot #Wich   KUNDE '));
-eq('search parse: lone # is no tag', ['words' => [], 'tags' => []], Search::parse('# '));
+eq('search parse: words and tags, lower case', ['words' => ['angebot', 'kunde'], 'tags' => ['wich'], 'links' => []], Search::parse('  Angebot #Wich   KUNDE '));
+eq('search parse: lone # is no tag', ['words' => [], 'tags' => [], 'links' => []], Search::parse('# '));
+// B2 (0.5): link:<word>, link:"several words" (notes that link to a note with that in its title), link:<note id>
+eq('search parse: link: terms, quoted with spaces, lower case', ['words' => ['angebot'], 'tags' => [], 'links' => ['kickoff nordlicht', 'plan']],
+	Search::parse('link:"Kickoff Nordlicht" Angebot LINK:Plan'));
+eq('search parse: link: with an id', ['words' => [], 'tags' => [], 'links' => [str_repeat('a', 32)]], Search::parse('link:' . str_repeat('A', 32)));
+eq('search parse: lone link: is a word', ['words' => ['link:'], 'tags' => [], 'links' => []], Search::parse('link:'));
+eq('search parse: unclosed quote takes the rest', ['words' => [], 'tags' => [], 'links' => ['offen ende']], Search::parse('link:"offen  ende'));
+check('search parse: link: counts towards the 10 terms', count(Search::parse(str_repeat('link:a ', 30))['links']) === 10);
+check('search: only link: terms is a search (matches all, the caller filters)', Search::matches('x', '', [], Search::parse('link:x')));
+// Links (B2): backlinks, notes without links, targets of link: — only visible notes as sources and targets
+[$na, $nb, $nc, $nd, $ne, $res, $tr] = array_map(fn ($c) => str_repeat($c, 32), ['1', '2', '3', '4', '6', '7', '8']);
+$items = [
+	$na => ['t' => SyncItem::NOTE, 'n' => 'Kickoff Nordlicht', 'f' => 0, 'l' => []],
+	$nb => ['t' => SyncItem::NOTE, 'n' => 'Besprechung', 'f' => 0, 'l' => [$na, $res]],
+	$nc => ['t' => SyncItem::NOTE, 'n' => 'Wochenplan', 'f' => 0, 'l' => [$na, $nc, $tr]],
+	$nd => ['t' => SyncItem::NOTE, 'n' => 'Geheim', 'f' => 0, 'l' => [$na]],
+	$ne => ['t' => SyncItem::NOTE, 'n' => 'Allein', 'f' => 0, 'l' => [$ne, $res]],
+	$res => ['t' => SyncItem::RESOURCE, 'n' => 'bild.png', 'f' => 0],
+	$tr => ['t' => SyncItem::NOTE, 'n' => 'Im Papierkorb', 'f' => 1, 'l' => [$ne]],
+];
+$all = fn (string $id) => !($items[$id]['f'] & 1);
+$noD = fn (string $id) => $id !== $nd && !($items[$id]['f'] & 1);
+eq('links: backlinks of a note', [$nb, $nc, $nd], Links::backlinks($items, $na, $all));
+eq('links: backlinks only from visible notes (the hidden or unshared one is left out)', [$nb, $nc], Links::backlinks($items, $na, $noD));
+eq('links: a note does not link back to itself; attachments are no links', [], Links::backlinks($items, $ne, $all));
+eq('links: backlinks of an attachment or a note in the trash: none', [[], []], [Links::backlinks($items, $res, $all), Links::backlinks($items, $tr, $all)]);
+eq('links: backlinks of a note that may not be seen: none', [], Links::backlinks($items, $nd, $noD));
+$l = Links::linked($items, $all);
+ksort($l);
+eq('links: linked notes (source or target); self links, attachments, the trash do not count', [$na => true, $nb => true, $nc => true, $nd => true], $l);
+$l = Links::linked($items, fn (string $id) => !in_array($id, [$nb, $nc, $nd], true) && !($items[$id]['f'] & 1));
+eq('links: a link from an invisible note does not make its target linked', [], $l);
+eq('links: link: target by title part', [$na => true], Links::targets($items, 'nordlicht', $all));
+eq('links: link: target by id', [$na => true], Links::targets($items, $na, $all));
+eq('links: link: target never a note that may not be seen, nor the trash', [[], []], [Links::targets($items, 'geheim', $noD), Links::targets($items, 'papierkorb', $all)]);
+$any = fn (string $id) => true;
+eq('links: the trash never counts, whatever $visible says (as target)', [], Links::backlinks($items, $tr, $any));
+check('links: the trash never counts, whatever $visible says (as source)', !in_array($tr, Links::backlinks($items, $ne, $any), true) && !isset(Links::linked($items, $any)[$tr]));
+check('links: linksTo', Links::linksTo($items[$nb], [$na => true]) && !Links::linksTo($items[$na], [$nb => true]));
 eq('search parse: at most 10 terms', 10, count(Search::parse(str_repeat('a ', 30) . '#b')['words']) + count(Search::parse(str_repeat('a ', 30) . '#b')['tags']));
 $q = Search::parse('angebot #wich');
 check('search: word in text + tag prefix', Search::matches('Titel', 'ein angebot schicken', ['wichtig', 'x'], $q));

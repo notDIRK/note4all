@@ -31,6 +31,9 @@ $routes = [
 		['name' => 'online#notes', 'url' => '/online/api/notes', 'verb' => 'GET'],
 		['name' => 'online#note', 'url' => '/online/note/{id}', 'verb' => 'GET'],
 		['name' => 'online#resource', 'url' => '/online/res/{id}', 'verb' => 'GET'],
+		// Version history (0.5 B1): Nextcloud's earlier versions of a note's file, read only (restore: edit#restore).
+		['name' => 'online#versions', 'url' => '/online/api/note/{id}/versions', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'online#version', 'url' => '/online/api/note/{id}/versions/{rev}', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}', 'rev' => '[A-Za-z0-9._-]{1,128}']],
 		['name' => 'online#savePrefs', 'url' => '/online/api/prefs', 'verb' => 'POST'],
 		// Home screen web app (PWA stage 1): manifest and its icons, the same for everyone, no service worker.
 		['name' => 'online#manifest', 'url' => '/online/manifest.webmanifest', 'verb' => 'GET'],
@@ -38,6 +41,8 @@ $routes = [
 		// Edit a note (0.4): the owner's own note file only, logged in, CSRF token; NoteWriter is the only writer.
 		['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		// Restore an earlier version (0.5 B1): its text written as a new current version, or as a note of its own.
+		['name' => 'edit#restore', 'url' => '/online/api/note/{id}/restore', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		// Test features (D-c8a): only below /online/api/test/, every one through TestGate (404 unless the admin allows
 		// test features and the user opted in; never on the notes address). test#ping only checks the gate itself.
 		['name' => 'test#ping', 'url' => '/online/api/test/ping', 'verb' => 'GET'],

@@ -20,7 +20,10 @@ file API (IRootFolder -> user folder -> Node), never past it.
   n4a-edit/, and n4a-copies/ per user for the copy limit), nothing else of the write list, no PHP file function, no storage/view/cache, and reaches the files only
   through the sync folder Index::syncFolder() gives (no root folder of its own). EditController only reads the request
   and calls NoteWriter (no file API, no Index); the two edit routes are exactly GET .../source and POST .../{id} below
-  online/api/note/, and no other class (shared links, online view, background job) uses NoteWriter.
+  online/api/note/ (0.5: and POST .../{id}/restore), and no other class (shared links, online view, background job)
+  uses NoteWriter.
+- Version history (0.5 B1): Versions is the only class that uses Nextcloud's version manager, and only to list and
+  read (getVersionsForFile, read): no rollback, no new, deleted or labelled version; a restore is a save by NoteWriter.
 Usage: check-readonly-code.py [APP_DIR]   (exit 0 = ok). Comments are removed before checking (PHP tokenizer).
 """
 import os, re, subprocess, sys
@@ -36,7 +39,7 @@ READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Saniti
            'lib/Online/Marks.php', 'lib/Online/Search.php',
            'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php',
            'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php', 'lib/Controller/SharingController.php',
-           'lib/Online/JoplinFormat.php', 'lib/Controller/EditController.php']
+           'lib/Online/JoplinFormat.php', 'lib/Controller/EditController.php', 'lib/Online/Links.php', 'lib/Online/Versions.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script and the web app icons (PWA, names from a fixed list), read from the
@@ -160,10 +163,35 @@ for root, _, names in os.walk(os.path.join(A, 'lib')):
                 and re.search(r'\bNoteWriter\b', code(os.path.join(root, nm))):
             fail.append(f'{rel} uses NoteWriter (only EditController may)')
 EDIT = ["['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],",
-        "['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],"]
+        "['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],",
+        "['name' => 'edit#restore', 'url' => '/online/api/note/{id}/restore', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],"]
 edit_routes = [l.strip() for l in routes.splitlines() if "'edit#" in l]
 if edit_routes != EDIT:
-    fail.append(f'edit routes not exactly the two: {edit_routes}')
+    fail.append(f'edit routes not exactly the three: {edit_routes}')
+# --- Version history (0.5 B1): Versions only lists and reads; it reaches the note through Index::syncFolder() and the
+# version manager only by getVersionsForFile/read (no rollback, no createVersion, delete, label or metadata change).
+vf = os.path.join(A, 'lib/Online/Versions.php')
+if os.path.isfile(vf):
+    v = code(vf)
+    vm_calls = set(re.findall(r'\$vm->\s*(\w+)\s*\(', v))
+    if vm_calls != {'getVersionsForFile', 'read'}:
+        fail.append(f'Versions calls more than getVersionsForFile/read on the version manager: {sorted(vm_calls)}')
+    if re.search(r'rollback|createVersion|deleteVersion|setMetadataValue|setVersionLabel|IVersionBackend|IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\(?!\w)|\bView\b|getStorage\s*\(', v):
+        fail.append('Versions goes past reading versions of the note')
+    if '$this->index->syncFolder(' not in v:
+        fail.append('Versions does not take the sync folder from Index::syncFolder()')
+    for rel in ('lib/Controller/OnlineController.php', 'lib/Controller/EditController.php'):
+        m = re.search(r'Versions\s+\$versions', code(os.path.join(A, rel)))
+        if not m:
+            fail.append(f'{rel} without its Versions reader')
+for root, _, names in os.walk(os.path.join(A, 'lib')):
+    for nm in names:
+        rel = os.path.relpath(os.path.join(root, nm), A)
+        if nm.endswith('.php') and rel != 'lib/Online/Versions.php' and re.search(r'Files_Versions|IVersionManager', code(os.path.join(root, nm))):
+            fail.append(f'{rel} uses the version manager (only Versions may)')
+vroutes = [l.strip() for l in routes.splitlines() if "'online#version" in l]
+if len(vroutes) != 2 or [l for l in vroutes if "'verb' => 'GET'" not in l]:
+    fail.append(f'version routes not two GET routes: {vroutes}')
 for x in fail:
     print('FAIL', x)
 print('read-only code check:', 'ok' if not fail else f'{len(fail)} problems')
