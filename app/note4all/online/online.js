@@ -408,6 +408,8 @@
 			: view.kind === 'folder' ? { folder: view.id, offset } : view.kind === 'link' ? { link: view.id, offset } : { view: view.view, offset };
 		const r = await api('notes', params);
 		if (my !== listToken) return; // a newer list was asked for
+		// a list entry that has the focus keeps it when the list is drawn again (e.g. refreshed after a save)
+		const had = box.contains(document.activeElement) ? document.activeElement.getAttribute('data-id') : null;
 		if (!offset) {
 			box.textContent = '';
 			if (r.tags?.length) {
@@ -453,6 +455,7 @@
 			box.append(noteRow(n, Math.min(depth, 20), showFolder));
 			for (const k of [...(byParent.get(n.id) || [])].reverse()) stack.push([k, depth + 1]);
 		}
+		if (had && ID.test(had) && (!document.activeElement || document.activeElement === document.body)) box.querySelector(`button.go[data-id="${had}"]`)?.focus();
 		if (r.offset + r.notes.length < r.total) {
 			box.append(el('button', { type: 'button', cls: 'more', text: fmt(L.more, r.total - r.offset - r.notes.length), on: () => list(r.offset + r.notes.length).catch(fail) }));
 		}

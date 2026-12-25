@@ -263,6 +263,20 @@ async function login(ctx, u) {
 	await page.locator('#leave-discard').click({ timeout: 5000 });
 	await page.waitForTimeout(500);
 	check('"Abbrechen" then "Verwerfen": back to the view, file untouched', await page.locator('#edit-body').count() === 0 && !disk(U[0].user, M.uiguard).includes('Unbestätigt'));
+	check('"Verwerfen": the focus on "Bearbeiten" of the note shown, not lost', await page.evaluate(() => document.activeElement?.id) === 'edit-note',
+		await page.evaluate(() => document.activeElement?.tagName + '#' + document.activeElement?.id));
+	// leaving for another note of the list: after "Verwerfen" the focus is on that list entry
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await page.locator('#edit-body').fill('Wird verworfen');
+	const otherRow = page.locator("#list .row[data-note] button.go").filter({ hasNotText: "Edit uiguard" }).first();
+	const otherId = await otherRow.getAttribute("data-id");
+	await otherRow.focus();
+	await page.keyboard.press('Enter');
+	await page.locator('#leave-discard').click({ timeout: 5000 });
+	await page.waitForTimeout(500);
+	check('"Verwerfen" on the way to another note: that note open, the focus on its list entry', await page.evaluate(() => document.activeElement?.getAttribute('data-id')) === otherId
+		&& !disk(U[0].user, M.uiguard).includes('Wird verworfen'), await page.evaluate(() => document.activeElement?.tagName + '#' + document.activeElement?.id));
 
 	// ---- (f) Not editable: honest reason ----
 	await openNote(ENCRYPTED);
