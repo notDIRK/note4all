@@ -667,7 +667,7 @@ check('A6 md backslash stays in code', substr_count($html, '\\&lt;') === 2, $htm
 $html = $r->body('C:\\Users\\x und \\a', 1);
 check('A6 md backslash before a letter stays (CommonMark)', str_contains($html, 'C:\\Users\\x und \\a'), $html);
 
-// ---- U+FFFC (object replacement character, shown as "OBJ" where an import lost line breaks) is a line break (D-c66) ----
+// ---- U+FFFC (object replacement character, shown as "OBJ" where an import lost line breaks) is a line break ----
 $obj = "\u{FFFC}";
 $html = $r->body("Zeile1{$obj}Zeile2", 1);
 check('md U+FFFC: a line break between the lines, the character gone', str_contains($html, 'Zeile1<br') && str_contains($html, 'Zeile2') && !str_contains($html, $obj), $html);

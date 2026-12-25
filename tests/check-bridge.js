@@ -168,7 +168,7 @@ const refused = [
 		try { await win.fetch(`${ORIGIN}/remote.php/dav/files/alice/Joplin/x.md`, { method: 'PUT', body: 'x' }); } catch (e) { res = 'refused'; }
 		check('in a frame: no config, requests not rerouted to the passthrough', !win.ndConfig && res === 'sent' && sent.length === 1 && !sent[0].url.startsWith(PASS), `${res} ${sent.map(x => x.url).join()}`);
 	}
-	// Shared origin (admin opt-in, D-b89): a visible warning in the app; not without the flag.
+	// Shared origin (admin opt-in): a visible warning in the app; not without the flag.
 	{
 		const { ready, appended } = load(false, { shared: true }); ready();
 		const bar = appended[0] || { style: {}, attrs: {} };

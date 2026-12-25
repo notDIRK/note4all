@@ -322,6 +322,7 @@
 		const sel = !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === 'link' && view.id === n.id;
 		const label = fmt(L.linkedWith, n.title || L.untitled);
 		li.append(node([icon('link'), el('span', { cls: 'name', title: label, text: label })], { view: 'linked', sel, go: () => goLinked(n) }));
+		li.lastChild.append(helpButton('linked'));
 	}
 	function goLinked(n) {
 		leaveShared(); view = { kind: 'link', id: n.id, title: n.title || '' }; query = ''; $('q').value = ''; renderTree(); showList(); level(2);
@@ -561,12 +562,12 @@
 				n.tags?.length || (EDIT && !n.enc) ? noteTags(n) : null,
 				el('div', { cls: 'shbar', id: 'share-bar' }),
 				el('div', { cls: 'btns' },
-					editButton(n),
+					helpPair(editButton(n), 'edit'),
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
-					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
-						icon('hist'), el('span', { text: L.history })),
-					n.enc ? null : viewButton(),
+					n.enc ? null : helpPair(el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
+						icon('hist'), el('span', { text: L.history })), 'hist'),
+					n.enc ? null : helpPair(viewButton(), 'view'),
 					...headButtons(n),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
@@ -580,7 +581,7 @@
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
 	}
-	// ---- Page history (0.5 B1, D-c86; mockup vh1-vh4): Nextcloud's earlier versions of the note's file ----
+	// ---- Page history (0.5 B1; mockup vh1-vh4): Nextcloud's earlier versions of the note's file ----
 	// The list on the right; an earlier version in place of the note: its changes against now (line diff, + and −
 	// marked by sign and colour) or the whole version (rendered by the server like a note). Restoring asks first and
 	// writes the old text as a new current version (the server's conditional write; the current one stays in the
@@ -1077,7 +1078,7 @@
 		const title = el('h2', { id: 'sh-title' });
 		const bd = el('div', { cls: 'bd' });
 		const ft = el('div', { cls: 'ft' });
-		const box = el('div', { cls: 'dlg', id: 'share-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sh-title' }, title, bd, ft);
+		const box = el('div', { cls: 'dlg', id: 'share-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sh-title' }, el('div', { cls: 'dh' }, title, helpButton('share')), bd, ft);
 		const ov = el('div', { cls: 'ov' }, box);
 		ov.addEventListener('click', e => { if (e.target === ov) closeDialog(); });
 		// sub-notebooks and the preview's counts (notebook); fixed once the link exists
@@ -1115,7 +1116,7 @@
 		// display name
 		const name = el('input', { type: 'checkbox', id: 'sh-name' });
 		bd.append(el('div', {}, el('label', {}, name, ' ', L.shName)));
-		// location and photo data of pictures (0.5, D-c81): off by default
+		// location and photo data of pictures (0.5): off by default
 		const geo = el('button', { type: 'button', cls: 'sw', id: 'sh-geo', role: 'switch', 'aria-checked': 'false', 'aria-describedby': 'sh-geo-h', text: L.shGeo });
 		geo.addEventListener('click', () => geo.setAttribute('aria-checked', String(geo.getAttribute('aria-checked') !== 'true')));
 		bd.append(el('div', { cls: 'geo' }, geo, el('div', { cls: 'hint', id: 'sh-geo-h' }, el('b', { text: L.shGeoOffL }), ' ', L.shGeoOff,
@@ -1282,14 +1283,14 @@
 			el('td', {}, act));
 	}
 
-	// ---- Editing a note (0.4, D-c69; mockup states a-g) ----
+	// ---- Editing a note (0.4; mockup states a-g) ----
 	// Only here, in the owner's online view: shared pages (/s/...) are the server's own documents without this script.
 	// Nothing is loaded before "Edit"; the text lives only in this page's memory (no draft store, no storage). The
 	// server writes only that note's file and only if it is unchanged since it was opened; else it saves the text as
 	// a new note (conflict copy). Server values go into the page as text or input values, never as HTML.
 	const REASON = { encrypted: L.rEncrypted, e2ee: L.rE2ee, html: L.rHtml, locked: L.rLocked, trash: L.rTrash, readonly: L.rReadonly,
 		toolarge: L.rToolarge, format: L.rFormat, disabled: L.rDisabled };
-	// Saving (0.4 + autosave 0.5, A1, D-c7f; mockup 0.5 states as1-as4). The editing widget and the saving are apart:
+	// Saving (0.4 + autosave 0.5, A1; mockup 0.5 states as1-as4). The editing widget and the saving are apart:
 	// an editor (markdownEditor below; a WYSIWYG editor later) only gives getContent() -> {title, body} and calls
 	// changed(); the saver decides when to write, keeps the version for the next write and stops on a conflict.
 	// - Autosave on (default, a setting of the account): written 2 s after the last change, at most every 5 s (never
@@ -1450,7 +1451,7 @@
 		const ready = prefs.editor === 'markdown' ? Promise.resolve(false) : toWys().then(ok => { if (ok && document.activeElement === document.body) wys.focus(); return ok; });
 		return {
 			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
-				el('div', { cls: 'modes' }, modes, viewButton()), note, host, body],
+				el('div', { cls: 'modes' }, modes, helpPair(viewButton(), 'view')), note, host, body],
 			getContent: () => ({ title: title.value, body: mode === 'wys' && wys ? wys.getBody() : body.value }),
 			focus: () => (mode === 'wys' && wys ? wys.focus() : body.focus()),
 			mode: () => mode,
@@ -1466,7 +1467,7 @@
 		};
 	}
 
-	// ---- View settings of the account (0.5, W; D-c8f): line spacing, font size, font, width. Display only. ----
+	// ---- View settings of the account (0.5, W): line spacing, font size, font, width. Display only. ----
 	const VIEW = { lh: ['s', 'm', 'l', 'xl'], fs: ['s', 'm', 'l', 'xl'], ff: ['sans', 'serif', 'mono'], w: ['narrow', 'normal', 'wide', 'full'] };
 	const VIEW_CSS = { lh: { s: '1.3', m: '', l: '1.85', xl: '2.2' }, fs: { s: '13px', m: '', l: '17px', xl: '20px' },
 		ff: { sans: '', serif: 'Georgia,"Times New Roman",serif', mono: 'ui-monospace,SFMono-Regular,Menlo,monospace' }, w: { narrow: '38em', normal: '52em', wide: '72em', full: '' } };
@@ -1514,7 +1515,7 @@
 		close.addEventListener('click', end);
 		box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
 		b.setAttribute('aria-expanded', 'true');
-		b.insertAdjacentElement('afterend', box);
+		(b.parentElement?.classList.contains('hw') ? b.parentElement : b).insertAdjacentElement('afterend', box); // after the button and its (i): placed as before
 		box.querySelector('input:checked')?.focus();
 	}
 
@@ -1741,7 +1742,7 @@
 			el('div', { cls: 'head' }, headEl),
 			el('div', { id: 'edit-slot' }),
 			editBox = el('div', { cls: 'edit' },
-				el('div', { cls: 'bar' }, sw, el('span', { cls: 'st' }, status, agoEl), live, el('span', { cls: 'sp' }), actions),
+				el('div', { cls: 'bar' }, sw, helpButton('auto'), el('span', { cls: 'st' }, status, agoEl), live, el('span', { cls: 'sp' }), actions),
 				...editor.parts,
 				foot,
 				root.dataset.versions === '0' ? el('div', { cls: 'warn', id: 'edit-noversions', role: 'note', text: L.eNoVersions }) : null,
@@ -1869,11 +1870,12 @@
 	const selFolder = () => view.kind === 'folder' && F.has(view.id) ? view.id : '';
 
 	/** A modal dialog like the share dialog: focus stays inside, Escape = cancel (busy(): not now), focus back after. */
-	function modal({ id, title, body, foot, focus, role = 'dialog', busy, onClose, back }) {
+	function modal({ id, title, body, foot, focus, role = 'dialog', busy, onClose, back, help }) {
 		closeDialog(); closeMenu(); closePop(false); hideToast();
 		const opener = back || document.activeElement;
+		const h2 = el('h2', { id: id + '-t', text: title });
 		const box = el('div', { cls: 'dlg', id, role, 'aria-modal': 'true', 'aria-labelledby': id + '-t', 'aria-describedby': id + '-b' },
-			el('h2', { id: id + '-t', text: title }), el('div', { cls: 'bd', id: id + '-b' }, ...body), el('div', { cls: 'ft' }, ...foot));
+			help ? el('div', { cls: 'dh' }, h2, helpButton(help)) : h2, el('div', { cls: 'bd', id: id + '-b' }, ...body), el('div', { cls: 'ft' }, ...foot));
 		const ov = el('div', { cls: 'ov' }, box);
 		let closed = false;
 		const key = e => {
@@ -2099,7 +2101,7 @@
 		};
 		const cancel = cancelButton();
 		let busy = false;
-		const d = modal({ id: 'mv-dlg', title: o.title || fmt(L.mvTitle, title), focus: q, busy: () => busy, back: o.back,
+		const d = modal({ id: 'mv-dlg', title: o.title || fmt(L.mvTitle, title), focus: q, busy: () => busy, back: o.back, help: 'move',
 			body: [el('div', {}, el('label', { cls: 'lbl', for: 'mv-q', text: L.mvSearch }), q), pk.el,
 				el('div', { cls: 'hint', text: o.hint ?? (kind === 'note' ? L.mvHintNote : L.mvHintNb) }), err],
 			foot: [cancel, ok] });
@@ -2229,7 +2231,7 @@
 		const lst = el('ul', { id: 'tg-l', role: 'listbox', 'aria-label': L.tgList });
 		const live = el('div', { cls: 'vh', role: 'status', id: 'tg-live' });
 		const pop = el('div', { cls: 'pop', id: 'tag-pop', role: 'dialog', 'aria-label': L.tgEdit },
-			el('label', { cls: 'lbl', for: 'tg-q', text: L.tgAddLabel }), q, lst, el('div', { cls: 'hint', text: L.tgHint }), live);
+			el('div', { cls: 'dh' }, el('label', { cls: 'lbl', for: 'tg-q', text: L.tgAddLabel }), helpButton('tags')), q, lst, el('div', { cls: 'hint', text: L.tgHint }), live);
 		let opts = [], act = 0;
 		const add = async (body, title) => {
 			const id = await tagChange(n, body);
@@ -2291,7 +2293,7 @@
 			const m = el('button', { type: 'button', cls: 'btn', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'), el('span', { text: L.wMore }));
 			m.addEventListener('click', () => moreMenu(n, m));
 			m.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); moreMenu(n, m); } });
-			out.push(m);
+			out.push(helpPair(m, 'menu'));
 		}
 		return out;
 	}
@@ -2307,7 +2309,7 @@
 			EDIT ? { label: L.trMenu, icon: 'trash', cls: 'red', run: () => trashNoteDialog(n) } : null,
 		], b);
 	}
-	async function exportNote(n) { // test feature (D-c8a): the note as a ZIP download (nothing changes in the sync folder)
+	async function exportNote(n) { // test feature: the note as a ZIP download (nothing changes in the sync folder)
 		try {
 			const r = await fetch(base + 'api/test/export?' + new URLSearchParams({ scope: 'note', id: n.id, format: 'zip', fm: '1' }), { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
 			if (!r.ok) { toast(r.status === 404 ? L.exNone : fmt(L.error, 'HTTP ' + r.status)); return; }
@@ -2432,7 +2434,7 @@
 			pickers = [drop];
 		}
 		const cancel = cancelButton();
-		const d = modal({ id: 'up-dlg', title: fmt(L.upTitle, n.title || L.untitled), back,
+		const d = modal({ id: 'up-dlg', title: fmt(L.upTitle, n.title || L.untitled), back, help: 'attach',
 			body: [...pickers, el('div', { cls: 'hint', text: L.upAllowed }),
 				el('div', { cls: 'geo' }, keepSw, el('div', { cls: 'hint', id: 'up-keep-h' }, el('b', { text: L.upOnL }), ' ', L.upOn, el('br'), el('b', { text: L.upOffL }), ' ', L.upOff, el('br'), L.upRemember))],
 			foot: [cancel] });
@@ -2546,7 +2548,7 @@
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
 		const cancel = cancelButton();
 		const back = document.querySelector('#reader iframe') ? $('more-btn') || $('edit-note') : null;
-		const d = modal({ id: 'maps-dlg', title: L.mapTitle, back,
+		const d = modal({ id: 'maps-dlg', title: L.mapTitle, back, help: 'maps',
 			body: [el('fieldset', { cls: 'opts' }, el('legend', { cls: 'lbl', text: L.mapWhich }), ...radios), el('div', { cls: 'hint', text: L.mapHint }), err],
 			foot: [cancel, ok], focus: radios.find(r => r.firstChild.checked)?.firstChild });
 		cancel.addEventListener('click', () => d.close());
@@ -2604,7 +2606,7 @@
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
 		const cancel = cancelButton();
 		let busy = false;
-		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNoteT, title), focus: cancel, busy: () => busy,
+		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNoteT, title), focus: cancel, busy: () => busy, help: 'trash',
 			body: [el('p', { text: L.trNoteB }), el('div', { cls: 'infob', text: L.trFinal }), err], foot: [cancel, ok] });
 		cancel.addEventListener('click', () => d.close());
 		ok.addEventListener('click', async () => {
@@ -2623,7 +2625,7 @@
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
 		const cancel = cancelButton();
 		let busy = false;
-		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNbT, title), focus: cancel, busy: () => busy,
+		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNbT, title), focus: cancel, busy: () => busy, help: 'trash',
 			body: [el('p', { text: fmt(L.trNbB, nNotes(f.total || 0), nSubs(subs)) }), el('div', { cls: 'infob', text: L.trNbFinal }), err], foot: [cancel, ok] });
 		cancel.addEventListener('click', () => d.close());
 		ok.addEventListener('click', async () => {
@@ -2712,7 +2714,7 @@
 		return r;
 	}
 
-	// ---- Home screen (PWA stage 1, D-c6a; mockup state h): a hint in narrow browser windows, not in the installed app ----
+	// ---- Home screen (PWA stage 1; mockup state h): a hint in narrow browser windows, not in the installed app ----
 	function pwaHint() {
 		if (!prefs.pwaHint || !matchMedia('(max-width:760px)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
 		const how = el('ol', { hidden: 'hidden' }, el('li', { text: L.pwaAndroid }), el('li', { text: L.pwaIos }));
@@ -2722,6 +2724,77 @@
 		show.addEventListener('click', () => { how.hidden = !how.hidden; show.setAttribute('aria-expanded', String(!how.hidden)); });
 		hide.addEventListener('click', () => { box.remove(); save({ pwaHint: false }).catch(fail); }); // a Nextcloud user setting
 		document.body.append(box);
+	}
+
+	// ---- Help (0.5, E1): an (i) button next to each main function opens a short text and a link to the guide ----
+	// A non-modal dialog next to the button: focus goes into it, Escape or ✕ closes it and puts the focus back on the
+	// button; a click outside or leaving it with Tab closes it as well. Texts from the server, put in as text only;
+	// the guide's address is the server's (GitHub, the user's language) with a fixed section name.
+	const HELP = L.help || {};
+	let help = null; // { pop, btn }
+	function helpButton(key) {
+		const h = HELP[key];
+		if (!h) return null;
+		const b = el('button', { type: 'button', cls: 'hlp', 'data-help': key, 'aria-label': fmt(HELP.btn, h.t), title: fmt(HELP.btn, h.t),
+			'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, el('span', { 'aria-hidden': 'true', text: 'i' }));
+		b.addEventListener('click', e => { e.stopPropagation(); if (help?.btn === b) closeHelp(true); else openHelp(b, key); });
+		return b;
+	}
+	// A button and its (i) stay together when a row of buttons wraps (phone); no (i) for a function that is not there.
+	function helpPair(b, key) { return b ? el('span', { cls: 'hw' }, b, helpButton(key)) : null; }
+	function closeHelp(refocus) {
+		if (!help) return;
+		const { pop, btn } = help;
+		help = null;
+		pop.remove();
+		btn.setAttribute('aria-expanded', 'false');
+		btn.removeAttribute('aria-controls');
+		document.removeEventListener('pointerdown', helpAway, true);
+		window.removeEventListener('keydown', helpKey, true);
+		window.removeEventListener('scroll', helpMoved, true);
+		window.removeEventListener('resize', helpMoved);
+		if (refocus && btn.isConnected) btn.focus();
+	}
+	// Gone with a redrawn list or dialog: forget it, so that it swallows no Escape and no click.
+	function helpGone() { if (help && !help.pop.isConnected) closeHelp(false); return !help; }
+	function helpAway(e) { if (!helpGone() && !help.pop.contains(e.target) && !help.btn.contains(e.target)) closeHelp(false); }
+	// Its place is computed once: when the page scrolls (not the help itself) or the window changes, it closes.
+	function helpMoved(e) { if (!helpGone() && !(e?.target instanceof Node && help.pop.contains(e.target))) closeHelp(false); }
+	// On the window in the capture phase: before the dialogs' own keys (document, capture), so Escape closes only the
+	// help, and Tab from the help itself goes to its first control (a dialog's focus trap does not know the help box).
+	function helpKey(e) {
+		if (helpGone()) return;
+		if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeHelp(true); return; }
+		if (e.key === 'Tab' && document.activeElement === help.pop) {
+			e.preventDefault(); e.stopPropagation();
+			(e.shiftKey ? help.btn : help.pop.querySelector('button')).focus();
+		}
+	}
+	function openHelp(b, key) {
+		closeHelp(false);
+		const h = HELP[key];
+		const x = el('button', { type: 'button', cls: 'x', 'aria-label': HELP.close, title: HELP.close, text: '✕' });
+		const pop = el('div', { cls: 'hpop', id: 'help-pop', role: 'dialog', 'aria-labelledby': 'help-t', 'aria-describedby': 'help-b', tabindex: '-1' },
+			el('div', { cls: 'hh' }, el('b', { id: 'help-t', text: h.t }), x),
+			el('p', { id: 'help-b', text: h.b }),
+			el('a', { id: 'help-more', href: HELP.url + '#' + encodeURIComponent(h.a), target: '_blank', rel: 'noopener noreferrer' }, HELP.more, el('span', { 'aria-hidden': 'true', text: ' ↗' })));
+		x.addEventListener('click', () => closeHelp(true));
+		pop.addEventListener('focusout', e => { if (help?.pop === pop && e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== b) closeHelp(false); });
+		// Right after its button: Tab goes from the button into the help and on to what follows, also in a dialog (its
+		// focus trap includes the help). Fixed position: it takes no room in the row.
+		b.after(pop);
+		const r = b.getBoundingClientRect(), w = pop.offsetWidth, ht = pop.offsetHeight;
+		const below = r.bottom + 6 + ht <= innerHeight || r.top - 6 - ht < 0;
+		pop.style.top = Math.max(6, below ? r.bottom + 6 : r.top - 6 - ht) + 'px';
+		pop.style.left = Math.max(6, Math.min(r.left - 12, innerWidth - w - 6)) + 'px';
+		help = { pop, btn: b };
+		b.setAttribute('aria-expanded', 'true');
+		b.setAttribute('aria-controls', 'help-pop');
+		document.addEventListener('pointerdown', helpAway, true);
+		window.addEventListener('keydown', helpKey, true);
+		window.addEventListener('scroll', helpMoved, true);
+		window.addEventListener('resize', helpMoved);
+		pop.focus();
 	}
 
 	// ---- Search ----

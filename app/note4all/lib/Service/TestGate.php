@@ -11,7 +11,7 @@ use OCP\IUser;
 use OCP\IUserSession;
 
 /**
- * The gate of every test feature (D-c8a): a test route starts with `$user = $this->gate->user(); if ($user instanceof
+ * The gate of every test feature: a test route starts with `$user = $this->gate->user(); if ($user instanceof
  * Response) return $user;`. Closed, it answers 404 as if the route did not exist (no hint that a test feature is
  * there): on the notes address, without login, unless the admin allows test features and the user opted in. Open, it
  * also requires the online view's own header and the same origin (like the other online APIs). Test features that

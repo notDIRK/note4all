@@ -4,7 +4,7 @@
 # Works on the hosted build and on a build from source (packages/app-mobile/web/public/icons in upstream).
 # Covered: favicon + closed/just-one-client pages (icons/icon-vector-large.svg), manifest icons and
 # apple-touch-icon/og:image (icons/icon-{64,192,256,512}.png), and the Joplin Cloud logo the bundle draws as a
-# React SVG on the sync target card of the sync wizard (app.bundle.js): that component draws nothing (D-b95: the
+# React SVG on the sync target card of the sync wizard (app.bundle.js): that component draws nothing (the
 # upstream logos are not under the AGPL and are not shipped). Not shipped anyway: icons/icon-large.png (not in
 # webapp-files.txt).
 set -euo pipefail

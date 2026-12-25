@@ -19,16 +19,16 @@ use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 
 /**
- * Edit a note in the online view (0.4, D-c69): the ONLY class of the app that writes users' files
+ * Edit a note in the online view (0.4): the ONLY class of the app that writes users' files
  * (tests/online/check-readonly-code.py: one putContent for the note, one newFile for the conflict copy, nothing else).
  *
  * Writes only `<id>.md` files of notes in the user's own sync folder (Index::syncFolder(): the folder of the logged-in
  * user, through Nextcloud's Node API, so shares, group folders, external storages, server-side encryption, access
  * control, versions and the audit log apply), never anything else of it. Steps of a save (BEARBEITEN-0.4.md §4):
- * 1. editing allowed (admin switch D-c76), the target is Joplin's format version 3 without end-to-end encryption
- *    (D-c73), no active lock file of an old Joplin client in `locks/` (D-c72);
+ * 1. editing allowed (admin switch), the target is Joplin's format version 3 without end-to-end encryption
+ *, no active lock file of an old Joplin client in `locks/`;
  * 2. the current file is read again; its version (Nextcloud ETag + SHA-256 of the bytes) must be the one the page
- *    opened, else the user's text is saved as a new note (conflict copy, D-c71) and nothing is overwritten;
+ *    opened, else the user's text is saved as a new note (conflict copy) and nothing is overwritten;
  * 3. the new content is built from the current bytes (JoplinFormat::rewrite) and checked before writing;
  * 4. File::putContent(); then read back: the bytes must be exactly the new content.
  * Nextcloud's file lock is held from step 2 to step 4 (stage B, critic of stage A): a shared lock on the note file
@@ -345,7 +345,7 @@ class NoteWriter {
 	protected function beforeWrite(File $file): void {
 	}
 
-	/** The user's text as a new note next to the original (D-c71); never over an existing file. */
+	/** The user's text as a new note next to the original; never over an existing file. */
 	private function conflict(Folder $folder, string $id, ?string $bytes, string $title, string $body, string $copyTitle, string $parent): array {
 		if (!$folder->isCreatable()) {
 			return ['code' => 'refused', 'reason' => 'readonly'];
@@ -417,7 +417,7 @@ class NoteWriter {
 		}
 	}
 
-	/** Whether an old Joplin client holds a sync or exclusive lock (`locks/`, D-c72). Unreadable: locked. */
+	/** Whether an old Joplin client holds a sync or exclusive lock (`locks/`). Unreadable: locked. */
 	private function joplinLocked(Folder $folder): bool {
 		try {
 			if (!$folder->nodeExists('locks')) {
@@ -485,7 +485,7 @@ class NoteWriter {
 		return (int)floor(microtime(true) * 1000);
 	}
 
-	// ======== 0.5 stage C: create, move, tags, attachments, trash (D-c7b, D-c7c) ========
+	// ======== 0.5 stage C: create, move, tags, attachments, trash ========
 	// Same rules as editing: the admin switch, Joplin's format version 3 without E2EE, no active lock of an old Joplin
 	// client, the own lock per item (n4a-edit/…, the same key as a save of that note) and Nextcloud's shared lock of the
 	// file from the read to the write, a change computed from the CURRENT bytes (only the named properties, or the text

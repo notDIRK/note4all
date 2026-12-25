@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: ['**']
-    # no tags: a release tag reuses the green CI of its commit on main (release/check-ci.sh), D-c6b
+    # no tags: a release tag reuses the green CI of its commit on main (release/check-ci.sh)
   pull_request:
 
 permissions:

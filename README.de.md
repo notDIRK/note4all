@@ -172,6 +172,14 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
 |---|---|
 | <img src="screenshots/32-online-search-de.png" alt="Suche in Titel, Text und Tags" width="420"><br>Suche: Titel, Text, Tags | <img src="screenshots/33-online-mobile-de.png" alt="Auf dem Handy: eine Ebene nach der anderen" width="420"><br>Auf dem Handy |
 
+- **Hilfe:** Ein kleines (i) neben jeder Hauptfunktion (Bearbeiten, Automatisch speichern, Seitenverlauf, Verweise,
+  Verschieben, Papierkorb, Tags, Anhänge und Fotodaten, Kartendienst, Teilen, Exportieren, Ansicht) öffnet eine kurze
+  Erklärung mit Link auf den passenden Abschnitt der [Anleitung](docs/guide.de.md) (Deutsch, Englisch oder Spanisch,
+  nach deiner Nextcloud-Sprache). Geht mit der Tastatur (Escape schließt) und auf dem Handy.
+- **Sprachen:** Englisch, Deutsch (`de` sagt *du*, `de_DE` sagt *Sie*, wie in Nextcloud) und Spanisch. Die spanischen
+  Texte sind eine **maschinelle Übersetzung**; Korrekturen sind willkommen.
+- **Aussehen:** der notDIRK-Stil in hell und dunkel (dunkler Kopf mit Logo, cyanfarbene Knöpfe, Kontrast nach WCAG AA
+  geprüft); die Schriften Montserrat und Roboto Mono liefert die App mit (SIL OFL 1.1), nichts wird von außen geladen.
 - **Wie in Joplin:** Notizbuch-Symbole (Emoji; Bilder), Aufgaben (Kästchen, erledigte durchgestrichen, offene mit
   Fälligkeit in Rot), Tags als farbige Chips (Joplin kennt keine Tag-Farben: die Farbe ergibt sich aus dem Namen),
   📎 für Notizen mit Anhängen, Konfliktkopien markiert. Farben, Emoji, Reihenfolge und ★ Favoriten des Plugins
@@ -295,15 +303,15 @@ Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst bei *Bearbeit
 - *Überschreiben fremder Änderungen:* Direkt vor dem Schreiben vergleicht der Server die Datei mit der geöffneten
   Fassung (Nextclouds ETag **und** ein SHA-256 der Bytes, damit zählt auch eine Änderung auf der Platte, die Nextcloud
   noch nicht kennt). Inzwischen geändert (auch gelöscht oder in den Papierkorb verschoben): Nichts wird überschrieben,
-  dein Text wird als **neue Notiz** „… (Kopie aus der Online-Ansicht)“ im selben Notizbuch gespeichert (D-c71; ist
+  dein Text wird als **neue Notiz** „… (Kopie aus der Online-Ansicht)“ im selben Notizbuch gespeichert (ist
   die Notizdatei weg, in dem Notizbuch, das der Index zuletzt kannte; liegt dieses Notizbuch im Papierkorb, auf
   oberster Ebene; eine Kopie liegt nie im Papierkorb und ist nie gesperrt). Zusammenführen von Hand. Speichern für eine
   Notiz, die es nie gab (keine Datei, nicht im Index), wird abgelehnt (404).
 - *Schreiben, während Joplin synchronisiert:* eine aktive Sperrdatei eines älteren Joplin-Clients in `locks/` (Sync-
-  oder Exklusiv-Sperre, D-c72) oder Nextclouds eigene Dateisperre: „beschäftigt“, nichts geschrieben, dein Text bleibt
+  oder Exklusiv-Sperre) oder Nextclouds eigene Dateisperre: „beschäftigt“, nichts geschrieben, dein Text bleibt
   in der Seite.
 - *Klartext in einem verschlüsselten Sync-Ziel:* Ist Joplins Ende-zu-Ende-Verschlüsselung an, ein Hauptschlüssel
-  eingerichtet oder fehlt der E2EE-Eintrag in `info.json` ganz, ist Bearbeiten ganz aus (D-c73, im Zweifel aus); verschlüsselte Notizen, HTML-Notizen, gesperrte Notizen, Notizen im Papierkorb und
+  eingerichtet oder fehlt der E2EE-Eintrag in `info.json` ganz, ist Bearbeiten ganz aus (im Zweifel aus); verschlüsselte Notizen, HTML-Notizen, gesperrte Notizen, Notizen im Papierkorb und
   Notizen über 1 MiB sind nicht bearbeitbar; nur lesbar freigegebene Ordner zählen (Nextclouds Rechte).
 - *Zwei Benutzer speichern gleichzeitig:* Zwei Speichervorgänge derselben Notizdatei laufen nie gleichzeitig, auch
   nicht von zwei Benutzern mit schreibbarer Freigabe auf denselben Sync-Ordner (die Sperre des Servers gilt je Datei);
@@ -313,7 +321,7 @@ Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst bei *Bearbeit
   Nextclouds CSRF-Token, eigener Header und gleiche Herkunft nötig; nie auf der Notizadresse und nie auf geteilten
   Links (`/s/…` bleibt nur lesbar). Jedes Schreiben wird zurückgelesen und geprüft, bevor „gespeichert“ gemeldet wird.
   Admins können Bearbeiten abschalten (*Verwaltungseinstellungen → Note4ALL → Bearbeiten in der Online-Ansicht*,
-  Standard an, D-c76; oder `occ config:app:set note4all edit_enabled --value=no`).
+  Standard an; oder `occ config:app:set note4all edit_enabled --value=no`).
 
 **Schützt nicht vor:**
 - *Änderungen an Nextcloud vorbei:* Vom Prüfen bis zum Schreiben hält Note4ALL die Dateisperre von Nextcloud; ein
@@ -468,7 +476,7 @@ Grenzen:
   kein Webserver ihre Seiten direkt ausliefert (an der App und ihrer Policy vorbei); schreibt die Dateiliste mit SHA-256
 - `patches/replace-logos.sh` — ersetzt die Joplin-Logodateien der Web-App (Favicon, Manifest-Icons,
   apple-touch-icon) durch das Note4ALL-Logo aus `images/` und entfernt das Joplin-Cloud-Logo, das das Bundle im
-  Sync-Assistenten zeichnet (D-b95)
+  Sync-Assistenten zeichnet
 - `patches/rename-app.sh` — Note4ALL als App-Name im Browser und als installierte App (Manifest, Seitentitel,
   Name auf dem Startbildschirm); Namensnennung, Lizenzen und übersetzte Texte bleiben
 - Online-Ansicht: `lib/Controller/OnlineController.php` (Routen `/online/`, `/online/api/tree`, `/online/api/notes`,
@@ -488,7 +496,7 @@ Zusammenfassung und Bedrohungsmodell: [SECURITY.md](SECURITY.md) (englisch). Ein
 Skript (Fehler in der App oder ihrem Markdown-Renderer, eine Notiz, ein Plugin) darf nicht an den Rest deiner
 Nextcloud kommen.
 
-**Notizadresse (eigener Origin, D-b83):** Die Web-App läuft unter einem zweiten Namen deiner Nextcloud. Die
+**Notizadresse (eigener Origin):** Die Web-App läuft unter einem zweiten Namen deiner Nextcloud. Die
 Sitzungs-Cookies von Nextcloud gelten nur für ihren Host und erreichen sie nie; die Web-App meldet sich dort mit
 eigenem Token an (Sitzungscookie `__Host-n4a_session`: HttpOnly, Secure, `SameSite=Strict`, ohne Domain), das nur
 den Sync-Durchgang (deinen Ordner `Joplin/`) öffnet — kein WebDAV, OCS, Dateien oder andere App von Nextcloud nimmt
@@ -501,7 +509,7 @@ wenn der Benutzer deaktiviert/gelöscht oder die Notizadresse geändert wird. An
 Server ab, und jeder Start mit Netz geht wieder über die Übergabe. Nextcloud-Anmeldungen auf der Notizadresse bricht
 die App ab (auch Single Sign-on); mit einer Nextcloud-Sitzung dort startet die Web-App trotzdem nicht und der Durchgang lehnt ab. Service Worker, die nicht die der Web-App sind, entfernt sie beim Start von der Notizadresse.
 
-**Gemeinsamer Origin (Admin-Opt-in, D-b89):** Ohne Notizadresse läuft die Web-App unter der Adresse deiner
+**Gemeinsamer Origin (Admin-Opt-in):** Ohne Notizadresse läuft die Web-App unter der Adresse deiner
 Nextcloud, mit deiner Nextcloud-Sitzung, und Benutzer sehen einen Warnhinweis (über der App, in eigenem Frame: CSS
 der App, z. B. eines Plugins, kann ihn nicht ausblenden). Ein Skript darin ist dort nicht eingedämmt (siehe
 Bekannte Grenzen).
@@ -641,8 +649,18 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-testgate.py       # statisch: jede Test-Route unter online/api/test/ geht zuerst durch TestGate, POST behält CSRF
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
+    python3 tests/check-style.py                 # 40: eine Palette, WCAG AA für 34 Farbpaare hell und dunkel und für jede direkt
+                                                 # ins CSS geschriebene Farbe, Cyan nie als Schrift oder Kästchen, eigene
+                                                 # Schriften (woff2, OFL.txt, NOTICE.md), keine externe URL
+    python3 tests/check-l10n.py                  # 29: jeder Text in de, de_DE und es; de sagt du, de_DE Sie, es nie usted
+    tests/check-ids.sh                           # keine internen Entscheidungs-IDs in veröffentlichten Dateien
+    [DOCS=<docs>] python3 tests/check-help-anchors.py  # 5: jeder Abschnitt, auf den die Hilfe verweist, steht in guide.{en,de,es}.md
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<Ordner>] tests/online/check-style-browser.sh
+                                     # 92: Stil und Hilfe im Browser, hell und dunkel: Farben, Schriften aus der App, WCAG AA
+                                     # jedes sichtbaren Texts (Seite, Notiz, Editor, geteilte Seite), die (i)-Popover per Maus,
+                                     # Tastatur (Tab und Escape in Dialogen) und auf dem Handy (Paare, Drehen), Link zur Anleitung; keine Anfrage nach außen
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 235 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
+                                     # 243 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre

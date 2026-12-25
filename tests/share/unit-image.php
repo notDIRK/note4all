@@ -1,6 +1,6 @@
 <?php
 
-// Unit tests of the image cleaning of shared links (0.5, D-c81, lib/Online/ImageMeta.php), no Nextcloud needed:
+// Unit tests of the image cleaning of shared links (0.5, lib/Online/ImageMeta.php), no Nextcloud needed:
 // - which files are cleaned (JPEG, PNG, WebP, GIF by their bytes, not by the declared type), withheld (image formats
 //   that can carry location data but cannot be cleaned here: TIFF, HEIC/HEIF, AVIF, JPEG XL, JPEG 2000, unknown
 //   image types) or passed on byte for byte (everything else: PDF, office files, text, archives, video, SVG, BMP);

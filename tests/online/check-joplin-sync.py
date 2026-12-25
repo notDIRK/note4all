@@ -10,7 +10,7 @@ algorithm of a remote Nextcloud) to the user's folder Joplin/, which is also the
    unchanged, nothing uploaded back (also not by a second sync);
  4 A edits X locally, the server edits X too, A syncs: Joplin's own conflict note with A's text, X has the server's text;
  5 the server saves with a stale version (A synced a change in between): nothing overwritten, the text becomes a new
-   normal note (D-c71), which A receives as a normal note;
+   normal note, which A receives as a normal note;
  6 a fresh client B syncs everything: same notebooks and notes as A, including A's conflict note (Joplin 3.7 syncs a
    conflict note that has a conflict_original_id: BaseItem.itemsThatNeedSync, @joplin/lib 3.7.1 models/BaseItem.js 639);
  6b the server restores an earlier version of X (0.5 B1, Nextcloud Versions): A and B fetch it as a normal change, no
@@ -21,7 +21,7 @@ algorithm of a remote Nextcloud) to the user's folder Joplin/, which is also the
    client gets the same;
  6w the formatted editor (0.5) edits one paragraph and one checkbox of a rich note (tests/online/editor-edit.js, needs
    PW and CHROME): A and B read the note byte for byte outside the two edits;
- 7 A turns on end-to-end encryption and syncs: the server refuses to open or save (D-c73), nothing written.
+ 7 A turns on end-to-end encryption and syncs: the server refuses to open or save, nothing written.
 Each server write waits a little over a second after the last sync: Joplin's WebDAV delta sees file times in whole
 seconds (a second write in the same second as a fetch is seen only with the next change, BEARBEITEN-0.4.md §6.2).
 
@@ -565,7 +565,7 @@ check('6w no conflict note from the edit, nothing uploaded back', [c for c in A.
 B.sync()
 check('6w fresh client B (synced before) reads the same', (B.note(Y) or {}).get('body') == WANT)
 
-# 7. End-to-end encryption on in the client: the server refuses to edit (D-c73).
+# 7. End-to-end encryption on in the client: the server refuses to edit.
 step(7, 'client A turns on end-to-end encryption, syncs; the server refuses')
 A.run('e2ee', 'enable', '--password', 'synctest-' + hashlib.sha256(os.urandom(16)).hexdigest()[:16])
 A.sync()

@@ -187,7 +187,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	const bigMs = Date.now() - tb;
 	check('big note shown to the end (plain text, notice)', await page.frameLocator('#reader iframe').locator('pre', { hasText: 'Anfang der Riesennotiz' }).count() === 1
 		&& await page.frameLocator('#reader iframe').locator('.n4a-notice').count() === 1);
-	// "Show formatted" (D-bc4): a 370 KB note is plain text with the button; a click formats it in the same frame.
+	// "Show formatted": a 370 KB note is plain text with the button; a click formats it in the same frame.
 	await page.fill('#q', 'Formatierbar');
 	await page.locator(`#list button[data-id="${M.fmt_note}"]`).click({ timeout: 10000 });
 	const fmtFrame = page.frameLocator('#reader iframe');

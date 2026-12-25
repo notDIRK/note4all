@@ -17,8 +17,8 @@ use OCP\AppFramework\Http\Response;
  * response; the web app needs WebAssembly, workers and plugin iframes, so the header
  * is replaced last, in getHeaders().
  *
- * On the notes address (D-b83) the web app has an origin of its own, without the Nextcloud session; with the
- * admin's opt-in for the shared origin (D-b89) it runs under the Nextcloud origin, where a script injected into it
+ * On the notes address the web app has an origin of its own, without the Nextcloud session; with the
+ * admin's opt-in for the shared origin it runs under the Nextcloud origin, where a script injected into it
  * would run with the user's Nextcloud session. In both cases policy() keeps such a script from running in the
  * first place (scripts only from the web app's files: no inline script, no eval, no blob:/data: script; the frames that need inline script and eval
  * load the frame document, see framePolicy()) and limits what it could reach if it ran anyway: scripts, styles,

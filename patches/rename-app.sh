@@ -1,5 +1,5 @@
 #!/bin/bash
-# Shows the web app under the name Note4ALL in the browser and as an installed app (D-b9d), where upstream calls it
+# Shows the web app under the name Note4ALL in the browser and as an installed app, where upstream calls it
 # "Joplin Web"/"Joplin". Usage: patches/rename-app.sh <web app build dir>
 # Changed, each string exactly once or the build stops (upstream changed):
 #  - manifest.json: name, short_name (install dialog, home screen, app list) and the app name in the two

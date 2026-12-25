@@ -12,7 +12,7 @@ release/build-release.sh, the tag is checked by release/check-tag.sh against ori
 the GitHub release is made by release/publish-github.sh; the CI gate release/check-ci.sh "$GITHUB_SHA" (job
 permission checks: read) runs before the web app is fetched, the key is written, anything is built or published,
 and its list of required jobs is exactly the jobs of ci.yml (matrix spelled out).
-ci.yml: runs on branch pushes only, never on a tag push (D-c6b); no secrets at all; the web app download URL comes from the repository variable WEBAPP_URL.
+ci.yml: runs on branch pushes only, never on a tag push; no secrets at all; the web app download URL comes from the repository variable WEBAPP_URL.
 """
 import os, re, sys
 import yaml
@@ -121,9 +121,9 @@ def main(rel_path, ci_path, req_path=None):
     if 'secrets.' in ci_text:
         errs.append('ci.yml: uses secrets')
     con = ci.get('on', ci.get(True)) or {}
-    # D-c6b: the CI of a commit runs once, on the push to main; the release gate reuses it, so a tag push starts no CI
+    # the CI of a commit runs once, on the push to main; the release gate reuses it, so a tag push starts no CI
     if not isinstance(con, dict) or not (con.get('push') or {}).get('branches') or 'tags' in (con.get('push') or {}):
-        errs.append('ci.yml: push must name its branches and no tags (a tag push starts no second CI run, D-c6b)')
+        errs.append('ci.yml: push must name its branches and no tags (a tag push starts no second CI run)')
     if 'WEBAPP_URL: ${{ vars.WEBAPP_URL }}' not in ci_text:
         errs.append('ci.yml: web app URL not from vars.WEBAPP_URL')
 

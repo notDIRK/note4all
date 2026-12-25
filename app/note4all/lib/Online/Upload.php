@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OCA\Note4All\Online;
 
 /**
- * What an uploaded attachment is (0.5 C4, D-c7c), from its first bytes, not from what the browser says: pure
+ * What an uploaded attachment is (0.5 C4), from its first bytes, not from what the browser says: pure
  * functions, no file access (NoteWriter writes the attachment).
  *
  * - The type (MIME, Joplin's file_extension) comes from the bytes (magic numbers); the file name only tells apart

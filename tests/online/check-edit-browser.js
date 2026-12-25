@@ -90,7 +90,7 @@ async function login(ctx, u) {
 	check('(b) source fetched on the click', requests.filter(r => r.startsWith('GET ') && r.includes('/api/note/' + M.ui + '/source')).length === 1);
 	check('(b) title field and Markdown text field filled from the server', await page.locator('#edit-title').inputValue() === 'Edit ui'
 		&& await page.locator('#edit-body').inputValue() === 'Text of ui\n\nwith a blank line');
-	check('(b) Speichern / Abbrechen, no preview toggle (D-c74)', await page.locator('#edit-save').innerText() === 'Speichern'
+	check('(b) Speichern / Abbrechen, no preview toggle', await page.locator('#edit-save').innerText() === 'Speichern'
 		&& await page.locator('#edit-cancel').innerText() === 'Abbrechen' && await page.locator('#reader', { hasText: 'Vorschau' }).count() === 0);
 	check('(b) no changes yet', (await page.locator('#edit-dirty').innerText()).includes('Keine Änderungen'));
 	const autoSw = page.locator('#edit-auto');
@@ -210,7 +210,7 @@ async function login(ctx, u) {
 	await copyRow.waitFor({ timeout: 10000 }).catch(() => {});
 	await page.unroute('**/online/api/notes?*');
 	check('(d) a stale list right after saving ("updating") was asked again', staleLists >= 2, String(staleLists));
-	check('(d) the copy in the list, marked "neu" (mockup d)', await copyRow.count() === 1 && (await copyRow.locator('.new').innerText().catch(() => '')).trim() === 'neu',
+	check('(d) the copy in the list, marked "neu" (mockup d)', await copyRow.count() === 1 && (await copyRow.locator('.new').textContent().catch(() => '')).trim() === 'neu',
 		await copyRow.innerText().catch(() => 'no row'));
 	check('(A5) the copy is the highlighted row, not the original', await copyRow.evaluate(r => r.classList.contains('fresh')).catch(() => false)
 		&& !(await page.locator(`#list [data-note="${M.uiconflict}"]`).evaluate(r => r.classList.contains('fresh')).catch(() => true)));

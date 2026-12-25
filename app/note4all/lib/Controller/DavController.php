@@ -51,7 +51,7 @@ use Psr\Log\LoggerInterface;
  * Nextcloud does not grant; a `Sec-Fetch-Site` other than same-origin is refused as well.
  * PROPFIND answers with the hrefs of Nextcloud's WebDAV, so the sync target URL stays the usual one.
  *
- * Login (D-b83, D-b89): on the notes address only the web app's token (HttpOnly cookie, HandoverController), never
+ * Login: on the notes address only the web app's token (HttpOnly cookie, HandoverController), never
  * a Nextcloud session — with a Nextcloud login on the notes address it refuses (`X-Note4ALL-Refused:
  * nextcloud-session`, the bridge then reloads and the page shows the notice). On the Nextcloud address only with the
  * admin's shared-origin opt-in, with the Nextcloud session; otherwise closed there.

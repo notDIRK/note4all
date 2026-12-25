@@ -10,7 +10,7 @@ use OCP\IDBConnection;
 use OCP\Security\ISecureRandom;
 
 /**
- * Login of the web app on the notes address (D-b83). Two kinds of secrets, both 256 bit, stored only as SHA-256:
+ * Login of the web app on the notes address. Two kinds of secrets, both 256 bit, stored only as SHA-256:
  *
  * - code: one-time hand-over code. Issued on the Nextcloud address to the logged-in user, bound to the notes address
  *   it is valid for and to the Nextcloud address that issued it, valid CODE_TTL seconds, deleted on the first

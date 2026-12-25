@@ -151,7 +151,7 @@ class IndexStore {
 	}
 
 	/**
-	 * One formatted render of a large note per user at a time ("Show formatted", D-bc4: a loop on the button must
+	 * One formatted render of a large note per user at a time ("Show formatted", a loop on the button must
 	 * not run many renders of up to 2 s and 100 MB at once). False if one is running. Released by releaseFormatted()
 	 * or, if the request dies, at its shutdown.
 	 */

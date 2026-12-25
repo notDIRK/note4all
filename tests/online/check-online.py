@@ -169,8 +169,24 @@ csp = h.get('Content-Security-Policy', '')
 check('page CSP: only its script (+ the editor, loaded on Edit), no inline script, images only data: (notebook icons), the web app icons and attachments (editor), no forms, not framed',
       "script-src " + APP + "app.js " + APP + "editor.js;" in csp and "'unsafe" not in csp
       and "img-src data: " + APP + "icon/ " + APP + "res/;" in csp and re.search(r"style-src 'sha256-[A-Za-z0-9+/=]+' " + re.escape(APP + 'editor.css') + ";", csp) and "manifest-src " + APP + "manifest.webmanifest;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
+# notDIRK style (0.5): the app's own fonts, nothing from elsewhere; logo and brand in the dark header.
+FONT = NC + '/index.php/apps/note4all/font/'
+check('page CSP: fonts only from the app (font-src = its font route)', re.search(r"(^|; )font-src " + re.escape(FONT) + r";", csp) is not None, csp)
+style = re.search(r'<style>([^<]*)</style>', page)
+urls = re.findall(r'url\(\s*["\']?([^"\')]*)', style.group(1)) if style else []
+check('page: brand with logo in the header; the style loads only the two fonts of the app', '<header><h1 class="brand"><svg class="logo"' in page
+      and sorted(urls) == [FONT + 'Montserrat.woff2', FONT + 'RobotoMono.woff2'] and '@import' not in style.group(1), str(urls))
+for name in ('Montserrat.woff2', 'RobotoMono.woff2'):
+    st, h, body = anon.get(FONT + name)
+    # Cached for a week (the same file for everyone, no user data): a note switch does not fetch it again.
+    check(f'font {name}: 200 woff2 without login, cached (public, a week), nosniff, CORP same-origin', st == 200 and body[:4] == b'wOF2' and h.get('Content-Type') == 'font/woff2'
+          and h.get('Cache-Control') == 'public, max-age=604800' and 'Pragma' not in h and h.get('X-Content-Type-Options') == 'nosniff'
+          and h.get('Cross-Origin-Resource-Policy') == 'same-origin', f'{st} {h.get("Content-Type")} {h.get("Cache-Control")}')
+for bad in ('Other.woff2', 'Montserrat.ttf', '..%2Finfo.xml'):
+    st, _, _ = anon.get(FONT + bad)
+    check(f'font route refuses {bad}', st == 404, str(st))
 
-# --- First index in steps (D-bbb): each request reads a few files, the background job does the rest ---
+# --- First index in steps: each request reads a few files, the background job does the rest ---
 occ('config:app:set', 'note4all', 'online_index_step', '--value=50')
 first = None
 for _ in range(40):  # Nextcloud caches app config for a few seconds per process
@@ -286,6 +302,7 @@ check('note 200 html', st == 200 and h.get('Content-Type', '').startswith('text/
 csp = h.get('Content-Security-Policy', '')
 check('note CSP: no script, sandbox without scripts, images only own endpoint', "script-src 'none'" in csp and 'sandbox ' in csp and 'allow-scripts' not in csp
       and re.search(r"img-src \S+/online/res/ data:;", csp) is not None and "default-src 'none'" in csp and "form-action 'none'" in csp and "base-uri 'none'" in csp, csp)
+check('note CSP: fonts only from the app', re.search(r"font-src \S+/apps/note4all/font/;", csp) is not None and 'font-src * ' not in csp, csp)
 check('note no-store, nosniff, CORP', h.get('Cache-Control') == 'no-store' and h.get('X-Content-Type-Options') == 'nosniff' and h.get('Cross-Origin-Resource-Policy') == 'same-origin')
 OWN_RES = re.escape(APP.split('://', 1)[1]) + r'res/[0-9a-f]{32}'
 for name, nid in M['attack'].items():
@@ -397,7 +414,7 @@ st, _, body = u3.get(APP + 'note/' + E['Aufgabenliste'])
 check('edge: 6.7 MB task list shown as plain text with the notice', 'n4a-notice' in body.decode() and '<pre' in body.decode() and '- [ ] eine Aufgabe' in body.decode())
 st, _, body = u3.get(APP + 'note/' + E['Klein'])
 check('edge: small note still formatted', '<h1>Kleine Notiz</h1>' in body.decode() and '<strong>Text</strong>' in body.decode(), body.decode()[-300:])
-# Show formatted (D-bc4): Markdown over 256 KB is plain text with a button (a link to ?formatted=1, the note document
+# Show formatted: Markdown over 256 KB is plain text with a button (a link to ?formatted=1, the note document
 # runs no script); asked for, it is formatted with the same brake and limits; over 4 MB no button.
 FMT = '?formatted=1'
 st, _, body = u3.get(APP + 'note/' + E['Mittel'])
@@ -540,10 +557,10 @@ for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, 
 page = u2.get(APP)[2].decode()
 check('page: home screen hint on by default', '&quot;pwaHint&quot;:true' in page)
 st, _, body = prefs({'pwaHint': False})
-check('prefs: home screen hint switched off (D-c6a)', st == 200 and json.loads(body).get('pwaHint') is False, body[:200])
+check('prefs: home screen hint switched off', st == 200 and json.loads(body).get('pwaHint') is False, body[:200])
 page = u2.get(APP)[2].decode()
 check('page carries the hint setting', '&quot;pwaHint&quot;:false' in page)
-check('page: autosave on by default (A1, D-c7f)', '&quot;autosave&quot;:true' in page)
+check('page: autosave on by default (A1)', '&quot;autosave&quot;:true' in page)
 st, _, body = prefs({'autosave': False})
 check('prefs: autosave off, kept for the account', st == 200 and json.loads(body).get('autosave') is False, body[:200])
 check('page carries autosave off', '&quot;autosave&quot;:false' in u2.get(APP)[2].decode())

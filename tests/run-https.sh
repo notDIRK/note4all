@@ -1,5 +1,5 @@
 #!/bin/bash
-# The notes address over https (D-b83): the login cookie is then __Host-n4a_session (Secure, Path=/, no Domain),
+# The notes address over https: the login cookie is then __Host-n4a_session (Secure, Path=/, no Domain),
 # which plain http test runs cannot show. Nextcloud (a test container) behind tests/tls-proxy.js: Nextcloud at
 # https://cloud.n4a-other.test:<port>, notes address https://notes.n4a.test:<port> (different sites), the app's test
 # switch off (the setup of a real server). Runs check-origin.sh and, with PW/CHROME, check-notes-origin.js.

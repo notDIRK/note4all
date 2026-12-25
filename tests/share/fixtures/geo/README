@@ -1,5 +1,5 @@
 Test images with location and photo data, for tests/share/unit-image.php (shared links deliver images without
-them, D-c81). Synthetic: a 64x48 picture made with Pillow 10.4, data written with ExifTool 12.40:
+them). Synthetic: a 64x48 picture made with Pillow 10.4, data written with ExifTool 12.40:
 
   GPS 52.5162 N, 13.3777 E (a public square, not a private place), Make "SecretCam", Model "Geo42",
   DateTimeOriginal, Orientation 6 (rotate 90 CW), XMP dc:description "xmpsecret" + XMP GPS;

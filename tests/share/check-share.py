@@ -114,6 +114,8 @@ check('notebook link: 200', st == 200, f'{st} {body[:300]}')
 csp = h.get('Content-Security-Policy', '')
 for part in ("default-src 'none'", "script-src 'none'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'"):
     check(f'header CSP: {part}', part in csp, csp)
+check('header CSP: fonts only from the app (notDIRK style)', re.search(r"font-src \S+/index\.php/apps/note4all/font/;", csp) is not None, csp)
+check('page: brand with logo in the dark header, fonts of the app', '<header><h1 class="brand"><svg class="logo"' in body and '/apps/note4all/font/Montserrat.woff2' in body)
 check('header X-Robots-Tag: noindex', 'noindex' in h.get('X-Robots-Tag', ''), h.get('X-Robots-Tag', ''))
 check('header Referrer-Policy: no-referrer', h.get('Referrer-Policy') == 'no-referrer')
 check('header Cache-Control: no-store', 'no-store' in h.get('Cache-Control', ''))
@@ -254,6 +256,12 @@ pid, ptok = create('note', TOMATEN, days=3, password='Garten' + 'pass-1')
 qid, qtok = create('note', AUSSAAT, days=3, password='Garten' + 'pass-1')
 st, h, body = get(ptok)
 check('password link: asks for the password (no content)', st == 401 and 'n4a-password' in body and 'Tomatensorten' not in body, f'{st} {body[:200]}')
+# Forms of address as in Nextcloud: the visitor's language de says du, de_DE (browser "de-DE") says Sie.
+lang_pages = {al: get(ptok, headers={'Accept-Language': al})[2] for al in ('de', 'de-DE', 'en')}
+check('password page by language: de informal, de_DE formal, en English', 'Gib das Passwort ein, das du' in lang_pages['de']
+      and 'Geben Sie das Passwort ein, das Sie' in lang_pages['de-DE'] and 'Enter the password you received' in lang_pages['en'],
+      ' | '.join(re.sub(r'<[^>]+>', ' ', v).split('geschützt')[-1][:60] for v in lang_pages.values()))
+unthrottle()
 check('password page: form posts to the link only', re.search(r'<form method="post" action="[^"]*/s/' + ptok + '"', body) is not None)
 check('password page: form-action only the link', 'form-action ' + url(ptok) in h.get('Content-Security-Policy', ''), h.get('Content-Security-Policy', ''))
 b = B()
@@ -326,7 +334,7 @@ check('copied link points to the notes address', helper(op='url', token=gtok)['o
 occ('config:app:delete', 'note4all', 'notes_origin')
 occ('config:app:delete', 'note4all', 'test_insecure')
 
-# ---- app disabled (Nextcloud runs the uninstall steps): links kept (D-c53), dead while disabled; enabled again: work ----
+# ---- app disabled (Nextcloud runs the uninstall steps): links kept, dead while disabled; enabled again: work ----
 lid, ltok = create('note', TOMATEN, days=1)
 before = helper(op='count')['ok']
 occ('app:disable', 'note4all')

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HTTP checks of location and photo data on shared links (0.5, D-c81 and D-c84 B) against a test container prepared
+"""HTTP checks of location and photo data on shared links (0.5, and) against a test container prepared
 by check-share.sh (environment: NC, CONTAINER, HELPER, GW, USER_1/PASS_1, USER_2/PASS_2):
 - a link without "share location data" (the default) delivers JPEG, PNG, WebP and GIF attachments cleaned: exactly
   what ImageMeta::strip makes of the file (unit-tested in unit-image.php), none of the test data left;

@@ -167,6 +167,14 @@ the web app).
 |---|---|
 | <img src="screenshots/32-online-search-en.png" alt="Search in title, text and tags" width="420"><br>Search: title, text, tags | <img src="screenshots/33-online-mobile-en.png" alt="On a phone: one level at a time" width="420"><br>On a phone |
 
+- **Help:** a small (i) next to each main function (edit, autosave, page history, links, move, trash, tags,
+  attachments and photo data, map service, share, export, view settings) opens a short explanation with a link to the
+  matching section of the [user guide](docs/guide.en.md) (German, English or Spanish, by your Nextcloud language).
+  Works with the keyboard (Escape closes it) and on a phone.
+- **Languages:** English, German (`de` says *du*, `de_DE` says *Sie*, as in Nextcloud) and Spanish. The Spanish texts
+  are a **machine translation**; corrections are welcome.
+- **Look:** the notDIRK style in light and dark mode (dark header with the logo, cyan buttons, contrast checked against
+  WCAG AA); fonts Montserrat and Roboto Mono come with the app (SIL OFL 1.1), nothing is loaded from elsewhere.
 - **Like Joplin:** notebook icons (emoji; pictures), to-dos (checkbox, done ones struck through, due date in red when
   open), tags as coloured chips (Joplin has no tag colours: the colour comes from the name), 📎 for notes with
   attachments, conflict copies marked. Colours, emoji, order and ★ favourites of the
@@ -276,13 +284,12 @@ licences: `online/editor.js.LICENSES.txt`, build: `editor-build/` (reproducible,
 - *Overwriting someone else's change:* right before writing, the server compares the file with the version you
   opened (Nextcloud's ETag **and** a SHA-256 of the bytes, so a change on the disk that Nextcloud has not seen yet
   counts too). Changed meanwhile (also deleted or moved to the trash): nothing is overwritten, your text is saved as a
-  **new note** "… (copy from the online view)" in the same notebook (D-c71; if the note file is gone, the notebook
+  **new note** "… (copy from the online view)" in the same notebook (if the note file is gone, the notebook
   the index last knew; if that notebook is in the trash, the top level; a copy is never in the trash and never
   locked). Merge by hand. A save for a note that never existed (no file, not in the index) is refused (404).
-- *Writing while Joplin syncs:* an active lock file of an older Joplin client in `locks/` (sync or exclusive lock,
-  D-c72) or Nextcloud's own file lock: "busy", nothing written, your text stays in the page.
+- *Writing while Joplin syncs:* an active lock file of an older Joplin client in `locks/` (sync or exclusive lock) or Nextcloud's own file lock: "busy", nothing written, your text stays in the page.
 - *Plain text in an encrypted sync target:* with Joplin's end-to-end encryption on, a master key set up, or no
-  E2EE entry at all in `info.json`, editing is off completely (D-c73, fail-closed); encrypted notes, HTML notes, locked notes, notes in the trash and notes over 1 MiB are not
+  E2EE entry at all in `info.json`, editing is off completely (fail-closed); encrypted notes, HTML notes, locked notes, notes in the trash and notes over 1 MiB are not
   editable; read-only shared folders count (Nextcloud's permissions).
 - *Two users saving at once:* two saves of the same note file never run at the same time, also not of two users with
   a writable share of one sync folder (the server's lock is per file); the second gets "busy" or a copy. Not covered:
@@ -290,7 +297,7 @@ licences: `online/editor.js.LICENSES.txt`, build: `editor-build/` (reproducible,
 - *Others:* only the logged-in owner, only the own sync folder (no user or path parameter), Nextcloud's CSRF token,
   own header and same origin required; never on the notes address and never on shared links (`/s/…` stays read
   only). Every write is read back and checked before "saved" is reported. Admins can switch editing off
-  (*Administration settings → Note4ALL → Edit in the online view*, on by default, D-c76; or
+  (*Administration settings → Note4ALL → Edit in the online view*, on by default; or
   `occ config:app:set note4all edit_enabled --value=no`).
 
 **Does not protect against:**
@@ -433,7 +440,7 @@ Limits:
   no web server serves its pages directly (past the app and its policy); writes the file list with SHA-256
 - `patches/replace-logos.sh` — replaces the Joplin logo files of the web app (favicon, manifest icons,
   apple-touch-icon) with the Note4ALL logo from `images/` and removes the Joplin Cloud logo the bundle draws in
-  the sync wizard (D-b95)
+  the sync wizard
 - `patches/rename-app.sh` — Note4ALL as the app name in the browser and as an installed app (manifest, page
   titles, home screen name); attribution, licences and translated texts stay
 - Online view: `lib/Controller/OnlineController.php` (routes `/online/`, `/online/api/tree`, `/online/api/notes`,
@@ -452,7 +459,7 @@ Limits:
 Summary and threat model: [SECURITY.md](SECURITY.md). A script injected into the web app (a bug in the app or its
 Markdown renderer, a note, a plugin) must not get at the rest of your Nextcloud.
 
-**Notes address (own origin, D-b83):** the web app runs at a second name of your Nextcloud. Nextcloud's session
+**Notes address (own origin):** the web app runs at a second name of your Nextcloud. Nextcloud's session
 cookies are host-only and never reach it; the web app signs in there with its own token (session cookie
 `__Host-n4a_session`: HttpOnly, Secure, `SameSite=Strict`, no Domain), which opens only the sync passthrough (your
 folder `Joplin/`) — no WebDAV, OCS, Files or other app of Nextcloud accepts it. The token comes from a one-time code
@@ -465,7 +472,7 @@ refused, and every online start goes through the hand-over again. Nextcloud logi
 are canceled (also single sign-on); with a Nextcloud session there anyway the web app does not start and the passthrough refuses. Service workers that are not the web
 app's own are removed from the notes address when it starts.
 
-**Shared origin (admin opt-in, D-b89):** without a notes address the web app runs under your Nextcloud's own
+**Shared origin (admin opt-in):** without a notes address the web app runs under your Nextcloud's own
 origin, with your Nextcloud session, and users see a warning (above the app, in its own frame: the app's CSS,
 e.g. a plugin's, cannot hide it). A script in it is not contained there (see Known limits).
 
@@ -597,8 +604,18 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-testgate.py       # static: every test route below online/api/test/ passes TestGate first, POST keeps CSRF
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
+    python3 tests/check-style.py                 # 40: one palette, WCAG AA of 34 colour pairs in light and dark and of every
+                                                 # colour written into the CSS, cyan never text or checkbox, own fonts
+                                                 # (woff2, OFL.txt, NOTICE.md), no external URL
+    python3 tests/check-l10n.py                  # 29: every text in de, de_DE and es; de says du, de_DE Sie, es never usted
+    tests/check-ids.sh                           # no internal decision IDs in published files
+    [DOCS=<docs>] python3 tests/check-help-anchors.py  # 5: every help link's section exists in guide.{en,de,es}.md
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<dir>] tests/online/check-style-browser.sh
+                                     # 92: style and help in the browser, light and dark: colours, fonts from the app, WCAG AA
+                                     # of every visible text (page, note, editor, shared page), the (i) popovers by mouse,
+                                     # keyboard (Tab and Escape in dialogs) and on a phone (pairs, turning), guide link; no request to elsewhere
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 235 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # 243 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock

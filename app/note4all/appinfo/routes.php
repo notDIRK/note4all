@@ -25,6 +25,8 @@ $routes = [
 		['name' => 'settings#saveTest', 'url' => '/settings/test', 'verb' => 'POST'],
 		['name' => 'settings#saveTestOptIn', 'url' => '/settings/test/optin', 'verb' => 'POST'],
 		// Online view: read only (the one POST stores the page's settings as user settings, no file).
+		// The two fonts of the online view and the shared pages (0.5, notDIRK style): files of the app, the same for everyone.
+		['name' => 'font#font', 'url' => '/font/{name}', 'verb' => 'GET', 'requirements' => ['name' => '(Montserrat|RobotoMono)\.woff2']],
 		['name' => 'online#page', 'url' => '/online/', 'verb' => 'GET'],
 		['name' => 'online#script', 'url' => '/online/app.js', 'verb' => 'GET'],
 		// The formatted editor (0.5): loaded only when a note is edited.
@@ -60,7 +62,7 @@ $routes = [
 		['name' => 'write#untrashFolder', 'url' => '/online/api/folder/{id}/untrash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		// the trash (read): what is in Joplin's trash
 		['name' => 'online#trash', 'url' => '/online/api/trash', 'verb' => 'GET'],
-		// Test features (D-c8a): only below /online/api/test/, every one through TestGate (404 unless the admin allows
+		// Test features: only below /online/api/test/, every one through TestGate (404 unless the admin allows
 		// test features and the user opted in; never on the notes address). test#ping only checks the gate itself.
 		['name' => 'test#ping', 'url' => '/online/api/test/ping', 'verb' => 'GET'],
 		// D1 (0.5): export as Markdown + Front Matter / for Nextcloud Notes (read only, downloaded)

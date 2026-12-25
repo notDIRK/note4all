@@ -132,7 +132,7 @@ class PageController extends Controller {
 
 	/**
 	 * No notes address and no opt-in: the web app does not start. Whoever may open the Note4ALL admin settings (admins,
-	 * and groups the admin delegated that setting to, D-bb0) gets the way there.
+	 * and groups the admin delegated that setting to) gets the way there.
 	 */
 	private function setupNotice(?IUser $user, int $status): Response {
 		$admin = $user !== null && $this->settingsManager->getAllowedAdminSettings('note4all', $user) !== [];
@@ -369,7 +369,7 @@ class PageController extends Controller {
 			'passUrl' => $this->origins->app('dav/'),
 		];
 		if (!$this->origins->onNotes()) {
-			$config['shared'] = true; // the bridge shows the warning (D-b89)
+			$config['shared'] = true; // the bridge shows the warning
 			// In the user's language (l10n/); the bridge falls back to English without it.
 			$config['warning'] = $this->l->t('Note4ALL runs on the Nextcloud address itself (set by your admin). Weaker isolation: a flaw in the notes app could reach your whole Nextcloud account. Ask your admin for a notes address.');
 		} else {

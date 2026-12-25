@@ -361,7 +361,7 @@ def copy_checks(name, orig_id, j, want_body, want_title_start):
     check(f'{name}: copy names the original, not shared', c.get('props', {}).get('conflict_original_id') == orig_id and c.get('props', {}).get('is_shared') == '0', str(c)[:300])
 
 
-# --- Conflict (§4.3, §11.3.5, D-c71): never overwrite, the user's version as a new note ---
+# --- Conflict (§4.3, §11.3.5): never overwrite, the user's version as a new note ---
 nid = M['conflict']
 st, _, j = u1.source(nid)
 v = j.get('ver', '')
@@ -446,7 +446,7 @@ check('note deleted meanwhile: 409, the text saved as a new note', st == 409 and
 check('note deleted meanwhile: the copy is in the notebook the index knew', c.get('parent_id') == FOLDER, str(c.get('parent_id')))
 check('note deleted meanwhile: the original is not created again', disk(U[0], M['gone']) == '')
 
-# --- Joplin's lock files of old clients (§5, D-c72) and Nextcloud's file lock (§11.3.7) ---
+# --- Joplin's lock files of old clients (§5) and Nextcloud's file lock (§11.3.7) ---
 nid = M['lock']
 locks = f'{DATA}/{U[0]}/files/Joplin/locks'
 
@@ -574,7 +574,7 @@ st, _, _ = u1.save(nid, None, raw=b'{"title": "x", "body": "\xff", "ver": "' + v
 check('input invalid UTF-8 / JSON: 400', st == 400, str(st))
 check('refused input changed nothing', disk(U[0], nid) == b)
 
-# --- Sync target with end-to-end encryption (D-c73): no editing at all ---
+# --- Sync target with end-to-end encryption: no editing at all ---
 st, _, j = u2.source(MD)
 check('E2EE target: source 403 e2ee', st == 403 and j.get('reason') == 'e2ee', f'{st} {j}')
 b = disk(U[1], MD)
@@ -611,7 +611,7 @@ for m, url in (('PUT', 's/abc'), ('POST', f's/abc/n/{MD}'), ('PUT', f's/abc/n/{M
 st, _, _ = S().req(APP + 's/abc', data=b'title=x&body=y', method='POST')
 check('POST /s/{token} (password form): no edit', st in (200, 400, 403, 404, 429) and disk(U[0], MD) == b, str(st))
 
-# --- Admin switch "allow editing" (D-c76): default on; off = 403 disabled ---
+# --- Admin switch "allow editing": default on; off = 403 disabled ---
 nid = M['off']
 occ('config:app:set', 'note4all', 'edit_enabled', '--value=no')
 check('switch off: source 403 disabled', settle(lambda: (lambda r: (r[0], r[2].get('reason')))(u1.source(nid)), (403, 'disabled')))
@@ -657,7 +657,7 @@ finally:
     if was_on:
         occ('app:enable', 'files_versions')
 
-# --- Home screen web app (PWA stage 1, D-c6a): manifest and icons without login, no user data ---
+# --- Home screen web app (PWA stage 1): manifest and icons without login, no user data ---
 st, h, b = S().req(ONLINE + 'manifest.webmanifest')
 check('manifest without login: 200, application/manifest+json, no-store', st == 200 and h.get('Content-Type', '').startswith('application/manifest+json')
       and 'no-store' in h.get('Cache-Control', ''), f"{st} {h.get('Content-Type')}")
@@ -672,7 +672,7 @@ for name in ('192.png', '512.png', 'maskable-512.png', 'apple-180.png'):
 st2, _, _ = S().req(ONLINE + 'icon/64.png')
 check('icon: only the four names', st2 == 404, str(st2))
 
-# --- Test features (D-c8a): admin switch (off by default) + per-user opt-in; off = the server's test routes answer 404 ---
+# --- Test features: admin switch (off by default) + per-user opt-in; off = the server's test routes answer 404 ---
 ROUTES = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../app/note4all/appinfo/routes.php')).read()
 TEST_ROUTES = re.findall(r"\['name' => '(test#\w+)', 'url' => '([^']+)', 'verb' => '(GET|POST)'", ROUTES)
 check('test routes: the gate probe test#ping exists (a test of the gate itself, no feature)', ('test#ping', '/online/api/test/ping', 'GET') in TEST_ROUTES, str(TEST_ROUTES))

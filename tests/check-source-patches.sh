@@ -42,7 +42,7 @@ check_patch() { # name, patch file, anchor text, file with the anchor, files...
 	rm -rf "$tmp/w"; mv "$tmp/patched" "$tmp/w"
 }
 
-# --- 0002: no welcome notebook/notes under Note4ALL (D-bb1)
+# --- 0002: no welcome notebook/notes under Note4ALL
 P2=$(ls "$P"/0002-*.py 2>/dev/null | head -1)
 if check_patch 0002 "${P2:-$P/0002-missing.py}" "	addTask('buildStartupTasks/set up welcome utils', async () => {" "$BST" "$BST"; then
 	[[ -z $(removed "$BST") ]] && ok "0002: only adds lines" || no "0002: removes lines: $(removed "$BST")"
@@ -58,7 +58,7 @@ if check_patch 0002 "${P2:-$P/0002-missing.py}" "	addTask('buildStartupTasks/set
 	cp "$tmp/w/$BST" "$tmp/bst-patched.ts"
 fi
 
-# --- 0003: fixed total for "Fetched items: x/y" (D-bb2)
+# --- 0003: fixed total for "Fetched items: x/y"
 P3=$(ls "$P"/0003-*.py 2>/dev/null | head -1)
 if check_patch 0003 "${P3:-$P/0003-missing.py}" "		output = output.concat(deletedItems);" "$FA" "$FA" "$SY" \
 	&& check_patch 0003 "${P3:-$P/0003-missing.py}" "this.logSyncOperation('fetchingTotal', null, null, 'Fetching delta items from sync target', remotes.length);" "$SY" "$FA" "$SY"; then
@@ -72,7 +72,7 @@ if check_patch 0003 "${P3:-$P/0003-missing.py}" "		output = output.concat(delete
 	cp "$tmp/w/$FA" "$tmp/fa-patched.ts"; cp "$tmp/w/$SY" "$tmp/sy-patched.ts"
 fi
 
-# --- Attachments on demand (D-bb5): upstream itself sets sync.resourceDownloadMode=auto on the web app's first start,
+# --- Attachments on demand: upstream itself sets sync.resourceDownloadMode=auto on the web app's first start,
 # only there (an existing profile keeps its setting); no patch needed, this guards it against upstream changes.
 python3 -I - "$SRC/$BST" <<'PY' && ok "upstream: resourceDownloadMode=auto only on first start on the web" || no "upstream: resourceDownloadMode first-start setting changed"
 import sys, re
