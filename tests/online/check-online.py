@@ -185,6 +185,7 @@ if first:
     measure['first_step'] = {'wall_ms': first[1], **first[0].get('index', {})}
 st, _, body = u1.api('notes', view='all')
 check('list while building: empty, no error', st == 200 and json.loads(body)['total'] == 0, str(st))
+check('list while building says so (updating: the page asks again after saving a note)', st == 200 and json.loads(body).get('updating') is True, body[:200])
 st, _, t2 = u1.tree()
 check('every request reads one more step (list 100, tree 150)', t2.get('building', {}).get('done') == 150, str(t2.get('building')))
 ids = jobs(U[0])
@@ -201,6 +202,8 @@ measure['job_runs'] = runs
 st, h, tree = u1.tree()
 check('after the background job the index is complete (no building, nothing read)', st == 200 and 'building' not in tree and tree.get('index', {}).get('parsed') == 0, str({k: tree.get(k) for k in ('building', 'index')}))
 check('job left the queue', jobs(U[0]) == [], str(jobs(U[0])))
+st, _, body = u1.api('notes', view='all')
+check('list with a complete index: no updating', st == 200 and 'updating' not in json.loads(body), body[:200])
 
 # --- Full first index in one go (no step limit), measured ---
 drop_index(U[0])

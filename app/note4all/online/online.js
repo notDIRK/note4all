@@ -79,6 +79,7 @@
 	// Editing (0.4): allowed by the admin? The note being edited: {n, title, body, ver, saving} (only in memory).
 	const EDIT = root.dataset.edit === '1';
 	let ed = null;
+	const fresh = new Set(); // ids of conflict copies saved from this page: marked "new" in the list (mockup d)
 
 	// ---- Layout: widths, collapsed columns (Nextcloud user setting) ----
 	const p1 = $('p1'), p2 = $('p2');
@@ -369,9 +370,11 @@
 		bar.append(el('button', { type: 'button', cls: 'clear', text: L.clear, on: () => setFilter({ inc: [], exc: [], mode: 'all' }) }));
 	}
 
-	function showList() { crumb(); filterBar(); list(0).catch(fail); }
+	function showList(retries = 0) { crumb(); filterBar(); list(0, retries).catch(fail); }
 
-	async function list(offset) {
+	// retries: after saving a note the index may still be read by another request (the note itself, the background
+	// job); while the server says "updating", ask again a few times so that the saved note or its copy shows up.
+	async function list(offset, retries = 0) {
 		const my = ++listToken;
 		const box = $('list');
 		const filtering = filter.inc.length || filter.exc.length;
@@ -401,6 +404,7 @@
 			}
 			box.append(el('div', { cls: 'sec', id: 'notes-count', text: fmt(L.notes, r.total) }));
 			if (!r.total) box.append(el('div', { cls: 'empty', text: L.noNotes }));
+			if (r.updating && retries > 0) setTimeout(() => { if (my === listToken) list(0, retries - 1).catch(fail); }, 1000);
 		}
 		box.querySelector('.more')?.remove();
 		const showFolder = !!(query || filtering || view.kind === 'view');
@@ -457,7 +461,8 @@
 			n.todo ? el('span', { cls: 'chk' + (n.done ? ' on' : ''), role: 'img', 'aria-label': n.done ? '☑' : '☐', text: n.done ? '✓' : '' }) : el('span', { cls: 'ico', text: '📄' }),
 			el('div', {}, el('div', { cls: 't' + (n.enc ? ' enc' : '') }, title, shareMark(shareFor('note', n.id)),
 				n.attachments ? el('span', { title: L.attachments, 'aria-label': L.attachments, text: ' 📎' }) : null,
-				n.conflict ? el('span', { cls: 'conf', text: L.conflict }) : null), meta));
+				n.conflict ? el('span', { cls: 'conf', text: L.conflict }) : null,
+				fresh.has(n.id) ? el('span', { cls: 'new', text: L.eNew }) : null), meta));
 		go.addEventListener('click', () => openNote(n));
 		const tags = n.tags?.length ? el('div', { cls: 'tags' }, ...n.tags.map(id => tagChip(id)).filter(Boolean)) : null;
 		const row = el('div', { cls: 'row' + (n.done ? ' done' : '') + (n.id === selected ? ' sel' : ''), 'data-note': n.id, vars: { '--ind': (12 + depth * 18) + 'px' } }, go);
@@ -1071,14 +1076,15 @@
 			ed = null;
 			openNote({ ...cur.n, title: title.replace(/[\r\n]+/g, ' '), updated: Date.now() },
 				message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT));
-			showList();
+			showList(5);
 			return;
 		}
 		if (r?.status === 409 && j.conflict === true) { // nothing overwritten: the text is a new note; show the newer version
 			ed = null;
+			if (ID.test(j.copyId || '')) fresh.add(j.copyId);
 			const copy = ID.test(j.copyId || '') ? el('a', { href: '#note=' + j.copyId, text: fmt(L.eQuote, String(j.copyTitle || '')) }) : null;
 			openNote({ ...cur.n, updated: Date.now() }, message('warn', 'warn', bold(L.eConfB), ' ', L.eConfCopy, ' ', copy, '.', el('br'), L.eConfT));
-			showList();
+			showList(5);
 			return;
 		}
 		saving(false);

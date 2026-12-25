@@ -95,7 +95,7 @@ class OnlineController extends Controller {
 		. '.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}'
 		. '.tag{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:0 7px;border-radius:9px;background:var(--chip);line-height:18px}.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}'
 		. '.tag:focus-visible{outline:2px solid var(--acc)}.tag.exc{text-decoration:line-through;opacity:.8}.tag .x{font-size:10px;opacity:.7}'
-		. '.conf{font-size:11px;color:#fff;background:#f76b15;border-radius:9px;padding:0 6px}'
+		. '.conf,.new{font-size:11px;color:#fff;background:#f76b15;border-radius:9px;padding:0 6px}.new{margin-left:4px}'
 		. '.crumb{font-size:12px;color:var(--muted);padding:6px 12px;border-bottom:1px solid var(--line)}.crumb button{all:unset;color:var(--acc);cursor:pointer}'
 		. '#filter{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line)}#filter:empty{display:none}'
 		. '#filter select,#filter .clear{font-size:12px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:1px 6px;cursor:pointer}'
@@ -152,7 +152,7 @@ class OnlineController extends Controller {
 		. '.okb{background:#e6f6ec;border:1px solid #b6e0c4;color:#1f7a3f;border-radius:6px;padding:8px 10px}'
 		. '.infob{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;color:var(--fg)}'
 		. '.edit{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 22px 14px}'
-		. '.edit .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}.edit .lbl{font-size:12px;color:var(--muted);display:block;margin:0 0 3px}'
+		. '.edit .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.edit .lbl{font-size:12px;color:var(--muted);display:block;margin:0 0 3px}'
 		. '.edit input.title{font:600 19px/1.3 system-ui,sans-serif;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;width:100%;margin-bottom:10px}'
 		. 'textarea.md{flex:1;min-height:200px;width:100%;resize:none;font:13.5px/1.55 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}'
 		. 'textarea.md:focus,.edit input.title:focus{outline:2px solid var(--acc);outline-offset:-1px}'
@@ -409,6 +409,7 @@ class OnlineController extends Controller {
 			'eConfB' => $this->l->t('The note was changed elsewhere in the meantime.'),
 			'eConfCopy' => $this->l->t('Your version was saved as a copy:'),
 			'eQuote' => $this->l->t('“%s”', ['%s']),
+			'eNew' => $this->l->t('new'),
 			'eConfT' => $this->l->t('Below you see the other, newer version. Nothing was overwritten – merge the two by hand if needed, then delete the copy.'),
 			'eBusyB' => $this->l->t('Joplin is syncing right now – please try again in a moment.'),
 			'eBusyT' => $this->l->t('Nothing was saved; your text is still here.'),
@@ -764,6 +765,9 @@ class OnlineController extends Controller {
 			'hiddenTotal' => count($hiddenHits)];
 		if ($searching) {
 			$out['tags'] = Search::matchingTags($tagTitles, $query);
+		}
+		if ($idx !== null && !$idx['complete']) {
+			$out['updating'] = true; // index being read (first time or changes): the page may ask again
 		}
 		return OnlineResponse::json($out, 'index;dur=' . ($this->index->stats['total_ms'] ?? 0)
 			. ', text;dur=' . ($this->index->stats['text_ms'] ?? 0) . ', total;dur=' . round((hrtime(true) - $t0) / 1e6, 1));

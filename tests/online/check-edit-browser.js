@@ -77,6 +77,7 @@ async function login(ctx, u) {
 		return !!e && !!o && e.compareDocumentPosition(o) === Node.DOCUMENT_POSITION_FOLLOWING;
 	}));
 	check('(a) nothing of the note loaded for editing before the click', !requests.some(r => r.includes('/source')));
+	await page.screenshot({ path: path.join(OUT, 'edit-a-view-desktop.png') });
 
 	// ---- (b) Edit mode ----
 	await edit.click();
@@ -87,6 +88,8 @@ async function login(ctx, u) {
 	check('(b) Speichern / Abbrechen, no preview toggle (D-c74)', await page.locator('#edit-save').innerText() === 'Speichern'
 		&& await page.locator('#edit-cancel').innerText() === 'Abbrechen' && await page.locator('#reader', { hasText: 'Vorschau' }).count() === 0);
 	check('(b) no changes yet', (await page.locator('#edit-dirty').innerText()).includes('Keine Änderungen'));
+	const gap = await page.evaluate(() => document.getElementById('edit-save').getBoundingClientRect().top - document.querySelector('#reader .head .m').getBoundingClientRect().bottom);
+	check('(b) space between the head line and the buttons (mockup b)', gap >= 6, String(gap));
 	const why = page.locator('details.why');
 	check('(b) info box closed by default', await why.count() === 1 && !(await why.evaluate(d => d.open)));
 	await why.locator('summary').click();
@@ -95,6 +98,7 @@ async function login(ctx, u) {
 		&& ['Ziel', 'Schützt vor', 'Schützt nicht vor'].every(t => whyText.includes(t)), whyText.slice(0, 200));
 	check('(b) info box names the honest limit (no atomic write, milliseconds, file versions)', /Millisekunden/.test(whyText) && /versionen/i.test(whyText) && /nicht atomar|kein atomares/i.test(whyText), whyText);
 	check('(b) info box: shared links stay read only', /Geteilte Links/.test(whyText));
+	await page.screenshot({ path: path.join(OUT, 'edit-info-desktop.png') });
 	await why.locator('summary').click();
 	await page.locator('#edit-body').fill('Text of ui\n\nwith a blank line\n- neu aus dem Browser');
 	check('(b) unsaved changes shown', (await page.locator('#edit-dirty').innerText()).includes('Ungespeicherte Änderungen'));
@@ -131,6 +135,7 @@ async function login(ctx, u) {
 	await page.unroute('**/online/api/note/*');
 	const ok = await page.locator('#edit-msg').innerText();
 	check('(c) success: "Gespeichert – erscheint in Joplin nach dem nächsten Sync."', /Gespeichert/.test(ok) && /nächsten Sync/.test(ok), ok);
+	await page.screenshot({ path: path.join(OUT, 'edit-saved-desktop.png') });
 	check('(c) back in the view, no edit fields', await page.locator('#edit-body').count() === 0 && await page.locator('#edit-note').isVisible());
 	check('(c) note reloaded from the server: new title and text', (await page.locator('#reader h2').innerText()).includes('Edit ui geändert') && (await frameText()).includes('neu aus dem Browser'));
 	const saved = disk(U[0].user, M.ui);
@@ -148,6 +153,15 @@ async function login(ctx, u) {
 	const other = disk(U[0].user, M.uiconflict).replace(/^Edit uiconflict\n\nText of uiconflict/, 'Edit uiconflict\n\nAndere Fassung vom Laptop');
 	const putSt = await dav(U[0], M.uiconflict, other);
 	check('conflict setup: the file changed by WebDAV', [201, 204].includes(putSt), String(putSt));
+	// The first list after saving answers as if the index were still being read by another request (stale, without
+	// the copy, "updating"): the page must ask again (deterministic stand-in for the race with the note's own request).
+	let staleLists = 0;
+	await page.route('**/online/api/notes?*', async r => {
+		if (staleLists++) return r.continue();
+		const res = await r.fetch();
+		const j = await res.json();
+		await r.fulfill({ response: res, json: { ...j, updating: true, notes: j.notes.filter(x => !(x.title || '').startsWith('Edit uiconflict (Kopie')), total: j.total - 1 } });
+	});
 	await page.locator('#edit-save').click();
 	const warn = page.locator('#edit-msg.warn');
 	await warn.waitFor({ timeout: 15000 });
@@ -159,6 +173,12 @@ async function login(ctx, u) {
 	check('(d) the newer version shown below', (await frameText()).includes('Andere Fassung vom Laptop'));
 	check('(d) the note keeps its title in the header (opened by its link)', (await page.locator('#reader h2').innerText()).includes('Edit uiconflict'), await page.locator('#reader h2').innerText());
 	check('(d) the original file is the other version (not overwritten)', disk(U[0].user, M.uiconflict) === other);
+	const copyRow = page.locator(`#list [data-note="${(href || '').slice(6)}"]`);
+	await copyRow.waitFor({ timeout: 10000 }).catch(() => {});
+	await page.unroute('**/online/api/notes?*');
+	check('(d) a stale list right after saving ("updating") was asked again', staleLists >= 2, String(staleLists));
+	check('(d) the copy in the list, marked "neu" (mockup d)', await copyRow.count() === 1 && (await copyRow.locator('.new').innerText().catch(() => '')).trim() === 'neu',
+		await copyRow.innerText().catch(() => 'no row'));
 	await page.screenshot({ path: path.join(OUT, 'edit-conflict-desktop.png') });
 	await copyLink.click();
 	await page.waitForFunction(h => location.hash === h, href, { timeout: 10000 });
@@ -176,6 +196,7 @@ async function login(ctx, u) {
 	await page.locator('#edit-save').click();
 	const busy = page.locator('#edit-msg.infob');
 	await busy.waitFor({ timeout: 15000 });
+	await page.screenshot({ path: path.join(OUT, 'edit-busy-desktop.png') });
 	check('(e) busy: "Joplin synchronisiert gerade – bitte gleich noch einmal."', /synchronisiert gerade/.test(await busy.innerText()), await busy.innerText());
 	check('(e) busy: nothing written, text still in the field', disk(U[0].user, M.uibusy) === before && await page.locator('#edit-body').inputValue() === 'Busy-Text bleibt');
 	dexec('sh', '-c', `rm -f ${LOCKS}/*.json`);

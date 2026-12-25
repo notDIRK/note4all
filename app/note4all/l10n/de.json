@@ -289,6 +289,7 @@
         "Not saved.": "Nicht gespeichert.",
         "The note could not be saved safely (%s). Your text is still here.": "Die Notiz konnte nicht sicher gespeichert werden (%s). Dein Text steht weiter hier.",
         "no connection to the server": "keine Verbindung zum Server",
+        "new": "neu",
         "Encrypted – editing works only in your Joplin apps, because only they have the key.": "Verschlüsselt – bearbeiten geht nur in deinen Joplin-Apps, denn nur sie haben den Schlüssel.",
         "End-to-end encryption is on for this sync target – editing works only in your Joplin apps, so that the server never writes plain text into it.": "Für dieses Sync-Ziel ist die Ende-zu-Ende-Verschlüsselung an – bearbeiten geht nur in deinen Joplin-Apps, damit der Server nie Klartext hineinschreibt.",
         "HTML note – please edit it in Joplin.": "HTML-Notiz – bitte in Joplin bearbeiten.",
