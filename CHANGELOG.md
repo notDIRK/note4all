@@ -34,7 +34,38 @@ off; editing stays as it was.
   settings; while closed every route below `online/api/test/` answers 404 (`TestGate`, also on the notes address and
   without login); `tests/online/check-testgate.py` checks statically that every test route passes the gate first
   and that no non-GET test route skips the CSRF check.
-  No test feature yet.
+  First test feature: the export (below).
+- New write types in the online view (stage C, D-c7b/D-c7c; mockup nw/mv/tg/mn/up/img/del): all of them behind the
+  admin switch *Allow editing*, only on the own sync folder, refused for a sync target with end-to-end encryption, with
+  the same protection as editing (login, CSRF token, own header, same origin, never on the notes address), and the same
+  data safety: `NoteWriter` stays the only class that writes users' files (one `putContent`, one `newFile`, one
+  `delete`, each in its own helper, `check-readonly-code.py`); every change is computed from the current bytes under
+  the own lock and Nextcloud's file lock, checked before writing and read back; new files never replace one.
+  - Create notes and notebooks (also below another notebook): `POST api/create/note`, `api/create/folder`; Joplin's
+    format and field order as the Joplin 3.7 apps write it.
+  - Move a note to another notebook, a notebook below another one or to the top (`api/note|folder/{id}/move`; only
+    `parent_id` and `updated_time` change, as in Joplin; a notebook never below itself or its own notebooks).
+  - Tags: add, create (an existing tag of the same name, without case, is used), remove (`api/note/{id}/tags`; removing
+    deletes only that note's tag link item, checked to be exactly that link; the tag stays).
+  - Attachments (`api/note/{id}/attach`, the raw file as the body): at most 20 MiB, the type from the bytes (never
+    from the name alone), HTML and SVG refused (tip: save as PDF); *Keep photo data* per upload (default on, remembered
+    per account): off removes Exif/GPS/XMP from JPEG, PNG, WebP, GIF before writing, formats that cannot be cleaned
+    (HEIC, video, TIFF) are refused then; PDFs stay byte for byte. Written as `.resource/<id>` first, then its item,
+    then (if asked) the link at the end of the note. Remove from the note = only the link (`api/note/{id}/unlink`).
+  - Below photos in the note view: capture time and a place link to the map service of the account (OpenStreetMap by
+    default, Google Maps, Apple Maps, Nextcloud Maps if installed; the link says that the coordinates go there).
+  - Joplin's trash: a note or a notebook with everything in it (one `deleted_time`, as Joplin), nothing is ever deleted
+    for good; restore (a note whose notebook is gone goes into a notebook the user picks; a notebook whose parent is
+    gone to the top); `GET api/trash`, a trashed note read only (`note/{id}?trash=1`).
+  - Real Joplin client test for each of them (`check-joplin-sync.sh` step 6c, with sabotage probes), HTTP checks
+    `tests/online/check-write.sh`, units `unit-struct.php`.
+- List *Recently edited* (`api/notes?view=recent`: changed in the last 14 days, at most 50).
+- Home screen web app: shortcut *New note*; on Android *Share → Note4ALL* (share target by GET: the page opens a new
+  note filled in, saved only when the user saves).
+- Test feature *Export* (D1, D-c83; behind the test switch): a note, a notebook (with or without the ones below), a
+  selection or everything as a ZIP in Joplin's *Markdown + Front Matter* layout (folders = notebooks, attachments in
+  `_resources/`, relative links; Joplin's importer reads it back), as a folder for Nextcloud Notes (no Front Matter),
+  or one note as `.md`; read only, only downloaded; encrypted notes are left out and counted.
 - Admin page and edit view say whether Nextcloud keeps file versions (app *Versions*; H3, critic 0.4).
 - Page history (B1, D-c86; mockup vh1–vh4): *Page history* lists the earlier versions Nextcloud keeps of a note's
   file (`GET api/note/{id}/versions`, `…/versions/{rev}`; `lib/Online/Versions.php`, read only: Nextcloud's version
