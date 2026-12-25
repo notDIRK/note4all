@@ -39,14 +39,21 @@ php tests/online/unit.php
 php tests/online/unit-locks.php
 php tests/online/unit-edit.php
 php tests/online/unit-writer.php
+php tests/online/unit-struct.php
+php tests/online/unit-export.php
 php tests/share/unit.php
 php tests/share/unit-image.php
 CONTAINER=$C tests/online/unit-in-container.sh # PHP 8.5 (\Dom\HTMLDocument): renderer limits as on the server
 python3 tests/online/check-readonly-code.py
 python3 tests/online/check-testgate.py
+python3 tests/online/check-vendor.py
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-online.sh
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-edit.sh
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-filelock.sh
+CONTAINER=$C tests/online/check-lock.sh
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-history.sh
+CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-write.sh
+CONTAINER=$C tests/online/check-folder-gone.sh
+CONTAINER=$C tests/online/check-bad-files.sh
 CONTAINER=$C NC=http://127.0.0.1:$P NOTES=http://notes.n4a.test:$P tests/share/check-share.sh
 tests/check-static.sh

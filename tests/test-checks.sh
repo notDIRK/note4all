@@ -75,4 +75,15 @@ ro 'edit route on a shared link' appinfo/routes.php "s|\['name' => 'share#note',
 ro 'edit route without the id rule' appinfo/routes.php "s|'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => \['id' => '\[0-9a-f\]{32}'\]\]|'url' => '/online/api/note/{id}', 'verb' => 'POST']|"
 # The web app icons (PWA) are read from img/pwa/ only: another path is a file read the check must catch.
 ro 'icon read from another path' lib/Controller/OnlineController.php "s|__DIR__ . '/../../img/pwa/' . \$name|__DIR__ . '/../../img/' . \$name|"
+# CI (tests/ci-integration.sh) runs every unit, static and container check that run.sh runs: a check only in run.sh
+# would never guard a push (critic 0.5 merge: unit-struct, unit-export, check-write were left out).
+ci_missing() { # $1 = run.sh, $2 = ci-integration.sh
+	grep -oE '(php tests/[a-z/-]+\.php|python3 tests/online/[a-z-]+\.py|tests/(online|share)/[a-z-]+\.sh)' "$1" | sort -u | while read -r c; do
+		grep -qF -- "$c" "$2" || echo "$c"
+	done | grep -vx 'tests/online/check-joplin-sync.sh' # opt-in in run.sh too: slow, a real Joplin client, own container
+}
+m=$(ci_missing "$here/run.sh" "$here/ci-integration.sh")
+if [[ -z $m ]]; then ok "ci-integration.sh runs every check of run.sh"; else bad "ci-integration.sh runs every check of run.sh, missing: $(tr '\n' ' ' <<<"$m")"; fi
+sed '/unit-writer.php/d' "$here/ci-integration.sh" > "$tmp/ci-less.sh"
+if ci_missing "$here/run.sh" "$tmp/ci-less.sh" | grep -qx "php tests/online/unit-writer.php"; then ok "ci coverage check catches a left-out check"; else bad "ci coverage check catches a left-out check"; fi
 exit $fails
