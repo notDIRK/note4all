@@ -655,15 +655,36 @@ if J:
     work = tempfile.mkdtemp()
     try:
         zipfile.ZipFile(io.BytesIO(b)).extractall(work + '/exp')
-        r = subprocess.run(['node', J, '--profile', work + '/p', 'import', '--format', 'md_frontmatter', work + '/exp'], capture_output=True, text=True, timeout=300)
-        con = sqlite3.connect(f'file:{work}/p/database.sqlite?mode=ro', uri=True)
-        notes = {t: b for t, b in con.execute('SELECT title, body FROM notes')}
-        tags = sorted(t for (t,) in con.execute('SELECT title FROM tags'))
-        res = con.execute('SELECT count(*) FROM resources').fetchone()[0]
-        con.close()
+
+        def joplin_import(prof):
+            r = subprocess.run(['node', J, '--profile', prof, 'import', '--format', 'md_frontmatter', work + '/exp'], capture_output=True, text=True, timeout=300)
+            con = sqlite3.connect(f'file:{prof}/database.sqlite?mode=ro', uri=True)
+            notes = {t: b for t, b in con.execute('SELECT title, body FROM notes')}
+            tags = sorted(t for (t,) in con.execute('SELECT title FROM tags'))
+            rtitles = sorted(t for (t,) in con.execute('SELECT title FROM resources'))
+            con.close()
+            return r, notes, tags, rtitles
+
+        # The Joplin CLI importer (seen with 3.7.4, also with a hand-written export and no server at all, about 1 in 30)
+        # now and then loses its last save of a note: it has made the resources from the linked files, but the note keeps
+        # the export's relative links. Only that exact state is imported again into a fresh profile (at most 3 times);
+        # any other result is checked as it is: a link to a missing file or a missing resource still fails.
+        def lost_relink(notes, rtitles):
+            body = notes.get('Neu online ÄÖÜ', '')
+            rel = re.findall(r'\]\(\.\./_resources/([^)\s]+)\)', body)
+            return (bool(rel) and ':/' not in body and all(os.path.isfile(f'{work}/exp/_resources/{urllib.parse.unquote(x)}') for x in rel)
+                    and all(urllib.parse.unquote(x) in rtitles for x in rel))
+
+        for attempt in range(1, 4):
+            prof = f'{work}/p{attempt}'
+            r, notes, tags, rtitles = joplin_import(prof)
+            if not lost_relink(notes, rtitles) or attempt == 3:
+                break
+            print(f'(Joplin importer lost its last note save, known Joplin flake: imported again, attempt {attempt + 1})', flush=True)
+        res = len(rtitles)
         check('Joplin imports the export (md_frontmatter): the notes with their titles', r.returncode == 0 and 'Neu online ÄÖÜ' in notes and 'In Messe' in notes, (r.stdout + r.stderr)[-300:])
         check('Joplin imports the export: text and attachments linked again', notes.get('In Messe') == 'a' and res >= 2 and re.search(r'!\[clean\.jpg\]\(:/[0-9a-f]{32}\)', notes.get('Neu online ÄÖÜ', '')),
-              f'{res} {sorted(os.listdir(work + "/p/resources")) if os.path.isdir(work + "/p/resources") else "-"} {notes.get("In Messe")!r} {notes.get("Neu online ÄÖÜ", "")[-300:]!r}')
+              f'{res} {rtitles} {notes.get("In Messe")!r} {notes.get("Neu online ÄÖÜ", "")[-300:]!r}')
         check('Joplin imports the export: tags from the Front Matter', 'echt-tag' in tags, tags)
     finally:
         shutil.rmtree(work, ignore_errors=True)
