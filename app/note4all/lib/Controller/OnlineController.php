@@ -159,6 +159,7 @@ class OnlineController extends Controller {
 		. 'textarea.md:focus,.edit input.title:focus{outline:2px solid var(--acc);outline-offset:-1px}'
 		. '.unsaved{font-size:12px;color:#b34a00;display:inline-flex;align-items:center;gap:5px}.unsaved::before{content:"";width:8px;height:8px;border-radius:50%;background:#f76b15}.saved{font-size:12px;color:var(--muted)}'
 		. '.edit .foot{font-size:12px;color:var(--muted);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 14px}'
+		. '.edit .st{font-size:13px}.edit .ago{color:var(--muted)}#leave-dlg ul{margin:0;padding-left:18px;display:grid;gap:4px}#leave-dlg p{margin:0}'
 		. '.spin{width:12px;height:12px;border:2px solid #fff8;border-top-color:#fff;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-2px;animation:n4spin .8s linear infinite}@keyframes n4spin{to{transform:rotate(360deg)}}'
 		. 'details.why{margin:8px 0 0;border:1px solid var(--line);border-radius:6px;background:var(--bg2);font-size:12.5px;flex:none;max-height:45vh;overflow:auto}'
 		. 'details.why summary{cursor:pointer;padding:6px 10px;font-weight:600}details.why .in{padding:0 12px 8px}details.why dt{font-weight:700;margin-top:6px}details.why dd{margin:2px 0 0}details.why ul{margin:2px 0;padding-left:18px}'
@@ -438,6 +439,31 @@ class OnlineController extends Controller {
 			'rDisabled' => $this->l->t('Editing is switched off by the administrator.'),
 			'rGone' => $this->l->t('This note no longer exists.'),
 			'whySum' => $this->l->t('What happens when you edit'),
+			'eAuto' => $this->l->t('Save automatically'),
+			'eSavedS' => $this->l->t('Saved'),
+			'eAgoS' => $this->l->t('%s s ago', ['%s']),
+			'eAgoM' => $this->l->t('%s min ago', ['%s']),
+			'eUnsavedS' => $this->l->t('Unsaved'),
+			'eStoppedS' => $this->l->t('Paused – not saved'),
+			'eStoppedB' => $this->l->t('Paused: the note was changed elsewhere in the meantime.'),
+			'eStoppedT' => $this->l->t('Saving automatically is paused for this note, nothing was overwritten.'),
+			'eAsCopy' => $this->l->t('Save my version as a copy'),
+			'eReload' => $this->l->t('Load the newer version'),
+			'eReloadT' => $this->l->t('(your changes are then lost)'),
+			'eDone' => $this->l->t('Done'),
+			'eAutoFoot1' => $this->l->t('Saves after a 2 s pause in typing, when you switch notes and when you leave'),
+			'eOffFoot1' => $this->l->t('Off: written only when you press “Save”'),
+			'eOffFoot2' => $this->l->t('When you leave, Note4ALL asks'),
+			'eLeaveT' => $this->l->t('Unsaved changes in “%s”', ['%s']),
+			'eLeaveB' => $this->l->t('You have changes since %s that are not saved yet.', ['%s']),
+			'eLeaveSave' => $this->l->t('writes the note, then you go on.'),
+			'eLeaveDiscard' => $this->l->t('Discard'),
+			'eLeaveDiscardT' => $this->l->t('your changes are lost, the note stays as last saved.'),
+			'eLeaveCancel' => $this->l->t('back to the text.'),
+			'eLeftCopy' => $this->l->t('The note was changed elsewhere – your version was saved as a copy: “%s”', ['%s']),
+			'whyAuto1' => $this->l->t('On (default): after a short pause in typing the server writes this one note – only if it was not changed elsewhere since – and reads it back to check it. The choice applies to your account on all devices.'),
+			'whyAuto2' => $this->l->t('Every intermediate state lands in your Joplin folder and reaches all your devices at the next sync – half sentences too. Without a connection nothing is saved; the display then says “Unsaved”.'),
+			'whyAuto3' => $this->l->t('Changed elsewhere in the meantime: saving automatically stops, nothing is overwritten, and a copy is made only when you choose it. Off: as before, only “Save” writes, and Note4ALL asks when you leave.'),
 			'eLimitT' => $this->l->t('Too many copies this hour (at most 30). Nothing was written; your text stays here. Copy it, or try again later.'),
 			'eNoVersions' => $this->l->t('Nextcloud keeps no earlier versions of your files (app Versions is off). A version overwritten in the last milliseconds before saving then stays only in the Joplin app that sent it. Ask your admin to enable Versions.'),
 			'whyGoal' => $this->l->t('Goal'),
@@ -465,7 +491,8 @@ class OnlineController extends Controller {
 		$title = $this->l->t('Note4ALL Online');
 		$back = $e($this->l->t('Back'));
 		$collapse = $e($this->l->t('Collapse column'));
-		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID())];
+		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID()),
+			'autosave' => $this->settings->autosave($user->getUID())];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
@@ -967,7 +994,8 @@ class OnlineController extends Controller {
 		$layout = array_intersect_key($params, OnlineSettings::LAYOUT_DEFAULT);
 		$lists = array_intersect_key($params, OnlineSettings::HIDDEN_PARAMS);
 		$pwa = array_key_exists('pwaHint', $params) ? $params['pwaHint'] : null;
-		if (($layout === [] && $lists === [] && $pwa === null) || ($pwa !== null && !is_bool($pwa))
+		$auto = array_key_exists('autosave', $params) ? $params['autosave'] : null;
+		if (($layout === [] && $lists === [] && $pwa === null && $auto === null) || ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto))
 			|| ($layout !== [] && OnlineSettings::normalizeLayout($layout) === null)) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
@@ -985,7 +1013,10 @@ class OnlineController extends Controller {
 		if ($pwa !== null) {
 			$this->settings->setPwaHint($uid, $pwa);
 		}
-		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid)];
+		if ($auto !== null) {
+			$this->settings->setAutosave($uid, $auto);
+		}
+		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid)];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$out[$key] = $this->settings->hidden($uid, $kind);
 		}

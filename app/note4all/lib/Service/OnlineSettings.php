@@ -57,6 +57,21 @@ class OnlineSettings {
 		}
 	}
 
+	/** Autosave in the online editor (A1, D-c7f): on unless the user switched it off; kept for the account. */
+	public const AUTOSAVE_KEY = 'online_autosave';
+
+	public function autosave(string $uid): bool {
+		return $this->config->getUserValue($uid, self::APP, self::AUTOSAVE_KEY, '') !== 'off';
+	}
+
+	public function setAutosave(string $uid, bool $on): void {
+		if ($on) {
+			$this->config->deleteUserValue($uid, self::APP, self::AUTOSAVE_KEY);
+		} else {
+			$this->config->setUserValue($uid, self::APP, self::AUTOSAVE_KEY, 'off');
+		}
+	}
+
 	public const TEXT_PART_KEY = 'online_text_part_max';
 	public const EDIT_KEY = 'edit_enabled';
 

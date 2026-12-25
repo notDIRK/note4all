@@ -266,6 +266,12 @@ namespace {
 	check('conflict: original unchanged', $f->files[$id . '.md'][0] === $note);
 	check('conflict: exactly one new file, no write', count(preg_grep('/^new /', $log)) === 1 && !preg_grep('/^write /', $log), implode(', ', $log));
 	check('conflict: looked for the new name first', in_array('new ' . ($r['copyId'] ?? '') . '.md', $log, true));
+	// A1 autosave: copy = false and an old version: nothing written, no copy, "stale"; not counted as a copy
+	[$f, $locks, $w] = setup($note, $info);
+	$log = [];
+	$r = $w->save('u', $id, 'Meins', 'mein Text', JoplinFormat::version('e1', 'other'), 'Meins (Kopie)', false);
+	check('no-copy save with an old version: stale, nothing created or written', $r['code'] === 'stale' && !preg_grep('/^new /', $log) && !preg_grep('/^write /', $log), json_encode($r) . ' ' . implode(', ', $log));
+	check('no-copy save: original unchanged, own lock released', $f->files[$id . '.md'][0] === $note && $locks->held === []);
 	// H5 (critic 0.4): conflict copies are limited (per user and hour): over it nothing is written, the text stays.
 	[$f, $locks, $w] = setup($note, $info);
 	$lim = new FakeSettings();

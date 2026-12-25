@@ -35,7 +35,7 @@ use Psr\Log\LoggerInterface;
  * note id). Not covered: the same files reached through two separate mounts (e.g. each user mounts the same SMB share
  * with own credentials): Nextcloud sees two storages there.
  *
- * Results: ['code' => 'ok'|'conflict'|'copylimit'|'busy'|'refused'|'notfound'|'error', ...]; 'refused' carries 'reason'
+ * Results: ['code' => 'ok'|'conflict'|'stale'|'copylimit'|'busy'|'refused'|'notfound'|'error', ...]; 'refused' carries 'reason'
  * (disabled, e2ee, format, readonly, encrypted, html, locked, trash, toolarge).
  */
 class NoteWriter {
@@ -96,9 +96,10 @@ class NoteWriter {
 	/**
 	 * Saves the note if it is still the version the page opened; else saves the text as a new note (conflict copy).
 	 * $title and $body must come from JoplinFormat::cleanTitle()/cleanBody(); $copyTitle is the title of a conflict copy.
+	 * $copy false (autosave, A1): changed meanwhile = "stale", nothing written at all (the page stops and asks).
 	 * @return array{code: string, reason?: string, ver?: string, copyId?: string, copyTitle?: string}
 	 */
-	public function save(string $uid, string $id, string $title, string $body, string $ver, string $copyTitle): array {
+	public function save(string $uid, string $id, string $title, string $body, string $ver, string $copyTitle, bool $copy = true): array {
 		$folder = $this->folder($uid, $id);
 		if (is_array($folder)) {
 			return $folder;
@@ -118,7 +119,7 @@ class NoteWriter {
 		$this->held = $key;
 		register_shutdown_function(fn () => $this->release());
 		try {
-			return $this->saveLocked($uid, $folder, $id, $title, $body, $ver, $copyTitle);
+			return $this->saveLocked($uid, $folder, $id, $title, $body, $ver, $copyTitle, $copy);
 		} catch (LockedException $e) {
 			return ['code' => 'busy'];
 		} catch (NotPermittedException $e) {
@@ -147,7 +148,7 @@ class NoteWriter {
 		}
 	}
 
-	private function saveLocked(string $uid, Folder $folder, string $id, string $title, string $body, string $ver, string $copyTitle): array {
+	private function saveLocked(string $uid, Folder $folder, string $id, string $title, string $body, string $ver, string $copyTitle, bool $copy): array {
 		if ($this->joplinLocked($folder)) {
 			return ['code' => 'busy'];
 		}
@@ -169,6 +170,9 @@ class NoteWriter {
 			$prow = $items[$parent] ?? null;
 			if (is_array($prow) && ($prow['t'] ?? null) === SyncItem::FOLDER && (((int)($prow['f'] ?? 0)) & 1) === 1) {
 				$parent = ''; // the notebook is in the trash: the copy must not be in it (H1)
+			}
+			if (!$copy) {
+				return ['code' => 'stale']; // autosave: changed elsewhere, nothing written, no copy (A1)
 			}
 			if (!$this->settings->copyAllowed($uid)) {
 				return ['code' => 'copylimit']; // H5: nothing written, the text stays in the page

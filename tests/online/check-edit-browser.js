@@ -42,6 +42,8 @@ async function login(ctx, u) {
 (async () => {
 	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
 	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
+	// The 0.4 flow (Speichern / Abbrechen) first: autosave off for this account; the autosave checks (A1) come later.
+	occ('user:setting', U[0].user, 'note4all', 'online_autosave', 'off');
 	const page = await login(ctx, U[0]);
 	const dialogs = [];
 	const consoleMsgs = [];
@@ -89,6 +91,10 @@ async function login(ctx, u) {
 	check('(b) Speichern / Abbrechen, no preview toggle (D-c74)', await page.locator('#edit-save').innerText() === 'Speichern'
 		&& await page.locator('#edit-cancel').innerText() === 'Abbrechen' && await page.locator('#reader', { hasText: 'Vorschau' }).count() === 0);
 	check('(b) no changes yet', (await page.locator('#edit-dirty').innerText()).includes('Keine Änderungen'));
+	const autoSw = page.locator('#edit-auto');
+	check('(A1) switch "Automatisch speichern" in the bar, a switch, off for this account', await autoSw.isVisible() && await autoSw.getAttribute('role') === 'switch'
+		&& await autoSw.getAttribute('aria-checked') === 'false' && (await autoSw.innerText()).trim() === 'Automatisch speichern');
+	check('(A1) off: foot says it is written only at "Speichern"', /erst bei „Speichern“/.test(await page.locator('.edit .foot').innerText()), await page.locator('.edit .foot').innerText());
 	const gap = await page.evaluate(() => document.getElementById('edit-save').getBoundingClientRect().top - document.querySelector('#reader .head .m').getBoundingClientRect().bottom);
 	check('(b) space between the head line and the buttons (mockup b)', gap >= 6, String(gap));
 	const why = page.locator('details.why');
@@ -105,20 +111,35 @@ async function login(ctx, u) {
 	check('(b) unsaved changes shown', (await page.locator('#edit-dirty').innerText()).includes('Ungespeicherte Änderungen'));
 	await page.screenshot({ path: path.join(OUT, 'edit-desktop.png') });
 	// Leaving with changes asks: cancel (dismissed: stays), reload (beforeunload, dismissed: stays).
-	dialogs.length = 0;
 	await page.locator('#edit-cancel').click();
-	await page.waitForTimeout(300);
-	check('(b) "Abbrechen" with changes asks first; dismissed = stays in edit mode', dialogs.some(d => d.startsWith('confirm')) && await page.locator('#edit-body').isVisible(), dialogs.join('|'));
+	const leave = page.locator('#leave-dlg');
+	await leave.waitFor({ timeout: 5000 }).catch(() => {});
+	const lt = await leave.innerText().catch(() => '');
+	check('(A1) "Abbrechen" with changes: dialog "Ungespeicherte Änderungen in „Edit ui“" (mockup as3)', await leave.getAttribute('role').catch(() => '') === 'alertdialog'
+		&& /Ungespeicherte Änderungen in „Edit ui“/.test(lt) && ['Speichern', 'Verwerfen', 'Abbrechen'].every(t => lt.includes(t)), lt);
+	check('(A1) leave dialog: focus on "Speichern"', await page.evaluate(() => document.activeElement?.id) === 'leave-save');
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('Tab');
+	check('(A1) leave dialog: Tab stays in the dialog', await page.evaluate(() => !!document.activeElement?.closest('#leave-dlg')));
+	await page.screenshot({ path: path.join(OUT, 'edit-leave-desktop.png') });
+	await page.keyboard.press('Escape');
+	await page.waitForTimeout(200);
+	check('(A1) Escape = Abbrechen: dialog closed, still editing, text kept', await leave.count() === 0 && await page.locator('#edit-body').inputValue() === 'Text of ui\n\nwith a blank line\n- neu aus dem Browser'
+		&& !disk(U[0].user, M.ui).includes('neu aus dem Browser'));
 	dialogs.length = 0;
 	page.evaluate(() => location.reload()).catch(() => {});
 	await page.waitForTimeout(1500);
 	check('(b) leaving the page with changes: beforeunload asks', dialogs.some(d => d.startsWith('beforeunload')), dialogs.join('|'));
 	check('(b) dismissed: still editing, text kept', await page.locator('#edit-body').inputValue().catch(() => '') === 'Text of ui\n\nwith a blank line\n- neu aus dem Browser');
 	// Another note from the hash while editing asks too.
-	dialogs.length = 0;
 	await page.evaluate(id => { location.hash = '#note=' + id; }, M.uiguard);
-	await page.waitForTimeout(500);
-	check('(b) opening another note with changes asks first; dismissed = stays', dialogs.some(d => d.startsWith('confirm')) && await page.locator('#edit-body').isVisible(), dialogs.join('|'));
+	await leave.waitFor({ timeout: 5000 }).catch(() => {});
+	check('(b) opening another note with changes asks first', await leave.count() === 1);
+	await page.locator('#leave-cancel').click();
+	await page.waitForTimeout(300);
+	check('(b) "Abbrechen": stays, the hash shows this note again', await leave.count() === 0 && await page.locator('#edit-body').isVisible()
+		&& await page.evaluate(() => location.hash) === '#note=' + M.ui);
 
 	// ---- Saving state and (c) success ----
 	let posts = 0;
@@ -238,12 +259,10 @@ async function login(ctx, u) {
 	check('network error: error message, nothing reported as saved, text kept', /nicht gespeichert/i.test(net) && !/Gespeichert –/.test(net)
 		&& await page.locator('#edit-body').inputValue() === 'Unbestätigt', net);
 	await page.unroute('**/online/api/note/*');
-	accept = true;
-	dialogs.length = 0;
 	await page.locator('#edit-cancel').click();
+	await page.locator('#leave-discard').click({ timeout: 5000 });
 	await page.waitForTimeout(500);
-	accept = false;
-	check('"Abbrechen" accepted: back to the view, file untouched', await page.locator('#edit-body').count() === 0 && !disk(U[0].user, M.uiguard).includes('Unbestätigt'));
+	check('"Abbrechen" then "Verwerfen": back to the view, file untouched', await page.locator('#edit-body').count() === 0 && !disk(U[0].user, M.uiguard).includes('Unbestätigt'));
 
 	// ---- (f) Not editable: honest reason ----
 	await openNote(ENCRYPTED);
@@ -292,6 +311,81 @@ async function login(ctx, u) {
 		await c2.close();
 	}
 
+	// ---- (A1) Autosave (mockup as1-as4): switch per account, 2 s after typing, never per key, stops on a conflict ----
+	const mdCount = () => Number(dexec('sh', '-c', `ls ${DATA}/${U[0].user}/files/Joplin/*.md | wc -l`).trim());
+	const prefBodies = [], notePosts = [];
+	page.on('request', r => {
+		if (r.method() !== 'POST') return;
+		if (r.url().includes('/online/api/prefs')) prefBodies.push(r.postData() || '');
+		const m = r.url().match(/\/online\/api\/note\/([0-9a-f]{32})$/);
+		if (m) { try { notePosts.push({ id: m[1], ...JSON.parse(r.postData() || '{}') }); } catch { notePosts.push({ id: m[1] }); } }
+	});
+	const sentFor = id => notePosts.filter(x => x.id === id);
+	const status = () => page.locator('#edit-dirty').innerText().catch(() => '');
+	await openNote(M.uiauto);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await page.locator('#edit-auto').focus();
+	await page.keyboard.press('Space');
+	check('(A1) switch on by keyboard: aria-checked, "Fertig" instead of Speichern/Abbrechen', await page.locator('#edit-auto').getAttribute('aria-checked') === 'true'
+		&& await page.locator('#edit-done').isVisible() && await page.locator('#edit-save').count() === 0 && await page.locator('#edit-cancel').count() === 0);
+	await page.waitForTimeout(800);
+	check('(A1) the choice is saved for the account', prefBodies.some(b => b.includes('"autosave":true')) && !(() => { try { return occ('user:setting', U[0].user, 'note4all', 'online_autosave'); } catch { return ''; } })().includes('off'),
+		prefBodies.join('|'));
+	check('(A1) on: foot names when it saves', /2 s Tipp-Pause/.test(await page.locator('.edit .foot').innerText()));
+	await page.locator('#edit-body').click();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type(' eins zwei drei', { delay: 60 });
+	check('(A1) while typing: "Ungespeichert", nothing sent per key', /Ungespeichert/.test(await status()) && sentFor(M.uiauto).length === 0, await status());
+	await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('edit-dirty')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+	check('(A1) after the pause: one save, without a copy (copy: false), "Gespeichert"', sentFor(M.uiauto).length === 1 && sentFor(M.uiauto)[0].copy === false
+		&& /Gespeichert/.test(await status()), JSON.stringify(sentFor(M.uiauto).map(x => x.copy)));
+	check('(A1) the file has the text, the editor stays open', disk(U[0].user, M.uiauto).includes('eins zwei drei') && await page.locator('#edit-body').isVisible());
+	check('(A1) "vor x s" next to it, outside the live region', /vor \d+ s/.test(await page.locator('#edit-ago').innerText()) && !(await status()).includes('vor'),
+		await page.locator('#edit-ago').innerText());
+	await page.screenshot({ path: path.join(OUT, 'edit-autosave-desktop.png') });
+	await page.keyboard.type(' vier', { delay: 60 });
+	await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('edit-dirty')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+	check('(A1) a second change: saved again with the new version', sentFor(M.uiauto).length === 2 && disk(U[0].user, M.uiauto).includes('eins zwei drei vier'));
+	// as4: changed elsewhere -> stopped, nothing overwritten, no copy
+	const files = mdCount();
+	const otherAuto = disk(U[0].user, M.uiauto).replace('Text of uiauto', 'Fassung vom Laptop');
+	await dav(U[0], M.uiauto, otherAuto);
+	await page.keyboard.type(' fünf', { delay: 60 });
+	const stop = page.locator('#edit-msg.warn');
+	await stop.waitFor({ timeout: 15000 }).catch(() => {});
+	const stopText = await stop.innerText().catch(() => '');
+	check('(A1) changed elsewhere: "Angehalten", nothing overwritten, no copy made', /Angehalten/.test(stopText) && /nichts wurde überschrieben/.test(stopText)
+		&& /Angehalten – nicht gespeichert/.test(await status()) && disk(U[0].user, M.uiauto) === otherAuto && mdCount() === files, stopText);
+	check('(A1) stopped: "Meine Fassung als Kopie speichern" and "Neuere Fassung laden"', await page.locator('#edit-ascopy').isVisible() && await page.locator('#edit-reload').isVisible());
+	const sent = sentFor(M.uiauto).length;
+	await page.keyboard.type(' sechs', { delay: 60 });
+	await page.waitForTimeout(6000);
+	check('(A1) stopped: further typing sends nothing', sentFor(M.uiauto).length === sent && disk(U[0].user, M.uiauto) === otherAuto, String(sentFor(M.uiauto).length - sent));
+	await page.screenshot({ path: path.join(OUT, 'edit-autosave-stopped-desktop.png') });
+	await page.locator('#edit-ascopy').click();
+	await page.locator('#edit-msg.warn a').waitFor({ timeout: 15000 }).catch(() => {});
+	check('(A1) "als Kopie speichern": a copy with the own text, the original stays the other version', mdCount() === files + 1 && disk(U[0].user, M.uiauto) === otherAuto
+		&& /Kopie/.test(await page.locator('#edit-msg').innerText().catch(() => '')));
+	// Leaving with autosave on: written first, no question
+	await openNote(M.uiauto2);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await page.locator('#edit-body').fill('Sofort weg');
+	const before2 = dialogs.length;
+	await page.evaluate(id => { location.hash = '#note=' + id; }, M.uiauto3);
+	await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), M.uiauto3, { timeout: 15000 }).catch(() => {});
+	check('(A1) another note right after typing: saved first, no question', disk(U[0].user, M.uiauto2).includes('Sofort weg') && await page.locator('#leave-dlg').count() === 0
+		&& dialogs.length === before2);
+	await page.locator('#edit-note').click();
+	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await page.locator('#edit-body').fill('Fertig gedrückt');
+	await page.locator('#edit-done').click();
+	await page.locator('#edit-body').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
+	check('(A1) "Fertig": written, back in the view', disk(U[0].user, M.uiauto3).includes('Fertig gedrückt') && await page.locator('#edit-body').count() === 0
+		&& (await frameText()).includes('Fertig gedrückt'));
+	occ('user:setting', U[0].user, 'note4all', 'online_autosave', 'off'); // the phone checks below use Speichern
+
 	// ---- Admin switch off: no button at all ----
 	occ('config:app:set', 'note4all', 'edit_enabled', '--value=no');
 	let gone = false;
@@ -338,8 +432,13 @@ async function login(ctx, u) {
 	check('(g) phone: Speichern above the text field', sb.y < bb.y, `${sb.y} ${bb.y}`);
 	await mp.screenshot({ path: path.join(OUT, 'edit-phone.png') });
 	await mp.locator('#p3 .back').click();
+	await mp.locator('#leave-dlg').waitFor({ timeout: 5000 }).catch(() => {});
+	const lb = await mp.locator('#leave-dlg').boundingBox().catch(() => null);
+	check('(g) phone: back with changes asks first, dialog fits the screen', !!lb && lb.width <= 390 && lb.x >= 0, JSON.stringify(lb));
+	await mp.screenshot({ path: path.join(OUT, 'edit-leave-phone.png') });
+	await mp.locator('#leave-cancel').click();
 	await mp.waitForTimeout(300);
-	check('(g) phone: back with changes asks first; dismissed = stays', mdialogs.includes('confirm') && await mp.locator('#edit-body').isVisible());
+	check('(g) phone: "Abbrechen" = stays', await mp.locator('#edit-body').isVisible());
 	await mp.locator('#edit-save').click();
 	await mp.locator('#edit-msg.okb').waitFor({ timeout: 15000 });
 	await mp.screenshot({ path: path.join(OUT, 'edit-saved-phone.png') });

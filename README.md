@@ -219,9 +219,18 @@ Joplin apps take the change at their next sync like a change from another device
 `updated_time`; all its other properties stay byte for byte).
 
 **In the page:** *Edit* loads title and text of that one note from the server (nothing is loaded before). A title
-field and a Markdown text field, *Save* and *Cancel* on top (on a phone too, above the keyboard), a mark "Unsaved
-changes", and a box *What happens when you edit* with goal, protection and limits. Leaving with unsaved changes
-(*Cancel*, *Back*, another note, closing the tab) asks first. After *Save*:
+field and a Markdown text field, and a box *What happens when you edit* with goal, protection and limits. A switch
+*Save automatically* sits above the text (0.5, on by default, kept for your account on all devices):
+- **On:** about 2 s after you stop typing (at most one save every 5 s, never per key), when you switch to another
+  note, go back or leave the page, the server writes the note (same checks as *Save*: only if unchanged since you
+  opened it or since the last autosave, read back). The bar says *Saving …*, *Saved · 3 s ago* or *Unsaved*; *Done*
+  closes the editor. "Joplin is syncing right now" is retried silently. **Changed elsewhere in the meantime:**
+  autosave stops (*Paused – not saved*), nothing is written and no copy is made until you choose *Save my version as
+  a copy* or *Load the newer version* (your changes are then lost). Every intermediate state reaches your Joplin
+  devices at the next sync, half sentences too.
+- **Off:** as in 0.4, *Save* and *Cancel* on top (on a phone too, above the keyboard), a mark "Unsaved changes";
+  leaving with unsaved changes (*Cancel*, *Back*, another note) asks *Save* / *Discard* / *Cancel*, closing the tab
+  shows the browser's own question. After *Save*:
 - *Saved – shows up in Joplin after the next sync.* Only after the server has written, read back and checked the
   file; the note is then shown again from the server.
 - *Changed elsewhere:* your text was saved as a copy (link to it), the newer version is shown, nothing overwritten.
@@ -229,7 +238,8 @@ changes", and a box *What happens when you edit* with goal, protection and limit
 - *Saving not confirmed* or an error: the text stays in the field, nothing is reported as saved.
 - Not editable (encrypted note or end-to-end encrypted sync target, HTML note, locked note, in the trash, over 1 MB,
   folder shared read only, switched off by the admin): the button is disabled with the reason in one line.
-The text exists only in the page's memory while you edit (no draft store: unsaved text is lost when the tab closes).
+The text exists only in the page's memory while you edit (no draft store: unsaved text is lost when the tab closes;
+with autosave on, the page still tries to send it when the tab is hidden or closed).
 On shared links there is no *Edit*.
 
 **Protects against:**

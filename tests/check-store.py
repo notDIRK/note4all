@@ -78,12 +78,20 @@ for where, text in [('info.xml ' + e.get('lang', 'en') + ' ' + e.tag, e.text or 
         [(str(f.relative_to(REPO)), f.read_text()) for f in sorted((APP / 'templates').glob('*.php')) + sorted((APP / 'l10n').glob('*.json'))]:
     stale = [m.group(0) for m in STALE.finditer(text)]
     check(f'{where}: the online view is not called read only (it edits since 0.4)', not stale, ' | '.join(stale)[:200])
-# ... and the store text says so honestly: edit title and text, the admin can switch it off, written only on "Save"
+# ... and the store text says so honestly: edit title and text, the admin can switch it off, saved automatically (0.5,
+# A1: on by default, can be switched off), nothing overwritten
 for e in info.findall('description'):
     t = e.text or ''
-    words = ('edit', 'switch', 'Save') if e.get('lang', 'en') == 'en' else ('bearbeit', 'abschalt', 'Speichern')
+    words = ('edit', 'switch', 'automatically', 'overwritten') if e.get('lang', 'en') == 'en' else ('bearbeit', 'abschalt', 'automatisch', 'überschrieben')
     missing = [w for w in words if w.lower() not in t.lower()]
-    check(f'info.xml description {e.get("lang", "en")}: editing, the admin switch and "written only on Save" named', not missing, 'missing: ' + ', '.join(missing))
+    check(f'info.xml description {e.get("lang", "en")}: editing, the admin switch, autosave and "nothing overwritten" named', not missing, 'missing: ' + ', '.join(missing))
+# since 0.5 a note is saved automatically by default: no text says it is written only on "Save"
+ONLY_SAVE = re.compile(r'only when (you|a user) press(es)? \*?Save|erst, wenn (du|Sie) auf Speichern klick', re.I)
+for where, text in [('info.xml ' + e.get('lang', 'en'), e.text or '') for e in info.findall('description')] + \
+        [(f, (REPO / f).read_text()) for f in ('README.md', 'README.de.md')] + \
+        [(str(f.relative_to(REPO)), f.read_text()) for f in sorted((APP / 'templates').glob('*.php')) + sorted((APP / 'l10n').glob('*.json'))]:
+    old = [m.group(0) for m in ONLY_SAVE.finditer(text)]
+    check(f'{where}: not "written only when you press Save" (autosave since 0.5)', not old, ' | '.join(old)[:200])
 
 
 def install_section(f):

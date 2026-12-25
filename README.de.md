@@ -230,10 +230,20 @@ Joplin-Apps übernehmen die Änderung beim nächsten Sync wie eine Änderung von
 eine neuere `updated_time`; alle anderen Eigenschaften bleiben Byte für Byte gleich).
 
 **In der Seite:** *Bearbeiten* lädt Titel und Text genau dieser Notiz vom Server (vorher wird nichts geladen). Ein
-Titelfeld und ein Markdown-Textfeld, *Speichern* und *Abbrechen* oben (auch auf dem Handy, über der Tastatur), ein
-Hinweis „Ungespeicherte Änderungen“ und ein Kasten *Was beim Bearbeiten passiert* mit Ziel, Schutz und Grenzen. Wer
-mit ungespeicherten Änderungen weggeht (*Abbrechen*, *Zurück*, andere Notiz, Tab schließen), wird vorher gefragt.
-Nach *Speichern*:
+Titelfeld und ein Markdown-Textfeld und ein Kasten *Was beim Bearbeiten passiert* mit Ziel, Schutz und Grenzen. Über
+dem Text sitzt ein Schalter *Automatisch speichern* (0.5, Standard an, gemerkt für dein Konto auf allen Geräten):
+- **An:** etwa 2 s nach der letzten Eingabe (höchstens alle 5 s, nie je Taste), beim Wechsel zu einer anderen Notiz,
+  bei *Zurück* und beim Verlassen der Seite schreibt der Server die Notiz (dieselben Prüfungen wie bei *Speichern*:
+  nur, wenn sie seit dem Öffnen bzw. dem letzten automatischen Speichern unverändert ist, mit Zurücklesen). Die Leiste
+  zeigt *Speichert …*, *Gespeichert · vor 3 s* oder *Ungespeichert*; *Fertig* schließt den Editor. „Joplin
+  synchronisiert gerade“ wird still wiederholt. **Inzwischen woanders geändert:** Automatisch speichern hält an
+  (*Angehalten – nicht gespeichert*), nichts wird geschrieben und keine Kopie angelegt, bis du *Meine Fassung als
+  Kopie speichern* oder *Neuere Fassung laden* wählst (deine Änderungen gehen dann verloren). Jeder Zwischenstand
+  kommt beim nächsten Sync auf deine Joplin-Geräte, auch halbe Sätze.
+- **Aus:** wie in 0.4, *Speichern* und *Abbrechen* oben (auch auf dem Handy, über der Tastatur), ein Hinweis
+  „Ungespeicherte Änderungen“; wer mit ungespeicherten Änderungen weggeht (*Abbrechen*, *Zurück*, andere Notiz),
+  wird gefragt: *Speichern* / *Verwerfen* / *Abbrechen*; beim Schließen des Tabs kommt die Standardfrage des
+  Browsers. Nach *Speichern*:
 - *Gespeichert – erscheint in Joplin nach dem nächsten Sync.* Erst nachdem der Server die Datei geschrieben,
   zurückgelesen und geprüft hat; die Notiz wird danach neu vom Server gezeigt.
 - *Woanders geändert:* Dein Text wurde als Kopie gespeichert (Link dorthin), die neuere Fassung wird gezeigt, nichts
@@ -244,7 +254,8 @@ Nach *Speichern*:
   im Papierkorb, über 1 MB, nur lesbar freigegebener Ordner, vom Admin abgeschaltet): Der Knopf ist aus, der Grund
   steht in einer Zeile daneben.
 Der Text steht beim Bearbeiten nur im Arbeitsspeicher der Seite (kein Entwurfsspeicher: ungespeicherter Text ist weg,
-wenn der Tab zugeht). Auf geteilten Links gibt es kein *Bearbeiten*.
+wenn der Tab zugeht; mit Automatisch speichern versucht die Seite ihn noch zu senden, wenn der Tab verdeckt oder
+geschlossen wird). Auf geteilten Links gibt es kein *Bearbeiten*.
 
 **Schützt vor:**
 - *Überschreiben fremder Änderungen:* Direkt vor dem Schreiben vergleicht der Server die Datei mit der geöffneten

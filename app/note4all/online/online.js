@@ -121,9 +121,10 @@
 	}));
 	document.querySelector('.showall').addEventListener('click', () => { layout.c1 = false; layout.c2 = false; applyLayout(); saveLayout(); });
 	document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => {
-		if (b.closest('#p3') && ed) { // leaving the note while editing (phone): ask if changed, then back to the view
-			if (!mayLeave()) return;
-			const n = ed.n; ed = null; openNote(n);
+		if (b.closest('#p3') && ed) { // leaving the note while editing (phone): save or ask, then back to the view
+			const was = ed;
+			leaveEdit().then(ok => { if (!ok) return; if (ed === was) closeEditor(); openNote(was.n); level(Number(b.dataset.to)); });
+			return;
 		}
 		level(Number(b.dataset.to));
 	}));
@@ -476,9 +477,14 @@
 	let current = null;
 	function openNote(n, msg = null) {
 		if (!ID.test(n.id)) return;
-		if (ed) { // another note (list, link, hash) while editing: ask if changed
-			if (!mayLeave()) { history.replaceState(null, '', '#note=' + ed.n.id); return; }
-			ed = null;
+		if (ed) { // another note (list, link, hash) while editing: autosave writes first, else ask if changed
+			const was = ed;
+			leaveEdit().then(ok => {
+				if (!ok) { history.replaceState(null, '', '#note=' + was.n.id); return; }
+				if (ed === was) closeEditor();
+				openNote(n, msg);
+			});
+			return;
 		}
 		leaveShared();
 		selected = n.id;
@@ -892,7 +898,7 @@
 		current = null;
 	}
 	async function showShared() {
-		if (ed) { if (!mayLeave()) return; ed = null; }
+		if (ed) { const was = ed; if (!(await leaveEdit())) return; if (ed === was) closeEditor(); }
 		sharedOpen = true;
 		current = null;
 		root.classList.add('shared');
@@ -961,10 +967,148 @@
 	// a new note (conflict copy). Server values go into the page as text or input values, never as HTML.
 	const REASON = { encrypted: L.rEncrypted, e2ee: L.rE2ee, html: L.rHtml, locked: L.rLocked, trash: L.rTrash, readonly: L.rReadonly,
 		toolarge: L.rToolarge, format: L.rFormat, disabled: L.rDisabled };
-	const isDirty = () => !!ed && !!$('edit-body') && ($('edit-title').value !== ed.title || $('edit-body').value !== ed.body);
-	const mayLeave = () => !isDirty() || confirm(L.eDiscard);
-	window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
-	const time = ms => new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+	// Saving (0.4 + autosave 0.5, A1, D-c7f; mockup 0.5 states as1-as4). The editing widget and the saving are apart:
+	// an editor (markdownEditor below; a WYSIWYG editor later) only gives getContent() -> {title, body} and calls
+	// changed(); the saver decides when to write, keeps the version for the next write and stops on a conflict.
+	// - Autosave on (default, a setting of the account): written 2 s after the last change, at most every 5 s (never
+	//   per key), when leaving the note and when the page is hidden; a change elsewhere stops it (no series of copies):
+	//   the server answers "stale" and writes nothing (copy: false).
+	// - Autosave off: as 0.4, "Speichern" writes (a change elsewhere: the own text as a copy); leaving asks
+	//   Speichern / Verwerfen / Abbrechen.
+	const AUTO_PAUSE = 2000, AUTO_GAP = 5000, BUSY_RETRY = 3000;
+	let autosave = prefs.autosave !== false;
+	function postNote(id, c, ver, copy, keepalive) {
+		return fetch(base + 'api/note/' + id, {
+			method: 'POST', cache: 'no-store', credentials: 'same-origin', keepalive: !!keepalive,
+			body: JSON.stringify({ title: c.title, body: c.body, ver, copy }),
+			headers: { 'X-Note4ALL': '1', requesttoken: token, 'Content-Type': 'application/json' },
+		}).then(async r => ({ status: r.status, j: await r.json().catch(() => ({})) }), () => ({ status: 0, j: {} }));
+	}
+	/**
+	 * o: {id, ver, base: {title, body}, getContent, onState(state, info)}. States: clean, dirty, saving, saved,
+	 * stopped (changed elsewhere, autosave paused), error (info: the server's answer). write(copy) answers
+	 * {status, j} of the server (status 200: saved) or {status: 200, j: {ok: true}} when there was nothing to write.
+	 */
+	function makeSaver(o) {
+		let ver = o.ver, saved = o.base, timer = null, inflight = null, last = 0, gone = false;
+		const s = { state: 'clean', savedAt: 0, stopped: false };
+		const set = (st, info) => { s.state = st; if (!gone) o.onState(st, info); };
+		s.dirty = () => { const c = o.getContent(); return c.title !== saved.title || c.body !== saved.body; };
+		s.busy = () => !!inflight;
+		const schedule = wait => {
+			clearTimeout(timer);
+			timer = setTimeout(() => { if (autosave && !s.stopped) s.write(false).catch(() => {}); },
+				wait ?? Math.max(AUTO_PAUSE, AUTO_GAP - (Date.now() - last)));
+		};
+		s.changed = () => {
+			if (s.stopped) return set('stopped');
+			if (!s.dirty()) { clearTimeout(timer); return set(s.savedAt ? 'saved' : 'clean'); }
+			set('dirty');
+			if (autosave) schedule();
+		};
+		s.autosaveChanged = () => { if (autosave && s.dirty() && !s.stopped) schedule(); if (!autosave) clearTimeout(timer); };
+		s.write = async (copy, keepalive) => {
+			clearTimeout(timer);
+			if (inflight) { await inflight; if (!s.dirty()) return { status: 200, j: { ok: true } }; }
+			if (!s.dirty() && !s.stopped) return { status: 200, j: { ok: true } };
+			const c = o.getContent();
+			set('saving');
+			inflight = postNote(o.id, c, ver, copy, keepalive);
+			const r = await inflight;
+			inflight = null;
+			last = Date.now();
+			if (gone) return r;
+			if (r.status === 200 && r.j.ok === true && typeof r.j.ver === 'string') {
+				ver = r.j.ver; saved = c; s.savedAt = Date.now();
+				if (s.dirty()) { set('dirty'); if (autosave && !s.stopped) schedule(); } else set('saved');
+			} else if (r.status === 409 && r.j.stale === true) {
+				s.stopped = true; set('stopped');            // nothing written; the page asks what to do
+			} else if (r.status === 423 && autosave && !copy) {
+				set('dirty', r); schedule(BUSY_RETRY);        // Joplin is syncing: silently again in a moment
+			} else if (r.status !== 409) {
+				set('error', r);
+			}
+			return r;
+		};
+		s.dispose = () => { gone = true; clearTimeout(timer); };
+		return s;
+	}
+
+	// The Markdown editor: a title field and a text field (the WYSIWYG editor of a later stage replaces this part only).
+	function markdownEditor(j, onChange, onKey) {
+		const title = el('input', { type: 'text', cls: 'title', id: 'edit-title', autocomplete: 'off', spellcheck: 'true' });
+		title.value = j.title;
+		const body = el('textarea', { cls: 'md', id: 'edit-body', 'aria-label': L.eBody, spellcheck: 'true' });
+		body.value = j.body;
+		for (const f of [title, body]) { f.addEventListener('input', onChange); f.addEventListener('keydown', onKey); }
+		return {
+			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title, body],
+			getContent: () => ({ title: title.value, body: body.value }),
+			focus: () => body.focus(),
+		};
+	}
+
+	const isDirty = () => !!ed && (ed.saver.dirty() || ed.saver.busy());
+	window.addEventListener('beforeunload', e => {
+		if (!isDirty()) return;
+		if (autosave && !ed.saver.stopped) ed.saver.write(false, true).catch(() => {}); // sent even if the tab closes
+		e.preventDefault(); e.returnValue = '';                                      // and the browser's own question
+	});
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'hidden' && ed && autosave && !ed.saver.stopped && ed.saver.dirty()) ed.saver.write(false, true).catch(() => {});
+	});
+	/** Leaving the editor (other note, back, overview, "Abbrechen"): true = may leave (saved, discarded or unchanged). */
+	async function leaveEdit() {
+		if (!ed) return true;
+		const cur = ed;
+		if (autosave && !cur.saver.stopped && (cur.saver.dirty() || cur.saver.busy())) {
+			const r = await cur.saver.write(false);
+			if (ed !== cur) return true;
+			if (r.status === 200 && !cur.saver.dirty()) return true;
+		}
+		if (!cur.saver.dirty()) return true;
+		const choice = await leaveDialog(cur);
+		if (choice === 'discard') return true;
+		if (choice !== 'save') { cur.focus(); return false; }
+		const r = await cur.saver.write(true);
+		if (r.status === 200 || (r.status === 409 && r.j.conflict === true && ID.test(r.j.copyId || ''))) {
+			if (r.status === 409) { fresh.add(r.j.copyId); loadTree().catch(() => {}); toast(fmt(L.eLeftCopy, String(r.j.copyTitle || ''))); }
+			return true;
+		}
+		showSaveResult(cur, r);
+		return false;
+	}
+	/** Mockup as3: Speichern / Verwerfen / Abbrechen; Escape = Abbrechen; focus stays in the dialog. */
+	function leaveDialog(cur) {
+		return new Promise(done => {
+			const title = el('h2', { id: 'leave-t', text: fmt(L.eLeaveT, cur.n.title || L.untitled) });
+			const list = el('ul', {}, el('li', {}, bold(L.eSave + ':'), ' ', L.eLeaveSave), el('li', {}, bold(L.eLeaveDiscard + ':'), ' ', L.eLeaveDiscardT),
+				el('li', {}, bold(L.eCancel + ':'), ' ', L.eLeaveCancel));
+			const bSave = el('button', { type: 'button', cls: 'btn pri', id: 'leave-save', text: L.eSave });
+			const bDiscard = el('button', { type: 'button', cls: 'btn red', id: 'leave-discard', text: L.eLeaveDiscard });
+			const bCancel = el('button', { type: 'button', cls: 'btn', id: 'leave-cancel', text: L.eCancel });
+			const box = el('div', { cls: 'dlg', id: 'leave-dlg', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'leave-t', 'aria-describedby': 'leave-d' },
+				title, el('div', { cls: 'bd', id: 'leave-d' }, el('p', { text: fmt(L.eLeaveB, time(cur.opened)) }), list),
+				el('div', { cls: 'ft' }, bDiscard, el('span', { cls: 'sp' }), bCancel, bSave));
+			const ov = el('div', { cls: 'ov' }, box);
+			const end = v => { ov.remove(); document.removeEventListener('keydown', key, true); done(v); };
+			const key = e => {
+				if (e.key === 'Escape') { e.preventDefault(); end('cancel'); }
+				else if (e.key === 'Tab') { // keep the focus in the dialog
+					const bs = [bDiscard, bCancel, bSave], i = bs.indexOf(document.activeElement);
+					e.preventDefault(); bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus();
+				}
+			};
+			bSave.addEventListener('click', () => end('save'));
+			bDiscard.addEventListener('click', () => end('discard'));
+			bCancel.addEventListener('click', () => end('cancel'));
+			ov.addEventListener('click', e => { if (e.target === ov) end('cancel'); });
+			document.addEventListener('keydown', key, true);
+			document.body.append(ov);
+			bSave.focus();
+		});
+	}
+	function closeEditor() { ed?.saver.dispose(); clearInterval(ed?.tick); ed = null; }
 
 	function editButton(n) {
 		if (!EDIT) return null;
@@ -1011,39 +1155,96 @@
 
 	function renderEdit(n, j) {
 		if (!n.title) n = { ...n, title: j.title }; // a note opened by its link (#note=...) knows only its id
-		ed = { n, title: j.title, body: j.body, ver: j.ver, saving: false };
 		const reader = $('reader');
 		reader.textContent = '';
 		const f = F.get(n.folder);
+		const opened = Date.now();
 		const head = [L.eHead];
 		if (f) head.push(fmt(L.inNotebook, folderTitle(f)));
-		head.push(fmt(L.eOpened, time(Date.now())));
-		const title = el('input', { type: 'text', cls: 'title', id: 'edit-title', autocomplete: 'off', spellcheck: 'true' });
-		title.value = j.title;
-		const body = el('textarea', { cls: 'md', id: 'edit-body', 'aria-label': L.eBody, spellcheck: 'true' });
-		body.value = j.body;
-		const dirty = el('span', { id: 'edit-dirty', cls: 'saved', role: 'status', text: L.eNoChanges });
-		const mark = () => { const d = isDirty(); dirty.className = d ? 'unsaved' : 'saved'; dirty.textContent = d ? L.eUnsaved : L.eNoChanges; };
-		title.addEventListener('input', mark);
-		body.addEventListener('input', mark);
-		const save = el('button', { type: 'button', cls: 'btn pri', id: 'edit-save' }, el('span', { text: L.eSave }));
-		save.addEventListener('click', saveEdit);
-		const cancel = el('button', { type: 'button', cls: 'btn', id: 'edit-cancel', text: L.eCancel });
-		cancel.addEventListener('click', () => { if (!mayLeave()) return; ed = null; openNote(n); });
-		const keys = e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveEdit(); } };
-		title.addEventListener('keydown', keys);
-		body.addEventListener('keydown', keys);
+		head.push(fmt(L.eOpened, time(opened)));
+		const status = el('span', { id: 'edit-dirty', cls: 'saved', role: 'status' });
+		const agoEl = el('span', { id: 'edit-ago', cls: 'ago' }); // not a live region: it changes every few seconds
+		const sw = el('button', { type: 'button', cls: 'sw', id: 'edit-auto', role: 'switch', 'aria-checked': String(autosave), text: L.eAuto });
+		const actions = el('span', { cls: 'acts' });
+		const foot = el('div', { cls: 'foot' });
+		const cur = { n, opened, saving: false };
+		const editor = markdownEditor(j, () => cur.saver?.changed(),
+			e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); autosave ? cur.saver.write(false) : saveEdit(); } });
+		cur.focus = editor.focus;
+		const ago = () => {
+			if (cur.saver.state !== 'saved' || !autosave) { agoEl.textContent = ''; return; }
+			const s = Math.max(0, Math.round((Date.now() - cur.saver.savedAt) / 1000));
+			agoEl.textContent = ' · ' + (s < 60 ? fmt(L.eAgoS, String(s)) : fmt(L.eAgoM, String(Math.round(s / 60))));
+		};
+		let shown = '';
+		const show = (st, info) => {
+			const text = st === 'saving' ? L.eSaving : st === 'saved' ? (autosave ? L.eSavedS : L.eNoChanges) : st === 'clean' ? L.eNoChanges
+				: st === 'stopped' ? L.eStoppedS : autosave ? L.eUnsavedS : L.eUnsaved;
+			if (text + st !== shown) { // the live region changes only with the state (a screen reader hears each state once)
+				shown = text + st;
+				status.textContent = '';
+				status.className = st === 'saved' || st === 'clean' ? 'saved' : st === 'saving' ? 'saving' : 'unsaved';
+				if (st === 'saving') status.append(el('span', { cls: 'spin', 'aria-hidden': 'true' }));
+				else if (st === 'saved' && autosave) status.append(icon('ok'));
+				status.append(text);
+			}
+			ago();
+			const s = $('edit-save'), c = $('edit-cancel');
+			if (s) {
+				s.disabled = st === 'saving'; if (c) c.disabled = st === 'saving';
+				s.textContent = '';
+				if (st === 'saving') s.append(el('span', { cls: 'spin', 'aria-hidden': 'true' }), el('span', { text: L.eSaving }));
+				else s.append(el('span', { text: L.eSave }));
+			}
+			if (st === 'stopped') { if (!$('edit-ascopy')) stoppedMessage(cur); }
+			else if (st === 'error' && autosave && info) showSaveResult(cur, info);
+			else if (st === 'saved' && autosave && $('edit-msg')?.classList.contains('err')) $('edit-msg').remove();
+		};
+		cur.saver = makeSaver({ id: n.id, ver: j.ver, base: { title: j.title, body: j.body }, getContent: editor.getContent, onState: show });
+		const bar = () => {
+			actions.textContent = '';
+			foot.textContent = '';
+			if (autosave) {
+				const done = el('button', { type: 'button', cls: 'btn pri', id: 'edit-done', text: L.eDone });
+				done.addEventListener('click', async () => {
+					if (!(await leaveEdit()) || ed !== cur) return;
+					const wrote = cur.saver.savedAt > 0;
+					closeEditor();
+					openNote({ ...n, title: editor.getContent().title.replace(/[\r\n]+/g, ' ') || n.title, updated: Date.now() });
+					if (wrote) showList(5);
+				});
+				actions.append(done);
+				foot.append(el('span', { text: L.eAutoFoot1 }), el('span', { text: L.eFoot2 }));
+			} else {
+				const save = el('button', { type: 'button', cls: 'btn pri', id: 'edit-save' }, el('span', { text: L.eSave }));
+				save.addEventListener('click', saveEdit);
+				const cancel = el('button', { type: 'button', cls: 'btn', id: 'edit-cancel', text: L.eCancel });
+				cancel.addEventListener('click', async () => { if (await leaveEdit() && ed === cur) { closeEditor(); openNote(n); } });
+				actions.append(save, cancel);
+				foot.append(el('span', { text: L.eOffFoot1 }), el('span', { text: L.eOffFoot2 }));
+			}
+			show(cur.saver.state);
+		};
+		sw.addEventListener('click', () => {
+			autosave = !autosave;
+			sw.setAttribute('aria-checked', String(autosave));
+			save({ autosave }).catch(() => {}); // a setting of the account (all devices)
+			bar();
+			cur.saver.autosaveChanged();
+		});
+		ed = cur;
+		cur.tick = setInterval(() => { if (ed === cur) ago(); }, 5000);
 		reader.append(
 			el('div', { cls: 'head' }, el('div', { cls: 'm', text: head.join(' · ') })),
 			el('div', { id: 'edit-slot' }),
 			el('div', { cls: 'edit' },
-				el('div', { cls: 'bar' }, save, cancel, dirty),
-				el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
-				body,
-				el('div', { cls: 'foot' }, el('span', { text: L.eFoot1 }), el('span', { text: L.eFoot2 })),
+				el('div', { cls: 'bar' }, sw, el('span', { cls: 'st' }, status, agoEl), el('span', { cls: 'sp' }), actions),
+				...editor.parts,
+				foot,
 				root.dataset.versions === '0' ? el('div', { cls: 'warn', id: 'edit-noversions', role: 'note', text: L.eNoVersions }) : null,
 				whyBox()));
-		body.focus();
+		bar();
+		editor.focus();
 	}
 
 	function whyBox() {
@@ -1051,73 +1252,70 @@
 		return el('details', { cls: 'why' }, el('summary', { text: L.whySum }), el('div', { cls: 'in' }, el('dl', {},
 			el('dt', { text: L.whyGoal }), el('dd', { text: L.whyGoalT }),
 			el('dt', { text: L.whyHow }), el('dd', { text: L.whyHowT }),
+			el('dt', { text: L.eAuto }), el('dd', {}, list(L.whyAuto1, L.whyAuto2, L.whyAuto3)),
 			el('dt', { text: L.whyProt }), el('dd', {}, list(L.whyProt1, L.whyProt2, L.whyProt3)),
 			el('dt', { text: L.whyNot }), el('dd', {}, list(L.whyNot1, L.whyNot2, L.whyNot3, L.whyNot4)),
 			el('dt', { text: L.whyNo }), el('dd', { text: L.whyNoT }))));
 	}
 
-	function saving(on) {
-		const s = $('edit-save'), c = $('edit-cancel');
-		if (!s) return;
-		s.disabled = on; c.disabled = on;
-		s.textContent = '';
-		if (on) s.append(el('span', { cls: 'spin', 'aria-hidden': 'true' }), el('span', { text: L.eSaving }));
-		else s.append(el('span', { text: L.eSave }));
-	}
 	function editMessage(m) {
 		const slot = $('edit-slot');
 		if (!slot) return;
 		slot.textContent = '';
-		slot.append(m);
+		if (m) slot.append(m);
+	}
+	// Mockup as4: changed elsewhere while autosaving: stopped, nothing overwritten; save the own version as a copy or load the newer one.
+	function stoppedMessage(cur) {
+		const asCopy = el('button', { type: 'button', cls: 'lnk', id: 'edit-ascopy', text: L.eAsCopy });
+		const reload = el('button', { type: 'button', cls: 'lnk', id: 'edit-reload', text: L.eReload });
+		asCopy.addEventListener('click', () => saveEdit());
+		reload.addEventListener('click', () => { if (ed !== cur) return; closeEditor(); openNote({ ...cur.n, updated: Date.now() }); });
+		editMessage(message('warn', 'warn', bold(L.eStoppedB), ' ', L.eStoppedT, ' ', asCopy, ' · ', reload, ' ', L.eReloadT));
+	}
+	function showSaveResult(cur, r) {
+		const j = r.j || {};
+		if (r.status === 423) {
+			const retry = el('button', { type: 'button', cls: 'lnk', text: L.eRetry });
+			retry.addEventListener('click', () => (autosave ? cur.saver.write(false) : saveEdit()));
+			editMessage(message('infob', 'refresh', bold(L.eBusyB), ' ', L.eBusyT, ' ', retry));
+		} else if (r.status === 429 && j.copyLimit === true) {
+			editMessage(message('err', 'warn', bold(L.eFailB), ' ', L.eLimitT));
+		} else if (r.status === 500 && j.reason === 'unconfirmed') {
+			editMessage(message('err', 'warn', bold(L.eUnconfB), ' ', L.eUnconfT));
+		} else if (r.status === 403 && REASON[j.reason]) {
+			editMessage(message('err', 'lock', bold(L.eFailB), ' ', REASON[j.reason]));
+		} else {
+			editMessage(message('err', 'warn', bold(L.eFailB), ' ', fmt(L.eFailT, r.status ? 'HTTP ' + r.status : L.eNet)));
+		}
 	}
 
+	/** "Speichern" (autosave off) and "Meine Fassung als Kopie speichern" (stopped): written, or the own text as a copy. */
 	async function saveEdit() {
 		if (!ed || ed.saving || !$('edit-body')) return;
 		const cur = ed;
 		cur.saving = true;
-		saving(true);
-		const title = $('edit-title').value, body = $('edit-body').value;
-		let r = null, j = {};
-		try {
-			r = await fetch(base + 'api/note/' + cur.n.id, {
-				method: 'POST', cache: 'no-store', credentials: 'same-origin', body: JSON.stringify({ title, body, ver: cur.ver }),
-				headers: { 'X-Note4ALL': '1', requesttoken: token, 'Content-Type': 'application/json' },
-			});
-			j = await r.json().catch(() => ({}));
-		} catch { r = null; }
+		const r = await cur.saver.write(true);
 		cur.saving = false;
 		if (ed !== cur) return;
-		if (r?.status === 200 && j.ok === true) { // written, read back and checked by the server: show it from the server
-			ed = null;
-			openNote({ ...cur.n, title: title.replace(/[\r\n]+/g, ' '), updated: Date.now() },
-				message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT));
+		const c = $('edit-title')?.value ?? cur.n.title;
+		if (r.status === 200 && r.j.ok === true) { // written, read back and checked by the server: show it from the server
+			closeEditor();
+			openNote({ ...cur.n, title: c.replace(/[\r\n]+/g, ' '), updated: Date.now() }, message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT));
 			showList(5);
 			return;
 		}
-		if (r?.status === 409 && j.conflict === true) { // nothing overwritten: the text is a new note; show the newer version
-			ed = null;
-			if (ID.test(j.copyId || '')) fresh.add(j.copyId);
-			const copy = ID.test(j.copyId || '') ? el('a', { href: '#note=' + j.copyId, text: fmt(L.eQuote, String(j.copyTitle || '')) }) : null;
+		if (r.status === 409 && r.j.conflict === true && !r.j.stale) { // nothing overwritten: the text is a new note; show the newer version
+			closeEditor();
+			if (ID.test(r.j.copyId || '')) fresh.add(r.j.copyId);
+			const copy = ID.test(r.j.copyId || '') ? el('a', { href: '#note=' + r.j.copyId, text: fmt(L.eQuote, String(r.j.copyTitle || '')) }) : null;
 			openNote({ ...cur.n, updated: Date.now() }, message('warn', 'warn', bold(L.eConfB), ' ', L.eConfCopy, ' ', copy, '.', el('br'), L.eConfT));
 			showList(5);
 			loadTree().catch(() => {}); // the copy is one more note: counts in the tree (A5)
 			return;
 		}
-		saving(false);
-		if (r?.status === 423) {
-			const retry = el('button', { type: 'button', cls: 'lnk', text: L.eRetry });
-			retry.addEventListener('click', saveEdit);
-			editMessage(message('infob', 'refresh', bold(L.eBusyB), ' ', L.eBusyT, ' ', retry));
-		} else if (r?.status === 429 && j.copyLimit === true) {
-			editMessage(message('err', 'warn', bold(L.eFailB), ' ', L.eLimitT));
-		} else if (r?.status === 500 && j.reason === 'unconfirmed') {
-			editMessage(message('err', 'warn', bold(L.eUnconfB), ' ', L.eUnconfT));
-		} else if (r?.status === 403 && REASON[j.reason]) {
-			editMessage(message('err', 'lock', bold(L.eFailB), ' ', REASON[j.reason]));
-		} else {
-			editMessage(message('err', 'warn', bold(L.eFailB), ' ', fmt(L.eFailT, r ? 'HTTP ' + r.status : L.eNet)));
-		}
+		showSaveResult(cur, r);
 	}
+	const time = ms => new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 
 	// ---- Home screen (PWA stage 1, D-c6a; mockup state h): a hint in narrow browser windows, not in the installed app ----
 	function pwaHint() {

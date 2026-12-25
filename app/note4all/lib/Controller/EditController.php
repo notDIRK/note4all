@@ -28,7 +28,7 @@ use OCP\IUserSession;
  * here and never get one.
  *
  * Answers (JSON, Cache-Control: no-store): source 200 {title, body, ver, editable: true}, 403 {editable: false,
- * reason}, 503 {editable: false, error, reason} (storage not available), 404 (no such note); save 200 {ok, ver}, 409 {conflict, copyId, copyTitle} (the text was saved as a new note), 429 {copyLimit} (too many copies this hour,
+ * reason}, 503 {editable: false, error, reason} (storage not available), 404 (no such note); save 200 {ok, ver}, 409 {conflict, copyId, copyTitle} (the text was saved as a new note), 409 {conflict, stale} (copy: false, autosave: changed elsewhere, nothing written), 429 {copyLimit} (too many copies this hour,
  * nothing written), 423 {busy}
  * (Joplin or Nextcloud is writing; nothing written), 403 {reason}, 400 (bad input), 404 (no such note, also no copy for
  * an id that never existed), 500 {error, reason}.
@@ -77,17 +77,19 @@ class EditController extends Controller {
 		$title = $this->request->getParam('title');
 		$body = $this->request->getParam('body');
 		$ver = $this->request->getParam('ver');
+		$copy = $this->request->getParam('copy', true);
 		$title = is_string($title) ? JoplinFormat::cleanTitle($title) : null;
 		$body = is_string($body) ? JoplinFormat::cleanBody($body) : null;
-		if ($title === null || $body === null || !is_string($ver) || !preg_match(self::VER, $ver)) {
+		if ($title === null || $body === null || !is_string($ver) || !preg_match(self::VER, $ver) || !is_bool($copy)) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
 		$copyTitle = $this->l->t('%s (copy from the online view)', [$title]);
-		$r = $this->writer->save($user->getUID(), $id, $title, $body, $ver, $copyTitle);
+		$r = $this->writer->save($user->getUID(), $id, $title, $body, $ver, $copyTitle, $copy);
 		return match ($r['code']) {
 			'ok' => OnlineResponse::json(['ok' => true, 'ver' => $r['ver']]),
 			'conflict' => self::status(['conflict' => true, 'copyId' => $r['copyId'], 'copyTitle' => $r['copyTitle']], Http::STATUS_CONFLICT),
 			'busy' => self::status(['busy' => true], Http::STATUS_LOCKED),
+			'stale' => self::status(['conflict' => true, 'stale' => true], Http::STATUS_CONFLICT),
 			'copylimit' => self::status(['copyLimit' => true], Http::STATUS_TOO_MANY_REQUESTS),
 			'refused' => self::status(['reason' => $r['reason']], Http::STATUS_FORBIDDEN),
 			'notfound' => OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found'),
