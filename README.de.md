@@ -577,12 +577,12 @@ Online-Ansicht (nur lesen), je Version und einmal auf einem Wegwerf-Container mi
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 227 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
+                                     # 229 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-edit.sh
-                                     # 144 HTTP (+ 66 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Handy,
+                                     # 144 HTTP (+ 70 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Handy,
                                      # Startbildschirm-Manifest/-Symbole, Installierbarkeit in Chrome); Bearbeiten (0.4):
                                      # Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
                                      # (WebDAV, Platte, Papierkorb, gelöscht), Sperrdateien, Nextcloud-Dateisperre, 4 Sitzungen

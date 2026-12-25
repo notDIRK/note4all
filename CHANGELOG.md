@@ -17,12 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sync target, HTML, locked, in the trash, over 1 MB, shared read only, switched off by the admin). Collapsible box
   "What happens when you edit" (goal, protects against, does not protect against: no atomic write in Nextcloud, a
   window of milliseconds, file versions as the safety net). Phone layout: full width, buttons above the keyboard. No
-  preview yet (D-c74: 0.4.1). Never on shared links.
+  preview yet (D-c74: 0.4.1). Never on shared links. After saving, the list shows the change (a conflict copy marked
+  *new*); while the index is still being read the list asks again (`api/notes` says `updating`).
 - Online view on the home screen (PWA stage 1, D-c6a): web app manifest `online/manifest.webmanifest` (*Note4ALL
   Online*, standalone, start URL = the online view) with icons from the app logo (192, 512, maskable 512,
   apple-touch-icon 180); a one-time hint "Add to home screen" on phones (*Don't show again* is a Nextcloud user
   setting). No service worker, nothing offline. Page CSP: `manifest-src` the manifest, `img-src` also `online/icon/`.
-- Tests: `tests/online/check-edit-browser.js` (66 browser checks, run by `check-edit.sh` with PW/CHROME: states a–h,
+- Tests: `tests/online/check-edit-browser.js` (70 browser checks, run by `check-edit.sh` with PW/CHROME: states a–h,
   real conflict by WebDAV, real lock file, read-only share and E2EE users, admin switch, phone, manifest and icons,
   Chrome installability via DevTools, no CSP violation, nothing stored); HTTP checks for the manifest/icons (also 404
   on the notes address) and the hint setting.

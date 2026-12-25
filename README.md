@@ -540,12 +540,12 @@ Online view (read only), per version and once on a throwaway container with Post
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 227 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # 229 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
-                                     # 144 HTTP (+ 66 browser with PW/CHROME: edit UI states, phone, home screen
+                                     # 144 HTTP (+ 70 browser with PW/CHROME: edit UI states, phone, home screen
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
