@@ -63,6 +63,11 @@ off; editing stays as it was.
     stored as `.bin` (the name stays). `keep` is required for an upload.
   - Real Joplin client test for each of them (`check-joplin-sync.sh` step 6c, with sabotage probes), HTTP checks
     `tests/online/check-write.sh`, units `unit-struct.php`.
+- Online view for the new write types: *+ New* (note, notebook, sub-notebook; a new note opens with the cursor in
+  the title and is created on the first save), drag and drop to move on desktop, *More → Move …* everywhere, a
+  visible *⋯ Notebook actions* button, tag box, attachment dialog (drop zone; camera/photos on phones; paste into
+  the editor), trash dialogs and a *Trash* view with restore; the message after a move or trash offers *Undo*
+  (also Ctrl+Z / ⌘Z while shown; it stays while hovered or focused). Texts in de (du) and de_DE (Sie); critics 0.5.
 - List *Recently edited* (`api/notes?view=recent`: changed in the last 14 days, at most 50).
 - Home screen web app: shortcut *New note*; on Android *Share → Note4ALL* (share target by GET: the page opens a new
   note filled in, saved only when the user saves).
