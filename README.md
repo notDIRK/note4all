@@ -549,6 +549,10 @@ Online view (read only), per version and once on a throwaway container with Post
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
+    JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
+                                     # 49, slow, opt-in (run.sh: JOPLIN_SYNC=1): a real Joplin client (Nextcloud target)
+                                     # against the edit routes in its own throwaway container: takes the edit, Joplin's own
+                                     # conflict note, conflict copy as a normal note, second client, E2EE refused
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: index lock after a fatal error and after SIGKILL (stale take-over),
                                                  # races of 8 claims (normal and after SIGKILL): one winner; heartbeat renewal;
                                                  # heartbeat gone on disk = busy, not a server error
