@@ -122,7 +122,7 @@ const CONTRAST = () => {
 		check(`${scheme}: popover: dialog with title, text, focus inside, expanded`, await pop.getAttribute('role') === 'dialog' && await pop.locator('#help-t').innerText() === 'Bearbeiten'
 			&& (await pop.locator('#help-b').innerText()).length > 60 && await page.evaluate(() => document.activeElement?.id) === 'help-pop' && await hb.getAttribute('aria-expanded') === 'true');
 		check(`${scheme}: link "Mehr in der Anleitung" to the German guide, new tab without opener and referrer`, (await more.innerText()).startsWith('Mehr in der Anleitung')
-			&& await more.getAttribute('href') === GUIDE + 'edit' && await more.getAttribute('target') === '_blank' && await more.getAttribute('rel') === 'noopener noreferrer', await more.getAttribute('href'));
+			&& await more.getAttribute('href') === GUIDE + 'editor' && await more.getAttribute('target') === '_blank' && await more.getAttribute('rel') === 'noopener noreferrer', await more.getAttribute('href'));
 		const cp = await page.evaluate(CONTRAST);
 		check(`${scheme}: contrast inside the popover`, !cp.bad.some(b => /help/.test(b)), cp.bad.filter(b => /help/.test(b)).join(' | '));
 		await shot(page, `6-hilfe-${scheme}`);
@@ -137,7 +137,7 @@ const CONTRAST = () => {
 		check(`${scheme}: Tab out of the popover closes it`, await pop.count() === 0 && await hb.getAttribute('aria-expanded') === 'false');
 		await page.locator('#reader .hlp[data-help="hist"]').click();
 		await pop.waitFor();
-		check(`${scheme}: history help links its section`, (await more.getAttribute('href')).startsWith(GUIDE));
+		check(`${scheme}: history help links its section`, (await more.getAttribute('href')) === GUIDE + 'history');
 		await page.locator('#reader h2').click();
 		check(`${scheme}: a click outside closes the help`, await pop.count() === 0);
 		await page.locator('#reader .hlp[data-help="view"]').click();

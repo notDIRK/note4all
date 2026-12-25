@@ -16,6 +16,13 @@ src = (ROOT / 'app/note4all/lib/Controller/OnlineController.php').read_text()
 body = re.search(r'private function helpTexts\(.*?\n\t\}\n', src, re.S)
 anchors = re.findall(r"\$h\(.*?, '([a-z][a-z0-9-]*)'\),?\s*$", body.group(0) if body else '', re.M)
 check('help texts: section names found', len(anchors) >= 12, str(anchors))
+# Each (i) opens the guide at the section of exactly its function (0.5.0), not at a general one.
+EXACT = {'edit': 'editor', 'auto': 'autosave', 'hist': 'history', 'linked': 'backlinks', 'move': 'move',
+         'trash': 'trash', 'tags': 'tags-edit', 'attach': 'attachments-upload', 'maps': 'map-links', 'share': 'share',
+         'menu': 'more-menu', 'view': 'view-settings', 'rename': 'rename'}
+pairs = dict(re.findall(r"^\t+'([a-z]+)' => \$h\(.*?, '([a-z][a-z0-9-]*)'\),?\s*$", body.group(0) if body else '', re.M))
+check('help texts: each (i) links the section of its own function', pairs == EXACT,
+      str({k: (pairs.get(k), v) for k, v in {**EXACT, **pairs}.items() if pairs.get(k) != EXACT.get(k)}))
 check('guide address: GitHub, branch main, docs/guide.<lang>.md',
       "'https://github.com/notDIRK/note4all/blob/main/docs/guide.'" in src and re.search(r"guideUrl\(.*?\.md", src, re.S) is not None)
 
