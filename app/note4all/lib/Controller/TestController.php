@@ -77,7 +77,10 @@ class TestController extends Controller {
 		}
 		$uid = $user->getUID();
 		// 0.5 E: one export per user at a time (each is built on the server's temp disk, up to MAX_ZIP): a second one
-		// while it runs gets 429 {reason: running}. The lock is held until the request ends (download included).
+		// while it runs gets 429 {reason: running}. The lock is held until the request ends (download included):
+		// Nextcloud releases every lock of the request at shutdown (base.php: releaseAll). No own release: one after
+		// releaseAll could free the lock a new export of this user has just taken (critic 0.5 E2 L3). A request killed
+		// hard (SIGKILL) leaves it until Nextcloud's lock TTL (filelocking.ttl, default 1 h).
 		$key = 'n4a-export/' . substr(hash('sha256', $uid), 0, 40);
 		try {
 			$this->locks->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL export');
@@ -86,12 +89,6 @@ class TestController extends Controller {
 			$r->setStatus(Http::STATUS_TOO_MANY_REQUESTS);
 			return $r;
 		}
-		register_shutdown_function(function () use ($key): void {
-			try {
-				$this->locks->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
-			} catch (\Throwable $e) {
-			}
-		});
 		$idx = $this->index->load($uid);
 		$items = ($idx['built'] ?? false) ? $idx['items'] : [];
 		$isFolder = fn (string $f) => ($items[$f]['t'] ?? 0) === SyncItem::FOLDER && !($items[$f]['f'] & 1);

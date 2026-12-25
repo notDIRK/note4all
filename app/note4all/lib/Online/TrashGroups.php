@@ -26,6 +26,9 @@ class TrashGroups {
 			if (is_array($p) && $p['t'] === SyncItem::FOLDER && ($p['f'] & 1)) {
 				continue; // inside a notebook of the trash: it comes back with that one
 			}
+			if ($r['t'] === SyncItem::NOTE && (!is_array($p) || $p['t'] !== SyncItem::FOLDER)) {
+				continue; // its notebook is gone: an entry of its own, restored into a notebook the user picks (critic E2 M1)
+			}
 			$by[$r['dt']][] = (string)$id;
 		}
 		return array_filter($by, fn ($ids) => count($ids) >= 2);

@@ -528,6 +528,23 @@ check('restore the interrupted trash: A and B back, nothing else changed', all(j
 unchanged(u1, before, {PA + '.md', PB + '.md'}, 'restore interrupted trash')
 st, j = s.post('trash/restore', {'time': dt[PA]})
 check('restore it again: 404 (nothing of that time in the trash)', st == 404, f'{st} {j}')
+# notes Joplin trashed together whose notebook is gone for good: each an entry of its own (restored into a notebook
+# the user picks), never a group that cannot be restored
+GONE = 'e0' * 16
+G1 = s.post('create/note', {'folder': PF, 'title': 'Ohne Buch 1', 'body': '1'})[1].get('id', '')
+G2 = s.post('create/note', {'folder': PF, 'title': 'Ohne Buch 2', 'body': '2'})[1].get('id', '')
+for gid in (G1, G2):
+    t0 = text(u1, gid)
+    dexec('sh', '-c', f'cat > {root(u1)}/{gid}.md', input_=re.sub(r'(?m)^parent_id: .*$', 'parent_id: ' + GONE, t0).replace('\ndeleted_time: 0\n', '\ndeleted_time: 1766224811111\n').encode())
+    occ('files:scan', '--path', f'/{u1}/files/Joplin/{gid}.md')
+s.json('tree')
+st, tr = s.json('trash')
+check('two notes trashed together whose notebook is gone: listed alone, not as a group', {G1, G2} <= {x['id'] for x in tr.get('notes', [])}
+      and not any(g.get('time') == '1766224811111' for g in tr.get('groups', [])), tr)
+st, j = s.post(f'note/{G1}/untrash', {})
+st2, j2 = s.post(f'note/{G1}/untrash', {'folder': PF})
+s.post(f'note/{G2}/untrash', {'folder': PF})
+check('such a note: 409 parent, then restored into a notebook picked', st == 409 and st2 == 200 and joplin_read(text(u1, G1))['props']['parent_id'] == PF, f'{st} {j} {st2} {j2}')
 for bad in ({'time': 'x'}, {'time': '0'}, {}, {'time': 5}):
     st, _ = s.post('trash/restore', bad)
     check(f'restore group: bad input 400 ({bad})', st == 400, st)
@@ -556,8 +573,10 @@ left = [i for i in (PF, PS, PA, PB, PC) if joplin_read(text(u1, i))['props']['de
 check('interrupted restore (setup): the notebook back, some notes not', st >= 400 and PF not in left and PA in left, f'{st} {j} {left}')
 s.json('tree')
 st, tr = s.json('trash')
-inside = {x['id'] for g in tr.get('groups', []) for x in g.get('items', [])} | {x['id'] for x in tr.get('notes', [])}
-check('interrupted restore: what is left is in the trash list', set(left) <= inside, f'{left} {tr}')
+grouped = {x['id'] for g in tr.get('groups', []) for x in g.get('items', [])}
+alone = {x['id'] for x in tr.get('notes', [])} | {x['id'] for x in tr.get('folders', [])}
+check('interrupted restore: what is left is in the trash list, two or more as one entry, one alone', set(left) <= grouped | alone
+      and (set(left) <= grouped if len(left) >= 2 else set(left) <= alone), f'{left} {tr}')
 for g in [g for g in tr.get('groups', []) if {x['id'] for x in g.get('items', [])} & set(left)]:
     s.post('trash/restore', {'time': g['time']})
 for i in [x for x in left if x in {x['id'] for x in tr.get('notes', [])}]:

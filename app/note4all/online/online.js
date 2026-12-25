@@ -2014,7 +2014,9 @@
 		if (r.status !== 200 || r.j.ok !== true) return r;
 		done?.();
 		const now = typeof r.j.title === 'string' ? r.j.title : to;
-		toast(fmt(L.rnDone, from || L.untitled, now), { label: L.undo, undo: true, run: () => renameFolder(id, now, from).then(b => { if (b.status !== 200) toast(writeError(b)); }) });
+		// undo only to a name the server takes back (not empty, at most 200 characters, one line; critic E2 L5)
+		const back = from.trim() !== '' && [...from.trim()].length <= 200 && !/[\x00-\x1f\x7f]/.test(from);
+		toast(fmt(L.rnDone, from || L.untitled, now), back ? { label: L.undo, undo: true, run: () => renameFolder(id, now, from).then(b => { if (b.status !== 200) toast(writeError(b)); }) } : null);
 		await loadTree().catch(fail);
 		showList(3);
 		return r;
@@ -2725,7 +2727,12 @@
 		const from = trashFrom(it);
 		reader.append(el('div', { cls: 'head' }, el('h2', { text: trashTitle(it) }), el('div', { cls: 'm', text: [fmt(L.trSince, date(it.updated)), from ? fmt(L.trBefore, from) : ''].filter(Boolean).join(' · ') })),
 			el('div', { cls: 'msg infob', role: 'note' }, icon('trash'), el('div', {}, it.kind === 'note' ? L.trReadOnly : it.kind === 'group' ? L.tgInfo : L.trNbInfo, ' ', restore)),
-			it.kind === 'group' ? el('ul', { id: 'tg-items' }, ...(it.items || []).map(x => el('li', { text: (x.kind === 'folder' ? '📁 ' : '📄 ') + (x.title || L.untitled) }))) : '',
+			it.kind === 'group' ? el('ul', { id: 'tg-items' }, ...(it.items || []).filter(x => ID.test(x.id || '')).map(x => {
+				// one of them alone (e.g. notes Joplin deleted together, of which only one should come back; critic E2 M2)
+				const one = EDIT ? el('button', { type: 'button', cls: 'btn', 'data-restore': x.id, text: L.trRestore }) : null;
+				one?.addEventListener('click', () => untrash({ kind: x.kind, id: x.id, title: x.title }, one));
+				return el('li', {}, el('span', { text: (x.kind === 'folder' ? '📁 ' : '📄 ') + (x.title || L.untitled) }), one ? ' ' : '', one);
+			})) : '',
 			it.kind === 'note' ? el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals', src: base + 'note/' + it.id + '?trash=1' }) : '');
 		applyView();
 		level(3);

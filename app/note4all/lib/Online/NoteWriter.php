@@ -777,13 +777,17 @@ class NoteWriter {
 			// the bytes first: a Joplin client that sees the item fetches them (an item without bytes would fail there).
 			// Until the item is written they are pending: any way out before (an error, an exception, the request ending)
 			// removes them again (0.5 E: no orphan .resource file), see dropPendingBlob().
+			// pending before the write: a write that fails partway may leave a part of the file (critic E2 L6); the
+			// id is new (checked above, 128 random bits), so a file of that name without an item is this request's
+			$this->pendingBlob = [$res, $root, $rid, null];
+			register_shutdown_function(fn () => $this->dropPendingBlob());
 			$blob = $this->createFile($res, $rid, $data);
 			if ($blob === null) {
+				$this->pendingBlob = null; // nothing written by this request (a file of that name appeared: not ours)
 				$this->logger->warning('Note4ALL attach: an attachment did not read back as written');
 				return ['code' => 'error', 'reason' => 'unconfirmed'];
 			}
-			$this->pendingBlob = [$res, $root, $rid, (string)$blob->getEtag()];
-			register_shutdown_function(fn () => $this->dropPendingBlob());
+			$this->pendingBlob[3] = (string)$blob->getEtag();
 			if (!$this->sameBytes($blob, $data)) {
 				$this->logger->warning('Note4ALL attach: an attachment did not read back as written');
 				return ['code' => 'error', 'reason' => 'unconfirmed'];
@@ -949,7 +953,7 @@ class NoteWriter {
 		}
 		$t = (string)($top['props']['deleted_time'] ?? '0');
 		if (!$top['deleted'] || ($expect !== null && $t !== $expect)) { // a group restore: trashed again meanwhile = not ours
-			return ['code' => 'ok', 'notes' => 0, 'folders' => 0, 'top' => false];
+			return ['code' => 'ok', 'notes' => 0, 'folders' => 0, 'top' => false, 'same' => true];
 		}
 		$toTop = $top['parent_id'] !== '' && $this->folderReason($root, $top['parent_id']) !== null;
 		$set = ['deleted_time' => '0'] + ($toTop ? ['parent_id' => ''] : []);
@@ -1019,6 +1023,9 @@ class NoteWriter {
 					}
 					if ($r['code'] !== 'ok') {
 						return $r + $count;
+					}
+					if (!empty($r['same'])) {
+						continue; // restored or trashed again elsewhere meanwhile: left as it is (critic E2 L4)
 					}
 					$count['folders'] += ($r['folders'] ?? 0) + 1;
 					$count['notes'] += $r['notes'] ?? 0;
@@ -1112,7 +1119,7 @@ class NoteWriter {
 				return;
 			}
 			$blob = $res->get($rid);
-			if ($blob instanceof File && (string)$blob->getEtag() === $p[3]) {
+			if ($blob instanceof File && ($p[3] === null || (string)$blob->getEtag() === $p[3])) {
 				$this->deleteBlob($blob);
 			}
 		} catch (\Throwable $e) {

@@ -201,10 +201,10 @@ if re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\|\bView\b|Not
     fail.append('TestController reaches files other than through Index')
 # 0.5 E: its one lock is the per-user export lock on the lock provider (one export at a time), no file lock
 tc_locks = re.findall(r'(\S{0,20})->\s*(acquireLock|releaseLock)\s*\(\s*(\$\w+)', tc)
-if sorted(tc_locks) != [('$this->locks', 'acquireLock', '$key'), ('$this->locks', 'releaseLock', '$key')] \
+if sorted(tc_locks) != [('$this->locks', 'acquireLock', '$key')] \
         or not re.search(r"\$key = 'n4a-export/' \. substr\(hash\('sha256', \$uid\), 0, 40\);", tc):
     fail.append(f'TestController locks other than its per-user n4a-export/ lock: {tc_locks}')
-for m in WRITE.finditer(re.sub(r'\$this->locks->(acquireLock|releaseLock)\(\$key,', 'EXPORTLOCK(', tc)):
+for m in WRITE.finditer(re.sub(r'\$this->locks->acquireLock\(\$key,', 'EXPORTLOCK(', tc)):
     fail.append(f'write call in TestController: {m.group(0)}')
 if [m.group(0) for m in FUNCS.finditer(tc)] != ['fopen('] or "fopen('php://temp', 'w+b')" not in tc:
     fail.append(f'TestController PHP file functions other than its php://temp stream: {[m.group(0) for m in FUNCS.finditer(tc)]}')

@@ -158,14 +158,15 @@ off; editing stays as it was.
 ### Fixed
 - Online view: U+FFFC in a tag stays a space also after a `>` inside a quoted attribute value (H2, critic 0.4).
 - A notebook trash that stopped midway (some notes in the trash, the notebook not) is one entry in the trash
-  (*Went into the trash together*) and is restored as a whole (`POST api/trash/restore` {time}); so is the rest of a
-  restore that stopped midway. Trashing the notebook again after such a stop gives the items of the first run the new
+  (*Went into the trash together*) and is restored as a whole (`POST api/trash/restore` {time}), each of them also
+  alone; so is the rest of a restore that stopped midway. Notes whose notebook is gone stay entries of their own. Trashing the notebook again after such a stop gives the items of the first run the new
   time too (never the older one: Joplin deletes for good by it), so restoring the notebook brings everything back in
   one step. The index keeps the `deleted_time` of trashed items (`dt`).
 - An attachment whose item file could not be written no longer leaves its bytes behind in `.resource/`: they are
-  removed again (also when the request ends by a fatal error or timeout), only if there is still no item and the file
-  is still the one written.
-- Test feature *Export*: one export per user at a time; a second one meanwhile gets 429 and the page says so.
+  removed again (also when writing them stopped partway, or the request ends by a fatal error or timeout), only if
+  there is still no item and the file is still the one written.
+- Test feature *Export*: one export per user at a time; a second one meanwhile gets 429 and the page says so (a
+  request killed hard keeps it until Nextcloud's lock time-out, `filelocking.ttl`, 1 h by default).
 - Read view (A6): a backslash before any ASCII punctuation is an escape as in Joplin (CommonMark): `\<[url](url)\>`
   from OneNote imports shows "<url>" instead of a visible "\<"; an escaped "<" never opens a tag. An image as the first
   thing in a list item stands on its own line, the text after it below (no longer pushed to the right of a wide

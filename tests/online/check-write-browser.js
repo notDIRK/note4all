@@ -689,6 +689,8 @@ async function mock(ctx) {
 		await grow.locator('button.go').click();
 		check('(tg) opened: what it is, its notes, "Wiederherstellen"', await until(async () => /ohne ihr Notizbuch/.test(await page.locator('#reader').innerText().catch(() => '')))
 			&& (await page.locator('#tg-items li').allInnerTexts()).length === 2 && await page.locator('#untrash').count() === 1, await page.locator('#reader').innerText().catch(() => ''));
+		check('(tg) each of them can also be restored alone', await page.locator('#tg-items button[data-restore]').count() === 2
+			&& (await page.locator('#tg-items button[data-restore]').allInnerTexts()).every(t => t === 'Wiederherstellen'));
 		await shot('write-trash-group.png');
 		await page.locator('#untrash').click();
 		await until(async () => postsTo(/^trash\/restore$/).length > 0);
