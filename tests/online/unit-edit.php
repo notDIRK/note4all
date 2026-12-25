@@ -202,7 +202,14 @@ eq('target: no info.json', 'format', J::targetReason(null));
 eq('target: other version', 'format', J::targetReason('{"version":2,"e2ee":{"value":false}}'));
 eq('target: version as text', 'format', J::targetReason('{"version":"3","e2ee":{"value":false}}'));
 eq('target: garbage', 'format', J::targetReason('{"version":3'));
-eq('target: no e2ee key (old target without E2EE)', null, J::targetReason('{"version":3}'));
+// Fail-closed (m3): without the e2ee key, or with a master key, the target counts as (possibly) encrypted.
+eq('target: no e2ee key = unknown, no editing', 'format', J::targetReason('{"version":3}'));
+eq('target: as Joplin 3.7 writes it without E2EE', null, J::targetReason('{"version":3,"e2ee":{"value":false,"updatedTime":0},"activeMasterKeyId":{"value":"","updatedTime":0},"masterKeys":[],"ppk":{"value":null,"updatedTime":0},"appMinVersion":"3.0.0"}'));
+eq('target: E2EE off but a master key exists', 'e2ee', J::targetReason('{"version":3,"e2ee":{"value":false},"masterKeys":[{"id":"abc"}]}'));
+eq('target: E2EE off but an active master key', 'e2ee', J::targetReason('{"version":3,"e2ee":{"value":false},"activeMasterKeyId":{"value":"abc","updatedTime":1}}'));
+eq('target: active master key as a plain string', 'e2ee', J::targetReason('{"version":3,"e2ee":{"value":false},"activeMasterKeyId":"abc"}'));
+eq('target: masterKeys not a list', 'format', J::targetReason('{"version":3,"e2ee":{"value":false},"masterKeys":"x"}'));
+eq('target: activeMasterKeyId of another type', 'format', J::targetReason('{"version":3,"e2ee":{"value":false},"activeMasterKeyId":{"value":5}}'));
 eq('target: e2ee not a boolean', 'format', J::targetReason('{"version":3,"e2ee":{"value":"yes"}}'));
 
 // ---- Joplin's lock files (§5, D-c72: sync and exclusive locks of old clients refuse) ----

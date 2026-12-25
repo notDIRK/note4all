@@ -179,22 +179,26 @@ class JoplinFormat {
 
 	/**
 	 * Why the sync target allows no editing at all, from its info.json (null: none or unreadable), or null if it
-	 * allows it: 'format' (not Joplin's sync target version 3, which this writer knows), 'e2ee' (end-to-end encryption
-	 * on: the server would write plain text into a target that is meant to be encrypted, D-c73).
+	 * allows it. Fail-closed: 'format' (not Joplin's sync target version 3, which this writer knows, or the E2EE state
+	 * is not stated or not in the known form), 'e2ee' (end-to-end encryption on, or a master key set up: the server
+	 * would write plain text into a target that is or was meant to be encrypted, D-c73). Joplin 3.7 writes `e2ee`,
+	 * `activeMasterKeyId` and `masterKeys` into every info.json (Synchronizer, syncInfoUtils.ts).
 	 */
 	public static function targetReason(?string $info): ?string {
 		$j = $info === null ? null : json_decode($info, true);
-		if (!is_array($j) || ($j['version'] ?? null) !== 3) {
+		if (!is_array($j) || ($j['version'] ?? null) !== 3 || !array_key_exists('e2ee', $j)) {
 			return 'format';
-		}
-		if (!array_key_exists('e2ee', $j)) {
-			return null;
 		}
 		$v = is_array($j['e2ee']) ? ($j['e2ee']['value'] ?? null) : null;
-		if (!is_bool($v)) {
+		$active = $j['activeMasterKeyId'] ?? '';
+		if (is_array($active)) {
+			$active = $active['value'] ?? '';
+		}
+		$keys = $j['masterKeys'] ?? [];
+		if (!is_bool($v) || !is_string($active) || !is_array($keys)) {
 			return 'format';
 		}
-		return $v ? 'e2ee' : null;
+		return $v || $active !== '' || $keys !== [] ? 'e2ee' : null;
 	}
 
 	/**
