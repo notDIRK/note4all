@@ -20,7 +20,7 @@ LOCK=/tmp/note4all-config-test.lock; locked=
 cleanup() {
 	if [[ -n $locked ]]; then
 		for i in 1 2 3 4 5; do occ user:delete "$P$i" >/dev/null 2>&1; done
-		occ config:app:delete note4all edit_enabled >/dev/null 2>&1
+		occ config:app:delete note4all edit_enabled >/dev/null 2>&1; occ config:app:delete note4all test_features >/dev/null 2>&1
 		docker exec "$C" rmdir "$LOCK" 2>/dev/null
 	fi
 	rm -rf "$tmp"

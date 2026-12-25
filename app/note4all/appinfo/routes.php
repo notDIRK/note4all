@@ -22,6 +22,8 @@ $routes = [
 		['name' => 'settings#deleteShares', 'url' => '/settings/share/delete', 'verb' => 'POST'],
 		['name' => 'settings#saveOnline', 'url' => '/settings/online', 'verb' => 'POST'],
 		['name' => 'settings#saveEdit', 'url' => '/settings/edit', 'verb' => 'POST'],
+		['name' => 'settings#saveTest', 'url' => '/settings/test', 'verb' => 'POST'],
+		['name' => 'settings#saveTestOptIn', 'url' => '/settings/test/optin', 'verb' => 'POST'],
 		// Online view: read only (the one POST stores the page's settings as user settings, no file).
 		['name' => 'online#page', 'url' => '/online/', 'verb' => 'GET'],
 		['name' => 'online#script', 'url' => '/online/app.js', 'verb' => 'GET'],
@@ -36,6 +38,9 @@ $routes = [
 		// Edit a note (0.4): the owner's own note file only, logged in, CSRF token; NoteWriter is the only writer.
 		['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		// Test features (D-c8a): only below /online/api/test/, every one through TestGate (404 unless the admin allows
+		// test features and the user opted in; never on the notes address). test#ping only checks the gate itself.
+		['name' => 'test#ping', 'url' => '/online/api/test/ping', 'verb' => 'GET'],
 		// Share by link (0.3), the owner's API: list and preview read; the POSTs change only the share table.
 		['name' => 'sharing#list', 'url' => '/online/api/shares', 'verb' => 'GET'],
 		['name' => 'sharing#preview', 'url' => '/online/api/shares/preview', 'verb' => 'GET'],

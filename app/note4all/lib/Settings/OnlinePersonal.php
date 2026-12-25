@@ -30,6 +30,9 @@ class OnlinePersonal implements ISettings {
 			'folder' => $this->settings->folder($uid),
 			'default' => OnlineSettings::DEFAULT_FOLDER,
 			'result' => in_array($result, ['saved', 'invalid'], true) ? $result : '',
+			'testAction' => $this->urls->linkToRoute('note4all.settings.saveTestOptIn'),
+			'testAllowed' => $this->settings->testAllowed(),
+			'testOptIn' => $this->settings->testOptIn($uid),
 		], '');
 	}
 

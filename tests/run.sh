@@ -34,6 +34,7 @@ php tests/online/unit-writer.php >/dev/null
 php tests/share/unit.php >/dev/null
 php tests/share/unit-image.php >/dev/null
 python3 tests/online/check-readonly-code.py >/dev/null
+python3 tests/online/check-testgate.py >/dev/null
 python3 tests/online/check-vendor.py >/dev/null
 # Source patches of the web app build on the upstream source (optional: JOPLIN_SRC = clone of the build's tag).
 if [[ -n ${JOPLIN_SRC:-} ]]; then tests/check-source-patches.sh "$JOPLIN_SRC" >/dev/null; fi

@@ -90,6 +90,9 @@ class Admin implements IDelegatedSettings {
 			'editEnabled' => $this->onlineSettings->editEnabled(),
 			// H3 (critic 0.4): Nextcloud's file versions, the safety net of the last milliseconds before a write
 			'versions' => $this->appManager->isEnabledForAnyone('files_versions'),
+			'testAction' => $this->urls->linkToRoute('note4all.settings.saveTest'),
+			'testAllowed' => $this->onlineSettings->testAllowed(),
+			'testResult' => (string)$this->request->getParam('n4a-test', ''),
 			'editResult' => (string)$this->request->getParam('n4a-edit', ''),
 		], '');
 	}

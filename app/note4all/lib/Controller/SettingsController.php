@@ -116,6 +116,26 @@ class SettingsController extends Controller {
 		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a-edit=saved#n4a-edit');
 	}
 
+	/** Test features (D-c8a): the admin's switch, from the form of the admin page; the unchecked box posts nothing. */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	public function saveTest(string $test_features = ''): RedirectResponse|TemplateResponse {
+		if ($this->origins->onNotes()) {
+			return $this->invalid('notes');
+		}
+		$this->onlineSettings->setTestAllowed($test_features === 'yes');
+		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a-test=saved#n4a-test');
+	}
+
+	/** Test features (D-c8a): the user's own opt-in on the personal page (kept even while the admin has them off). */
+	#[NoAdminRequired]
+	public function saveTestOptIn(string $test_features = ''): RedirectResponse {
+		$uid = $this->userSession->getUser()?->getUID();
+		if ($uid !== null && !$this->origins->onNotes()) {
+			$this->onlineSettings->setTestOptIn($uid, $test_features === 'on');
+		}
+		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.PersonalSettings.index', ['section' => 'note4all']) . '?n4a-online=saved#n4a-test');
+	}
+
 	/** "Delete all links" of the admin page: only with the posted confirmation (the form's checkbox). */
 	#[AuthorizedAdminSetting(settings: Admin::class)]
 	public function deleteShares(string $confirm = ''): RedirectResponse|TemplateResponse {

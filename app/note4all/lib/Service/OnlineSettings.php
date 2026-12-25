@@ -88,6 +88,42 @@ class OnlineSettings {
 		return array_slice($t, -self::COPIES_PER_HOUR);
 	}
 
+	/**
+	 * Test features (D-c8a): unfinished functions, only where the admin allows them (app config test_features = yes,
+	 * off by default) AND the user opted in (user setting test_features = on). Off, their server routes answer 404
+	 * (TestGate), not just a hidden button.
+	 */
+	public const TEST_KEY = 'test_features';
+
+	public function testAllowed(): bool {
+		return strtolower($this->appConfig->getValueString(self::APP, self::TEST_KEY, 'no')) === 'yes';
+	}
+
+	public function setTestAllowed(bool $on): void {
+		if ($on) {
+			$this->appConfig->setValueString(self::APP, self::TEST_KEY, 'yes');
+		} else {
+			$this->appConfig->deleteKey(self::APP, self::TEST_KEY);
+		}
+	}
+
+	public function testOptIn(string $uid): bool {
+		return $this->config->getUserValue($uid, self::APP, self::TEST_KEY, '') === 'on';
+	}
+
+	public function setTestOptIn(string $uid, bool $on): void {
+		if ($on) {
+			$this->config->setUserValue($uid, self::APP, self::TEST_KEY, 'on');
+		} else {
+			$this->config->deleteUserValue($uid, self::APP, self::TEST_KEY);
+		}
+	}
+
+	/** Test features are on for this user: allowed by the admin and chosen by the user. */
+	public function testFeatures(string $uid): bool {
+		return $this->testAllowed() && $this->testOptIn($uid);
+	}
+
 	/** Editing notes in the online view is allowed (admin switch, D-c76; on unless set to no). */
 	public function editEnabled(): bool {
 		return !in_array(strtolower($this->appConfig->getValueString(self::APP, self::EDIT_KEY, 'yes')), ['no', '0', 'false'], true);

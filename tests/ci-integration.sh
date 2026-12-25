@@ -43,6 +43,7 @@ php tests/share/unit.php
 php tests/share/unit-image.php
 CONTAINER=$C tests/online/unit-in-container.sh # PHP 8.5 (\Dom\HTMLDocument): renderer limits as on the server
 python3 tests/online/check-readonly-code.py
+python3 tests/online/check-testgate.py
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-online.sh
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-edit.sh
 CONTAINER=$C NC=http://127.0.0.1:$P NOTES=http://notes.n4a.test:$P tests/share/check-share.sh

@@ -630,6 +630,64 @@ for name in ('192.png', '512.png', 'maskable-512.png', 'apple-180.png'):
 st2, _, _ = S().req(ONLINE + 'icon/64.png')
 check('icon: only the four names', st2 == 404, str(st2))
 
+# --- Test features (D-c8a): admin switch (off by default) + per-user opt-in; off = the server's test routes answer 404 ---
+ROUTES = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../app/note4all/appinfo/routes.php')).read()
+TEST_ROUTES = re.findall(r"\['name' => '(test#\w+)', 'url' => '([^']+)', 'verb' => '(GET|POST)'", ROUTES)
+check('test routes: the gate probe test#ping exists (a test of the gate itself, no feature)', ('test#ping', '/online/api/test/ping', 'GET') in TEST_ROUTES, str(TEST_ROUTES))
+check('test routes: all below /online/api/test/', TEST_ROUTES != [] and all(u.startswith('/online/api/test/') for _, u, _ in TEST_ROUTES), str(TEST_ROUTES))
+
+
+def test_call(sess, url, verb):
+    u = APP + url.lstrip('/').replace('{id}', '0' * 32)
+    h = {'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'}
+    if verb == 'POST':
+        h.update({'Content-Type': 'application/json', 'requesttoken': sess.token()})
+        return sess.req(u, data=b'{}', headers=h, method='POST')[0]
+    return sess.req(u, headers=h)[0]
+
+
+def gate_checks(state, want_open):
+    """Every test route: 404 while closed (not 403: as if it did not exist), a non-404 answer while open."""
+    for name, url, verb in TEST_ROUTES:
+        if want_open:
+            check(f'test features {state}: {name} answers', settle(lambda: test_call(u1, url, verb) != 404, True), name)
+        else:
+            check(f'test features {state}: {name} 404', settle(lambda: test_call(u1, url, verb), 404), name)
+            check(f'test features {state}: {name} 404 without login too', test_call(S(), url, verb) in (401, 404), name)
+
+
+page_html = lambda: u1.req(ONLINE)[2].decode('utf-8', 'replace')
+check('test features: off by default (admin), page says so', 'data-test="0"' in page_html())
+gate_checks('off (default)', False)
+occ('user:setting', U[0], 'note4all', 'test_features', 'on')
+gate_checks('user opted in, admin off', False)
+occ('config:app:set', 'note4all', 'test_features', '--value=yes')
+gate_checks('admin on, user opted in', True)
+check('test features on: page says so', settle(lambda: 'data-test="1"' in page_html(), True))
+occ('user:setting', '--delete', U[0], 'note4all', 'test_features')
+gate_checks('admin on, user not opted in', False)
+check('test features, user not opted in: page says off', 'data-test="0"' in page_html())
+# the admin page: switch, off by default, saved by the form; the personal page: opt-in only when the admin allows it
+occ('config:app:delete', 'note4all', 'test_features')
+admin_page = lambda: adm.req(NC + '/index.php/settings/admin/note4all')[2].decode('utf-8', 'replace')
+check('admin page: switch "test features", off by default', settle(lambda: re.search(r'<input[^>]*id="n4a-test-enabled"', p := admin_page()) is not None
+      and re.search(r'<input[^>]*id="n4a-test-enabled"[^>]*checked', p) is None, True))
+st, h, _ = adm.req(APP + 'settings/test', data=urllib.parse.urlencode({'test_features': 'yes', 'requesttoken': adm.token()}).encode(), headers={'Origin': NC})
+check('admin saves test features on', st == 303 and occ('config:app:get', 'note4all', 'test_features').strip() == 'yes', f'{st} {h.get("Location")}')
+st, _, _ = u1.req(APP + 'settings/test', data=urllib.parse.urlencode({'requesttoken': u1.token()}).encode(), headers={'Origin': NC})
+check('a normal user cannot switch the admin setting', occ('config:app:get', 'note4all', 'test_features').strip() == 'yes', str(st))
+pp = lambda: u1.req(NC + '/index.php/settings/user/note4all')[2].decode('utf-8', 'replace')
+check('personal page: opt-in box, off', settle(lambda: re.search(r'<input[^>]*id="n4a-test-optin"', pp()) is not None, True)
+      and re.search(r'<input[^>]*id="n4a-test-optin"[^>]*checked', pp()) is None)
+st, h, _ = u1.req(APP + 'settings/test/optin', data=urllib.parse.urlencode({'test_features': 'on', 'requesttoken': u1.token()}).encode(), headers={'Origin': NC})
+check('user opts in on the personal page', st == 303 and occ('user:setting', U[0], 'note4all', 'test_features').strip() == 'on', f'{st} {h.get("Location")}')
+gate_checks('both on (by the forms)', True)
+st, h, _ = u1.req(APP + 'settings/test/optin', data=urllib.parse.urlencode({'requesttoken': u1.token()}).encode(), headers={'Origin': NC})
+check('user opts out again', st == 303 and 'on' not in occ('user:setting', U[0], 'note4all', 'test_features'), f'{st}')
+occ('config:app:delete', 'note4all', 'test_features')
+check('admin off: personal page has no opt-in box, says why', settle(lambda: 'id="n4a-test-optin"' not in pp() and 'id="n4a-test-off"' in pp(), True))
+gate_checks('back to the default', False)
+
 # --- Never on the notes address (§3): 404, also with the session cookie ---
 nid = M['share']
 occ('config:app:set', 'note4all', 'test_insecure', '--value=yes')
@@ -644,7 +702,13 @@ try:
     st, _, _ = u1.save(nid, {'title': 'x', 'body': 'y', 'ver': 'a:' + sha(b)})
     check('save on the notes address refused (404, or CSRF 412)', st in (404, 412), str(st))
     check('notes address: file unchanged', disk(U[0], nid) == b)
+    occ('config:app:set', 'note4all', 'test_features', '--value=yes')
+    occ('user:setting', U[0], 'note4all', 'test_features', 'on')
+    for name, url, verb in TEST_ROUTES:
+        check(f'notes address: test route {name} 404 even when switched on', test_call(u1, url, verb) in (404, 412), name)
 finally:
+    occ('config:app:delete', 'note4all', 'test_features')
+    occ('user:setting', '--delete', U[0], 'note4all', 'test_features')
     occ('config:app:delete', 'note4all', 'notes_origin')
     occ('config:app:delete', 'note4all', 'test_insecure')
     settle(lambda: u1.source(nid)[0], 200)
