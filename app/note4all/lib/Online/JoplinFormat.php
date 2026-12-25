@@ -130,7 +130,7 @@ class JoplinFormat {
 	}
 
 	/** The parsed result is exactly what was meant (id, type, title, text, all props in any order). */
-	private static function verify(string $content, string $id, string $title, string $body, array $props): bool {
+	private static function verify(string $content, string $id, string $title, string $body, array $props, int $type = SyncItem::NOTE): bool {
 		$p = SyncItem::parse($content);
 		if ($p === null) {
 			return false;
@@ -138,7 +138,7 @@ class JoplinFormat {
 		$got = $p['props'];
 		ksort($got);
 		ksort($props);
-		return $got === $props && $p['id'] === $id && $p['type'] === SyncItem::NOTE && $p['title'] === $title
+		return $got === $props && $p['id'] === $id && $p['type'] === $type && $p['title'] === $title
 			&& $p['body'] === $body && !$p['encrypted'];
 	}
 
@@ -147,13 +147,13 @@ class JoplinFormat {
 	 * as it was. Null if the file is not a plain (unencrypted) note in Joplin's format, has not exactly one
 	 * updated_time and user_updated_time line, or the result would not read back exactly as meant.
 	 */
-	public static function rewrite(string $current, string $title, string $body, int $now): ?string {
+	public static function rewrite(string $current, string $title, string $body, int $now, int $type = SyncItem::NOTE): ?string {
 		if (!self::safe($title, $body) || str_contains($current, "\r")) {
 			return null;
 		}
 		$old = SyncItem::parse($current);
 		$parts = self::split($current);
-		if ($old === null || $parts === null || $old['type'] !== SyncItem::NOTE || $old['encrypted']) {
+		if ($old === null || $parts === null || $old['type'] !== $type || $old['encrypted']) {
 			return null;
 		}
 		$time = self::isoTime(self::nextTime($now, self::parseTime($old['props']['updated_time'] ?? '')));
@@ -172,7 +172,17 @@ class JoplinFormat {
 		$new = self::serialize($title, $body, $lines);
 		$want = $old['props'];
 		$want['updated_time'] = $want['user_updated_time'] = $time;
-		return self::verify($new, $old['id'], $title, $body, $want) ? $new : null;
+		return self::verify($new, $old['id'], $title, $body, $want, $type) ? $new : null;
+	}
+
+	/**
+	 * 0.5 E: the current file of a notebook with a new name (cleanName) and the new times, as Joplin's own rename
+	 * (updated_time and user_updated_time now); every other byte of it as it was (icon, plugin data, parent, trash).
+	 */
+	public static function renameFolder(string $current, string $title, int $now): ?string {
+		$title = self::cleanName($title);
+		$old = SyncItem::parse($current);
+		return $title === null || $old === null ? null : self::rewrite($current, $title, $old['body'], $now, SyncItem::FOLDER);
 	}
 
 	/**

@@ -15,6 +15,7 @@ use OCA\Note4All\Online\Renderer;
 use OCA\Note4All\Online\Sanitizer;
 use OCA\Note4All\Online\Search;
 use OCA\Note4All\Online\SyncItem;
+use OCA\Note4All\Online\TrashGroups;
 use OCA\Note4All\Online\Versions;
 use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
@@ -1568,6 +1569,14 @@ class OnlineController extends Controller {
 			}
 		}
 		$notes = $folders = [];
+		// 0.5 E: what went into the trash together without its notebook (an interrupted notebook trash or restore): one entry
+		$groupOf = [];
+		foreach (TrashGroups::byTime($items) as $t => $ids) {
+			foreach ($ids as $gid) {
+				$groupOf[$gid] = (string)$t;
+			}
+		}
+		$groups = [];
 		foreach ($items as $id => $r) {
 			$id = (string)$id;
 			if (!($r['f'] & 1) || $deleted($r['p'])) {
@@ -1597,11 +1606,52 @@ class OnlineController extends Controller {
 					'parentTitle' => $exists($r['p']) ? $title($r['p']) : ''];
 			}
 		}
+		if ($groupOf !== []) {
+			foreach (array_merge($notes, $folders) as $e) {
+				$t = $groupOf[$e['id']] ?? null;
+				if ($t === null) {
+					continue;
+				}
+				$isF = isset($e['parent']);
+				$g = $groups[$t] ?? ['time' => $t, 'updated' => 0, 'notes' => 0, 'folders' => 0, 'items' => [], 'parents' => []];
+				$g['updated'] = max($g['updated'], $e['updated']);
+				$g['notes'] += $isF ? $e['notes'] : 1;
+				$g['folders'] += $isF ? 1 + $e['folders'] : 0;
+				$g['items'][] = ['id' => $e['id'], 'kind' => $isF ? 'folder' : 'note', 'title' => $e['title']];
+				$g['parents'][] = (string)($isF ? $e['parent'] : $e['folder']);
+				$groups[$t] = $g;
+			}
+			$notes = array_values(array_filter($notes, fn ($e) => !isset($groupOf[$e['id']])));
+			$folders = array_values(array_filter($folders, fn ($e) => !isset($groupOf[$e['id']])));
+			foreach ($groups as $t => $g) {
+				// the notebook they came from: the lowest one above all of them that is not in the trash ('' = none)
+				$chains = array_map(function (string $p) use ($items, $exists) {
+					$up = [];
+					for ($k = 0; $p !== '' && $exists($p) && $k < 100; $k++, $p = (string)$items[$p]['p']) {
+						$up[] = $p;
+					}
+					return array_reverse($up);
+				}, $g['parents']);
+				$common = $chains[0];
+				foreach ($chains as $c) {
+					$i = 0;
+					while ($i < count($common) && $i < count($c) && $common[$i] === $c[$i]) {
+						$i++;
+					}
+					$common = array_slice($common, 0, $i);
+				}
+				$at = (string)(end($common) ?: '');
+				unset($g['parents']);
+				$groups[$t] = $g + ['folder' => $at, 'folderTitle' => $at !== '' && !($items[$at]['f'] & 1) ? $title($at) : ''];
+			}
+		}
 		$by = fn ($a, $b) => $b['updated'] <=> $a['updated'];
 		usort($notes, $by);
 		usort($folders, $by);
+		$groups = array_values($groups);
+		usort($groups, $by);
 		return OnlineResponse::json(['notes' => array_slice($notes, 0, 500), 'folders' => array_slice($folders, 0, 500),
-			'total' => count($notes) + count($folders)]);
+			'groups' => array_slice($groups, 0, 100), 'total' => count($notes) + count($folders) + count($groups)]);
 	}
 
 	/** Whether the app Nextcloud Maps is there for this user (a choice for the place link under photos, C4). */

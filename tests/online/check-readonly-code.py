@@ -40,7 +40,7 @@ READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Saniti
            'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php',
            'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php', 'lib/Controller/SharingController.php',
            'lib/Online/JoplinFormat.php', 'lib/Controller/EditController.php', 'lib/Online/Links.php', 'lib/Online/Versions.php',
-           'lib/Online/Upload.php', 'lib/Online/ImageMeta.php', 'lib/Online/Export.php']
+           'lib/Online/Upload.php', 'lib/Online/ImageMeta.php', 'lib/Online/Export.php', 'lib/Online/TrashGroups.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script and the web app icons (PWA, names from a fixed list), read from the
@@ -202,8 +202,8 @@ zw = code(os.path.join(A, 'lib/Online/ZipWriter.php'))
 if re.search(r'fopen|file_put_contents|IRootFolder|OCP\\Files|\\OC\\|unlink|rename', zw) or len(re.findall(r'\bfwrite\(\$this->out,', zw)) != 1:
     fail.append('ZipWriter does more than writing into its given stream')
 wroutes = [l.strip() for l in routes.splitlines() if "'write#" in l]
-if len(wroutes) != 11 or [l for l in wroutes if "'verb' => 'POST'" not in l or "'url' => '/online/api/" not in l]:
-    fail.append(f'write routes not 11 POST routes below /online/api/: {wroutes}')
+if len(wroutes) != 13 or [l for l in wroutes if "'verb' => 'POST'" not in l or "'url' => '/online/api/" not in l]:
+    fail.append(f'write routes not 13 POST routes below /online/api/: {wroutes}')
 EDIT = ["['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],",
         "['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],",
         "['name' => 'edit#restore', 'url' => '/online/api/note/{id}/restore', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],"]

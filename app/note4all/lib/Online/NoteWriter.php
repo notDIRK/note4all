@@ -595,6 +595,31 @@ class NoteWriter {
 	}
 
 	/**
+	 * 0.5 E: renames notebook $id to $title (cleanName), only if its current name is still $from (the name the page
+	 * showed; else 'conflict': changed elsewhere meanwhile, nothing written). As Joplin's rename: the title line,
+	 * updated_time and user_updated_time change, nothing else. The same name: nothing written.
+	 * @return array{code: string, reason?: string, from?: string, title?: string}
+	 */
+	public function renameFolder(string $uid, string $id, string $title, string $from): array {
+		$title = JoplinFormat::cleanName($title);
+		if ($title === null) {
+			return ['code' => 'refused', 'reason' => 'name'];
+		}
+		return $this->op($uid, $id, function (Folder $root) use ($id, $title, $from): array {
+			$r = $this->change($root, $id, SyncItem::FOLDER, function (array $item, string $bytes) use ($title, $from) {
+				if ($item['deleted']) {
+					return ['code' => 'refused', 'reason' => 'trash'];
+				}
+				if ($item['title'] !== $from) {
+					return ['code' => 'refused', 'reason' => 'conflict'];
+				}
+				return $item['title'] === $title ? false : JoplinFormat::renameFolder($bytes, $title, self::now());
+			});
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'from' => $from, 'title' => $title] : $r;
+		});
+	}
+
+	/**
 	 * C3: tag $tagId on note $id (a new note-tag link; nothing if the note already has it), or with $title a tag of
 	 * that name (an existing one, compared without case, else a new tag).
 	 * @return array{code: string, reason?: string, tag?: array{id: string, title: string}}
@@ -859,7 +884,9 @@ class NoteWriter {
 			if (count($folders) + count($notes) > self::MAX_TREE) {
 				return ['code' => 'refused', 'reason' => 'toomany', 'max' => self::MAX_TREE];
 			}
-			$t = (string)self::now();
+			// an earlier run that stopped midway (0.5 E): its items keep their time and the rest gets the same one, so
+			// that restoring the notebook brings everything back in one step
+			$t = self::interrupted($items, array_merge($folders, $notes)) ?? (string)self::now();
 			$count = ['notes' => 0, 'folders' => 0];
 			$steps = array_merge(array_map(fn ($n) => [$n, SyncItem::NOTE], $notes), array_map(fn ($f) => [$f, SyncItem::FOLDER], array_reverse($folders)));
 			foreach ($steps as [$cid, $type]) {
@@ -889,37 +916,128 @@ class NoteWriter {
 			if ($items === null) {
 				return ['code' => 'busy'];
 			}
-			$top = $this->readItem($root, $id);
-			if ($top === null || $top['type'] !== SyncItem::FOLDER) {
-				return ['code' => 'notfound'];
-			}
-			$t = (string)($top['props']['deleted_time'] ?? '0');
-			if (!$top['deleted']) {
-				return ['code' => 'ok', 'notes' => 0, 'folders' => 0, 'top' => false];
-			}
 			if (array_sum(array_map('count', self::below($items, $id))) > self::MAX_TREE) {
 				return ['code' => 'refused', 'reason' => 'toomany', 'max' => self::MAX_TREE];
 			}
-			$toTop = $top['parent_id'] !== '' && $this->folderReason($root, $top['parent_id']) !== null;
-			$set = ['deleted_time' => '0'] + ($toTop ? ['parent_id' => ''] : []);
-			$r = $this->change($root, $id, SyncItem::FOLDER, fn (array $item, string $bytes) => JoplinFormat::setProps($bytes, SyncItem::FOLDER, $set, self::now()));
-			if ($r['code'] !== 'ok') {
-				return $r;
+			return $this->restoreFolder($root, $items, $id);
+		}, true);
+	}
+
+	/**
+	 * A notebook back from the trash, then the notebooks and notes below it that went into the trash at the same time.
+	 * @return array{code: string, reason?: string, notes?: int, folders?: int, top?: bool}
+	 */
+	private function restoreFolder(Folder $root, array $items, string $id): array {
+		$top = $this->readItem($root, $id);
+		if ($top === null || $top['type'] !== SyncItem::FOLDER) {
+			return ['code' => 'notfound'];
+		}
+		$t = (string)($top['props']['deleted_time'] ?? '0');
+		if (!$top['deleted']) {
+			return ['code' => 'ok', 'notes' => 0, 'folders' => 0, 'top' => false];
+		}
+		$toTop = $top['parent_id'] !== '' && $this->folderReason($root, $top['parent_id']) !== null;
+		$set = ['deleted_time' => '0'] + ($toTop ? ['parent_id' => ''] : []);
+		$r = $this->change($root, $id, SyncItem::FOLDER, fn (array $item, string $bytes) => ($item['props']['deleted_time'] ?? '') !== $t ? ['code' => 'refused', 'reason' => 'conflict']
+			: JoplinFormat::setProps($bytes, SyncItem::FOLDER, $set, self::now()));
+		if ($r['code'] !== 'ok') {
+			return $r;
+		}
+		[$folders, $notes] = self::below($items, $id);
+		$count = ['notes' => 0, 'folders' => 0];
+		$steps = array_merge(array_map(fn ($f) => [$f, SyncItem::FOLDER], $folders), array_map(fn ($n) => [$n, SyncItem::NOTE], $notes));
+		foreach ($steps as [$cid, $type]) {
+			$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => !$item['deleted'] || ($item['props']['deleted_time'] ?? '') !== $t ? false
+				: JoplinFormat::setProps($bytes, $type, ['deleted_time' => '0'], self::now()), self::MAX_ITEM, true);
+			if ($r['code'] === 'ok' && empty($r['same'])) {
+				$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
+			} elseif ($r['code'] !== 'ok' && $r['code'] !== 'notfound') {
+				return $r + $count + ['top' => $toTop];
 			}
-			[$folders, $notes] = self::below($items, $id);
-			$count = ['notes' => 0, 'folders' => 0];
-			$steps = array_merge(array_map(fn ($f) => [$f, SyncItem::FOLDER], $folders), array_map(fn ($n) => [$n, SyncItem::NOTE], $notes));
-			foreach ($steps as [$cid, $type]) {
-				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => !$item['deleted'] || ($item['props']['deleted_time'] ?? '') !== $t ? false
-					: JoplinFormat::setProps($bytes, $type, ['deleted_time' => '0'], self::now()), self::MAX_ITEM, true);
-				if ($r['code'] === 'ok' && empty($r['same'])) {
-					$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
-				} elseif ($r['code'] !== 'ok' && $r['code'] !== 'notfound') {
-					return $r + $count + ['top' => $toTop];
+		}
+		return ['code' => 'ok', 'top' => $toTop] + $count;
+	}
+
+	/**
+	 * 0.5 E: what went into the trash together at time $t and is not inside another item of the trash, back as a whole:
+	 * the rest of a notebook trash that stopped midway (its notebook is not in the trash), or of a restore that stopped
+	 * midway. Notebooks with what went in with them (restoreFolder), notes into their notebook; a note whose notebook is
+	 * gone or in the trash stays in the trash ('left': restore it on its own, choosing where).
+	 * @return array{code: string, reason?: string, notes?: int, folders?: int, left?: int}
+	 */
+	public function untrashGroup(string $uid, string $t): array {
+		if (!preg_match('/^[1-9][0-9]{0,15}\z/', $t)) {
+			return ['code' => 'notfound'];
+		}
+		return $this->op($uid, 'tree', function (Folder $root) use ($uid, $t): array {
+			$items = $this->items($uid, true);
+			if ($items === null) {
+				return ['code' => 'busy'];
+			}
+			$members = TrashGroups::byTime($items)[$t] ?? [];
+			if ($members === []) {
+				return ['code' => 'notfound'];
+			}
+			$n = count($members);
+			foreach ($members as $mid) {
+				if ($items[$mid]['t'] === SyncItem::FOLDER) {
+					$n += array_sum(array_map('count', self::below($items, $mid)));
 				}
 			}
-			return ['code' => 'ok', 'top' => $toTop] + $count;
+			if ($n > self::MAX_TREE) {
+				return ['code' => 'refused', 'reason' => 'toomany', 'max' => self::MAX_TREE];
+			}
+			$count = ['notes' => 0, 'folders' => 0, 'left' => 0];
+			// notebooks first: a note of this time may be in one of them (then it comes back with it)
+			usort($members, fn ($a, $b) => $items[$b]['t'] <=> $items[$a]['t']);
+			foreach ($members as $mid) {
+				if ($items[$mid]['t'] === SyncItem::FOLDER) {
+					$this->own('n4a-edit/' . substr(hash('sha256', $root->getId() . '/' . $mid), 0, 40));
+					try {
+						$r = $this->restoreFolder($root, $items, $mid);
+					} finally {
+						$key = (string)array_pop($this->ownLocks);
+						try {
+							$this->locks->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+						} catch (\Throwable $e) {
+						}
+					}
+					if ($r['code'] !== 'ok') {
+						return $r + $count;
+					}
+					$count['folders'] += ($r['folders'] ?? 0) + 1;
+					$count['notes'] += $r['notes'] ?? 0;
+					continue;
+				}
+				$r = $this->change($root, $mid, SyncItem::NOTE, function (array $item, string $bytes) use ($root, $t) {
+					if (!$item['deleted'] || ($item['props']['deleted_time'] ?? '') !== $t) {
+						return false; // changed meanwhile (restored or trashed again elsewhere): left as it is
+					}
+					return $this->folderReason($root, $item['parent_id']) !== null ? ['code' => 'refused', 'reason' => 'parent']
+						: JoplinFormat::setProps($bytes, SyncItem::NOTE, ['deleted_time' => '0'], self::now());
+				}, self::MAX_ITEM, true);
+				if ($r['code'] === 'refused' && ($r['reason'] ?? '') === 'parent') {
+					$count['left']++;
+				} elseif ($r['code'] === 'ok' && empty($r['same'])) {
+					$count['notes']++;
+				} elseif ($r['code'] !== 'ok' && $r['code'] !== 'notfound') {
+					return $r + $count;
+				}
+			}
+			return ['code' => 'ok'] + $count;
 		}, true);
+	}
+
+	/** The time of an interrupted trash of the notebook with these items below it (two or more of them in the trash, all
+	 * not inside another notebook of the trash, at one time), or null. */
+	private static function interrupted(array $items, array $below): ?string {
+		$times = [];
+		foreach (TrashGroups::byTime($items) as $t => $ids) {
+			if (array_intersect($ids, $below) !== []) {
+				$times[] = (string)$t;
+			}
+		}
+		return count($times) === 1 ? $times[0] : null;
 	}
 
 	// ---- stage C helpers ----
