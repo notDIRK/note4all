@@ -6,6 +6,7 @@ namespace OCA\Note4All\Controller;
 
 use OCA\Note4All\BackgroundJob\BuildOnlineIndex;
 use OCA\Note4All\Http\OnlineResponse;
+use OCA\Note4All\Online\ImageMeta;
 use OCA\Note4All\Online\Index;
 use OCA\Note4All\Online\IndexStore;
 use OCA\Note4All\Online\Links;
@@ -211,12 +212,15 @@ class OnlineController extends Controller {
 		. '<symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 5.75h12M8.25 5.75V4.5h3.5v1.25M5.5 5.75l.7 9.6a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9.6"/></symbol>'
 		. '</svg>';
 
+	/** Notes in the list "recently edited" (C, 0.5). */
+	private const RECENT = 50;
 	private const NOTE_CSS = 'body{font:15px/1.55 system-ui,sans-serif;color:#222;margin:16px;overflow-wrap:anywhere}'
 		. 'img{max-width:100%;height:auto}li>img:first-child,li>p:first-child>img:first-child{display:block;margin:4px 0}pre{background:#f6f8fa;padding:8px;overflow:auto}code{background:#f6f8fa;padding:0 2px}'
 		. 'table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:3px 6px}blockquote{border-left:4px solid #ddd;margin:0;padding-left:12px;color:#555}'
 		. '.n4a-notice{border-left:4px solid #b45309;background:#fff7ed;padding:8px 12px}'
 		. '.n4a-bl{margin-top:28px;border-top:1px solid #ddd;padding-top:6px}.n4a-bl h3{font-size:13px;color:#555;margin:6px 0}.n4a-bl ul{margin:4px 0;padding-left:20px}.n4a-bl li{margin:3px 0}.n4a-bl .m{font-size:12px;color:#666}'
-		. '@media (prefers-color-scheme:dark){body{background:#171717;color:#ebebeb}pre,code{background:#262626}a{color:#5cc8ff}.n4a-notice{background:#3a2a17}.n4a-bl{border-color:#3a3a3a}.n4a-bl h3,.n4a-bl .m{color:#a4a4a4}}'
+		. '.n4a-imeta{display:block;font-size:12.5px;color:#555;margin:2px 0 10px}.n4a-imeta a{margin-right:10px}'
+		. '@media (prefers-color-scheme:dark){body{background:#171717;color:#ebebeb}pre,code{background:#262626}a{color:#5cc8ff}.n4a-notice{background:#3a2a17}.n4a-bl{border-color:#3a3a3a}.n4a-bl h3,.n4a-bl .m,.n4a-imeta{color:#a4a4a4}}'
 		. '@media print{body{margin:0}}';
 
 	public function __construct(
@@ -797,7 +801,7 @@ class OnlineController extends Controller {
 		$exclude = Search::ids($exc, true);
 		if (($folder !== '' && !preg_match(SyncItem::ID, $folder)) || ($note !== '' && !preg_match(SyncItem::ID, $note)) || $include === null || $exclude === null
 			|| ($link !== '' && !preg_match(SyncItem::ID, $link))
-			|| !in_array($view, ['', 'all', 'conflicts', 'orphans', 'unlinked'], true) || !in_array($mode, ['all', 'any'], true)
+			|| !in_array($view, ['', 'all', 'conflicts', 'orphans', 'unlinked', 'recent'], true) || !in_array($mode, ['all', 'any'], true)
 			|| mb_strlen($q) > 200 || $offset < 0) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
@@ -849,6 +853,8 @@ class OnlineController extends Controller {
 					$view === 'all' => !$conflict,
 					$view === 'orphans' => !$conflict && !$this->isFolder($items, $r['p']),
 					$view === 'unlinked' => !$conflict && !isset($linked[$id]),
+					// C (0.5): changed in the last 14 days ("recently edited"), at most RECENT of them
+					$view === 'recent' => !$conflict && $r['u'] >= (time() - 14 * 86400) * 1000,
 					default => !$conflict && $r['p'] === $folder,
 				};
 			}
@@ -882,6 +888,9 @@ class OnlineController extends Controller {
 			unset($h);
 		}
 		usort($hits, fn ($a, $b) => $b['updated'] <=> $a['updated']);
+		if ($view === 'recent' && !$searching && !$filtering) {
+			$hits = array_slice($hits, 0, self::RECENT);
+		}
 		$total = count($hits);
 		$page = array_slice($hits, $offset, self::LIST_LIMIT);
 		usort($hiddenHits, fn ($a, $b) => $b['updated'] <=> $a['updated']);
@@ -900,7 +909,7 @@ class OnlineController extends Controller {
 	/** One note as a document of its own, rendered and sanitized, for the page's sandboxed iframe. */
 	#[PublicPage]
 	#[NoCSRFRequired]
-	public function note(string $id, string $formatted = '', string $version = ''): Response {
+	public function note(string $id, string $formatted = '', string $version = '', string $trash = ''): Response {
 		$t0 = hrtime(true);
 		$user = $this->docUser();
 		if ($user instanceof Response) {
@@ -912,9 +921,11 @@ class OnlineController extends Controller {
 		$uid = $user->getUID();
 		$idx = $this->load($uid);
 		$row = $idx['items'][$id] ?? null;
-		if ($row === null || $row['t'] !== SyncItem::NOTE || ($row['f'] & 1)) {
+		// C5: a note in Joplin's trash only when asked for (the trash view), read only
+		if ($row === null || $row['t'] !== SyncItem::NOTE || (($row['f'] & 1) && $trash !== '1') || ($trash === '1' && $version !== '')) {
 			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
 		}
+		$inTrash = (bool)($row['f'] & 1);
 		$old = null; // B1: an earlier version of the note ("Whole version"), rendered like the note
 		if ($version !== '') {
 			$old = ($row['f'] & 4) ? ['code' => 'refused'] : $this->versions->read($uid, $id, $version);
@@ -983,7 +994,11 @@ class OnlineController extends Controller {
 				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is very large; only its beginning is shown.')) . '</p>' . $body;
 			}
 		}
-		if ($old === null) {
+		if ($old === null && !($row['f'] & 4)) {
+			// C4: capture time and place under photos, and "remove from the note" (top page, by its address)
+			$body = $this->imageInfo($uid, $id, $idx['items'], $body, $this->settings->editEnabled() && !$inTrash && ($row['m'] ?? 1) === 1);
+		}
+		if ($old === null && !$inTrash) {
 			$body .= $this->backlinks($uid, $idx['items'], $id);
 		}
 		$html = '<!DOCTYPE html><html lang="' . Sanitizer::e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
@@ -1250,6 +1265,146 @@ class OnlineController extends Controller {
 			$out[$key] = $this->settings->hidden($uid, $kind);
 		}
 		return OnlineResponse::json($out);
+	}
+
+	/**
+	 * C4 (0.5, D-c80; mockup img): below each attachment picture of the note (the sanitized HTML's img elements of
+	 * online/res/<id>), a line with its capture time and a place link to the user's map service (from the picture's
+	 * Exif, read from its first 256 KiB; the title says that the coordinates go to that service), a link to choose the
+	 * service and, if the note can be edited, "Remove from the note". Both links open the online view's page at the
+	 * top (#maps, #unlink=<note>/<attachment>), where the page asks; the note document itself runs no script.
+	 * At most 30 pictures per note are read.
+	 */
+	private function imageInfo(string $uid, string $noteId, array $items, string $html, bool $editable): string {
+		if (!preg_match_all('#<img\b[^>]*\bsrc="[^"]*/online/res/([0-9a-f]{32})"[^>]*>#', $html, $m, PREG_OFFSET_CAPTURE)) {
+			return $html;
+		}
+		$page = $this->origins->app('online/');
+		$service = $this->settings->maps($uid);
+		$names = ['osm' => 'OpenStreetMap', 'google' => 'Google Maps', 'apple' => 'Apple Maps', 'ncmaps' => 'Nextcloud Maps'];
+		$infos = [];
+		$out = '';
+		$at = 0;
+		foreach ($m[0] as $k => [$tag, $pos]) {
+			$rid = $m[1][$k][0];
+			if (!isset($infos[$rid])) {
+				$infos[$rid] = count($infos) < 30 && ($items[$rid]['t'] ?? 0) === SyncItem::RESOURCE ? $this->photoData($uid, $rid) : [];
+			}
+			$info = $infos[$rid];
+			$parts = [];
+			if (isset($info['time'])) {
+				$parts[] = '<span>' . Sanitizer::e($this->l->t('Taken %s', [$this->photoTime($info['time'])])) . '</span>';
+			}
+			if (isset($info['lat'], $info['lon'])) {
+				$s = $service === 'ncmaps' && !$this->appManager->isEnabledForUser('maps') ? 'osm' : $service;
+				// Nextcloud Maps: its page on this server (only asked for when the app is there: else no such route)
+				$url = ImageMeta::mapUrl($s, $info['lat'], $info['lon'], $s === 'ncmaps' ? rtrim($this->urlGenerator->linkToRouteAbsolute('maps.page.index'), '/') . '/' : '');
+				if ($url !== null) {
+					$place = sprintf('%.5f° %s, %.5f° %s', abs($info['lat']), $info['lat'] < 0 ? 'S' : 'N', abs($info['lon']), $info['lon'] < 0 ? 'W' : 'E');
+					$parts[] = '<a href="' . Sanitizer::e($url) . '" target="_blank" rel="noopener noreferrer" title="'
+						. Sanitizer::e($this->l->t('Opens %1$s in a new tab; the coordinates go to %1$s.', [$names[$s]])) . '">'
+						. Sanitizer::e($this->l->t('Place: %s – open map ↗', [$place])) . '</a>';
+					$parts[] = '<a href="' . Sanitizer::e($page . '#maps') . '" target="_top">' . Sanitizer::e($this->l->t('Choose map service')) . '</a>';
+				}
+			}
+			if ($editable) {
+				$parts[] = '<a href="' . Sanitizer::e($page . '#unlink=' . $noteId . '/' . $rid) . '" target="_top">' . Sanitizer::e($this->l->t('Remove from the note')) . '</a>';
+			}
+			if ($parts === []) {
+				continue;
+			}
+			// after the picture, or after the link around it (no link inside a link)
+			$end = $pos + strlen($tag);
+			$before = substr($html, 0, $pos);
+			if (substr_count($before, '<a ') + substr_count($before, '<a>') > substr_count($before, '</a>')) {
+				$close = strpos($html, '</a>', $end);
+				$end = $close === false ? $end : $close + 4;
+			}
+			if ($end < $at) {
+				continue;
+			}
+			$out .= substr($html, $at, $end - $at) . '<span class="n4a-imeta">' . implode(' ', $parts) . '</span>';
+			$at = $end;
+		}
+		return $out . substr($html, $at);
+	}
+
+	/** Capture time and place of an attachment picture (its first 256 KiB), [] if none or unreadable. */
+	private function photoData(string $uid, string $rid): array {
+		$open = $this->index->openResource($uid, $rid);
+		if ($open === null) {
+			return [];
+		}
+		$head = stream_get_contents($open[0], 262144);
+		fclose($open[0]);
+		return is_string($head) ? ImageMeta::info($head) : [];
+	}
+
+	/** 'YYYY-MM-DD HH:MM' (camera time, no time zone) in the user's language. */
+	private function photoTime(string $t): string {
+		[$d, $hm] = explode(' ', $t);
+		[$y, $mo, $da] = explode('-', $d);
+		return str_starts_with($this->l->getLanguageCode(), 'de') ? "$da.$mo.$y, $hm" : "$y-$mo-$da $hm";
+	}
+
+	/**
+	 * C5 (0.5): what is in Joplin's trash, read only: notebooks whose parent is not in the trash (with how many notes
+	 * and notebooks below them are in it), and notes whose notebook is not (a note inside a trashed notebook comes back
+	 * with it). 'updated' = the time of the change (Joplin sets updated_time when it puts an item into the trash).
+	 */
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function trash(): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$idx = $this->load($user->getUID());
+		$items = ($idx['built'] ?? false) ? $idx['items'] : [];
+		$deleted = fn (string $fid) => isset($items[$fid]) && $items[$fid]['t'] === SyncItem::FOLDER && ($items[$fid]['f'] & 1);
+		$exists = fn (string $fid) => isset($items[$fid]) && $items[$fid]['t'] === SyncItem::FOLDER;
+		$title = fn (string $id) => ($items[$id]['f'] & 4) ? $this->l->t('(encrypted)') : ($items[$id]['n'] !== '' ? $items[$id]['n'] : $this->l->t('(untitled)'));
+		$byParent = [];
+		foreach ($items as $id => $r) {
+			if (($r['t'] === SyncItem::FOLDER || $r['t'] === SyncItem::NOTE) && ($r['f'] & 1)) {
+				$byParent[$r['p']][] = (string)$id;
+			}
+		}
+		$notes = $folders = [];
+		foreach ($items as $id => $r) {
+			$id = (string)$id;
+			if (!($r['f'] & 1) || $deleted($r['p'])) {
+				continue;
+			}
+			if ($r['t'] === SyncItem::NOTE && !($r['f'] & 2)) {
+				$notes[] = ['id' => $id, 'title' => $title($id), 'updated' => $r['u'], 'folder' => $r['p'], 'enc' => (bool)($r['f'] & 4),
+					'folderTitle' => $exists($r['p']) ? $title($r['p']) : '', 'folderGone' => !$exists($r['p'])];
+			} elseif ($r['t'] === SyncItem::FOLDER) {
+				$n = $f = 0;
+				$seen = [$id => true];
+				for ($queue = [$id]; $queue !== [] && count($seen) < 100000;) {
+					foreach ($byParent[array_shift($queue)] ?? [] as $c) {
+						if (isset($seen[$c])) {
+							continue;
+						}
+						$seen[$c] = true;
+						if ($items[$c]['t'] === SyncItem::FOLDER) {
+							$f++;
+							$queue[] = $c;
+						} else {
+							$n++;
+						}
+					}
+				}
+				$folders[] = ['id' => $id, 'title' => $title($id), 'updated' => $r['u'], 'parent' => $r['p'], 'notes' => $n, 'folders' => $f,
+					'parentTitle' => $exists($r['p']) ? $title($r['p']) : ''];
+			}
+		}
+		$by = fn ($a, $b) => $b['updated'] <=> $a['updated'];
+		usort($notes, $by);
+		usort($folders, $by);
+		return OnlineResponse::json(['notes' => array_slice($notes, 0, 500), 'folders' => array_slice($folders, 0, 500),
+			'total' => count($notes) + count($folders)]);
 	}
 
 	/** Whether the app Nextcloud Maps is there for this user (a choice for the place link under photos, C4). */

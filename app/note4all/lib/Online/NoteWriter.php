@@ -9,6 +9,7 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Events\Node\BeforeNodeWrittenEvent;
 use OCP\Files\File;
 use OCP\Files\Folder;
+use OCP\Files\NotEnoughSpaceException;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
 use OCP\Files\StorageInvalidException;
@@ -154,6 +155,29 @@ class NoteWriter {
 		}
 	}
 
+	/** Nextcloud's shared lock of an item file until the write hands it over (or unlockFile() releases it). */
+	private function lockFile(File $node): void {
+		$node->lock(ILockingProvider::LOCK_SHARED);
+		$this->fileLock = $node;
+	}
+
+	/** The only overwrite of a user's file in the app: an item file of the sync folder, after all checks. */
+	private function writeFile(File $file, string $content): void {
+		$file->putContent($content);
+	}
+
+	/**
+	 * The only new file of the app: a new item `<id>.md` or attachment `.resource/<id>`; never over an existing one
+	 * (Folder::newFile() would replace it without an error: checked first).
+	 */
+	private function createFile(Folder $dir, string $name, string $content): ?File {
+		if ($dir->nodeExists($name)) {
+			return null;
+		}
+		$f = $dir->newFile($name, $content);
+		return $f instanceof File ? $f : null;
+	}
+
 	/** Releases Nextcloud's shared lock of the note file once (taken in saveLocked, handed over before the write). */
 	private function unlockFile(): void {
 		$file = $this->fileLock;
@@ -191,8 +215,7 @@ class NoteWriter {
 			$node = null;
 		}
 		if ($node instanceof File) {
-			$node->lock(ILockingProvider::LOCK_SHARED);
-			$this->fileLock = $node;
+			$this->lockFile($node);
 		}
 		[$file, $bytes] = $this->read($folder, $id);
 		$item = $bytes === null ? null : SyncItem::parse($bytes);
@@ -230,7 +253,7 @@ class NoteWriter {
 			return ['code' => 'error', 'reason' => 'format'];
 		}
 		$this->beforeWrite($file);
-		$file->putContent($new);
+		$this->writeFile($file, $new);
 		[$after, $back] = $this->readBack($folder, $id);
 		if ($after === null || $back !== $new) {
 			$this->logger->warning('Note4ALL edit: a saved note did not read back as written');
@@ -344,7 +367,7 @@ class NoteWriter {
 		if ($content === null) {
 			return ['code' => 'error', 'reason' => 'format'];
 		}
-		$folder->newFile($newId . '.md', $content);
+		$this->createFile($folder, $newId . '.md', $content);
 		[$file, $back] = $this->readBack($folder, $newId);
 		if ($file === null || $back !== $content) {
 			$this->logger->warning('Note4ALL edit: a conflict copy did not read back as written');
@@ -423,7 +446,7 @@ class NoteWriter {
 	 * NotPermittedException and StorageNotAvailableException (m4: refused / error, never "no such file").
 	 * @return array{0: ?File, 1: ?string}
 	 */
-	private function read(Folder $folder, string $id): array {
+	private function read(Folder $folder, string $id, int $max = JoplinFormat::MAX_EDIT): array {
 		try {
 			$file = $folder->get($id . '.md');
 		} catch (NotFoundException $e) {
@@ -432,16 +455,16 @@ class NoteWriter {
 		if (!$file instanceof File || !$file->isReadable()) {
 			return [null, null];
 		}
-		if ($file->getSize() > JoplinFormat::MAX_EDIT) {
+		if ($file->getSize() > $max) {
 			return [$file, null];
 		}
 		$h = $file->fopen('r');
 		if ($h === false) {
 			return [null, null];
 		}
-		$s = stream_get_contents($h, JoplinFormat::MAX_EDIT + 1);
+		$s = stream_get_contents($h, $max + 1);
 		fclose($h);
-		return $s === false ? [null, null] : [$file, strlen($s) > JoplinFormat::MAX_EDIT ? null : $s];
+		return $s === false ? [null, null] : [$file, strlen($s) > $max ? null : $s];
 	}
 
 	/**
@@ -450,9 +473,9 @@ class NoteWriter {
 	 * written).
 	 * @return array{0: ?File, 1: ?string}
 	 */
-	private function readBack(Folder $folder, string $id): array {
+	private function readBack(Folder $folder, string $id, int $max = JoplinFormat::MAX_EDIT): array {
 		try {
-			return $this->read($folder, $id);
+			return $this->read($folder, $id, $max);
 		} catch (LockedException|NotPermittedException|StorageNotAvailableException|StorageInvalidException $e) {
 			return [null, null];
 		}
@@ -460,5 +483,676 @@ class NoteWriter {
 
 	private static function now(): int {
 		return (int)floor(microtime(true) * 1000);
+	}
+
+	// ======== 0.5 stage C: create, move, tags, attachments, trash (D-c7b, D-c7c) ========
+	// Same rules as editing: the admin switch, Joplin's format version 3 without E2EE, no active lock of an old Joplin
+	// client, the own lock per item (n4a-edit/…, the same key as a save of that note) and Nextcloud's shared lock of the
+	// file from the read to the write, a change computed from the CURRENT bytes (only the named properties, or the text
+	// through JoplinFormat::rewrite), checked before writing and read back afterwards. New items never replace a file.
+	// Operations on more than one item (a notebook and what is in it) and on the tree (moving notebooks, new tags) hold
+	// one more own lock per sync folder (n4a-tree/…). Nothing is ever deleted except the link file of a tag removed from
+	// a note (a note-tag item, Joplin's own way; checked to be exactly that link before; Nextcloud's trash bin keeps it).
+
+	/** Largest item file changed by its properties (a note of up to this size can be moved or put into the trash). */
+	public const MAX_ITEM = 16777216;
+	/** Own locks of the current stage C operation (released in finally, or at shutdown). */
+	private array $ownLocks = [];
+
+	/**
+	 * C1: a new Markdown note in notebook $folderId; $title/$body from cleanTitle()/cleanBody().
+	 * @return array{code: string, reason?: string, id?: string, ver?: string}
+	 */
+	public function createNote(string $uid, string $folderId, string $title, string $body): array {
+		return $this->op($uid, $folderId, function (Folder $root) use ($folderId, $title, $body): array {
+			$why = $this->folderReason($root, $folderId);
+			if ($why !== null) {
+				return $why;
+			}
+			$id = $this->newId($root);
+			$content = JoplinFormat::newNote($id, $folderId, $title, $body, self::now());
+			if ($content === null) {
+				return ['code' => 'error', 'reason' => 'format'];
+			}
+			$r = $this->create($root, $id, $content);
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'id' => $id, 'ver' => $r['ver']] : $r;
+		});
+	}
+
+	/**
+	 * C1: a new notebook at the top level ($parentId '') or below $parentId.
+	 * @return array{code: string, reason?: string, id?: string}
+	 */
+	public function createFolder(string $uid, string $parentId, string $title): array {
+		return $this->op($uid, $parentId === '' ? 'tree' : $parentId, function (Folder $root) use ($parentId, $title): array {
+			if ($parentId !== '' && ($why = $this->folderReason($root, $parentId)) !== null) {
+				return $why;
+			}
+			$id = $this->newId($root);
+			$content = JoplinFormat::newNotebook($id, $parentId, $title, self::now());
+			if ($content === null) {
+				return ['code' => 'refused', 'reason' => 'name'];
+			}
+			$r = $this->create($root, $id, $content);
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'id' => $id] : $r;
+		});
+	}
+
+	/**
+	 * C2: a note into another notebook (only parent_id and updated_time change). 'from' = the notebook before.
+	 * @return array{code: string, reason?: string, from?: string}
+	 */
+	public function moveNote(string $uid, string $id, string $folderId): array {
+		return $this->op($uid, $id, function (Folder $root) use ($id, $folderId): array {
+			$why = $this->folderReason($root, $folderId);
+			if ($why !== null) {
+				return $why;
+			}
+			$from = '';
+			$r = $this->change($root, $id, SyncItem::NOTE, function (array $item, string $bytes) use ($folderId, &$from) {
+				$from = $item['parent_id'];
+				if ($item['deleted']) {
+					return ['code' => 'refused', 'reason' => 'trash'];
+				}
+				return $from === $folderId ? null : JoplinFormat::setProps($bytes, SyncItem::NOTE, ['parent_id' => $folderId], self::now());
+			});
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'from' => $from] : $r;
+		});
+	}
+
+	/**
+	 * C2: a notebook below another one ($parentId) or to the top level (''); never below itself or one of its own
+	 * notebooks (walked up from the target through the files, not the index).
+	 * @return array{code: string, reason?: string, from?: string}
+	 */
+	public function moveFolder(string $uid, string $id, string $parentId): array {
+		return $this->op($uid, $id, function (Folder $root) use ($id, $parentId): array {
+			if ($parentId !== '') {
+				$why = $this->folderReason($root, $parentId);
+				if ($why !== null) {
+					return $why;
+				}
+				for ($p = $parentId, $depth = 0; $p !== ''; $depth++) {
+					if ($p === $id || $depth > 100) {
+						return ['code' => 'refused', 'reason' => 'cycle'];
+					}
+					$f = $this->readItem($root, $p);
+					$p = $f !== null && $f['type'] === SyncItem::FOLDER ? $f['parent_id'] : '';
+				}
+			}
+			$from = '';
+			$r = $this->change($root, $id, SyncItem::FOLDER, function (array $item, string $bytes) use ($parentId, &$from) {
+				$from = $item['parent_id'];
+				if ($item['deleted']) {
+					return ['code' => 'refused', 'reason' => 'trash'];
+				}
+				return $from === $parentId ? null : JoplinFormat::setProps($bytes, SyncItem::FOLDER, ['parent_id' => $parentId], self::now());
+			});
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'from' => $from] : $r;
+		}, true);
+	}
+
+	/**
+	 * C3: tag $tagId on note $id (a new note-tag link; nothing if the note already has it), or with $title a tag of
+	 * that name (an existing one, compared without case, else a new tag).
+	 * @return array{code: string, reason?: string, tag?: array{id: string, title: string}}
+	 */
+	public function addTag(string $uid, string $id, string $tagId, ?string $title = null): array {
+		return $this->op($uid, $id, function (Folder $root) use ($uid, $id, $tagId, $title): array {
+			$note = $this->readItem($root, $id);
+			if ($note === null || $note['type'] !== SyncItem::NOTE) {
+				return ['code' => 'notfound'];
+			}
+			if ($note['encrypted']) {
+				return ['code' => 'refused', 'reason' => 'encrypted'];
+			}
+			if ($note['deleted']) {
+				return ['code' => 'refused', 'reason' => 'trash'];
+			}
+			$items = $this->items($uid);
+			if ($title !== null) {
+				$title = JoplinFormat::cleanName($title);
+				if ($title === null) {
+					return ['code' => 'refused', 'reason' => 'name'];
+				}
+				$tagId = '';
+				foreach ($items as $tid => $r) {
+					if ($r['t'] === SyncItem::TAG && !($r['f'] & 5) && mb_strtolower($r['n']) === mb_strtolower($title)) {
+						$tagId = (string)$tid;
+						break;
+					}
+				}
+				if ($tagId === '') {
+					$tagId = $this->newId($root);
+					$content = JoplinFormat::newTag($tagId, $title, self::now());
+					$r = $content === null ? ['code' => 'refused', 'reason' => 'name'] : $this->create($root, $tagId, $content);
+					if ($r['code'] !== 'ok') {
+						return $r;
+					}
+				}
+			}
+			$tag = $this->readItem($root, $tagId);
+			if ($tag === null || $tag['type'] !== SyncItem::TAG) {
+				return ['code' => 'notfound'];
+			}
+			if ($tag['encrypted']) {
+				return ['code' => 'refused', 'reason' => 'encrypted'];
+			}
+			$out = ['code' => 'ok', 'tag' => ['id' => $tagId, 'title' => $tag['title']]];
+			if ($this->tagLinks($items, $id, $tagId) !== []) {
+				return $out; // already tagged
+			}
+			$lid = $this->newId($root);
+			$content = JoplinFormat::newNoteTag($lid, $id, $tagId, self::now());
+			$r = $content === null ? ['code' => 'error', 'reason' => 'format'] : $this->create($root, $lid, $content);
+			return $r['code'] === 'ok' ? $out : $r;
+		}, $title !== null);
+	}
+
+	/**
+	 * C3: removes tag $tagId from note $id: deletes its note-tag link file(s), each checked to be exactly that link.
+	 * The tag stays (for other notes).
+	 * @return array{code: string, reason?: string, removed?: int}
+	 */
+	public function removeTag(string $uid, string $id, string $tagId): array {
+		return $this->op($uid, $id, function (Folder $root) use ($uid, $id, $tagId): array {
+			$removed = 0;
+			foreach ($this->tagLinks($this->items($uid), $id, $tagId) as $lid) {
+				try {
+					$file = $root->get($lid . '.md');
+				} catch (NotFoundException $e) {
+					continue;
+				}
+				if (!$file instanceof File || $file->getSize() > 65536) {
+					continue;
+				}
+				$this->lockFile($file);
+				[, $bytes] = $this->read($root, $lid);
+				$item = $bytes === null ? null : SyncItem::parse($bytes);
+				if ($item === null || $item['type'] !== SyncItem::NOTE_TAG || $item['id'] !== $lid || $item['encrypted']
+					|| ($item['props']['note_id'] ?? '') !== $id || ($item['props']['tag_id'] ?? '') !== $tagId) {
+					$this->unlockFile();
+					continue;
+				}
+				$this->unlockFile(); // Nextcloud's delete takes its own exclusive lock
+				$this->deleteLink($file);
+				$removed++;
+			}
+			return $removed > 0 ? ['code' => 'ok', 'removed' => $removed] : ['code' => 'notfound'];
+		});
+	}
+
+	/** The only delete of the app: a note-tag link file that removeTag() has just checked. */
+	private function deleteLink(File $file): void {
+		$file->delete();
+	}
+
+	/**
+	 * C4: an attachment for note $id: `.resource/<new id>` with $data (images without photo data if $keep is false,
+	 * through ImageMeta::strip; a format that cannot be cleaned is refused), then its item `<new id>.md`; with $append
+	 * the link at the end of the note's current text. The note must be editable (noteReason).
+	 * @return array{code: string, reason?: string, kind?: string, id?: string, name?: string, mime?: string, size?: int,
+	 *   image?: bool, markdown?: string, meta?: array, ver?: string}
+	 */
+	public function attach(string $uid, string $id, string $name, string $data, bool $keep, bool $append): array {
+		$name = Upload::name($name);
+		if ($data === '') {
+			return ['code' => 'refused', 'reason' => 'empty'];
+		}
+		if (strlen($data) > Upload::MAX) {
+			return ['code' => 'refused', 'reason' => 'toolarge'];
+		}
+		$kind = Upload::kind(substr($data, 0, Upload::HEAD), $name);
+		if (isset($kind['refuse'])) {
+			return ['code' => 'refused', 'reason' => 'type', 'kind' => $kind['refuse']];
+		}
+		if (!$keep) {
+			$how = ImageMeta::classify(substr($data, 0, ImageMeta::HEAD), $kind['mime']);
+			if ($how === ImageMeta::WITHHOLD) {
+				return ['code' => 'refused', 'reason' => 'clean'];
+			}
+			if ($how === ImageMeta::CLEAN) {
+				$data = ImageMeta::strip($data);
+				if ($data === null) {
+					return ['code' => 'refused', 'reason' => 'clean'];
+				}
+			}
+		}
+		$meta = $kind['image'] ? ImageMeta::info(substr($data, 0, 262144)) : [];
+		return $this->op($uid, $id, function (Folder $root) use ($id, $name, $data, $kind, $meta, $append): array {
+			$note = $this->readItem($root, $id);
+			$why = JoplinFormat::noteReason($note, $id);
+			if ($why !== null) {
+				return $why === 'notfound' ? ['code' => 'notfound'] : ['code' => 'refused', 'reason' => $why];
+			}
+			try {
+				$res = $root->get('.resource');
+			} catch (NotFoundException $e) {
+				$res = null;
+			}
+			if (!$res instanceof Folder) {
+				return ['code' => 'refused', 'reason' => 'format']; // every Joplin sync target has it (syncTargetInit)
+			}
+			if (!$res->isCreatable() || !$root->isCreatable()) {
+				return ['code' => 'refused', 'reason' => 'readonly'];
+			}
+			$rid = $this->newId($root);
+			$item = JoplinFormat::newResource($rid, $name, $kind['mime'], $kind['ext'], strlen($data), self::now());
+			if ($item === null || $res->nodeExists($rid)) {
+				return ['code' => 'error', 'reason' => 'format'];
+			}
+			// the bytes first: a Joplin client that sees the item fetches them (an item without bytes would fail there)
+			$blob = $this->createFile($res, $rid, $data);
+			if ($blob === null || !$this->sameBytes($blob, $data)) {
+				$this->logger->warning('Note4ALL attach: an attachment did not read back as written');
+				return ['code' => 'error', 'reason' => 'unconfirmed'];
+			}
+			$r = $this->create($root, $rid, $item);
+			if ($r['code'] !== 'ok') {
+				return $r;
+			}
+			$link = JoplinFormat::resourceLink($rid, $name, $kind['image']);
+			$out = ['code' => 'ok', 'id' => $rid, 'name' => $name, 'mime' => $kind['mime'], 'size' => strlen($data), 'image' => $kind['image'],
+				'markdown' => $link, 'meta' => $meta];
+			if ($append) {
+				$w = $this->change($root, $id, SyncItem::NOTE, function (array $item, string $bytes) use ($id, $link) {
+					$why = JoplinFormat::noteReason($item, $id);
+					return $why !== null ? ['code' => 'refused', 'reason' => $why]
+						: JoplinFormat::rewrite($bytes, $item['title'], JoplinFormat::appendLink($item['body'], $link), self::now());
+				}, JoplinFormat::MAX_EDIT);
+				if ($w['code'] !== 'ok') {
+					return $w + ['id' => $rid, 'markdown' => $link]; // the attachment exists; the page can insert the link
+				}
+				$out['ver'] = $w['ver'];
+			}
+			return $out;
+		});
+	}
+
+	/**
+	 * C4: removes the links to attachment $rid from note $id's current text (the attachment's files stay).
+	 * @return array{code: string, reason?: string, removed?: int, ver?: string}
+	 */
+	public function unlinkResource(string $uid, string $id, string $rid): array {
+		return $this->op($uid, $id, function (Folder $root) use ($id, $rid): array {
+			$n = 0;
+			$r = $this->change($root, $id, SyncItem::NOTE, function (array $item, string $bytes) use ($id, $rid, &$n) {
+				$why = JoplinFormat::noteReason($item, $id);
+				if ($why !== null) {
+					return ['code' => 'refused', 'reason' => $why];
+				}
+				[$body, $n] = JoplinFormat::removeLinks($item['body'], $rid);
+				return $n === 0 ? ['code' => 'notfound'] : JoplinFormat::rewrite($bytes, $item['title'], $body, self::now());
+			}, JoplinFormat::MAX_EDIT);
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'removed' => $n, 'ver' => $r['ver']] : $r;
+		});
+	}
+
+	/**
+	 * C5: a note into Joplin's trash (deleted_time; never deleted here).
+	 * @return array{code: string, reason?: string}
+	 */
+	public function trashNote(string $uid, string $id): array {
+		return $this->op($uid, $id, fn (Folder $root): array => $this->change($root, $id, SyncItem::NOTE,
+			fn (array $item, string $bytes) => $item['deleted'] ? null
+				: JoplinFormat::setProps($bytes, SyncItem::NOTE, ['deleted_time' => JoplinFormat::NOW], self::now())));
+	}
+
+	/**
+	 * C5: a note back from the trash, into its notebook, or into $folderId if that one is gone or in the trash
+	 * ('parent' if no $folderId was given then).
+	 * @return array{code: string, reason?: string, folder?: string}
+	 */
+	public function untrashNote(string $uid, string $id, string $folderId = ''): array {
+		return $this->op($uid, $id, function (Folder $root) use ($id, $folderId): array {
+			if ($folderId !== '' && ($why = $this->folderReason($root, $folderId)) !== null) {
+				return $why;
+			}
+			$to = '';
+			$r = $this->change($root, $id, SyncItem::NOTE, function (array $item, string $bytes) use ($root, $folderId, &$to) {
+				$to = $item['parent_id'];
+				$set = ['deleted_time' => '0'];
+				if ($folderId !== '' && $folderId !== $to) {
+					$set['parent_id'] = $to = $folderId;
+				} elseif ($this->folderReason($root, $to) !== null) {
+					return ['code' => 'refused', 'reason' => 'parent'];
+				}
+				return !$item['deleted'] && !isset($set['parent_id']) ? null : JoplinFormat::setProps($bytes, SyncItem::NOTE, $set, self::now());
+			});
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'folder' => $to] : $r;
+		});
+	}
+
+	/**
+	 * C5: a notebook into the trash with everything in it (notes, notebooks below; as Joplin: one deleted_time for
+	 * all). Children first, the notebook last. Needs a complete index (else busy).
+	 * @return array{code: string, reason?: string, notes?: int, folders?: int}
+	 */
+	public function trashFolder(string $uid, string $id): array {
+		return $this->op($uid, $id, function (Folder $root) use ($uid, $id): array {
+			$items = $this->items($uid, true);
+			if ($items === null) {
+				return ['code' => 'busy'];
+			}
+			$top = $this->readItem($root, $id);
+			if ($top === null || $top['type'] !== SyncItem::FOLDER) {
+				return ['code' => 'notfound'];
+			}
+			if ($top['encrypted']) {
+				return ['code' => 'refused', 'reason' => 'encrypted'];
+			}
+			if ($top['deleted']) {
+				return ['code' => 'ok', 'notes' => 0, 'folders' => 0];
+			}
+			[$folders, $notes] = self::below($items, $id);
+			foreach (array_merge($folders, $notes) as $cid) {
+				if (((int)($items[$cid]['f'] ?? 0)) & 4) {
+					return ['code' => 'refused', 'reason' => 'encrypted'];
+				}
+			}
+			$t = (string)self::now();
+			$count = ['notes' => 0, 'folders' => 0];
+			$steps = array_merge(array_map(fn ($n) => [$n, SyncItem::NOTE], $notes), array_map(fn ($f) => [$f, SyncItem::FOLDER], array_reverse($folders)));
+			foreach ($steps as [$cid, $type]) {
+				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => $item['deleted'] ? null
+					: JoplinFormat::setProps($bytes, $type, ['deleted_time' => $t], self::now()), self::MAX_ITEM, true);
+				if ($r['code'] === 'ok' && empty($r['same'])) {
+					$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
+				} elseif ($r['code'] !== 'ok' && $r['code'] !== 'notfound') {
+					return $r + $count; // stopped: what is done so far stays (each item is valid on its own)
+				}
+			}
+			// the notebook itself under the operation's own lock (taken in op())
+			$r = $this->change($root, $id, SyncItem::FOLDER, fn (array $item, string $bytes) => $item['deleted'] ? null
+				: JoplinFormat::setProps($bytes, SyncItem::FOLDER, ['deleted_time' => $t], self::now()));
+			return $r['code'] === 'ok' ? ['code' => 'ok'] + $count : $r + $count;
+		}, true);
+	}
+
+	/**
+	 * C5: a notebook back from the trash with what went into it together (same deleted_time); to the top level if its
+	 * parent is gone or in the trash ('top' true). The notebook first, then the notebooks below, then the notes.
+	 * @return array{code: string, reason?: string, notes?: int, folders?: int, top?: bool}
+	 */
+	public function untrashFolder(string $uid, string $id): array {
+		return $this->op($uid, $id, function (Folder $root) use ($uid, $id): array {
+			$items = $this->items($uid, true);
+			if ($items === null) {
+				return ['code' => 'busy'];
+			}
+			$top = $this->readItem($root, $id);
+			if ($top === null || $top['type'] !== SyncItem::FOLDER) {
+				return ['code' => 'notfound'];
+			}
+			$t = (string)($top['props']['deleted_time'] ?? '0');
+			if (!$top['deleted']) {
+				return ['code' => 'ok', 'notes' => 0, 'folders' => 0, 'top' => false];
+			}
+			$toTop = $top['parent_id'] !== '' && $this->folderReason($root, $top['parent_id']) !== null;
+			$set = ['deleted_time' => '0'] + ($toTop ? ['parent_id' => ''] : []);
+			$r = $this->change($root, $id, SyncItem::FOLDER, fn (array $item, string $bytes) => JoplinFormat::setProps($bytes, SyncItem::FOLDER, $set, self::now()));
+			if ($r['code'] !== 'ok') {
+				return $r;
+			}
+			[$folders, $notes] = self::below($items, $id);
+			$count = ['notes' => 0, 'folders' => 0];
+			$steps = array_merge(array_map(fn ($f) => [$f, SyncItem::FOLDER], $folders), array_map(fn ($n) => [$n, SyncItem::NOTE], $notes));
+			foreach ($steps as [$cid, $type]) {
+				$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => !$item['deleted'] || ($item['props']['deleted_time'] ?? '') !== $t ? null
+					: JoplinFormat::setProps($bytes, $type, ['deleted_time' => '0'], self::now()), self::MAX_ITEM, true);
+				if ($r['code'] === 'ok' && empty($r['same'])) {
+					$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
+				} elseif ($r['code'] !== 'ok' && $r['code'] !== 'notfound') {
+					return $r + $count + ['top' => $toTop];
+				}
+			}
+			return ['code' => 'ok', 'top' => $toTop] + $count;
+		}, true);
+	}
+
+	// ---- stage C helpers ----
+
+	/**
+	 * Runs a stage C operation: the checks of the sync target, the own lock of the item $lockId (and of the tree with
+	 * $tree), the exceptions as results; the index is forgotten afterwards (the next request reads the change).
+	 */
+	private function op(string $uid, string $lockId, callable $fn, bool $tree = false): array {
+		$root = $this->folder($uid, preg_match(SyncItem::ID, $lockId) ? $lockId : str_repeat('0', 32));
+		if (is_array($root)) {
+			return $root;
+		}
+		try {
+			if ($tree) {
+				$this->own('n4a-tree/' . substr(hash('sha256', (string)$root->getId()), 0, 40));
+			}
+			$this->own('n4a-edit/' . substr(hash('sha256', $root->getId() . '/' . $lockId), 0, 40));
+			register_shutdown_function(fn () => $this->releaseOwn());
+			if ($this->joplinLocked($root)) {
+				return ['code' => 'busy'];
+			}
+			return $fn($root);
+		} catch (LockedException $e) {
+			return ['code' => 'busy'];
+		} catch (NotPermittedException $e) {
+			return ['code' => 'refused', 'reason' => 'readonly'];
+		} catch (StorageNotAvailableException|StorageInvalidException $e) {
+			return ['code' => 'error', 'reason' => 'storage'];
+		} catch (NotEnoughSpaceException $e) {
+			return ['code' => 'refused', 'reason' => 'quota'];
+		} catch (\Exception $e) {
+			$this->logger->warning('Note4ALL write: failed: ' . get_class($e));
+			return ['code' => 'error', 'reason' => 'write'];
+		} finally {
+			$this->unlockFile();
+			$this->releaseOwn();
+			$this->index->reset();
+		}
+	}
+
+	/** Takes an own exclusive lock (LockedException: another request has it: busy). */
+	private function own(string $key): void {
+		$this->locks->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL write');
+		$this->ownLocks[] = $key;
+	}
+
+	private function releaseOwn(): void {
+		while (($key = array_pop($this->ownLocks)) !== null) {
+			try {
+				$this->locks->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+			} catch (\Throwable $e) {
+			}
+		}
+	}
+
+	/**
+	 * Changes one item file: Nextcloud's shared lock, the current bytes, $change(item, bytes) gives the new content
+	 * (null: nothing to change, an array: a refusal), checked, written, read back. 'same' marks "nothing changed".
+	 * @return array{code: string, reason?: string, ver?: string, same?: bool}
+	 */
+	private function change(Folder $root, string $id, int $type, callable $change, int $max = self::MAX_ITEM, bool $lockEach = false): array {
+		$mine = false;
+		try {
+			if ($lockEach) {
+				$this->own('n4a-edit/' . substr(hash('sha256', $root->getId() . '/' . $id), 0, 40));
+				$mine = true;
+			}
+			try {
+				$node = $root->get($id . '.md');
+			} catch (NotFoundException $e) {
+				return ['code' => 'notfound'];
+			}
+			if (!$node instanceof File) {
+				return ['code' => 'notfound'];
+			}
+			$this->lockFile($node);
+			[$file, $bytes] = $this->read($root, $id, $max);
+			if ($file === null) {
+				return ['code' => 'notfound'];
+			}
+			if ($bytes === null) {
+				return ['code' => 'refused', 'reason' => 'toolarge'];
+			}
+			$item = SyncItem::parse($bytes);
+			if ($item === null || $item['id'] !== $id || $item['type'] !== $type) {
+				return ['code' => 'notfound'];
+			}
+			if ($item['encrypted']) {
+				return ['code' => 'refused', 'reason' => 'encrypted'];
+			}
+			$new = $change($item, $bytes);
+			if (is_array($new)) {
+				return $new;
+			}
+			if ($new === null) {
+				return ['code' => 'ok', 'same' => true, 'ver' => JoplinFormat::version((string)$file->getEtag(), $bytes)];
+			}
+			if (!$file->isUpdateable()) {
+				return ['code' => 'refused', 'reason' => 'readonly'];
+			}
+			$this->beforeWrite($file);
+			$this->writeFile($file, $new);
+			[$after, $back] = $this->readBack($root, $id, $max);
+			if ($after === null || $back !== $new) {
+				$this->logger->warning('Note4ALL write: a changed item did not read back as written');
+				return ['code' => 'error', 'reason' => 'unconfirmed'];
+			}
+			return ['code' => 'ok', 'ver' => JoplinFormat::version((string)$after->getEtag(), $back)];
+		} finally {
+			$this->unlockFile();
+			if ($mine) {
+				$key = (string)array_pop($this->ownLocks);
+				try {
+					$this->locks->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+				} catch (\Throwable $e) {
+				}
+			}
+		}
+	}
+
+	/** A new item file `<id>.md`, read back. */
+	private function create(Folder $root, string $id, string $content): array {
+		if (!$root->isCreatable()) {
+			return ['code' => 'refused', 'reason' => 'readonly'];
+		}
+		$f = $this->createFile($root, $id . '.md', $content);
+		[$file, $back] = $this->readBack($root, $id);
+		if ($f === null || $file === null || $back !== $content) {
+			$this->logger->warning('Note4ALL write: a new item did not read back as written');
+			return ['code' => 'error', 'reason' => 'unconfirmed'];
+		}
+		return ['code' => 'ok', 'ver' => JoplinFormat::version((string)$file->getEtag(), $back)];
+	}
+
+	/** Whether an attachment file holds exactly $data (read in parts). */
+	private function sameBytes(File $file, string $data): bool {
+		try {
+			if ($file->getSize() !== strlen($data)) {
+				return false;
+			}
+			$h = $file->fopen('r');
+			if ($h === false) {
+				return false;
+			}
+			$ok = true;
+			for ($at = 0; $ok && !feof($h);) {
+				$part = fread($h, 1048576);
+				if ($part === false) {
+					$ok = false;
+					break;
+				}
+				$ok = substr($data, $at, strlen($part)) === $part;
+				$at += strlen($part);
+			}
+			fclose($h);
+			return $ok && $at === strlen($data);
+		} catch (\Exception $e) {
+			return false;
+		}
+	}
+
+	/** A random new item id that is not a file of the sync folder (a clash of 128 random bits: tried again). */
+	private function newId(Folder $root): string {
+		for ($try = 0; $try < 5; $try++) {
+			$id = bin2hex(random_bytes(16));
+			if (!$root->nodeExists($id . '.md')) {
+				return $id;
+			}
+		}
+		throw new \RuntimeException('no free id');
+	}
+
+	/** An item read from its file (no lock; for checks of other items than the one written), or null. */
+	private function readItem(Folder $root, string $id): ?array {
+		if (!preg_match(SyncItem::ID, $id)) {
+			return null;
+		}
+		[, $bytes] = $this->read($root, $id, self::MAX_ITEM); // LockedException passes through: busy
+		$item = $bytes === null ? null : SyncItem::parse($bytes);
+		return $item !== null && $item['id'] === $id ? $item : null;
+	}
+
+	/** Why notebook $id cannot take notes or notebooks: not found, in the trash, encrypted; null if it can. */
+	private function folderReason(Folder $root, string $id): ?array {
+		$f = $this->readItem($root, $id);
+		if ($f === null || $f['type'] !== SyncItem::FOLDER) {
+			return ['code' => 'refused', 'reason' => 'notfolder'];
+		}
+		if ($f['encrypted']) {
+			return ['code' => 'refused', 'reason' => 'encrypted'];
+		}
+		return $f['deleted'] ? ['code' => 'refused', 'reason' => 'trash'] : null;
+	}
+
+	/** The index items of the user's sync folder, brought up to date; with $complete null while it is incomplete. */
+	private function items(string $uid, bool $complete = false): ?array {
+		$this->index->reset();
+		$idx = $this->index->load($uid, 5.0);
+		if ($idx === null || !$idx['built'] || ($complete && !$idx['complete'])) {
+			return $complete ? null : ($idx['items'] ?? []);
+		}
+		return $idx['items'];
+	}
+
+	/** Ids of the note-tag links of tag $tagId on note $id. */
+	private function tagLinks(array $items, string $id, string $tagId): array {
+		$out = [];
+		foreach ($items as $lid => $r) {
+			if ($r['t'] === SyncItem::NOTE_TAG && ($r['note'] ?? '') === $id && ($r['tag'] ?? '') === $tagId) {
+				$out[] = (string)$lid;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * The notebooks below $id (top-down) and the notes in it and in them, from the index (loops in broken data stop).
+	 * @return array{0: list<string>, 1: list<string>}
+	 */
+	private static function below(array $items, string $id): array {
+		$byParent = [];
+		foreach ($items as $iid => $r) {
+			if ($r['t'] === SyncItem::FOLDER || $r['t'] === SyncItem::NOTE) {
+				$byParent[$r['p']][$r['t']][] = (string)$iid;
+			}
+		}
+		$folders = [];
+		$seen = [$id => true];
+		for ($queue = [$id]; $queue !== [];) {
+			$p = array_shift($queue);
+			foreach ($byParent[$p][SyncItem::FOLDER] ?? [] as $c) {
+				if (!isset($seen[$c])) {
+					$seen[$c] = true;
+					$folders[] = $c;
+					$queue[] = $c;
+				}
+			}
+		}
+		$notes = [];
+		foreach (array_merge([$id], $folders) as $f) {
+			foreach ($byParent[$f][SyncItem::NOTE] ?? [] as $n) {
+				$notes[] = $n;
+			}
+		}
+		return [$folders, $notes];
 	}
 }

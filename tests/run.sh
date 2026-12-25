@@ -31,6 +31,7 @@ php tests/online/unit.php >/dev/null
 php tests/online/unit-locks.php >/dev/null
 php tests/online/unit-edit.php >/dev/null
 php tests/online/unit-writer.php >/dev/null
+php tests/online/unit-struct.php >/dev/null
 php tests/share/unit.php >/dev/null
 php tests/share/unit-image.php >/dev/null
 python3 tests/online/check-readonly-code.py >/dev/null
@@ -53,6 +54,7 @@ CONTAINER=$C NC=$NC tests/online/check-edit.sh
 CONTAINER=$C tests/online/check-lock.sh
 CONTAINER=$C NC=$NC tests/online/check-filelock.sh
 CONTAINER=$C NC=$NC tests/online/check-history.sh
+CONTAINER=$C NC=$NC tests/online/check-write.sh
 CONTAINER=$C tests/online/check-folder-gone.sh
 CONTAINER=$C tests/online/check-bad-files.sh
 CONTAINER=$C NC=$NC NOTES=$NOTES tests/share/check-share.sh

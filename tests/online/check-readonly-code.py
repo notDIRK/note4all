@@ -39,7 +39,8 @@ READERS = ['lib/Online/Index.php', 'lib/Online/SyncItem.php', 'lib/Online/Saniti
            'lib/Online/Marks.php', 'lib/Online/Search.php',
            'lib/Controller/OnlineController.php', 'lib/Http/OnlineResponse.php', 'lib/BackgroundJob/BuildOnlineIndex.php',
            'lib/Online/ShareScope.php', 'lib/Controller/ShareController.php', 'lib/Controller/SharingController.php',
-           'lib/Online/JoplinFormat.php', 'lib/Controller/EditController.php', 'lib/Online/Links.php', 'lib/Online/Versions.php']
+           'lib/Online/JoplinFormat.php', 'lib/Controller/EditController.php', 'lib/Online/Links.php', 'lib/Online/Versions.php',
+           'lib/Online/Upload.php', 'lib/Online/ImageMeta.php']
 WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|rename|touch|lock|unlock|changeLock|acquireLock|releaseLock|unlink|mkdir|rmdir|file_put_contents|writeStream|scan|getScanner|getPropagator|getUpdater|getWatcher|insert|update|put|remove|truncate|setMTime|setEtag|propagateChange|correctFolderSize|moveFromCache|copyFromCache|writeBack|hash_update_stream|setContent|newVersion|restore|emptyTrash|setPermissions|setTags)\s*\(', re.I)
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script and the web app icons (PWA, names from a fixed list), read from the
@@ -119,8 +120,9 @@ if not os.path.isfile(wf):
 else:
     w = code(wf)
     calls = [m.group(0) for m in WRITE.finditer(w)]
-    # Nextcloud's shared lock of the note file from the read to the write (stage B): one lock, one unlock, shared only
-    allowed = {'->putContent(': 1, '->newFile(': 1, '->lock(': 1, '->unlock(': 1}
+    # Nextcloud's shared lock of the note file from the read to the write (stage B): one lock, one unlock, shared only;
+    # 0.5 stage C: still one putContent (writeFile), one newFile (createFile), and one delete (deleteLink: a note-tag link)
+    allowed = {'->putContent(': 1, '->newFile(': 1, '->lock(': 1, '->unlock(': 1, '->delete(': 1}
     seen = {}
     for c0 in calls:
         k = re.sub(r'\s+', '', c0)
@@ -128,7 +130,15 @@ else:
             continue  # checked below: only on the own lock provider
         seen[k] = seen.get(k, 0) + 1
     if seen != allowed:
-        fail.append(f'NoteWriter write calls not exactly one putContent, one newFile and one shared lock/unlock: {seen}')
+        fail.append(f'NoteWriter write calls not exactly one putContent, one newFile, one delete and one shared lock/unlock: {seen}')
+    # each of them in its one helper, and only there
+    for fn, call in (('writeFile', 'putContent'), ('createFile', 'newFile'), ('deleteLink', 'delete'), ('lockFile', 'lock')):
+        mm = re.search(r'function ' + fn + r'\([^)]*\)[^{]*\{(.*?)\n\t\}', w, re.S)
+        if not mm or not re.search(r'->\s*' + call + r'\s*\(', mm.group(1)):
+            fail.append(f'NoteWriter: {call} not in {fn}()')
+    mm = re.search(r'function removeTag\(.*?\n\t\}', w, re.S)
+    if not mm or not re.search(r"SyncItem::NOTE_TAG.*?note_id.*?tag_id.*?deleteLink", mm.group(0), re.S) or w.count('deleteLink(') != 2:
+        fail.append('NoteWriter: deleteLink() not only for a checked note-tag link in removeTag()')
     for m in re.finditer(r'->\s*(lock|unlock)\s*\(([^)]*)\)', w):
         if m.group(2).strip() != 'ILockingProvider::LOCK_SHARED':
             fail.append(f'NoteWriter file lock not shared: {m.group(0)}')
@@ -159,9 +169,29 @@ if os.path.isfile(ec):
 for root, _, names in os.walk(os.path.join(A, 'lib')):
     for nm in names:
         rel = os.path.relpath(os.path.join(root, nm), A)
-        if nm.endswith('.php') and rel not in ('lib/Online/NoteWriter.php', 'lib/Controller/EditController.php') \
+        if nm.endswith('.php') and rel not in ('lib/Online/NoteWriter.php', 'lib/Controller/EditController.php', 'lib/Controller/WriteController.php') \
                 and re.search(r'\bNoteWriter\b', code(os.path.join(root, nm))):
-            fail.append(f'{rel} uses NoteWriter (only EditController may)')
+            fail.append(f'{rel} uses NoteWriter (only EditController and WriteController may)')
+# --- Stage C (0.5): WriteController only reads the request (its one PHP stream: the upload body) and calls NoteWriter
+wc = os.path.join(A, 'lib/Controller/WriteController.php')
+if not os.path.isfile(wc):
+    fail.append('missing lib/Controller/WriteController.php')
+else:
+    e = code(wc)
+    if re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\|\bIndex\b|IndexStore|OCP\\Files', e):
+        fail.append('WriteController reaches files other than through NoteWriter')
+    if not re.search(r'\bNoteWriter\s+\$writer\b', e):
+        fail.append('WriteController without its NoteWriter')
+    for m in WRITE.finditer(e):
+        fail.append(f'write call in WriteController: {m.group(0)}')
+    funcs = [m.group(0) for m in FUNCS.finditer(e)]
+    if funcs != ['fopen('] or "fopen('php://input', 'rb')" not in e:
+        fail.append(f'WriteController PHP file functions other than reading the upload body: {funcs}')
+    if 'NoCSRFRequired' in e:
+        fail.append('WriteController: a route without the CSRF check')
+wroutes = [l.strip() for l in routes.splitlines() if "'write#" in l]
+if len(wroutes) != 11 or [l for l in wroutes if "'verb' => 'POST'" not in l or "'url' => '/online/api/" not in l]:
+    fail.append(f'write routes not 11 POST routes below /online/api/: {wroutes}')
 EDIT = ["['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],",
         "['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],",
         "['name' => 'edit#restore', 'url' => '/online/api/note/{id}/restore', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],"]

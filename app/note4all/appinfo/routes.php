@@ -43,6 +43,20 @@ $routes = [
 		['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		// Restore an earlier version (0.5 B1): its text written as a new current version, or as a note of its own.
 		['name' => 'edit#restore', 'url' => '/online/api/note/{id}/restore', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		// Stage C (0.5): create, move, tags, attachments, trash; logged in, CSRF token, NoteWriter is the only writer.
+		['name' => 'write#createNote', 'url' => '/online/api/create/note', 'verb' => 'POST'],
+		['name' => 'write#createFolder', 'url' => '/online/api/create/folder', 'verb' => 'POST'],
+		['name' => 'write#moveNote', 'url' => '/online/api/note/{id}/move', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#moveFolder', 'url' => '/online/api/folder/{id}/move', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#tags', 'url' => '/online/api/note/{id}/tags', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#attach', 'url' => '/online/api/note/{id}/attach', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#unlinkResource', 'url' => '/online/api/note/{id}/unlink', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#trashNote', 'url' => '/online/api/note/{id}/trash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#trashFolder', 'url' => '/online/api/folder/{id}/trash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#untrashNote', 'url' => '/online/api/note/{id}/untrash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#untrashFolder', 'url' => '/online/api/folder/{id}/untrash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		// the trash (read): what is in Joplin's trash
+		['name' => 'online#trash', 'url' => '/online/api/trash', 'verb' => 'GET'],
 		// Test features (D-c8a): only below /online/api/test/, every one through TestGate (404 unless the admin allows
 		// test features and the user opted in; never on the notes address). test#ping only checks the gate itself.
 		['name' => 'test#ping', 'url' => '/online/api/test/ping', 'verb' => 'GET'],

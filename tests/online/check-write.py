@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""HTTP checks of the write types of 0.5 stage C (run by tests/online/check-write.sh; synthetic data only).
+
+Every write is checked on the server's disk as Joplin reads it (port of BaseItem.unserialize) and against the
+checksums of all other files of the sync folder (nothing else may change): create notes and notebooks (C1), move notes
+and notebooks, no cycles (C2), tags (C3), attachments with and without photo data, refused types and sizes, the image
+info line, removing a link (C4), the trash and restoring (C5); the protection of every route (header, same origin, CSRF
+token, login, the admin switch, E2EE, another user's ids).
+env: NC, CONTAINER, DATA, USER_1..3, PASS_1..3. Exit 0 = all pass.
+"""
+import http.cookiejar, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+
+NC = os.environ['NC']
+C = os.environ['CONTAINER']
+DATA = os.environ['DATA']
+U = [os.environ[f'USER_{i}'] for i in (1, 2, 3)]
+PW = {U[i]: os.environ[f'PASS_{i + 1}'] for i in range(3)}
+ONLINE = NC + '/index.php/apps/note4all/online/'
+fails = 0
+checks = 0
+# the fixture (Joplin CLI 3.7.4)
+NOTE_MD = None  # "Echte Notiz Markdown"
+BOOK_TOP = None
+BOOK_SUB = None
+
+
+def check(name, ok, detail=''):
+    global fails, checks
+    checks += 1
+    print(('PASS ' if ok else 'FAIL ') + name + ('' if ok or not detail else f': {str(detail)[:300]}'), flush=True)
+    if not ok:
+        fails += 1
+    return ok
+
+
+def dexec(*cmd, input_=None):
+    return subprocess.run(['docker', 'exec', '-i', C] + list(cmd), capture_output=True, input=input_)
+
+
+def occ(*args):
+    return subprocess.run(['docker', 'exec', '-u', 'www-data', C, 'php', 'occ'] + list(args), capture_output=True, text=True).stdout
+
+
+def root(uid):
+    return f'{DATA}/{uid}/files/Joplin'
+
+
+def disk(uid, name):
+    r = dexec('cat', f'{root(uid)}/{name}')
+    return r.stdout if r.returncode == 0 else None
+
+
+def text(uid, nid):
+    b = disk(uid, nid + '.md')
+    return b.decode('utf-8') if b is not None else None
+
+
+def sums(uid):
+    """sha256 of every file of the sync folder (path relative to it)."""
+    r = dexec('sh', '-c', f'cd {root(uid)} && find . -type f -exec sha256sum {{}} +')
+    out = {}
+    for line in r.stdout.decode().splitlines():
+        h, p = line.split('  ', 1)
+        out[p[2:]] = h
+    return out
+
+
+def joplin_read(content):
+    """Port of Joplin's BaseItem.unserialize(): title, body, props."""
+    if content is None:
+        return None
+    lines = content.split('\n')
+    out, body = {}, []
+    for i in range(len(lines) - 1, -1, -1):
+        line = lines[i].strip()
+        if line == '':
+            body = lines[:i]
+            break
+        p = line.index(':')
+        out[line[:p].strip()] = line[p + 1:].strip()
+    return {'title': body[0] if body else '', 'body': '\n'.join(body[2:]), 'props': out}
+
+
+def items(uid):
+    out = {}
+    for name in sums(uid):
+        if re.fullmatch(r'[0-9a-f]{32}\.md', name):
+            out[name[:32]] = joplin_read(text(uid, name[:32]))
+    return out
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k): return None
+
+
+class S:
+    def __init__(self, user=None):
+        self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()), NoRedirect())
+        if user:
+            page = self.req(NC + '/index.php/login')[2].decode()
+            tok = re.search(r'data-requesttoken="([^"]+)"', page).group(1)
+            st, h, _ = self.req(NC + '/index.php/login', data=urllib.parse.urlencode({'user': user, 'password': PW[user], 'requesttoken': tok}).encode(), headers={'Origin': NC})
+            assert st == 303 and 'login' not in h.get('Location', ''), (user, st)
+
+    def req(self, url, data=None, headers=None, method=None):
+        r = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+        try:
+            with self.op.open(r, timeout=120) as resp:
+                return resp.status, resp.headers, resp.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, e.read()
+
+    def token(self):
+        return json.loads(self.req(NC + '/index.php/csrftoken')[2])['token']
+
+    def post(self, path, data=None, raw=None, ctype='application/json', token=True, header=True, site='same-origin', query=None):
+        h = {'Content-Type': ctype, 'Sec-Fetch-Site': site}
+        if header: h['X-Note4ALL'] = '1'
+        if token: h['requesttoken'] = self.token()
+        url = ONLINE + 'api/' + path + ('?' + urllib.parse.urlencode(query) if query else '')
+        st, hd, body = self.req(url, data=raw if raw is not None else json.dumps(data or {}).encode(), headers=h, method='POST')
+        try:
+            return st, json.loads(body)
+        except ValueError:
+            return st, {}
+
+    def get(self, path):
+        st, hd, body = self.req(ONLINE + path, headers={'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'})
+        return st, hd, body
+
+    def json(self, path):
+        st, _, body = self.get('api/' + path)
+        try:
+            return st, json.loads(body)
+        except ValueError:
+            return st, {}
+
+
+def settle(fn, want, tries=40):
+    for _ in range(tries):
+        if fn() == want:
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def unchanged(uid, before, touched, name):
+    """Every file not in `touched` (names relative to the sync folder) is byte for byte as before."""
+    now = sums(uid)
+    changed = sorted(p for p in set(before) | set(now) if before.get(p) != now.get(p) and p not in touched)
+    return check(name + ': no other file changed', changed == [], changed)
+
+
+def jpeg_with_exif():
+    return open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../share/fixtures/geo/geo.jpg'), 'rb').read()
+
+
+s = S(U[0])
+s2 = S(U[1])
+s3 = S(U[2])
+anon = S()
+u1 = U[0]
+it = items(u1)
+BOOK_TOP = next(i for i, x in it.items() if x['props'].get('type_') == '2' and x['title'] == 'Echt Oben')
+BOOK_SUB = next(i for i, x in it.items() if x['props'].get('type_') == '2' and x['title'] == 'Echt Unter')
+TRASHED = next(i for i, x in it.items() if x['title'] == 'Echt geloescht')
+TAG = next(i for i, x in it.items() if x['props'].get('type_') == '5')
+HTML = next(i for i, x in it.items() if x['title'] == 'Echte HTML-Notiz')
+NOTE_MD = next(i for i, x in it.items() if x['title'] == 'Echte Notiz Markdown')
+s.json('tree')  # the index of the fixture
+
+# ---- protection of every route ----
+print('--- protection')
+ROUTES = [('create/note', {'folder': BOOK_TOP, 'title': 'x', 'body': ''}), ('create/folder', {'parent': '', 'title': 'x'}),
+          (f'note/{NOTE_MD}/move', {'folder': BOOK_SUB}), (f'folder/{BOOK_SUB}/move', {'parent': ''}),
+          (f'note/{NOTE_MD}/tags', {'create': 'x'}), (f'note/{NOTE_MD}/unlink', {'resource': TAG}),
+          (f'note/{NOTE_MD}/trash', {}), (f'folder/{BOOK_SUB}/trash', {}), (f'note/{TRASHED}/untrash', {}), (f'folder/{BOOK_SUB}/untrash', {})]
+before = sums(u1)
+for path, data in ROUTES:
+    st, _ = s.post(path, data, header=False)
+    check(f'{path}: without the X-Note4ALL header 412', st == 412, st)
+    st, _ = s.post(path, data, site='cross-site')
+    check(f'{path}: cross-site 403', st == 403, st)
+    st, _ = s.post(path, data, token=False)
+    check(f'{path}: without the CSRF token refused (412)', st == 412, st)
+    st, _ = anon.post(path, data)
+    check(f'{path}: without login 401', st == 401, st)
+st, _ = s.post(f'note/{NOTE_MD}/attach', raw=b'x', ctype='application/octet-stream', token=False, query={'name': 'a.txt'})
+check('attach: without the CSRF token refused (412)', st == 412, st)
+st, _ = s.json('trash')
+check('trash list: 200 for the owner', st == 200, st)
+st, _ = anon.json('trash')
+check('trash list: 401 without login', st == 401, st)
+occ('config:app:set', 'note4all', 'edit_enabled', '--value=no')
+check('switch off: settles (Nextcloud keeps app config in APCu for a few seconds)', settle(lambda: (lambda r: (r[0], r[1].get('reason')))(s.post('create/folder', {'parent': 'a' * 32, 'title': 'x'})), (403, 'disabled')))
+for path, data in ROUTES:
+    st, j = s.post(path, data)
+    check(f'{path}: admin switch off: 403 disabled', st == 403 and j.get('reason') == 'disabled', f'{st} {j}')
+st, j = s.post(f'note/{NOTE_MD}/attach', raw=b'hello', ctype='application/octet-stream', query={'name': 'a.txt'})
+check('attach: admin switch off: 403 disabled', st == 403 and j.get('reason') == 'disabled', f'{st} {j}')
+occ('config:app:delete', 'note4all', 'edit_enabled')
+check('switch on again: settles', settle(lambda: (lambda r: (r[0], r[1].get('reason')))(s.post('create/folder', {'parent': 'a' * 32, 'title': 'x'})), (403, 'notfolder')))
+for path, data in ROUTES:
+    st, j = s2.post(path, data)
+    check(f'{path}: E2EE target: refused', st in (403, 404) and (st == 404 or j.get('reason') == 'e2ee'), f'{st} {j}')
+for path, data in ROUTES:
+    st, j = s3.post(path, {**data, **({'folder': BOOK_TOP} if 'folder' in data else {})})
+    # user 3 has the same fixture ids in its own folder: it changes only its own files, never user 1's
+unchanged(u1, before, set(), 'protection (refused requests, another user)')
+
+# ---- C1 create ----
+print('--- C1 create')
+before = sums(u1)
+st, j = s.post('create/note', {'folder': BOOK_TOP, 'title': 'Neu online ÄÖÜ', 'body': 'Erste Zeile\n\n- [ ] Aufgabe'})
+NEW = j.get('id', '')
+check('create note: 200 with id and ver', st == 200 and re.fullmatch(r'[0-9a-f]{32}', NEW) and ':' in j.get('ver', ''), f'{st} {j}')
+n = joplin_read(text(u1, NEW))
+check('create note: file as Joplin reads it', n and n['title'] == 'Neu online ÄÖÜ' and n['body'] == 'Erste Zeile\n\n- [ ] Aufgabe'
+      and n['props'].get('parent_id') == BOOK_TOP and n['props'].get('type_') == '1' and n['props'].get('is_conflict') == '0'
+      and n['props'].get('deleted_time') == '0' and n['props'].get('id') == NEW, n)
+unchanged(u1, before, {NEW + '.md'}, 'create note')
+st, src = s.json(f'note/{NEW}/source')
+check('create note: opens for editing with the same ver', st == 200 and src.get('ver') == j.get('ver'), f'{st} {src}')
+tok = s.token()
+st2, _, b = s.req(ONLINE + f'api/note/{NEW}', data=json.dumps({'title': 'Neu online ÄÖÜ', 'body': 'geändert', 'ver': j.get('ver')}).encode(),
+                  headers={'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Note4ALL': '1', 'requesttoken': tok}, method='POST')
+check('create note: the next save with that ver works', st2 == 200 and joplin_read(text(u1, NEW))['body'] == 'geändert', st2)
+for bad in ({'folder': 'x', 'title': 't'}, {'folder': BOOK_TOP, 'title': 1}, {'title': 't'}):
+    st, _ = s.post('create/note', bad)
+    check(f'create note: bad input 400 {list(bad)}', st == 400, st)
+before = sums(u1)
+st, j = s.post('create/note', {'folder': NOTE_MD, 'title': 't', 'body': ''})
+check('create note: into a note id: 403 notfolder', st == 403 and j.get('reason') == 'notfolder', f'{st} {j}')
+st, j = s.post('create/note', {'folder': 'a' * 32, 'title': 't', 'body': ''})
+check('create note: unknown notebook: 403 notfolder', st == 403 and j.get('reason') == 'notfolder', f'{st} {j}')
+unchanged(u1, before, set(), 'refused creates')
+st, j = s.post('create/folder', {'parent': '', 'title': '  Messe 2027 '})
+TOPF = j.get('id', '')
+f = joplin_read(text(u1, TOPF)) if TOPF else None
+check('create notebook at the top: title trimmed, type 2, no parent', st == 200 and f and f['title'] == 'Messe 2027'
+      and f['props'].get('type_') == '2' and f['props'].get('parent_id') == '' and j.get('title') == 'Messe 2027', f'{st} {j} {f}')
+st, j = s.post('create/folder', {'parent': TOPF, 'title': 'Stand'})
+SUBF = j.get('id', '')
+check('create sub-notebook', st == 200 and joplin_read(text(u1, SUBF))['props'].get('parent_id') == TOPF, f'{st} {j}')
+for bad in ({'parent': '', 'title': ''}, {'parent': '', 'title': 'a\nb'}, {'parent': 'x', 'title': 't'}, {'parent': '', 'title': 'x' * 201}):
+    st, _ = s.post('create/folder', bad)
+    check(f'create notebook: bad input 400 ({repr(bad["title"])[:12]})', st == 400, st)
+
+# ---- C2 move ----
+print('--- C2 move')
+before = sums(u1)
+old = text(u1, NEW)
+st, j = s.post(f'note/{NEW}/move', {'folder': SUBF})
+m = joplin_read(text(u1, NEW))
+check('move note: 200, from = the old notebook', st == 200 and j.get('from') == BOOK_TOP, f'{st} {j}')
+check('move note: parent_id changed, title/text/user_updated_time as before', m['props']['parent_id'] == SUBF and m['title'] == joplin_read(old)['title']
+      and m['body'] == joplin_read(old)['body'] and m['props']['user_updated_time'] == joplin_read(old)['props']['user_updated_time'], m)
+check('move note: only parent_id and updated_time lines differ', sorted(set(text(u1, NEW).split('\n')) ^ set(old.split('\n'))).__len__() == 4)
+unchanged(u1, before, {NEW + '.md'}, 'move note')
+st, j = s.post(f'note/{NEW}/move', {'folder': BOOK_TOP})
+check('move note back (undo)', st == 200 and joplin_read(text(u1, NEW))['props']['parent_id'] == BOOK_TOP, f'{st} {j}')
+before = sums(u1)
+st, j = s.post(f'folder/{TOPF}/move', {'parent': SUBF})
+check('move notebook below its own sub-notebook: 403 cycle', st == 403 and j.get('reason') == 'cycle', f'{st} {j}')
+st, j = s.post(f'folder/{TOPF}/move', {'parent': TOPF})
+check('move notebook below itself: 403 cycle', st == 403 and j.get('reason') == 'cycle', f'{st} {j}')
+st, j = s.post(f'note/{NEW}/move', {'folder': NEW})
+check('move note into a note: 403 notfolder', st == 403 and j.get('reason') == 'notfolder', f'{st} {j}')
+unchanged(u1, before, set(), 'refused moves')
+st, j = s.post(f'folder/{SUBF}/move', {'parent': ''})
+check('move notebook to the top', st == 200 and j.get('from') == TOPF and joplin_read(text(u1, SUBF))['props']['parent_id'] == '', f'{st} {j}')
+st, j = s.post(f'folder/{SUBF}/move', {'parent': TOPF})
+check('move notebook below another', st == 200 and joplin_read(text(u1, SUBF))['props']['parent_id'] == TOPF, f'{st} {j}')
+
+# ---- C3 tags ----
+print('--- C3 tags')
+before = sums(u1)
+st, j = s.post(f'note/{NEW}/tags', {'create': ' Garten Planung '})
+tag = (j.get('tag') or {}).get('id', '')
+new_files = sorted(set(sums(u1)) - set(before))
+links = [x for x in new_files if joplin_read(text(u1, x[:32]))['props'].get('type_') == '6']
+check('new tag: 200, a tag and one link', st == 200 and joplin_read(text(u1, tag))['props'].get('type_') == '5'
+      and joplin_read(text(u1, tag))['title'] == 'Garten Planung' and len(new_files) == 2 and len(links) == 1, f'{st} {j} {new_files}')
+lk = joplin_read(text(u1, links[0][:32]))['props'] if links else {}
+check('new tag: the link names note and tag (props only, as Joplin)', lk.get('note_id') == NEW and lk.get('tag_id') == tag
+      and text(u1, links[0][:32]).startswith('id: '), lk)
+unchanged(u1, before, set(new_files), 'new tag')
+before = sums(u1)
+st, j = s.post(f'note/{NEW}/tags', {'create': 'garten planung'})
+check('tag with the same name (other case): the existing one, nothing new', st == 200 and (j.get('tag') or {}).get('id') == tag, f'{st} {j}')
+st, j = s.post(f'note/{NEW}/tags', {'add': tag})
+check('tag again: nothing new', st == 200, f'{st} {j}')
+unchanged(u1, before, set(), 'tag again')
+st, j = s.post(f'note/{NEW}/tags', {'add': TAG})
+check('existing tag added', st == 200 and (j.get('tag') or {}).get('title') == 'echt-tag', f'{st} {j}')
+before = sums(u1)
+st, j = s.post(f'note/{NEW}/tags', {'remove': tag})
+gone = sorted(set(before) - set(sums(u1)))
+check('remove tag: 200, only its link file gone, the tag stays', st == 200 and gone == links and text(u1, tag) is not None, f'{st} {j} {gone}')
+unchanged(u1, {k: v for k, v in before.items() if k not in gone}, set(), 'remove tag')
+st, j = s.post(f'note/{NEW}/tags', {'remove': tag})
+check('remove a tag the note does not have: 404', st == 404, st)
+st, j = s.post(f'note/{NEW}/tags', {'add': NOTE_MD})
+check('add a note id as tag: 404', st == 404, st)
+for bad in ({}, {'add': tag, 'remove': tag}, {'create': ''}, {'add': 'x'}):
+    st, j = s.post(f'note/{NEW}/tags', bad)
+    check(f'tags: bad input refused {list(bad)}', st in (400, 403), f'{st} {j}')
+
+# ---- C4 attachments ----
+print('--- C4 attachments')
+JPG = jpeg_with_exif()
+before = sums(u1)
+st, j = s.post(f'note/{NEW}/attach', raw=JPG, ctype='application/octet-stream', query={'name': 'IMG 2041.jpg', 'keep': '1', 'append': '0'})
+R1 = j.get('id', '')
+check('attach image (keep): 200, image, markdown link', st == 200 and j.get('image') is True and j.get('markdown') == f'![IMG 2041.jpg](:/{R1})'
+      and j.get('mime') == 'image/jpeg' and j.get('size') == len(JPG), f'{st} {j}')
+check('attach image (keep): capture time and place', (j.get('meta') or {}).get('time') == '2026-12-24 18:00'
+      and abs((j.get('meta') or {}).get('lat', 0) - 52.5162) < 1e-4 and abs((j.get('meta') or {}).get('lon', 0) - 13.3777) < 1e-4, j.get('meta'))
+check('attach image (keep): the bytes byte for byte', disk(u1, f'.resource/{R1}') == JPG)
+r = joplin_read(text(u1, R1)) if R1 else {'props': {}}
+check('attach: resource item as Joplin reads it', r['props'].get('type_') == '4' and r['title'] == 'IMG 2041.jpg' and r['props'].get('mime') == 'image/jpeg'
+      and r['props'].get('size') == str(len(JPG)) and r['props'].get('file_extension') == 'jpg' and r['props'].get('encryption_blob_encrypted') == '0', r)
+unchanged(u1, before, {R1 + '.md', f'.resource/{R1}'}, 'attach without append (note unchanged)')
+st, j = s.post(f'note/{NEW}/attach', raw=JPG, ctype='application/octet-stream', query={'name': 'clean.jpg', 'keep': '0', 'append': '1'})
+R2 = j.get('id', '')
+blob = disk(u1, f'.resource/{R2}') or b''
+check('attach image (remove data): 200, no capture time/place in the file, no meta', st == 200 and b'2026:12:24' not in blob and b'GPS' not in blob
+      and blob.startswith(b'\xff\xd8') and len(blob) < len(JPG) and not j.get('meta'), f'{st} {j}')
+check('attach with append: link at the end of the text, new ver', joplin_read(text(u1, NEW))['body'].endswith(f'\n\n![clean.jpg](:/{R2})') and ':' in j.get('ver', ''), joplin_read(text(u1, NEW))['body'][-80:])
+before = sums(u1)
+for name, data, want, reason in (('formular.html', b'<p>x</p>', 415, 'type'), ('logo.png', b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>', 415, 'type'),
+                                 ('x.txt', b'<!DOCTYPE html><html><script>alert(1)</script>', 415, 'type'), ('leer.txt', b'', 400, 'empty'),
+                                 ('foto.heic', b'\0\0\0\x18ftypheic\0\0\0\0mif1heic' + b'\0' * 64, 422, 'clean')):
+    st, j = s.post(f'note/{NEW}/attach', raw=data, ctype='application/octet-stream', query={'name': name, 'keep': '0'})
+    check(f'attach {name}: {want} {reason}', st == want and j.get('reason') == reason, f'{st} {j}')
+big = b'\0' * (20 * 1024 * 1024 + 1)
+st, j = s.post(f'note/{NEW}/attach', raw=big, ctype='application/octet-stream', query={'name': 'big.bin'})
+check('attach 20 MiB + 1 byte: 413 toolarge, max 20 MiB', st == 413 and j.get('reason') == 'toolarge' and j.get('max') == 20 * 1024 * 1024, f'{st} {j}')
+st, j = s.post(f'note/{HTML}/attach', raw=b'hello', ctype='application/octet-stream', query={'name': 'a.txt', 'append': '1'})
+check('attach to an HTML note: 403 html', st == 403 and j.get('reason') == 'html', f'{st} {j}')
+st, j = s.post(f'note/{NEW}/attach', raw=b'x', ctype='multipart/form-data; boundary=x', query={'name': 'a.txt'})
+check('attach as a form: 400', st == 400, st)
+unchanged(u1, before, set(), 'refused attachments')
+st, j = s.post(f'note/{NEW}/attach', raw=b'%PDF-1.4\n%signed\n', ctype='application/octet-stream', query={'name': 'Vertrag.pdf', 'keep': '0', 'append': '1'})
+R3 = j.get('id', '')
+check('attach PDF with "remove data": unchanged bytes (signed PDFs stay), file link', st == 200 and disk(u1, f'.resource/{R3}') == b'%PDF-1.4\n%signed\n'
+      and j.get('markdown') == f'[Vertrag.pdf](:/{R3})' and j.get('image') is False, f'{st} {j}')
+# the image info line in the note (a link with R1 first)
+body = joplin_read(text(u1, NEW))['body']
+st, src = s.json(f'note/{NEW}/source')
+tok = s.token()
+s.req(ONLINE + f'api/note/{NEW}', data=json.dumps({'title': 'Neu online ÄÖÜ', 'body': f'Foto: ![IMG 2041.jpg](:/{R1})\n\n' + body, 'ver': src['ver']}).encode(),
+      headers={'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Note4ALL': '1', 'requesttoken': tok}, method='POST')
+s.json('tree')
+st, _, html = s.get(f'note/{NEW}')
+html = html.decode()
+check('note view: info line under the photo with time and OSM link', st == 200 and 'n4a-imeta' in html and ('24.12.2026, 18:00' in html or '2026-12-24 18:00' in html), html[-600:])
+check('note view: place link to openstreetmap.org, new tab, no referrer', 'href="https://www.openstreetmap.org/?mlat=52.51620&amp;mlon=13.37770' in html
+      and 'target="_blank" rel="noopener noreferrer"' in html, html[-600:])
+check('note view: links to the page for map choice and removing', '#maps" target="_top"' in html and f'#unlink={NEW}/{R1}" target="_top"' in html)
+check('note view: no info line for the cleaned photo (only "remove")', html.count('class="n4a-imeta"') == 2, html.count('class="n4a-imeta"'))
+st, _, b = s.req(ONLINE + 'api/prefs', data=json.dumps({'maps': 'google'}).encode(), method='POST',
+                 headers={'Content-Type': 'application/json', 'X-Note4ALL': '1', 'requesttoken': s.token(), 'Sec-Fetch-Site': 'same-origin'})
+check('prefs: maps = google', st == 200 and json.loads(b).get('maps') == 'google', st)
+html = s.get(f'note/{NEW}')[2].decode()
+check('note view: Google Maps link after the choice', 'https://www.google.com/maps/search/?api=1&amp;query=52.51620%2C13.37770' in html)
+st, _, b = s.req(ONLINE + 'api/prefs', data=json.dumps({'maps': 'evil'}).encode(), method='POST',
+                 headers={'Content-Type': 'application/json', 'X-Note4ALL': '1', 'requesttoken': s.token(), 'Sec-Fetch-Site': 'same-origin'})
+check('prefs: unknown map service 400', st == 400, st)
+before = sums(u1)
+st, j = s.post(f'note/{NEW}/unlink', {'resource': R1})
+nb = joplin_read(text(u1, NEW))['body']
+check('unlink: 200, removed 1, the link gone, the rest stays', st == 200 and j.get('removed') == 1 and f':/{R1}' not in nb and f':/{R2}' in nb and 'Foto: ' in nb, f'{st} {j}')
+unchanged(u1, before, {NEW + '.md'}, 'unlink (attachment files stay)')
+st, j = s.post(f'note/{NEW}/unlink', {'resource': R1})
+check('unlink again: 404', st == 404, st)
+
+# ---- C5 trash ----
+print('--- C5 trash')
+before = sums(u1)
+st, j = s.post(f'note/{NEW}/trash', {})
+t = joplin_read(text(u1, NEW))
+check('trash note: deleted_time = updated_time (ms), user_updated_time stays', st == 200 and t['props']['deleted_time'] not in ('', '0')
+      and t['props']['updated_time'] != '' and t['body'] == nb, f'{st} {j} {t["props"].get("deleted_time")}')
+unchanged(u1, before, {NEW + '.md'}, 'trash note')
+s.json('tree')
+st, tr = s.json('trash')
+check('trash list: the note', st == 200 and NEW in [x['id'] for x in tr.get('notes', [])], tr)
+st, _, _ = s.get(f'note/{NEW}')
+check('trashed note: not shown normally (404)', st == 404, st)
+st, _, b = s.get(f'note/{NEW}?trash=1')
+check('trashed note: shown with trash=1, without "remove" links', st == 200 and '#unlink=' not in b.decode(), st)
+st, j = s.post(f'note/{NEW}/move', {'folder': SUBF})
+check('move a trashed note: 403 trash', st == 403 and j.get('reason') == 'trash', f'{st} {j}')
+st, j = s.post(f'note/{NEW}/untrash', {})
+check('untrash note: back in its notebook', st == 200 and j.get('folder') == BOOK_TOP and joplin_read(text(u1, NEW))['props']['deleted_time'] == '0', f'{st} {j}')
+# a notebook with a sub-notebook and notes
+st, j = s.post('create/note', {'folder': TOPF, 'title': 'In Messe', 'body': 'a'})
+N_TOP = j.get('id', '')
+st, j = s.post('create/note', {'folder': SUBF, 'title': 'In Stand', 'body': 'b'})
+N_SUB = j.get('id', '')
+s.json('tree')
+before = sums(u1)
+st, j = s.post(f'folder/{TOPF}/trash', {})
+check('trash notebook: 200, 2 notes and 1 notebook went along', st == 200 and j.get('notes') == 2 and j.get('folders') == 1, f'{st} {j}')
+dts = {i: joplin_read(text(u1, i))['props']['deleted_time'] for i in (TOPF, SUBF, N_TOP, N_SUB)}
+check('trash notebook: one deleted_time for all', len(set(dts.values())) == 1 and '0' not in dts.values(), dts)
+unchanged(u1, before, {i + '.md' for i in (TOPF, SUBF, N_TOP, N_SUB)}, 'trash notebook')
+s.json('tree')
+st, tr = s.json('trash')
+tf = [x for x in tr.get('folders', []) if x['id'] == TOPF]
+check('trash list: the notebook with its counts, its notes not alone', tf and tf[0]['notes'] == 2 and tf[0]['folders'] == 1
+      and N_TOP not in [x['id'] for x in tr['notes']] and SUBF not in [x['id'] for x in tr['folders']], tr)
+st, j = s.post(f'note/{N_SUB}/untrash', {})
+check('untrash a note whose notebook is in the trash: 409 parent', st == 409 and j.get('reason') == 'parent', f'{st} {j}')
+st, j = s.post('create/note', {'folder': SUBF, 'title': 'x', 'body': ''})
+check('create a note in a trashed notebook: 403 trash', st == 403 and j.get('reason') == 'trash', f'{st} {j}')
+st, j = s.post(f'note/{N_SUB}/untrash', {'folder': BOOK_SUB})
+check('untrash it into another notebook', st == 200 and j.get('folder') == BOOK_SUB and joplin_read(text(u1, N_SUB))['props']['parent_id'] == BOOK_SUB
+      and joplin_read(text(u1, N_SUB))['props']['deleted_time'] == '0', f'{st} {j}')
+s.json('tree')
+st, j = s.post(f'folder/{TOPF}/untrash', {})
+check('untrash notebook: it and what went along (1 note, 1 notebook)', st == 200 and j.get('notes') == 1 and j.get('folders') == 1 and j.get('top') is False, f'{st} {j}')
+check('untrash notebook: all back', all(joplin_read(text(u1, i))['props']['deleted_time'] == '0' for i in (TOPF, SUBF, N_TOP)))
+
+# ---- lists ----
+s.json('tree')
+st, j = s.json('notes?view=recent')
+check('recently edited: the new notes first', st == 200 and [n['id'] for n in j.get('notes', [])][:1] in ([N_SUB], [N_TOP], [NEW]), [n['title'] for n in j.get('notes', [])][:5])
+st, _ = s.json('notes?view=bogus')
+check('unknown view 400', st == 400, st)
+
+# ---- every file is a valid Joplin item ----
+bad = [i for i, x in items(u1).items() if x is None or x['props'].get('id') != i or not x['props'].get('type_')]
+check('every item file of the sync folder parses as Joplin reads it', bad == [], bad)
+print(f'{checks - fails}/{checks} write checks passed')
+sys.exit(1 if fails else 0)

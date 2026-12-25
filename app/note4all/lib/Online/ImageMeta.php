@@ -498,4 +498,170 @@ final class ImageMeta {
 	private static function minimalTiff(int $o): string {
 		return "MM\x00\x2A" . pack('N', 8) . pack('n', 1) . pack('nnN', 0x0112, 3, 1) . pack('n', $o) . "\0\0" . pack('N', 0);
 	}
+
+
+	// ---- Photo data for the image info line (0.5 C4, D-c80): capture time and place, read only ----
+
+	/**
+	 * Capture time ('YYYY-MM-DD HH:MM', as the camera wrote it, no time zone) and place (decimal degrees, south and west
+	 * negative) from the Exif block of a JPEG (APP1), PNG (eXIf) or WebP (EXIF); [] if there is none or it does not
+	 * parse cleanly. Reads at most the first $data bytes it is given (the caller passes the file's beginning).
+	 * @return array{time?: string, lat?: float, lon?: float}
+	 */
+	public static function info(string $data): array {
+		try {
+			$tiff = self::exifBlock($data);
+			return $tiff === null ? [] : self::readTiff($tiff);
+		} catch (\ValueError|\TypeError $e) {
+			return [];
+		}
+	}
+
+	/** The TIFF structure of the Exif block, or null. */
+	private static function exifBlock(string $d): ?string {
+		$n = strlen($d);
+		if (str_starts_with($d, "\xFF\xD8")) {
+			for ($i = 2; $i + 4 <= $n;) {
+				if ($d[$i] !== "\xFF") {
+					return null;
+				}
+				$m = ord($d[$i + 1]);
+				if ($m === 0xFF) {
+					$i++;
+					continue;
+				}
+				if ($m === 0xDA || $m === 0xD9) {
+					return null; // the picture data start: no Exif before them
+				}
+				$len = unpack('n', substr($d, $i + 2, 2))[1];
+				if ($len < 2 || $i + 2 + $len > $n) {
+					return null;
+				}
+				if ($m === 0xE1 && substr($d, $i + 4, 6) === "Exif\0\0") {
+					return substr($d, $i + 10, $len - 8);
+				}
+				$i += 2 + $len;
+			}
+			return null;
+		}
+		if (str_starts_with($d, "\x89PNG\r\n\x1A\n")) {
+			for ($i = 8; $i + 12 <= $n;) {
+				$len = unpack('N', substr($d, $i, 4))[1];
+				$type = substr($d, $i + 4, 4);
+				if ($len > $n - $i - 12) {
+					return null;
+				}
+				if ($type === 'eXIf') {
+					return substr($d, $i + 8, $len);
+				}
+				if ($type === 'IDAT' || $type === 'IEND') {
+					return null;
+				}
+				$i += 12 + $len;
+			}
+			return null;
+		}
+		if (str_starts_with($d, 'RIFF') && substr($d, 8, 4) === 'WEBP') {
+			for ($i = 12; $i + 8 <= $n;) {
+				$len = unpack('V', substr($d, $i + 4, 4))[1];
+				if ($len > $n - $i - 8) {
+					return null;
+				}
+				if (substr($d, $i, 4) === 'EXIF') {
+					$b = substr($d, $i + 8, $len);
+					return str_starts_with($b, "Exif\0\0") ? substr($b, 6) : $b;
+				}
+				$i += 8 + $len + ($len & 1);
+			}
+		}
+		return null;
+	}
+
+	/** Capture time and place from a TIFF structure (IFD0 -> Exif IFD 0x9003, GPS IFD 0x8825). */
+	private static function readTiff(string $t): array {
+		$le = substr($t, 0, 2) === 'II';
+		if (!$le && substr($t, 0, 2) !== 'MM') {
+			return [];
+		}
+		$u16 = fn (int $o) => $o + 2 <= strlen($t) ? unpack($le ? 'v' : 'n', substr($t, $o, 2))[1] : null;
+		$u32 = fn (int $o) => $o + 4 <= strlen($t) ? unpack($le ? 'V' : 'N', substr($t, $o, 4))[1] : null;
+		if ($u16(2) !== 42) {
+			return [];
+		}
+		// entries of one IFD: tag => [type, count, value offset field position]
+		$ifd = function (?int $o) use ($t, $u16, $u32): array {
+			$out = [];
+			$cnt = $o === null ? null : $u16($o);
+			if ($cnt === null || $cnt > 1000 || $o + 2 + 12 * $cnt > strlen($t)) {
+				return [];
+			}
+			for ($k = 0; $k < $cnt; $k++) {
+				$e = $o + 2 + 12 * $k;
+				$out[$u16($e)] = [$u16($e + 2), $u32($e + 4), $e + 8];
+			}
+			return $out;
+		};
+		// the bytes of an entry's value (inline if at most 4 bytes)
+		$val = function (array $en, int $size) use ($t, $u32): ?string {
+			[, $count, $pos] = $en;
+			$bytes = $count * $size;
+			if ($count < 1 || $bytes > 4096) {
+				return null;
+			}
+			$at = $bytes <= 4 ? $pos : $u32($pos);
+			return $at === null || $at + $bytes > strlen($t) ? null : substr($t, $at, $bytes);
+		};
+		$ifd0 = $ifd($u32(4));
+		$out = [];
+		if (isset($ifd0[0x8769])) {
+			$exif = $ifd($u32($ifd0[0x8769][2]));
+			$s = isset($exif[0x9003]) && $exif[0x9003][0] === 2 ? $val($exif[0x9003], 1) : null;
+			if ($s !== null && preg_match('/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/', $s, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1])
+				&& (int)$m[4] < 24 && (int)$m[5] < 60) {
+				$out['time'] = "$m[1]-$m[2]-$m[3] $m[4]:$m[5]";
+			}
+		}
+		if (isset($ifd0[0x8825])) {
+			$gps = $ifd($u32($ifd0[0x8825][2]));
+			$deg = function (int $tag) use ($gps, $val, $le): ?float {
+				if (!isset($gps[$tag]) || $gps[$tag][0] !== 5 || $gps[$tag][1] !== 3) {
+					return null;
+				}
+				$b = $val($gps[$tag], 8);
+				if ($b === null) {
+					return null;
+				}
+				$r = array_values(unpack($le ? 'V6' : 'N6', $b));
+				if ($r[1] === 0 || $r[3] === 0 || $r[5] === 0) {
+					return null;
+				}
+				return $r[0] / $r[1] + $r[2] / $r[3] / 60 + $r[4] / $r[5] / 3600;
+			};
+			$ref = fn (int $tag) => isset($gps[$tag]) && $gps[$tag][0] === 2 ? substr((string)$val($gps[$tag], 1), 0, 1) : '';
+			$lat = $deg(2);
+			$lon = $deg(4);
+			$la = $ref(1);
+			$lo = $ref(3);
+			if ($lat !== null && $lon !== null && in_array($la, ['N', 'S'], true) && in_array($lo, ['E', 'W'], true) && $lat <= 90 && $lon <= 180) {
+				$out['lat'] = round($la === 'S' ? -$lat : $lat, 6);
+				$out['lon'] = round($lo === 'W' ? -$lon : $lon, 6);
+			}
+		}
+		return $out;
+	}
+
+	/** The link to a map service at a place (osm, google, apple; ncmaps: the caller adds its Nextcloud address), or null. */
+	public static function mapUrl(string $service, float $lat, float $lon, string $ncMaps = ''): ?string {
+		if (!is_finite($lat) || !is_finite($lon) || abs($lat) > 90 || abs($lon) > 180) {
+			return null;
+		}
+		$a = sprintf('%.5f', $lat);
+		$o = sprintf('%.5f', $lon);
+		return match ($service) {
+			'google' => 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode("$a,$o"),
+			'apple' => 'https://maps.apple.com/?ll=' . rawurlencode("$a,$o") . '&q=' . rawurlencode("$a,$o"),
+			'ncmaps' => $ncMaps === '' ? null : $ncMaps . 'openGeoLink/' . rawurlencode("geo:$a,$o"),
+			default => "https://www.openstreetmap.org/?mlat=$a&mlon=$o#map=17/$a/$o",
+		};
+	}
 }

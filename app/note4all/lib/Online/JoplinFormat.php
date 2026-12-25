@@ -37,6 +37,24 @@ class JoplinFormat {
 		'encryption_applied' => '0', 'markup_language' => '1', 'is_shared' => '0', 'share_id' => '', 'conflict_original_id' => '',
 		'master_key_id' => '', 'user_data' => '', 'deleted_time' => '0', 'is_locked' => '0', 'extracted_resource_ids' => '', 'type_' => '1'];
 
+	/** Marker for setProps(): the value is the new updated_time in Unix milliseconds (deleted_time when trashing). */
+	public const NOW = "\0now";
+	/** Props of new items (0.5 stage C), in the order the Joplin terminal app 3.7.1 writes them (25.12.2026). */
+	private const FOLDER_PROPS = ['id' => '', 'created_time' => '', 'updated_time' => '', 'user_created_time' => '', 'user_updated_time' => '',
+		'encryption_cipher_text' => '', 'encryption_applied' => '0', 'parent_id' => '', 'is_shared' => '0', 'share_id' => '',
+		'master_key_id' => '', 'icon' => '', 'user_data' => '', 'deleted_time' => '0', 'type_' => '2'];
+	private const TAG_PROPS = ['id' => '', 'created_time' => '', 'updated_time' => '', 'user_created_time' => '', 'user_updated_time' => '',
+		'encryption_cipher_text' => '', 'encryption_applied' => '0', 'is_shared' => '0', 'parent_id' => '', 'user_data' => '', 'type_' => '5'];
+	private const NOTE_TAG_PROPS = ['id' => '', 'note_id' => '', 'tag_id' => '', 'created_time' => '', 'updated_time' => '', 'user_created_time' => '',
+		'user_updated_time' => '', 'encryption_cipher_text' => '', 'encryption_applied' => '0', 'is_shared' => '0', 'type_' => '6'];
+	private const RESOURCE_PROPS = ['id' => '', 'mime' => '', 'filename' => '', 'created_time' => '', 'updated_time' => '', 'user_created_time' => '',
+		'user_updated_time' => '', 'file_extension' => '', 'encryption_cipher_text' => '', 'encryption_applied' => '0',
+		'encryption_blob_encrypted' => '0', 'size' => '0', 'is_shared' => '0', 'share_id' => '', 'master_key_id' => '', 'user_data' => '',
+		'blob_updated_time' => '0', 'ocr_text' => '', 'ocr_details' => '', 'ocr_status' => '0', 'ocr_error' => '', 'ocr_driver_id' => '1',
+		'is_locked' => '0', 'type_' => '4'];
+	/** Largest title of a notebook or tag (characters). */
+	public const MAX_NAME = 200;
+
 	/** Unix milliseconds as Joplin writes times: `YYYY-MM-DDTHH:mm:ss.SSSZ`, UTC (serialize_format()). */
 	public static function isoTime(int $ms): string {
 		return gmdate('Y-m-d\TH:i:s', intdiv($ms, 1000)) . sprintf('.%03dZ', $ms % 1000);
@@ -255,5 +273,174 @@ class JoplinFormat {
 		}
 		$new = self::serialize($title, $body, $lines);
 		return self::verify($new, $newId, $title, $body, $want) ? $new : null;
+	}
+
+
+	// ---- 0.5 stage C: new items and changed properties (create, move, tags, attachments, trash) ----
+
+	/** A name of a notebook or tag: one line, trimmed, 1..MAX_NAME characters, valid UTF-8; else null. */
+	public static function cleanName(string $s): ?string {
+		if (strlen($s) > 4 * self::MAX_NAME || !mb_check_encoding($s, 'UTF-8') || preg_match('/[\x00-\x1F\x7F]/', $s)) {
+			return null;
+		}
+		$s = trim($s);
+		return $s === '' || mb_strlen($s) > self::MAX_NAME ? null : $s;
+	}
+
+	/** Builds a new item: the defaults of its type in Joplin's order, $set over them; checked by reading it back. */
+	private static function build(array $defaults, array $set, string $title, string $body, bool $propsOnly = false): ?string {
+		foreach ($set as $k => $v) {
+			if (!array_key_exists($k, $defaults) || preg_match('/[\r\n]/', $v) || !mb_check_encoding($v, 'UTF-8')) {
+				return null;
+			}
+		}
+		if (!preg_match(SyncItem::ID, $set['id'] ?? '') || !self::safe($title, $body)) {
+			return null;
+		}
+		$want = array_merge($defaults, $set);
+		$lines = [];
+		foreach ($want as $k => $v) {
+			$lines[] = $k . ': ' . $v;
+		}
+		$new = $propsOnly ? implode("\n", $lines) : self::serialize($title, $body, $lines);
+		$p = SyncItem::parse($new);
+		if ($p === null || $p['id'] !== $set['id'] || $p['type'] !== (int)$want['type_'] || $p['title'] !== $title || $p['body'] !== $body || $p['encrypted']) {
+			return null;
+		}
+		$got = $p['props'];
+		ksort($got);
+		ksort($want);
+		return $got === $want ? $new : null;
+	}
+
+	private static function times(int $now): array {
+		$t = self::isoTime($now);
+		return ['created_time' => $t, 'updated_time' => $t, 'user_created_time' => $t, 'user_updated_time' => $t];
+	}
+
+	/** A new Markdown note in notebook $parent (required: Joplin shows no note without one). */
+	public static function newNote(string $id, string $parent, string $title, string $body, int $now): ?string {
+		if (!preg_match(SyncItem::ID, $parent)) {
+			return null;
+		}
+		return self::build(self::NOTE_PROPS, ['id' => $id, 'parent_id' => $parent, 'order' => (string)$now] + self::times($now), $title, $body);
+	}
+
+	/** A new notebook, at the top level ($parent '') or below $parent. */
+	public static function newNotebook(string $id, string $parent, string $title, int $now): ?string {
+		$title = self::cleanName($title);
+		if ($title === null || ($parent !== '' && !preg_match(SyncItem::ID, $parent))) {
+			return null;
+		}
+		return self::build(self::FOLDER_PROPS, ['id' => $id, 'parent_id' => $parent] + self::times($now), $title, '');
+	}
+
+	/** A new tag (title as typed, trimmed; Joplin compares tag names without case). */
+	public static function newTag(string $id, string $title, int $now): ?string {
+		$title = self::cleanName($title);
+		return $title === null ? null : self::build(self::TAG_PROPS, ['id' => $id] + self::times($now), $title, '');
+	}
+
+	/** The link of a tag to a note (Joplin: properties only, no title line). */
+	public static function newNoteTag(string $id, string $note, string $tag, int $now): ?string {
+		if (!preg_match(SyncItem::ID, $note) || !preg_match(SyncItem::ID, $tag)) {
+			return null;
+		}
+		return self::build(self::NOTE_TAG_PROPS, ['id' => $id, 'note_id' => $note, 'tag_id' => $tag] + self::times($now), '', '', true);
+	}
+
+	/** The metadata item of an attachment (its bytes are the file `.resource/<id>`); title = the file name. */
+	public static function newResource(string $id, string $title, string $mime, string $ext, int $size, int $now): ?string {
+		if (!preg_match('/^[a-z0-9]{0,16}\z/', $ext) || !preg_match('#^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*\z#', $mime) || $size < 0
+			|| preg_match('/[\r\n]/', $title)) {
+			return null;
+		}
+		return self::build(self::RESOURCE_PROPS, ['id' => $id, 'mime' => $mime, 'file_extension' => $ext, 'size' => (string)$size,
+			'blob_updated_time' => (string)$now] + self::times($now), $title, '');
+	}
+
+	/**
+	 * The current file of an item of $type with some properties changed (move: parent_id; trash: deleted_time = NOW;
+	 * restore: deleted_time 0) and updated_time = max(now, old + 1 ms); user_updated_time stays (as Joplin when moving
+	 * or trashing). Every other byte as it was: title and text are not touched at all. Null if the file is not a plain
+	 * item of that type, a property is missing or not there exactly once, or the result would not read back as meant.
+	 */
+	public static function setProps(string $current, int $type, array $set, int $now): ?string {
+		if (str_contains($current, "\r") || isset($set['updated_time']) || $set === []) {
+			return null;
+		}
+		$old = SyncItem::parse($current);
+		if ($old === null || $old['type'] !== $type || $old['encrypted']) {
+			return null;
+		}
+		$ms = self::nextTime($now, self::parseTime($old['props']['updated_time'] ?? ''));
+		$set['updated_time'] = self::isoTime($ms);
+		foreach ($set as $k => $v) {
+			if ($v === self::NOW) {
+				$set[$k] = (string)$ms;
+			} elseif (preg_match('/[\r\n]/', $v) || !mb_check_encoding($v, 'UTF-8')) {
+				return null;
+			}
+		}
+		$lines = explode("\n", $current);
+		$seen = array_fill_keys(array_keys($set), 0);
+		$start = null;
+		for ($i = count($lines) - 1; $i >= 0; $i--) {
+			if (trim($lines[$i]) === '') {
+				$start = $i + 1;
+				break;
+			}
+			$k = self::key($lines[$i]);
+			if (isset($seen[$k])) {
+				$seen[$k]++;
+				$lines[$i] = $k . ': ' . $set[$k];
+			}
+		}
+		if ($start === null || array_unique($seen) !== [array_key_first($seen) => 1]) {
+			return null;
+		}
+		$new = implode("\n", $lines);
+		$p = SyncItem::parse($new);
+		$want = array_merge($old['props'], $set);
+		if ($p === null) {
+			return null;
+		}
+		$got = $p['props'];
+		ksort($got);
+		ksort($want);
+		// title and text: the lines before the property block, unchanged by construction; checked once more
+		return $got === $want && $p['id'] === $old['id'] && $p['type'] === $type && $p['title'] === $old['title'] && $p['body'] === $old['body']
+			&& array_slice($lines, 0, $start) === array_slice(explode("\n", $current), 0, $start) ? $new : null;
+	}
+
+	/** Markdown link of an attachment: `![name](:/id)` for a picture, `[name](:/id)` else; the name without brackets. */
+	public static function resourceLink(string $id, string $name, bool $image): string {
+		$name = trim((string)preg_replace('/[\[\]\x00-\x1F\x7F]+/', ' ', $name));
+		$name = (string)preg_replace('/ {2,}/', ' ', $name);
+		return ($image ? '!' : '') . '[' . $name . '](:/' . $id . ')';
+	}
+
+	/** The text with $link at its end, after a blank line (nothing before it if the text is empty). */
+	public static function appendLink(string $body, string $link): string {
+		$t = rtrim($body, "\n");
+		return $t === '' ? $link : $t . "\n\n" . $link;
+	}
+
+	/**
+	 * The text without the links to attachment $id (`![…](:/id)`, `[…](:/id "title")`, `<img … src=":/id" …>`), and how
+	 * many were removed. Other text stays as it was.
+	 * @return array{0: string, 1: int}
+	 */
+	public static function removeLinks(string $body, string $id): array {
+		if (!preg_match(SyncItem::ID, $id)) {
+			return [$body, 0];
+		}
+		$n = 0;
+		$out = preg_replace_callback('/!?\[[^\]\n]*\]\(:\/' . $id . '(?:\s+"[^"\n]*")?\)|<img\b[^>\n]*\bsrc=["\']:\/' . $id . '["\'][^>\n]*>/i',
+			function () use (&$n) {
+				$n++;
+				return '';
+			}, $body);
+		return [$out ?? $body, $out === null ? 0 : $n];
 	}
 }
