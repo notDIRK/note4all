@@ -660,7 +660,7 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
                                      # jedes sichtbaren Texts (Seite, Notiz, Editor, geteilte Seite), die (i)-Popover per Maus,
                                      # Tastatur (Tab und Escape in Dialogen) und auf dem Handy (Paare, Drehen), Link zur Anleitung; keine Anfrage nach außen
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 235 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
+                                     # 243 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre

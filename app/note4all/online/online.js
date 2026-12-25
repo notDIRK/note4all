@@ -1515,7 +1515,7 @@
 		close.addEventListener('click', end);
 		box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
 		b.setAttribute('aria-expanded', 'true');
-		b.insertAdjacentElement('afterend', box);
+		(b.parentElement?.classList.contains('hw') ? b.parentElement : b).insertAdjacentElement('afterend', box); // after the button and its (i): placed as before
 		box.querySelector('input:checked')?.focus();
 	}
 

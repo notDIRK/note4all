@@ -210,7 +210,7 @@ async function login(ctx, u) {
 	await copyRow.waitFor({ timeout: 10000 }).catch(() => {});
 	await page.unroute('**/online/api/notes?*');
 	check('(d) a stale list right after saving ("updating") was asked again', staleLists >= 2, String(staleLists));
-	check('(d) the copy in the list, marked "neu" (mockup d)', await copyRow.count() === 1 && (await copyRow.locator('.new').innerText().catch(() => '')).trim() === 'neu',
+	check('(d) the copy in the list, marked "neu" (mockup d)', await copyRow.count() === 1 && (await copyRow.locator('.new').textContent().catch(() => '')).trim() === 'neu',
 		await copyRow.innerText().catch(() => 'no row'));
 	check('(A5) the copy is the highlighted row, not the original', await copyRow.evaluate(r => r.classList.contains('fresh')).catch(() => false)
 		&& !(await page.locator(`#list [data-note="${M.uiconflict}"]`).evaluate(r => r.classList.contains('fresh')).catch(() => true)));

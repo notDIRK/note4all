@@ -615,7 +615,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # of every visible text (page, note, editor, shared page), the (i) popovers by mouse,
                                      # keyboard (Tab and Escape in dialogs) and on a phone (pairs, turning), guide link; no request to elsewhere
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 235 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # 243 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
