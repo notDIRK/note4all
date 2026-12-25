@@ -365,6 +365,18 @@ SYNC = r'''require "/var/www/html/custom_apps/note4all/lib/Online/SyncItem.php";
 it = json.loads(dexec('php', '-r', SYNC, f'{DATA}/{U[0]}/files/Joplin/{HN}.md') or 'null')
 check('restore: the file parses as this note', it is not None and it.get('id') == HN and it.get('title') == 'Plan erste Fassung', str(it)[:200])
 
+# a large earlier version shown whole: its "Show formatted" link keeps the version (else the frame would show now)
+big = item(R, 'Gross alt', ('alte Zeile ' * 30 + '\n') * 1000)
+codes = [dav_put(R, v, m) for v, m in ((big, 1766224800), (item(R, 'Rest neu', 'klein'), 1766311200))]
+st, j = u1.api(f'api/note/{R}/versions')
+rv = [v for v in j.get('versions', []) if not v['current'] and v['size'] == len(big.encode())]
+st, h, d = u1.doc(R, f'?version={rv[0]["rev"]}') if rv else (0, {}, '')
+m = re.search(r'class="n4a-fmt" href="([^"]+)"', d)
+check('whole large version: "Show formatted" keeps the version', st == 200 and m is not None and f'version={rv[0]["rev"]}' in m.group(1).replace('&amp;', '&')
+      and 'formatted=1' in m.group(1), f'{codes} {st} {m.group(1) if m else d[:200]}')
+st, h, d = u1.doc(R, f'?version={rv[0]["rev"]}&formatted=1') if rv else (0, {}, '')
+check('whole large version, formatted: still the old text', st == 200 and 'alte Zeile' in d and 'klein' not in d, d[:200])
+
 # an HTML version cannot be restored (the editor writes Markdown only)
 h1 = item(HTML, 'Html alt', '<p>alt</p>', extra={'markup_language': '2'})
 h2 = item(HTML, 'Html neu', 'jetzt Markdown')

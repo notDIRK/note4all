@@ -205,7 +205,7 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   Dateien und Nextclouds Datei-Cache sind vorher und nachher gleich).
 - **Verweise zwischen Notizen (0.5):** Unter einer Notiz zeigt *Verlinkt von (n)* die Notizen, die auf sie verweisen
   (Titel und Notizbuch; nur Notizen, die du sehen darfst: keine Konfliktkopien, nichts aus dem Papierkorb oder von dir
-  Ausgeblendetes). Die erste Spalte hat einen Abschnitt *Verweise*: *Verlinkt mit „…“* (die Notizen, die auf die
+  Ausgeblendetes). Die erste Spalte hat einen Abschnitt *Verweise*: *Verweise auf „…“* (die Notizen, die auf die
   offene Notiz verweisen) und *Ohne Verweise* (Notizen ohne Verweis zu oder von einer anderen Notiz). Im Suchfeld
   findet `link:"Kickoff Nordlicht"` (oder `link:wort`, oder `link:<Notiz-ID>`) die Notizen, die auf eine solche Notiz
   verweisen; das lässt sich mit Wörtern und `#tag` kombinieren. Bei großen Notizen (über 256 KB) werden die Verweise
@@ -217,7 +217,7 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   Fassung. *Als neue Fassung wiederherstellen* speichert Titel und Text von damals als neue, aktuelle Fassung über
   denselben geprüften Schreibweg wie das Bearbeiten: Der jetzige Text geht nicht verloren, er wird eine Fassung im
   Verlauf; wurde die Notiz inzwischen geändert, wird nichts überschrieben und der alte Text wird eine eigene Notiz.
-  Oder *Stattdessen als eigene Notiz anlegen* ankreuzen. Wiederherstellen braucht eingeschaltetes Bearbeiten; es holt
+  Oder *Stattdessen als eigene Notiz anlegen* ankreuzen (ihr Titel trägt Datum und Uhrzeit der Fassung). Wiederherstellen braucht eingeschaltetes Bearbeiten; es holt
   nur Titel und Text zurück (Notizbuch, Tags, Anhänge bleiben wie jetzt); HTML-Fassungen und verschlüsselte Notizen
   lassen sich nicht wiederherstellen. Ohne die App *Versionen* sagt der Seitenverlauf das (ebenso die
   Bearbeiten-Ansicht und die Admin-Seite).
@@ -641,7 +641,7 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
                                      # 6: ein echter WebDAV-Upload zwischen Prüfung und Schreiben bekommt 423
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-history.sh
-                                     # 72 HTTP (+ 34 Browser): Seitenverlauf (Liste, Lesen, ganze Fassung, Wiederherstellen,
+                                     # 74 HTTP (+ 37 Browser): Seitenverlauf (Liste, Lesen, ganze Fassung, Wiederherstellen,
                                      # als eigene Notiz, Ablehnungen), Verweise (Verlinkt von, link:, Ohne Verweise, große
                                      # Notizen, Index aus 0.4, geteilte Links zeigen keinen fremden Titel), A6
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),

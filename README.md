@@ -196,7 +196,7 @@ the web app).
   files and Nextcloud's file cache are identical before and after).
 - **Links between notes (0.5):** below a note, *Linked from (n)* lists the notes that link to it (title and
   notebook; only notes you can see: no conflict copies, nothing from the trash or hidden by you). The first column has
-  a section *Links*: *Linked with "…"* (the notes linking to the open note) and *Without links* (notes with no link to
+  a section *Links*: *Links to "…"* (the notes linking to the open note) and *Without links* (notes with no link to
   or from another note). In the search box `link:"Kickoff Nordlicht"` (or `link:word`, or `link:<note id>`) finds the
   notes linking to such a note; it combines with words and `#tag`. The links of large notes (over 256 KB) are read
   from the whole file; an index built by 0.4 picks them up when the sync folder next changes.
@@ -206,7 +206,7 @@ the web app).
   then, also marked by sign) or the whole version. *Restore as new version* saves the old title and text as the new
   current version through the same checked write as editing: the current text is not lost, it becomes a version in
   the history; if the note changed in between, nothing is overwritten and the old text becomes a note of its own.
-  Or tick *Instead, create it as a note of its own*. Restoring needs editing switched on; it brings back title and
+  Or tick *Instead, create it as a note of its own* (its title carries the date and time of the version). Restoring needs editing switched on; it brings back title and
   text only (notebook, tags, attachments stay as they are now); HTML versions and encrypted notes cannot be restored.
   Without the app *Versions* the page history says so (and so does the edit view and the admin page).
 - **Edit a note (0.4):** the button *Edit* next to *Open in Joplin* changes title and Markdown text of that note. See
@@ -597,7 +597,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
                                      # 6: a real WebDAV upload between check and write gets 423, the save is ok
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-history.sh
-                                     # 72 HTTP (+ 34 browser): page history (list, read, whole, restore, as a note,
+                                     # 74 HTTP (+ 37 browser): page history (list, read, whole, restore, as a note,
                                      # refusals, edit off, Versions off), links between notes (Linked from, link:,
                                      # Without links, large notes, a 0.4 index, shared links show no outside title), A6
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh

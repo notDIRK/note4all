@@ -513,9 +513,15 @@ class Index {
 					break;
 				}
 				$seen += strlen($chunk);
-				preg_match_all('/:\/([0-9a-f]{32})(?![0-9a-f])/', substr($prev, -40) . $chunk, $mm);
-				foreach ($mm[1] as $lid) {
-					$links[$lid] = true;
+				// a match that ends at the very end of a chunk may go on in the next one: taken only at the file's end
+				// (else it is found again with the next chunk, through the overlap)
+				$buf = substr($prev, -40) . $chunk;
+				$last = feof($h) || $seen >= self::MAX_WHOLE;
+				preg_match_all('/:\/([0-9a-f]{32})(?![0-9a-f])/', $buf, $mm, PREG_OFFSET_CAPTURE);
+				foreach ($mm[1] as [$lid, $at]) {
+					if ($last || $at + 32 < strlen($buf)) {
+						$links[$lid] = true;
+					}
 				}
 				$prev = $chunk;
 			}

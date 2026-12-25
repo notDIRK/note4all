@@ -42,11 +42,11 @@ off; editing stays as it was.
   in the page, + / − by sign and colour) or shows it whole (`note/{id}?version=`, the note's document policy).
   *Restore as new version* (`POST api/note/{id}/restore` {rev, ver, copy}) writes the old title and text through
   NoteWriter's checked write (lock, version token, read back): the replaced text stays in the history; changed in
-  between = conflict copy, nothing overwritten; `copy: true` makes a note of its own "<title> (version of <date>)"
+  between = conflict copy, nothing overwritten; `copy: true` makes a note of its own "<title> (version of <date, time>)"
   next to it (copy limit, never into the trash). Only with editing on, Markdown versions, not for encrypted notes;
   without the app *Versions* the history says so.
 - Links between notes (B2, D-c88; mockup bl): *Linked from (n)* below the note (server-rendered, only notes the list
-  could show), sidebar section *Links* with *Linked with "…"* (`api/notes?link=<id>`) and *Without links*
+  could show), sidebar section *Links* with *Links to "…"* (`api/notes?link=<id>`) and *Without links*
   (`view=unlinked`, count in the tree), search term `link:"…"`/`link:<id>`; on shared links only notes inside the
   share (`lib/Online/Links.php`). The index now reads the links of a large note (over 256 KB) from the whole file in
   1 MiB chunks (before: its first 80 KB); a large note indexed by 0.4 is read again once at the next change of the

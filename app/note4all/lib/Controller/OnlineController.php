@@ -182,8 +182,8 @@ class OnlineController extends Controller {
 		. '.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.seg .btn{border:0;border-radius:0}.seg .btn[aria-pressed=true]{background:var(--sel);font-weight:600}'
 		. '.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;margin:0 0 8px}.leg .la{color:#0f4d24}.leg .ld{color:#7d1420}.vnote{font-size:12px;color:var(--muted);margin:8px 0 0}'
 		. '.diff{font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:6px;overflow:auto;margin:0}.diff div{padding:0 10px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.55em}'
-		. '.diff .a{background:#e3f5e8;color:#0f4d24}.diff .d{background:#fde7e9;color:#7d1420;text-decoration:line-through}.diff .a::before{content:"+ ";font-weight:700}.diff .d::before{content:"− ";font-weight:700}'
-		. '.diff .s::before{content:"  "}.diff .gap{color:var(--muted);font-style:italic}'
+		. '.diff .a{background:#e3f5e8;color:#0f4d24}.diff .d{background:#fde7e9;color:#7d1420;text-decoration:line-through}.diff .a::before{content:"+ " / "";font-weight:700}.diff .d::before{content:"− " / "";font-weight:700}'
+		. '.diff .s::before{content:"  " / ""}.diff .gap{color:var(--muted);font-style:italic}'
 		. '@media (prefers-color-scheme:dark){.diff .a{background:#123222;color:#8fd6a8}.diff .d{background:#3b1519;color:#ffb3ba}.leg .la{color:#8fd6a8}.leg .ld{color:#ffb3ba}}'
 		. '@media (max-width:760px){.rwrap{flex-direction:column}.hist{width:auto;max-height:38vh;border-left:0;border-bottom:1px solid var(--line);order:-1}#vcmp .vhead{padding:0 14px}#vcmp .vbody{padding:8px 14px 12px}.ver{min-height:44px}}';
 
@@ -503,7 +503,8 @@ class OnlineController extends Controller {
 			'histAbout' => $this->l->t('Versions from Nextcloud’s app Versions. Nextcloud thins out old versions over time (for example one per day after a day, one per week after 30 days) and deletes them when space runs short.'),
 			'histOff' => $this->l->t('No earlier versions available: Nextcloud’s app Versions is off on this server. Ask your admin to switch it on. The Joplin desktop app has a note history of its own.'),
 			'histNone' => $this->l->t('No earlier versions of this note yet. Nextcloud keeps one each time the note file is changed.'),
-			'histCompare' => $this->l->t('Comparison: version of %s ↔ now', ['%s']),
+			'histCompare' => $this->l->t('Comparison: version of %s with now', ['%s']),
+			'histShown' => $this->l->t('Version of %s shown', ['%s']),
 			'histChanges' => $this->l->t('Changes'),
 			'histWhole' => $this->l->t('Whole version'),
 			'histShow' => $this->l->t('Display'),
@@ -518,17 +519,19 @@ class OnlineController extends Controller {
 			'histTextOnly' => $this->l->t('The text is compared. Attachments are not part of the history.'),
 			'histRestore' => $this->l->t('Restore as new version'),
 			'histRestoreT' => $this->l->t('Restore the version of %s?', ['%s']),
-			'histRestoreB' => $this->l->t('The text from then is saved as the new, current version. The current version is not lost: it stays in the page history.'),
+			'histRestoreB' => $this->l->t('Title and text from then are saved as the new, current version. Notebook, tags and attachments stay as they are now. The current version is not lost: it stays in the page history.'),
+			'histDoCopy' => $this->l->t('Create as a note'),
 			'histAsNote' => $this->l->t('Instead, create it as a note of its own: “%s”', ['%s']),
 			'histDoRestore' => $this->l->t('Restore'),
 			'histRestored' => $this->l->t('Version restored. The previous one is in the page history.'),
 			'histCopied' => $this->l->t('Created as a note of its own: “%s”', ['%s']),
 			'histConflict' => $this->l->t('The note was changed elsewhere in the meantime – nothing was overwritten; the version from then is now the note “%s”.', ['%s']),
 			'histHtml' => $this->l->t('This version is an HTML note; only Markdown versions can be restored here.'),
-			'histNoEdit' => $this->l->t('Restoring needs editing in the online view, which is switched off.'),
+			'histNoEdit' => $this->l->t('Restoring works only while editing in the online view is switched on.'),
 			'links' => $this->l->t('Links'),
-			'linkedWith' => $this->l->t('Linked with “%s”', ['%s']),
+			'linkedWith' => $this->l->t('Links to “%s”', ['%s']),
 			'unlinked' => $this->l->t('Without links'),
+			'unlinkedHint' => $this->l->t('Notes that link to no other note and that no other note links to (only notes you can see count).'),
 			'eNoVersions' => $this->l->t('Without a safety net: Nextcloud keeps no earlier versions of your files (the app Versions is off). There is no version history, and an earlier state of this note cannot be brought back here. Ask your admin to switch Versions on.'),
 			'whyGoal' => $this->l->t('Goal'),
 			'whyGoalT' => $this->l->t('Change a note quickly in the browser, without a Joplin app and without anything being loaded beforehand.'),
@@ -972,7 +975,7 @@ class OnlineController extends Controller {
 			} elseif ($renderer->plain) {
 				$button = !$large && $size <= Renderer::MAX_FORMATTED
 					// a link, not a script: the note document runs none (CSP script-src 'none'); GET, nothing stored
-					? ' <a class="n4a-fmt" href="?formatted=1">' . Sanitizer::e($this->l->t('Show formatted')) . '</a>' : '';
+					? ' <a class="n4a-fmt" href="?' . Sanitizer::e($old !== null ? 'version=' . rawurlencode($version) . '&formatted=1' : 'formatted=1') . '">' . Sanitizer::e($this->l->t('Show formatted')) . '</a>' : '';
 				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is too large to be formatted automatically; it is shown as plain text.')) . $button . '</p>' . $body;
 			}
 			if ($large || strlen($item['body']) > Renderer::MAX_PLAIN) {

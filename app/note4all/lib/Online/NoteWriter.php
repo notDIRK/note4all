@@ -284,8 +284,10 @@ class NoteWriter {
 			if ($file === null || ($item !== null && ($item['type'] !== SyncItem::NOTE || $item['id'] !== $id))) {
 				return ['code' => 'notfound'];
 			}
-			if ($item !== null && $item['encrypted']) {
-				return ['code' => 'refused', 'reason' => 'encrypted'];
+			// as editing (critic stage B): no copy of a note that is encrypted, in the trash or locked in Joplin
+			$why = $item === null ? null : JoplinFormat::noteReason($item, $id);
+			if ($why !== null && $why !== 'html') {
+				return $why === 'notfound' ? ['code' => 'notfound'] : ['code' => 'refused', 'reason' => $why];
 			}
 			$parent = $item !== null ? $item['parent_id'] : '';
 			$items = $this->index->storedItems($uid, $folder->getId());

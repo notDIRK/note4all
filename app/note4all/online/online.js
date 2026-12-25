@@ -249,7 +249,7 @@
 		// the notes without any link (to or from another note)
 		if (typeof T.unlinked === 'number') {
 			const ll = el('ul', {}, el('li', { id: 'linked-with' }));
-			ll.append(el('li', {}, node([el('span', { cls: 'ico', text: '◌', 'aria-hidden': 'true' }), el('span', { cls: 'name', text: L.unlinked }), el('span', { cls: 'cnt', text: String(T.unlinked) })],
+			ll.append(el('li', { title: L.unlinkedHint }, node([el('span', { cls: 'ico', text: '◌', 'aria-hidden': 'true' }), el('span', { cls: 'name', text: L.unlinked }), el('span', { cls: 'cnt', text: String(T.unlinked) })],
 				{ view: 'unlinked', sel: isSel('view', 'unlinked'), go: () => goView('unlinked') })));
 			ul.append(el('li', {}, el('div', { cls: 'sec', text: L.links }), ll));
 		}
@@ -316,7 +316,8 @@
 		const n = view.kind === 'link' ? { id: view.id, title: view.title } : current;
 		if (!n || n.enc || !ID.test(n.id || '')) return;
 		const sel = !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === 'link' && view.id === n.id;
-		li.append(node([icon('link'), el('span', { cls: 'name', text: fmt(L.linkedWith, n.title || L.untitled) })], { view: 'linked', sel, go: () => goLinked(n) }));
+		const label = fmt(L.linkedWith, n.title || L.untitled);
+		li.append(node([icon('link'), el('span', { cls: 'name', title: label, text: label })], { view: 'linked', sel, go: () => goLinked(n) }));
 	}
 	function goLinked(n) {
 		leaveShared(); view = { kind: 'link', id: n.id, title: n.title || '' }; query = ''; $('q').value = ''; renderTree(); showList(); level(2);
@@ -524,7 +525,11 @@
 		const meta = el('div', { cls: 'm' }, n.updated ? fmt(L.changed, date(n.updated)) : '');
 		if (n.todo && n.due) meta.append(' · ', el('span', { cls: n.done ? '' : 'due', text: fmt(L.due, day(n.due)) }));
 		if (f) meta.append(' · ', fmt(L.inNotebook, folderTitle(f)));
-		reader.append(
+		// column 3 in a wrapper from the start: the page history opens beside it without moving the note's frame
+		// (a moved iframe loads again)
+		const rmain = el('div', { cls: 'rmain', id: 'rmain' });
+		reader.append(el('div', { cls: 'rwrap', id: 'rwrap' }, rmain));
+		rmain.append(
 			el('div', { cls: 'head' },
 				el('h2', { text: (n.todo ? (n.done ? '☑ ' : '☐ ') : '') + (n.enc ? '🔒 ' + L.encrypted : (n.title || L.untitled)) }),
 				meta,
@@ -534,7 +539,7 @@
 					editButton(n),
 					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
 					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
-					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => openHistory(n) },
+					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
 						icon('hist'), el('span', { text: L.history })),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
@@ -562,24 +567,27 @@
 	async function openHistory(n) {
 		if (selected !== n.id || ed) return;
 		const reader = $('reader');
-		let main = $('rmain');
-		if (!main) {
-			main = el('div', { cls: 'rmain', id: 'rmain' });
-			main.append(...reader.childNodes);
-			reader.append(el('div', { cls: 'rwrap', id: 'rwrap' }, main));
-		}
+		if (!$('rmain')) return;
 		$('hist')?.remove();
 		const lst = el('div', { cls: 'lst' }, el('div', { cls: 'pad', role: 'status', text: L.histLoading }));
 		const close = el('button', { type: 'button', cls: 'x', id: 'hist-close', 'aria-label': L.histClose, title: L.histClose, text: '✕' });
 		close.addEventListener('click', () => closeHistory(n));
-		const aside = el('aside', { cls: 'hist', id: 'hist', 'aria-labelledby': 'hist-h' }, el('h3', { id: 'hist-h' }, icon('hist'), el('span', { text: L.history }), close), lst);
-		aside.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlgEl) { e.preventDefault(); closeHistory(n); } });
-		$('rwrap').append(aside);
+		const live = el('div', { cls: 'vh', id: 'hist-live', role: 'status' }); // exists before its text: read out
+		const aside = el('aside', { cls: 'hist', id: 'hist', 'aria-labelledby': 'hist-h' }, el('h3', { id: 'hist-h' }, icon('hist'), el('span', { text: L.history }), close), lst, live);
+		const wrap = $('rwrap');
+		wrap.append(aside);
+		if (!wrap.dataset.esc) { // Escape anywhere in the note column closes the page history (not while a dialog is open)
+			wrap.dataset.esc = '1';
+			wrap.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlgEl && $('hist') && current) { e.preventDefault(); closeHistory(current); } });
+		}
 		$('history-btn')?.setAttribute('aria-expanded', 'true');
 		const { status, j } = await getJson(base + 'api/note/' + n.id + '/versions');
 		if (selected !== n.id || !aside.isConnected) return;
 		lst.textContent = '';
-		if (status === 200 && j.available === false) { lst.append(el('div', { cls: 'pad', id: 'hist-off', text: L.histOff })); close.focus(); return; }
+		if (status === 200 && j.available === false) {
+			lst.append(el('div', { cls: 'pad', id: 'hist-off', text: L.histOff }));
+			close.setAttribute('aria-describedby', 'hist-off'); close.focus(); return;
+		}
 		if (status !== 200 || !Array.isArray(j.versions)) {
 			lst.append(el('div', { cls: 'pad', role: 'alert', text: status === 403 ? L.rEncrypted : fmt(L.error, status ? 'HTTP ' + status : L.eNet) }));
 			close.focus();
@@ -606,6 +614,9 @@
 		for (const b of document.querySelectorAll('#hist .ver')) { const on = b === btn; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }
 		const frame = main.querySelector(':scope > iframe');
 		$('vcmp')?.remove();
+		// while an earlier version is shown, "Edit" (of the current note) is out of the way (critic)
+		const eb = $('edit-note');
+		if (eb) eb.style.display = v.current ? '' : 'none'; // (not `hidden`: .btn sets display)
 		if (v.current) { if (frame) frame.hidden = false; return; }
 		if (frame) frame.hidden = true;
 		const box = el('div', { id: 'vcmp' }, el('div', { cls: 'vbody', role: 'status', text: L.histLoading }));
@@ -618,6 +629,9 @@
 			return;
 		}
 		const when = date(v.time * 1000);
+		const live = $('hist-live');
+		if (live) live.textContent = fmt(L.histShown, when);
+		if (matchMedia('(max-width: 760px)').matches) box.scrollIntoView({ block: 'start' });
 		const canRestore = EDIT && !n.enc && j.markup === 1;
 		const bRestore = canRestore ? el('button', { type: 'button', cls: 'btn pri', id: 'hist-restore' }, icon('restore'), el('span', { text: L.histRestore })) : null;
 		bRestore?.addEventListener('click', () => restoreDialog(n, v, j, bRestore));
@@ -678,7 +692,7 @@
 		const box = el('div', { cls: 'diff', id: 'hist-diff', role: 'region', 'aria-label': L.histDiff });
 		const sr = { a: L.histAdded.replace(/^\S+\s*/, ''), d: L.histRemoved.replace(/^\S+\s*/, '') };
 		for (let k = 0; k < d.length;) {
-			if (d[k][0] !== 's') { box.append(el('div', { cls: d[k][0], title: sr[d[k][0]], text: d[k][1] })); k++; continue; }
+			if (d[k][0] !== 's') { box.append(el('div', { cls: d[k][0], title: sr[d[k][0]] }, el('span', { cls: 'vh', text: sr[d[k][0]] + ': ' }), d[k][1])); k++; continue; }
 			let e = k;
 			while (e < d.length && d[e][0] === 's') e++;
 			const run = d.slice(k, e), head = k === 0 ? 0 : 3, tail = e === d.length ? 0 : 3;
@@ -697,7 +711,9 @@
 		const when = date(v.time * 1000);
 		const cb = el('input', { type: 'checkbox', id: 'hist-asnote' });
 		const err = el('div', { cls: 'err', id: 'hist-err', role: 'alert', hidden: 'hidden' });
-		const bOk = el('button', { type: 'button', cls: 'btn pri', id: 'hist-do' }, icon('restore'), el('span', { text: L.histDoRestore }));
+		const okText = el('span', { text: L.histDoRestore });
+		const bOk = el('button', { type: 'button', cls: 'btn pri', id: 'hist-do' }, icon('restore'), okText);
+		cb.addEventListener('change', () => { okText.textContent = cb.checked ? L.histDoCopy : L.histDoRestore; });
 		const bCancel = el('button', { type: 'button', cls: 'btn', id: 'hist-cancel', text: L.eCancel });
 		const box = el('div', { cls: 'dlg', id: 'restore-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hist-dt', 'aria-describedby': 'hist-db' },
 			el('h2', { id: 'hist-dt', text: fmt(L.histRestoreT, when) }),

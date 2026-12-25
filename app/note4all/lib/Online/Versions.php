@@ -41,7 +41,8 @@ class Versions {
 
 	/** The title of an earlier version restored as a note of its own: "<title> (version of <date>)", cleaned. */
 	public static function copyTitle(\OCP\IL10N $l, string $title, int $time): string {
-		return JoplinFormat::cleanTitle($l->t('%1$s (version of %2$s)', [$title, (string)$l->l('date', $time)])) ?? $title;
+		// date and time (critic: two versions of one day must not give the same title)
+		return JoplinFormat::cleanTitle($l->t('%1$s (version of %2$s)', [$title, (string)$l->l('datetime', $time, ['width' => 'short'])])) ?? $title;
 	}
 
 	/** Whether Nextcloud keeps versions of this user's files (app files_versions on for the user). */
@@ -74,7 +75,7 @@ class Versions {
 		$hasCurrent = false;
 		foreach ($all as $v) {
 			$time = (int)$v->getTimestamp();
-			$current = $time === $mtime;
+			$current = !$hasCurrent && $time === $mtime && (int)$v->getSize() === (int)$file->getSize(); // one only (critic)
 			$hasCurrent = $hasCurrent || $current;
 			$label = '';
 			if (method_exists($v, 'getMetadataValue')) {
@@ -118,7 +119,7 @@ class Versions {
 					return ['code' => 'notfound'];
 				}
 			}
-			$current = $found === null || (int)$found->getTimestamp() === $mtime;
+			$current = $found === null || ((int)$found->getTimestamp() === $mtime && (int)$found->getSize() === (int)$file->getSize());
 			if ($current) {
 				$size = (int)$file->getSize();
 				$h = $size > JoplinFormat::MAX_EDIT ? null : $file->fopen('r');

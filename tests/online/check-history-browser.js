@@ -54,12 +54,12 @@ const title = s => s.split('\n')[0];
 	const sec = page.locator('#tree .sec', { hasText: 'Verweise' });
 	check('(bl) sidebar section "Verweise"', await sec.count() === 1);
 	const lw = page.locator('#linked-with button.go');
-	check('(bl) "Verlinkt mit „Kickoff Nordlicht“" for the open note', (await lw.innerText()).includes('Verlinkt mit „Kickoff Nordlicht“'), await lw.innerText().catch(() => ''));
+	check('(bl) "Verweise auf „Kickoff Nordlicht“" for the open note', (await lw.innerText()).includes('Verweise auf „Kickoff Nordlicht“'), await lw.innerText().catch(() => ''));
 	await lw.click();
 	await page.locator('#notes-count').waitFor();
 	await page.waitForFunction(() => /\(3\)/.test(document.getElementById('notes-count')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
 	const crumb = await page.locator('#crumb').innerText();
-	check('(bl) the list: the 3 notes linking to it, crumb "Verweise › Verlinkt mit …"', /Verweise › Verlinkt mit „Kickoff Nordlicht“/.test(crumb)
+	check('(bl) the list: the 3 notes linking to it, crumb "Verweise › Verweise auf …"', /Verweise › Verweise auf „Kickoff Nordlicht“/.test(crumb)
 		&& await page.locator('#list .row[data-note]').count() === 3, crumb);
 	await shot('history-bl-list.png');
 	await page.locator('#tree button.go[data-view="unlinked"]').click();
@@ -82,7 +82,8 @@ const title = s => s.split('\n')[0];
 	check('(vh1) the list: newest first, the first "aktuell", sizes', vers.length >= 4 && /aktuell/.test(vers[0].t) && vers[0].sel === 'true' && /\d+ B|KB/.test(vers[1].t), JSON.stringify(vers));
 	check('(vh1) the button says the panel is open', await hb.getAttribute('aria-expanded') === 'true');
 	check('(vh1) focus on the first earlier version', await page.evaluate(() => document.activeElement?.classList.contains('ver') && document.activeElement.getAttribute('aria-pressed') === 'false'));
-	check('(vh1) the note is still shown next to the list', await page.locator('#rmain > iframe').isVisible());
+	check('(vh1) the note is still shown next to the list, with its text (frame not emptied)', await page.locator('#rmain > iframe').isVisible()
+		&& await page.locator('#rmain > iframe').evaluate(f => f.clientHeight > 100) && /Zeile eins/.test(await frame().locator('body').innerText({ timeout: 10000 }).catch(() => '')));
 	check('(vh1) the hint about thinning out', /dünnt alte Fassungen/.test(await page.locator('#hist').innerText()));
 	await shot('history-vh1.png');
 	// the earlier version with the text "neu" (v3 of the HTTP check; the note is v1's text now)
@@ -90,14 +91,17 @@ const title = s => s.split('\n')[0];
 	await page.locator(`#hist .ver[data-rev="${v3.rev}"]`).click();
 	await page.locator('#hist-diff, #vcmp .vbody p').first().waitFor({ timeout: 15000 });
 	const vtext = await page.locator('#vcmp').innerText();
-	check('(vh2) comparison "Fassung vom … ↔ jetzt", legend, title then', /Vergleich: Fassung vom .* ↔ jetzt/.test(vtext) && /hinzugekommen seit damals/.test(vtext)
+	check('(vh2) comparison "Fassung vom … mit jetzt", legend, title then', /Vergleich: Fassung vom .* mit jetzt/.test(vtext) && /hinzugekommen seit damals/.test(vtext)
 		&& /Titel damals: „Plan dritte Fassung“/.test(vtext), vtext.slice(0, 400));
-	const lines = await page.$$eval('#hist-diff > div', ds => ds.map(d => [d.className, d.textContent]));
+	const lines = await page.$$eval('#hist-diff > div', ds => ds.map(d => [d.className, [...d.childNodes].filter(x => !(x.classList && x.classList.contains('vh'))).map(x => x.textContent).join('')]));
+	const said = await page.$$eval('#hist-diff > div.a .vh, #hist-diff > div.d .vh', ss => ss.map(x => x.textContent));
+	check('(vh2) screen readers hear "hinzugekommen" / "entfernt" for each changed line', said.length === 2 && said.every(t => /hinzugekommen|entfernt/.test(t)), JSON.stringify(said));
 	check('(vh2) + and − lines: "Zeile zwei" added since, "neu" removed since', JSON.stringify(lines) === JSON.stringify([['s', 'Zeile eins'], ['a', 'Zeile zwei'], ['d', 'neu']])
 		|| JSON.stringify(lines) === JSON.stringify([['s', 'Zeile eins'], ['d', 'neu'], ['a', 'Zeile zwei']]), JSON.stringify(lines));
 	const signs = await page.evaluate(() => ['a', 'd'].map(c => getComputedStyle(document.querySelector('#hist-diff .' + c), '::before').content));
-	check('(vh2) changes marked by a sign, not only by colour', signs[0] === '"+ "' && signs[1] === '"− "', JSON.stringify(signs));
-	check('(vh2) the note frame is hidden while comparing', !(await page.locator('#rmain > iframe').isVisible()));
+	check('(vh2) changes marked by a sign, not only by colour', signs[0].startsWith('"+ "') && signs[1].startsWith('"− "'), JSON.stringify(signs));
+	check('(vh2) the note frame and "Bearbeiten" are hidden while comparing', !(await page.locator('#rmain > iframe').isVisible()) && !(await page.locator('#edit-note').isVisible()));
+	check('(vh2) screen readers hear which version is shown', /Fassung vom .* angezeigt/.test(await page.locator('#hist-live').innerText()));
 	await shot('history-vh2.png');
 	await page.locator('#hist-whole').click();
 	const wf = page.frameLocator('#vcmp iframe');
@@ -119,6 +123,7 @@ const title = s => s.split('\n')[0];
 	// as a note of its own
 	await page.locator('#hist-restore').click();
 	await page.locator('#hist-asnote').check();
+	check('(vh4) ticked: the button says "Als Notiz anlegen"', (await page.locator('#hist-do').innerText()).trim() === 'Als Notiz anlegen');
 	await page.locator('#hist-do').click();
 	await page.waitForFunction(() => !document.getElementById('restore-dlg'), null, { timeout: 15000 });
 	const nf = files();
@@ -165,6 +170,7 @@ const title = s => s.split('\n')[0];
 	// phone width: the list above the comparison, nothing cut off
 	await page.setViewportSize({ width: 390, height: 800 });
 	await openNote(I.H);
+	if (await page.locator('#hist').count()) await page.locator('#hist-close').click(); // still open from (vh3): the same note
 	await page.locator('#history-btn').click();
 	await page.locator('#hist .ver').nth(1).waitFor({ timeout: 15000 });
 	await page.locator('#hist .ver').nth(1).click();

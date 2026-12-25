@@ -589,6 +589,11 @@ namespace {
 	[$f, $locks, $w] = setup($enc, $info);
 	$r = $w->saveCopy('u', $id, 'X', 'x');
 	check('saveCopy: encrypted note refused, nothing created', $r['code'] === 'refused' && !preg_grep('/^new /', $log), json_encode($r));
+	foreach (['trash' => str_replace('deleted_time: 0', 'deleted_time: 1766224800000', $note), 'locked' => str_replace('is_locked: 0', 'is_locked: 1', $note)] as $why => $bad) {
+		[$f, $locks, $w] = setup($bad, $info);
+		$r = $w->saveCopy('u', $id, 'X', 'x');
+		check("saveCopy: note $why refused, nothing created (critic stage B)", $r['code'] === 'refused' && ($r['reason'] ?? '') === $why && !preg_grep('/^new /', $log), json_encode($r));
+	}
 	$trash = str_repeat('d', 32);
 	[$f, $locks, $w] = setup($note, $info);
 	$fi = new FakeIndex($f);
