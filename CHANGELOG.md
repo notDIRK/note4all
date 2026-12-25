@@ -57,6 +57,10 @@ off; editing stays as it was.
   - Joplin's trash: a note or a notebook with everything in it (one `deleted_time`, as Joplin), nothing is ever deleted
     for good; restore (a note whose notebook is gone goes into a notebook the user picks; a notebook whose parent is
     gone to the top); `GET api/trash`, a trashed note read only (`note/{id}?trash=1`).
+  - Old items without a `deleted_time` line (written by Joplin before 2.15) and texts with CR line ends can be moved
+    and put into the trash; a change that cannot be built is an error, never "ok" without writing (critic 0.5).
+    A notebook trash or restore changes at most 2000 items. Attachments with a program or script extension are
+    stored as `.bin` (the name stays). `keep` is required for an upload.
   - Real Joplin client test for each of them (`check-joplin-sync.sh` step 6c, with sabotage probes), HTTP checks
     `tests/online/check-write.sh`, units `unit-struct.php`.
 - List *Recently edited* (`api/notes?view=recent`: changed in the last 14 days, at most 50).
@@ -65,7 +69,8 @@ off; editing stays as it was.
 - Test feature *Export* (D1, D-c83; behind the test switch): a note, a notebook (with or without the ones below), a
   selection or everything as a ZIP in Joplin's *Markdown + Front Matter* layout (folders = notebooks, attachments in
   `_resources/`, relative links; Joplin's importer reads it back), as a folder for Nextcloud Notes (no Front Matter),
-  or one note as `.md`; read only, only downloaded; encrypted notes are left out and counted.
+  or one note as `.md`; read only, only downloaded, at most 5000 notes and 1 GiB; encrypted notes are left out and
+  counted (header `X-Note4ALL-Skipped`).
 - Admin page and edit view say whether Nextcloud keeps file versions (app *Versions*; H3, critic 0.4).
 - Page history (B1, D-c86; mockup vh1–vh4): *Page history* lists the earlier versions Nextcloud keeps of a note's
   file (`GET api/note/{id}/versions`, `…/versions/{rev}`; `lib/Online/Versions.php`, read only: Nextcloud's version
