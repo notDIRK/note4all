@@ -89,6 +89,8 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
   at the next change of the sync folder.
 
 ### Fixed
+- A new account without the sync folder `Joplin/` can sync from the web app: its first sync creates the folder (before,
+  it failed with *MKCOL locks/: 404* and the notes stayed in the browser).
 - A note changed on another device and then moved while open in the editor is no longer overwritten by the next
   autosave; a save on its way and a move wait for each other.
 - Trashing the note open in the editor (or its notebook) leaves the editor first (autosave writes, otherwise *Save* /

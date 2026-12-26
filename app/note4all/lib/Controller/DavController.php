@@ -140,11 +140,15 @@ class DavController extends Controller {
 			}
 			$home = $this->rootFolder->getUserFolder($user->getUID());
 			if (!$home->nodeExists(self::FOLDER)) {
-				if ($method === 'MKCOL' && $names === []) {
-					$home->newFolder(self::FOLDER);
+				// A new account has no sync folder yet. Joplin never creates it (its first write is MKCOL locks/),
+				// so any MKCOL creates it first: only this folder, the user's own.
+				if ($method !== 'MKCOL') {
+					return $this->status(Http::STATUS_NOT_FOUND);
+				}
+				$home->newFolder(self::FOLDER);
+				if ($names === []) {
 					return $this->status(Http::STATUS_CREATED);
 				}
-				return $this->status(Http::STATUS_NOT_FOUND);
 			}
 			$base = $home->get(self::FOLDER);
 			if (!$base instanceof Folder) {

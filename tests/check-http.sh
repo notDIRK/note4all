@@ -146,6 +146,22 @@ probe="$PD/n4a-http-probe/"; f="${probe}n.md"
 [[ $(code "${X[@]}" -X DELETE "$f") == 204 && $(code "${X[@]}" -X DELETE "$probe") == 204 ]] && ok "passthrough DELETE 204" || no "passthrough DELETE"
 [[ $(code "${X[@]}" -X DELETE "$PD/") == 403 ]] && ok "passthrough never deletes the sync folder" || no "passthrough DELETE root"
 [[ $(code "$dest") == 404 ]] && ok "nothing written outside the sync folder" || no "file outside the sync folder exists"
+# A new account has no sync folder yet; Joplin's first write is MKCOL locks/ (it never creates the folder itself):
+# the passthrough creates the sync folder, else the web app's first sync fails (MKCOL locks/ 404).
+if [[ -n ${CONTAINER:-} ]]; then
+	FU=n4a-http-fresh; FP="N4a-$(head -c 18 /dev/urandom | base64 | tr -dc A-Za-z0-9)"
+	docker exec -u www-data "$CONTAINER" php occ user:delete "$FU" >/dev/null 2>&1
+	docker exec -u www-data -e OC_PASS="$FP" "$CONTAINER" php occ user:add --password-from-env "$FU" >/dev/null
+	fc() { curl -s -o /dev/null -w '%{http_code}' -u "$FU:$FP" "$@"; }
+	s0=$(fc -X PROPFIND -H 'Depth: 0' "$NC/remote.php/dav/files/$FU/Joplin/")
+	s1=$(fc "${X[@]}" -X MKCOL "$PD/locks/")
+	s2=$(fc -X PROPFIND -H 'Depth: 0' "$NC/remote.php/dav/files/$FU/Joplin/locks/")
+	[[ $s0 == 404 && $s1 == 201 && $s2 == 207 ]] && ok "passthrough: first MKCOL of a new account creates the sync folder" \
+		|| no "passthrough: new account, folder $s0, MKCOL locks/ $s1, locks/ then $s2"
+	s3=$(fc "${XP[@]}" -X PUT --data-binary 'x' "$PD/n4a-no-such-dir/n.md")
+	[[ $s3 == 409 ]] && ok "passthrough: PUT still needs its parent (409)" || no "passthrough: PUT without parent $s3"
+	docker exec -u www-data "$CONTAINER" php occ user:delete "$FU" >/dev/null
+fi
 
 # 3 Redirect from app root to /web/ (relative paths need the trailing slash).
 s=$(status "${AUTH[@]}" "$BASE/")
