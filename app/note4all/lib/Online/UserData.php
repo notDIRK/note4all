@@ -97,21 +97,21 @@ class UserData {
 		}
 		unset($new['v']);
 		$known = array_intersect(self::FIELDS, array_keys($new));
-		$ordered = ['v' => isset($new['p']) ? self::VERSION : (isset($new['i']) ? 2 : 1)];
+		$ordered = ['v' => isset($new['p']) ? self::VERSION : (isset($new['i']) && Marks::isIcon($new['i']) ? 2 : 1)];
 		foreach ($known as $k) {
 			$ordered[$k] = $new[$k];
 		}
 		foreach ($new as $k => $v) {
 			$ordered[$k] ??= $v;
 		}
-		if ($old === $ordered || ($old === [] && count($ordered) === 1)) {
+		if (self::norm($old) === self::norm($ordered) || ($old === [] && count($ordered) === 1)) {
 			return $raw; // nothing changes: nothing to write
 		}
-		$value = count($ordered) === 1 ? '{"v":0,"t":' . $nowMs . ',"d":1}'
-			: '{"v":' . json_encode($ordered, self::FLAGS) . ',"t":' . $nowMs . '}';
-		if ($value === false) {
+		$json = json_encode($ordered, self::FLAGS);
+		if ($json === false) {
 			return null;
 		}
+		$value = count($ordered) === 1 ? '{"v":0,"t":' . $nowMs . ',"d":1}' : '{"v":' . $json . ',"t":' . $nowMs . '}';
 		if ($ns === null) {
 			$add = '"' . Marks::PLUGIN . '":{"m":' . $value . '}';
 			return substr($doc, 0, $top['end']) . ($top['keys'] ? ',' : '') . $add . substr($doc, $top['end']);
@@ -122,6 +122,12 @@ class UserData {
 		}
 		$at = $ns[0] + $inner['end'];
 		return substr($doc, 0, $at) . ($inner['keys'] ? ',' : '') . '"m":' . $value . substr($doc, $at);
+	}
+
+	/** A value for comparing: keys sorted, whole floats as ints (3.0 and 3 are the same order). */
+	private static function norm(array $m): array {
+		ksort($m);
+		return array_map(fn ($v) => is_float($v) && floor($v) === $v && abs($v) < 2 ** 53 ? (int)$v : $v, $m);
 	}
 
 	private static function valid(string $k, mixed $v): bool {

@@ -893,16 +893,26 @@ class NoteWriter {
 	 * 0.6 P1: several notes/notebooks moved ($action 'move', into $target; notebooks: '' = top level) or into the trash
 	 * ('trash'), one after the other through the single operations (moveNote/moveFolder/trashNote/trashFolder, each
 	 * with its own locks, checks and read-back). Stops at the first item that is not 'ok' (nothing after it is
-	 * touched); every item is reported: code ok|refused|busy|notfound|error (+ reason), or 'skipped' after a stop.
+	 * touched); every item is reported: code ok|refused|busy|notfound|error (+ reason; a moved note + ver/prev), or
+	 * 'skipped' after a stop; after BULK_SECONDS the rest is 'skipped' (the first of them with reason 'time').
 	 * @param list<array{type: string, id: string}> $items
 	 * @return array{code: string, done: int, results: list<array<string, mixed>>, stopped?: string}
 	 */
+	private const BULK_SECONDS = 20;
+
 	public function bulk(string $uid, string $action, array $items, string $target): array {
 		$results = [];
 		$done = 0;
 		$stopped = null;
+		$until = microtime(true) + self::BULK_SECONDS;
 		foreach ($items as $it) {
 			$row = ['type' => $it['type'], 'id' => $it['id']];
+			if ($stopped === null && $done > 0 && microtime(true) > $until) {
+				// out of time: the answer must reach the page (PHP's time limit would lose it); the rest is not touched
+				$stopped = $it['id'];
+				$results[] = $row + ['code' => 'skipped', 'reason' => 'time'];
+				continue;
+			}
 			if ($stopped !== null) {
 				$results[] = $row + ['code' => 'skipped'];
 				continue;
@@ -915,9 +925,7 @@ class NoteWriter {
 				default => $this->moveFolder($uid, $it['id'], $target),
 			};
 			$row['code'] = $r['code'] ?? 'error';
-			if (isset($r['reason'])) {
-				$row['reason'] = $r['reason'];
-			}
+			$row += array_intersect_key($r, ['reason' => 1, 'ver' => 1, 'prev' => 1]);
 			$results[] = $row;
 			if ($row['code'] === 'ok') {
 				$done++;

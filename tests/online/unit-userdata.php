@@ -121,5 +121,11 @@ eq('foreign entries byte-identical', '{"other.plugin":{"x":{"v":{"a":[1,2,{"b":"
 $rest = static fn (string $s): string => preg_replace('/^(user_data|updated_time): .*$/m', '', $s);
 eq('nothing else changes', $rest($withF), is_string($w2) ? $rest($w2) : '');
 
+// critic: no write for the same value in another key order / 3.0 vs 3; an invalid stored icon does not lift v to 2
+$reord = '{"' . $P . '":{"m":{"v":{"c":"red","v":1,"o":3.0},"t":1}}}';
+eq('same value, other key order and 3.0: unchanged', $reord, U::setMeta($reord, ['c' => 'red', 'o' => 3], $T));
+eq('invalid stored icon keeps v 1', true, str_contains((string)U::setMeta('{"' . $P . '":{"m":{"v":{"v":1,"i":"ab"},"t":1}}}', ['c' => 'red'], $T), '"v":{"v":1,'));
+eq('remove an absent mark: unchanged', '', U::setMeta('', ['p' => null, 'f' => null], $T));
+
 echo $fail === 0 ? "unit-userdata: $n/0 ok\n" : "unit-userdata: " . ($n - $fail) . "/$fail FAILED\n";
 exit($fail === 0 ? 0 : 1);
