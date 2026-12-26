@@ -40,9 +40,16 @@ class Versions {
 	}
 
 	/** The title of an earlier version restored as a note of its own: "<title> (version of <date>)", cleaned. */
-	public static function copyTitle(\OCP\IL10N $l, string $title, int $time): string {
-		// date and time (critic: two versions of one day must not give the same title)
-		return JoplinFormat::cleanTitle($l->t('%1$s (version of %2$s)', [$title, (string)$l->l('datetime', $time, ['width' => 'short'])])) ?? $title;
+	public static function copyTitle(\OCP\IL10N $l, string $title, int $time, string $tz = ''): string {
+		// date and time with seconds (critic: two versions of one day, also of one minute, must not give the same
+		// title), in the time zone of the browser that asks (the page history lists the times in it; else UTC)
+		$at = (new \DateTime('@' . $time))->setTimezone(new \DateTimeZone(self::zone($tz)));
+		return JoplinFormat::cleanTitle($l->t('%1$s (version of %2$s)', [$title, (string)$l->l('datetime', $at, ['width' => 'medium'])])) ?? $title;
+	}
+
+	/** An IANA time zone name the PHP knows (e.g. Europe/Berlin), else UTC. */
+	public static function zone(string $tz): string {
+		return $tz !== '' && strlen($tz) <= 64 && in_array($tz, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true) ? $tz : 'UTC';
 	}
 
 	/** Whether Nextcloud keeps versions of this user's files (app files_versions on for the user). */

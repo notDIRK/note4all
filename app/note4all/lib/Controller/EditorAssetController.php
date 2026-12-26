@@ -59,6 +59,8 @@ class EditorAssetController extends Controller {
 			'tableDel' => $l->t('Delete table'), 'imgSize' => $l->t('Image size'), 'imgOrig' => $l->t('Original size'),
 			'ok' => $l->t('OK'), 'cancel' => $l->t('Cancel'), 'done' => $l->t('Apply'), 'linkRemove' => $l->t('Remove link'),
 			'linkUrl' => $l->t('Address'), 'linkText' => $l->t('Text'),
+			'linkNote' => $l->t('Or link to a note'), 'noteSearch' => $l->t('Notes found'), 'noteSearchPh' => $l->t('Type part of its title'),
+			'noteNone' => $l->t('No note with this title.'), 'untitled' => $l->t('(untitled)'),
 			'linkBad' => $l->t('Only web addresses (https://…), e-mail (mailto:…) and links to notes (:/…).'),
 			'image' => $l->t('image'), 'resize' => $l->t('Drag to resize'),
 			'protected' => $l->t('Protected part'), 'editSource' => $l->t('Edit source'), 'sourceOf' => $l->t('Markdown of this part'),

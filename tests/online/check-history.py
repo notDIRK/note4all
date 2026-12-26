@@ -291,6 +291,22 @@ st, h, d = u1.doc(HN, f'?version={old}')
 check('whole version: rendered as a note document with its policy', st == 200 and 'Zeile zwei' in d and 'Plan dritte' not in d
       and "default-src 'none'" in h.get('Content-Security-Policy', ''), f'{st} {d[:200]}')
 check('whole version: no "linked from" block', 'n4a-backlinks' not in d)
+# the changes, formatted (0.5): blocks rendered like the note, removed and added ones marked, in the note document's policy
+st, h, d = u1.doc(HN, f'?version={old}&diff=1')
+dd = re.search(r'<div class="n4a-ddel">(.*?)</div>', d, re.S)
+da = re.search(r'<div class="n4a-dadd">(.*?)</div>', d, re.S)
+check('changes formatted: the removed block rendered and marked (also said: "Removed since")', st == 200 and dd is not None and '<p>' in dd.group(1)
+      and 'Zeile zwei' in dd.group(1) and 'n4a-vh' in dd.group(1), f'{st} {d[-500:]}')
+check('changes formatted: the added block rendered and marked', da is not None and 'neu' in da.group(1) and 'Zeile zwei' not in da.group(1), d[-500:])
+check('changes formatted: the old title named, no Markdown source, the policy of a note', 'Plan erste Fassung' in d and 'n4a-dtitle' in d
+      and "script-src 'none'" in h.get('Content-Security-Policy', ''), d[:300])
+st, h, d = u1.doc(HN, '?diff=1')
+check('diff=1 without a version: the note as usual', st == 200 and 'class="n4a-dadd' not in d and 'neu' in d, d[:200])
+# the copy's title in the browser's time zone (the list shows the times in it), with seconds
+st, j = u1.api(f'api/note/{HN}/versions/{old}?tz=Europe%2FBerlin')
+st2, j2 = u1.api(f'api/note/{HN}/versions/{old}?tz=Mars%2FOlympus')
+check('copy title: in the time zone asked for (10:00 UTC = 11:00:00 in Berlin), unknown zone = UTC', '11:00:00' in j.get('copyTitle', '')
+      and '10:00:00' in j2.get('copyTitle', ''), f"{j.get('copyTitle')} | {j2.get('copyTitle')}")
 for name, path, want in (('unknown revision', f'api/note/{HN}/versions/999', 404), ('revision with a slash', f'api/note/{HN}/versions/..%2F1', 404),
                          ('note of nobody', 'api/note/' + 'f' * 32 + '/versions', 404), ('encrypted note', f'api/note/{ENCRYPTED}/versions', 403),
                          ('encrypted note, a version', f'api/note/{ENCRYPTED}/versions/1', 403)):
