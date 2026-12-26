@@ -1210,6 +1210,12 @@ class OnlineController extends Controller {
 		}
 		$uid = $user->getUID();
 		$idx = $this->load($uid);
+		// A note written a moment ago (a new note, a save) while another request is updating the index: that request
+		// has the new file; wait for it instead of answering "not found" (at most about 2 s, only while busy).
+		for ($k = 0; $idx !== null && !isset($idx['items'][$id]) && !$idx['complete'] && $k < 12; $k++) {
+			usleep(150000);
+			$idx = $this->index->reload($uid, self::STEP_SECONDS);
+		}
 		$row = $idx['items'][$id] ?? null;
 		// C5: a note in Joplin's trash only when asked for (the trash view), read only
 		if ($row === null || $row['t'] !== SyncItem::NOTE || (($row['f'] & 1) && $trash !== '1') || ($trash === '1' && $version !== '')) {

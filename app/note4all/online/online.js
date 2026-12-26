@@ -417,7 +417,7 @@
 	function showList(retries = 0) {
 		crumb(); filterBar();
 		const trash = view.kind === 'view' && view.view === 'trash' && !query && !filter.inc.length && !filter.exc.length;
-		(trash ? trashList() : list(0, retries)).catch(listFail);
+		return (trash ? trashList() : list(0, retries)).catch(listFail);
 	}
 	// A list that could not be loaded (network, server): said, with "Wiederholen"
 	function listFail(e) {
@@ -1509,7 +1509,12 @@
 			if (!id) return;
 			e.preventDefault();
 			const s0 = body.selectionStart, e0 = body.selectionEnd, sel = body.value.slice(s0, e0);
-			const put = t => { body.setRangeText('[' + (t || id).replace(/([\[\]\\])/g, '\\$1') + '](:/' + id + ')', s0, e0, 'end'); body.dispatchEvent(new Event('input', { bubbles: true })); };
+			// as typed (execCommand), so that Ctrl+Z takes it back; setRangeText only where the browser has no insertText
+			const put = t => {
+				const md = '[' + (t || id).replace(/([\[\]\\])/g, '\\$1') + '](:/' + id + ')';
+				body.focus(); body.setSelectionRange(s0, e0);
+				if (!document.execCommand('insertText', false, md)) { body.setRangeText(md, s0, e0, 'end'); body.dispatchEvent(new Event('input', { bubbles: true })); }
+			};
 			if (sel) put(sel); else noteTitle(id).then(put, () => put(''));
 		});
 		const host = el('div', { cls: 'n4a-wys', id: 'edit-wys', hidden: 'hidden' });
@@ -1628,6 +1633,14 @@
 		box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
 		b.setAttribute('aria-expanded', 'true');
 		(b.parentElement?.classList.contains('hw') ? b.parentElement : b).insertAdjacentElement('afterend', box); // after the button and its (i): placed as before
+		// Above the note (not in the editor's row, which places it below itself): below its button and always inside
+		// the window, scrolling within if the window is low (0.5: it was centred on the row and its top under the head).
+		if (!box.parentElement?.closest('.modes')) {
+			const r = b.getBoundingClientRect(), head = document.querySelector('header')?.getBoundingClientRect().bottom || 0;
+			const top = Math.max(head + 4, Math.min(r.bottom + 4, innerHeight - 168));
+			Object.assign(box.style, { position: 'fixed', top: top + 'px', marginTop: '0', maxHeight: Math.max(160, innerHeight - top - 8) + 'px', overflow: 'auto' });
+			if (!NARROW()) box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px';
+		}
 		box.querySelector('input:checked')?.focus();
 	}
 
@@ -2464,7 +2477,7 @@
 		menu({}, [
 			ph ? { label: L.open, icon: 'link', run: () => { location.href = joplinUrl(n.id); } } : null,
 			ph && !n.enc ? { label: L.copy, icon: 'copy', run: copyLink } : null,
-			ph && !n.enc ? { label: W.view, icon: 'edit', run: () => viewPanel($('more-btn')) } : null,
+			ph && !n.enc ? { label: W.view, run: () => viewPanel($('more-btn')) } : null,
 			ph ? '-' : null,
 			EDIT ? { label: L.mvMenu, icon: 'move', run: () => moveDialog('note', n.id, title, n.folder, { back: $('more-btn') }) } : null,
 			EDIT && !n.enc ? { label: L.tgEdit, icon: 'tag', run: () => tagPopover(n) } : null,
@@ -2782,7 +2795,9 @@
 			busy = false;
 			if (r.status !== 200 || r.j.ok !== true) { err.textContent = writeError(r); err.hidden = false; ok.disabled = false; return; }
 			d.close(false);
-			afterTrash(fmt(L.trDone, title), { kind: 'note', id: n.id, title }, current?.id === n.id);
+			// the focus goes on with the note that is now in its place in the list (as OneNote selects the next page)
+			const at = [...document.querySelectorAll('#list .row[data-note]')].findIndex(x => x.dataset.note === n.id);
+			afterTrash(fmt(L.trDone, title), { kind: 'note', id: n.id, title }, current?.id === n.id, at);
 		});
 	}
 	async function trashFolderDialog(f) {
@@ -2806,12 +2821,20 @@
 			afterTrash(fmt(L.trDone, title), { kind: 'folder', id: f.id, title }, !!current && F.has(current.folder) && inside(current.folder));
 		});
 	}
-	async function afterTrash(text, it, closeNote) {
+	async function afterTrash(text, it, closeNote, at = -1) {
 		toast(text, EDIT ? { label: L.undo, undo: true, run: () => untrash(it) } : null);
 		if (closeNote) { closePop(false); selected = null; current = null; newGone(); history.replaceState(null, '', location.pathname + location.search); }
 		await loadTree().catch(fail);
-		showList(3);
-		setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) ($('list').querySelector('button.go') || $('tree').querySelector('button.go'))?.focus(); }, 0);
+		const lost = () => !document.activeElement || document.activeElement === document.body;
+		const refocus = () => {
+			if (!lost()) return;
+			const rows = [...$('list').querySelectorAll('.row[data-note] button.go')];
+			((at >= 0 && rows.length ? rows[Math.min(at, rows.length - 1)] : null) || $('list').querySelector('button.go') || $('tree').querySelector('button.go'))?.focus();
+		};
+		if (at >= 0) document.activeElement?.blur(); // the dialog gave it back to "+ Neu" or the removed row: on to the list
+		await showList(3);
+		refocus();
+		setTimeout(refocus, 800); // the list may be drawn once more (the index was busy)
 	}
 	const getTrash = async () => {
 		try {
@@ -3008,7 +3031,7 @@
 		const groups = [
 			[K.gPage, [['Ctrl+Alt+N', K.newNote], ['/', K.search], ['Ctrl+E', K.search], ['?', K.overview], ['↑ ↓', K.move], ['→ ←', K.open], ['F2', K.rename],
 				[L.kDel || 'Delete', K.trash], ['Shift+F10', K.menu], ['Ctrl+Z', K.undo]]],
-			[K.gEdit, [['Ctrl+S', K.save], ['Enter', K.titleNext], ['Ctrl+K', K.link], ['[[', K.noteLink], ['[ ] ', K.check], ['Ctrl+B', W.bold], ['Ctrl+I', W.italic],
+			[K.gEdit, [['Ctrl+S', K.save], ['Enter', K.titleNext], ['Ctrl+K', K.link], ['[[', K.noteLink], ['[\u00a0] ␣', K.check], ['Ctrl+B', W.bold], ['Ctrl+I', W.italic],
 				['Ctrl+U', W.underline], ['Ctrl+Alt+1 … 3', K.heads], ['Ctrl+1', W.checklist], ['Ctrl+.', W.bullet], ['Ctrl+/', W.numbered], ['Ctrl+Alt+H', W.mark],
 				['Ctrl+Alt+X', W.strike], ['Ctrl+E', W.code], ['Tab', W.indent], ['Shift+Tab', W.outdent]]],
 		];
@@ -3019,16 +3042,18 @@
 		close.addEventListener('click', () => d.close());
 	}
 	document.addEventListener('keydown', e => {
-		if (e.defaultPrevented || e.isComposing || dlgEl || menuEl || (e.getModifierState && e.getModifierState('AltGraph'))) return;
+		if (e.defaultPrevented || e.isComposing || dlgEl || menuEl) return;
 		const mod = MAC ? e.metaKey : e.ctrlKey;
-		if (mod && e.altKey && !e.shiftKey && e.code === 'KeyN') { // a new note, also from the editor (no character)
+		// a new note, also from the editor; by the key's place (code), so also where Windows reports Ctrl+Alt as AltGr:
+		// AltGr+N types no character on the usual layouts
+		if (mod && e.altKey && !e.shiftKey && e.code === 'KeyN') {
 			if (!EDIT) return;
 			e.preventDefault();
 			const f = newFolder();
 			if (f) newNote(f); else newFolderDialog('', L.newNoNb);
 			return;
 		}
-		if (typing()) return;
+		if (typing() || (e.getModifierState && e.getModifierState('AltGraph'))) return;
 		if ((e.key === '/' && !mod && !e.altKey) || (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'e')) { e.preventDefault(); focusSearch(); return; }
 		if (e.key === '?' && !mod && !e.altKey) { e.preventDefault(); shortcutsDialog(); }
 	});

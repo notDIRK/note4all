@@ -661,7 +661,7 @@
         "Unfinished functions of the online view, for trying them out: without any promise, they may change or go away in the next version. Users see them only after they switch them on in their personal settings; they are marked \"Test\". Test features that write a note use the same safeguards as editing (version check, read back, never overwrite). Switched off, nobody can reach them. Test features now: export of a note as a ZIP download in Markdown.": "Unfertige Funktionen der Online-Ansicht zum Ausprobieren: ohne Zusage, sie können sich in der nächsten Version ändern oder wegfallen. Benutzer sehen sie erst, wenn sie sie in ihren persönlichen Einstellungen einschalten; sie sind mit „Test“ gekennzeichnet. Testfunktionen, die eine Notiz schreiben, nutzen dieselben Sicherungen wie das Bearbeiten (Versionsprüfung, Zurücklesen, nie überschreiben). Ausgeschaltet sind sie für niemanden erreichbar. Testfunktion zurzeit: Export einer Notiz als ZIP-Download in Markdown.",
         "Show test features in the online view (unfinished, without any promise; marked \"Test\"; now: export of a note)": "Testfunktionen in der Online-Ansicht zeigen (unfertig, ohne Zusage; mit „Test“ gekennzeichnet; zurzeit: Export einer Notiz)",
         "A note you open from the list or a link starts in the editor. A setting of your account.": "Eine Notiz, die du aus der Liste oder über einen Link öffnest, startet im Editor. Eine Einstellung deines Kontos.",
-        "Added since:": "Seitdem hinzugefügt:",
+        "Added since:": "Hinzugekommen seit damals:",
         "Alt": "Alt",
         "At the start of a line: checklist item": "Am Zeilenanfang: Checklisten-Punkt",
         "Changes since the version of %s": "Änderungen seit der Fassung vom %s",

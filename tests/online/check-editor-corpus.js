@@ -162,6 +162,8 @@ const check = (name, ok, detail = '') => { n++; console.log((ok ? 'PASS ' : 'FAI
 	check('Enter inserts Joplin\'s note link [title](:/id) in place of "[["', b === `Siehe [Kickoff Nordlicht](:/${NOTES[0].id})` && !await dlgOpen(), JSON.stringify(b));
 	b = await typed('', ['Text [[', '#Escape']);
 	check('"[[" then Escape: the two brackets stay as typed', b.replace(/\\\[/g, '[') === 'Text [[' && !await dlgOpen(), JSON.stringify(b));
+	b = await typed('', ['Text [[', 'Kick', '#Escape']);
+	check('"[[Kick" then Escape: what was typed in the search stays in the text too', b.replace(/\\\[/g, '[') === 'Text [[Kick' && !await dlgOpen(), JSON.stringify(b));
 	// Ctrl+K on a selected word: link it to a note found by the search
 	await page.evaluate(() => { api2.open('Der Einkauf heute'); api2.focus(); const v = api2.core.view; v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc, 5, 12))); });
 	await page.keyboard.press('Control+k'); await page.waitForTimeout(200);

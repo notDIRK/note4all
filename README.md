@@ -744,7 +744,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # as a note, time zone, refusals, edit off, Versions off), links between notes (Linked from, link:,
                                      # Without links, large notes, a 0.4 index, shared links show no outside title), A6
     PW=.. CHROME=.. node tests/online/check-editor-corpus.js
-                                     # 25: the formatted editor's safe mode over 432 Markdown samples (Joplin + CommonMark
+                                     # 26: the formatted editor's safe mode over 432 Markdown samples (Joplin + CommonMark
                                      # spec): unedited byte for byte, an edit stays in its block, a checkbox = one character,
                                      # neighbours keep their meaning, no empty line saved as <br />, "[ ] ", note links
                                      # ("[[", Ctrl+K, pasted note address), strict CSP (no Nextcloud needed; also in run.sh)
@@ -758,9 +758,10 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # and with the formatted editor: toolbar attach, paste, drop, photo-data switch, move and
                                      # trash while editing, a change elsewhere before a move; view settings in every note view
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<dir>] tests/online/check-ux-browser.sh
-                                     # 48: the usability fixes of 0.5 (also in run.sh with PW/CHROME): links to notes, title →
+                                     # 54: the usability fixes of 0.5 (also in run.sh with PW/CHROME): links to notes, title →
                                      # text, open in the editor, shortcuts and "?", arrow keys, rename by F2, trash date,
-                                     # Delete asks, picture names and menu, fresh lists and counts, phone (message, "⋯", toolbar)
+                                     # Delete asks, picture names and menu, fresh lists and counts, phone (message, "⋯", toolbar),
+                                     # a new note opens at once while the index is busy
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
                                      # 110, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
                                      # against the edit routes in its own throwaway container: takes the edit, Joplin's own

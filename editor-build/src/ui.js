@@ -232,9 +232,9 @@ export async function mount(host, o) {
 		const close = () => {
 			if (!dlg) return;
 			dlg.remove(); dlg = null; clearTimeout(timer);
-			if (!done && mode.bracket != null) { // "[[" without a choice: the brackets as typed
+			if (!done && mode.bracket != null) { // "[[" without a choice: the brackets and what was typed in the search
 				const at = v.state.doc === doc0 ? mode.bracket : v.state.selection.from;
-				v.dispatch(v.state.tr.insertText('[[', at));
+				v.dispatch(v.state.tr.insertText('[[' + (q?.value || '').replace(/[\r\n]+/g, ' '), at));
 			}
 			v.focus();
 		};

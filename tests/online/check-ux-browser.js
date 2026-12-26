@@ -72,6 +72,8 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		const kd = page.locator('#keys-dlg');
 		await kd.waitFor({ timeout: 5000 }).catch(() => {});
 		const kt = await kd.innerText().catch(() => '');
+		const emptyKeys = await kd.locator('kbd').evaluateAll(ks => ks.filter(k => !k.textContent.trim()).length).catch(() => -1);
+		check('(M6) the overview has no empty key boxes', emptyKeys === 0, String(emptyKeys));
 		check('(M6) "?" opens the overview of all shortcuts (page and editor)', /Tastenkürzel/.test(kt) && /Strg\+Alt\+N/.test(kt) && /Neue Notiz/.test(kt) && /\[\[/.test(kt) && /Strg\+K/.test(kt), kt.slice(0, 300));
 		await shot('ux-keys.png');
 		await page.keyboard.press('Escape');
@@ -153,7 +155,21 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(m7) "Ohne Verweise" counts one note less, without reloading', await until(async () => await unlinkedCount() === before - 1, 8000), `${before} → ${await unlinkedCount()}`);
 		let href = '';
 		await until(async () => { href = await page.frameLocator('#reader iframe').locator('a', { hasText: 'Lose Notiz' }).first().getAttribute('href', { timeout: 1000 }).catch(() => '') || ''; return !!href; }, 15000);
-		check('(M1) the link opens the note in the online view', href.includes(I.L), href + ' | ' + await page.locator('#reader iframe').count());
+		check('(M1) the link opens the note in the online view', href.includes(I.L), href + ' | ' + await page.locator('#reader iframe').count() + ' | ' + await page.locator('#reader iframe').getAttribute('src').catch(() => '')
+			+ ' | ' + JSON.stringify((await page.frameLocator('#reader iframe').locator('body').innerText({ timeout: 2000 }).catch(e => 'ERR ' + e.message.split('\n')[0])).slice(0, 200)) + ' | ' + newId);
+
+		// ---- a just created note opens at once, also while the tree and the list are loading (the index is busy) ----
+		const race = [];
+		for (let k = 0; k < 8; k++) {
+			const id = await page.evaluate(async ([u, folder, k]) => {
+				const t = document.getElementById('n4o').dataset.token;
+				const c = await (await fetch(u + 'api/create/note', { method: 'POST', headers: { 'X-Note4ALL': '1', requesttoken: t, 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, title: 'Gleich ' + k, body: 'x' }) })).json();
+				fetch(u + 'api/tree', { headers: { 'X-Note4ALL': '1' } }); fetch(u + 'api/notes?folder=' + folder, { headers: { 'X-Note4ALL': '1' } }); // as the page does after a save
+				return c.id;
+			}, [ONLINE, I.S, k]);
+			race.push((await page.request.get(ONLINE + 'note/' + id)).status());
+		}
+		check('a just created note opens at once, also while tree and list load (8 of 8)', race.every(x => x === 200), JSON.stringify(race));
 
 		// ---- m7: a note opened by its address: the list follows ----
 		await goFolder(I.Q);
@@ -164,6 +180,9 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		// ---- M3: "Notizen direkt im Editor öffnen" ----
 		await page.locator('#view-btn').click();
 		const sw = page.locator('#view-openedit');
+		await sw.waitFor({ timeout: 5000 }).catch(() => {});
+		const vb = await page.evaluate(() => { const d = document.querySelector('.viewdlg'), r = d?.getBoundingClientRect(), h = document.querySelector('header')?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, head: h ? h.bottom : 0, vh: innerHeight } : null; });
+		check('(M3) the View panel stays inside the window, below the page head', !!vb && vb.top >= vb.head - 1 && vb.bottom <= vb.vh + 1, JSON.stringify(vb));
 		check('(M3) the view settings have the switch "Notizen direkt im Editor öffnen", off', await sw.waitFor({ timeout: 5000 }).then(() => true, () => false)
 			&& /Notizen direkt im Editor öffnen/.test(await sw.innerText()) && await sw.getAttribute('aria-checked') === 'false');
 		await sw.click();
@@ -224,6 +243,8 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(m3) the default button is "In den Papierkorb"', await focusId() === 'del-ok');
 		await page.keyboard.press('Enter');
 		check('(m3) Enter: in the trash', await until(() => (field(disk(I.B), 'deleted_time') || '0') !== '0', 10000));
+		check('(m3) the focus goes to the next note in the list (Delete again, arrow keys work on)', await until(() => page.evaluate(() => !!document.activeElement?.closest('#list .row[data-note]')), 5000),
+			await page.evaluate(() => document.activeElement?.outerHTML?.slice(0, 120)));
 		const undo = page.locator('#toast button', { hasText: 'Rückgängig' });
 		check('(m3) the message offers to undo it', await undo.waitFor({ timeout: 5000 }).then(() => true, () => false));
 		await undo.click().catch(() => {});
@@ -238,6 +259,22 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await goFolder(I.Q);
 		const order = await listIds();
 		check('(m7) moved: the note sorted by its edit date, not on top', mv === 200 && JSON.stringify(order.filter(x => [I.E, I.A, I.L].includes(x))) === JSON.stringify([I.E, I.A, I.L]), `${mv} ${order.join(',')}`);
+		// ---- a note address pasted in the Markdown field: a link, and Ctrl+Z takes it back ----
+		occ('user:setting', USER, 'note4all', 'online_editor', 'markdown');
+		await page.goto(ONLINE + '#note=' + I.L);
+		await page.reload(); // the editor mode is read when the page loads
+		await page.locator('#edit-note').click();
+		const ta = page.locator('#edit-body');
+		await ta.waitFor({ timeout: 15000 });
+		await ta.evaluate(t => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+		const before2 = await ta.inputValue();
+		await ta.evaluate((t, url) => { const dt = new DataTransfer(); dt.setData('text/plain', url); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, ONLINE + '#note=' + I.K);
+		await until(async () => (await ta.inputValue()).includes(`(:/${I.K})`), 5000);
+		check('(M1) a note address pasted in the Markdown field becomes [title](:/id)', (await ta.inputValue()).includes(`[Kickoff Nordlicht](:/${I.K})`), await ta.inputValue());
+		await page.keyboard.press('Control+z');
+		check('(M1) Ctrl+Z takes the pasted link back', await until(async () => await ta.inputValue() === before2, 3000), await ta.inputValue());
+		await page.locator('#edit-done, #edit-cancel').first().click().catch(() => {});
+		occ('user:setting', '--delete', USER, 'note4all', 'online_editor');
 		check('no script error, no CSP violation (desktop)', errors.length === 0, errors.slice(0, 3).join(' | '));
 
 		// ---- M4: phone ----
