@@ -6,6 +6,9 @@
 // itself is a separate, sandboxed document.
 'use strict';
 (() => {
+	const NAVF = globalThis.N4NAV; // the navigation of 0.6 P1 (nav.js, served in front of this file)
+	delete globalThis.N4NAV;
+	let NAV = null;
 	const root = document.getElementById('n4o');
 	const base = root.dataset.base; // absolute URL of …/apps/note4all/online/
 	const L = JSON.parse(root.dataset.l10n); // texts, translated by the server
@@ -137,13 +140,12 @@
 	// ---- Marks ----
 	function folderMark(f) {
 		if (f.enc) return el('span', { cls: 'ico', text: '🔒' });
-		if (f.mark) return el('span', { cls: 'ico', text: f.mark }); // Multitool emoji instead of the colour dot
-		if (f.icon?.type === 'emoji') return el('span', { cls: 'ico', text: f.icon.emoji });
+		if (f.icon?.type === 'emoji') return el('span', { cls: 'ico', text: f.icon.emoji }); // Joplin's icon (set here too, 0.6)
+		if (f.mark) return el('span', { cls: 'ico', text: f.mark }); // the Multitool's emoji
 		if (f.icon?.type === 'image' && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(f.icon.src)) {
 			return el('span', { cls: 'ico' }, el('img', { src: f.icon.src, alt: '' }));
 		}
-		if (f.color && COLORS[f.color]) return el('span', { cls: 'dot', vars: { '--c': COLORS[f.color] }, 'aria-hidden': 'true' });
-		return el('span', { cls: 'ico', text: '📁' }); // also FontAwesome icons: the font is not shipped
+		return el('span', { cls: 'ico', text: '📁' }); // the colour: a dot next to the count (0.6, NAV.colorDot) // also FontAwesome icons: the font is not shipped
 	}
 	const folderTitle = f => f.enc ? L.encrypted : (f.title || L.untitled);
 	function tagChip(id, opts = {}) {
@@ -153,7 +155,7 @@
 		const b = el('button', { type: 'button', cls: 'tag' + (opts.exc ? ' exc' : ''), 'data-tag': id, vars: { '--c': tagColor(name) },
 			title: opts.title || fmt(L.addTag, '#' + name), text: (opts.exc ? fmt(L.not, '#' + name) : '#' + name) });
 		b.addEventListener('click', e => { e.stopPropagation(); (opts.on || (() => addTag(id)))(); });
-		b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); tagMenu(id, e); });
+		b.addEventListener('contextmenu', e => { if (e.shiftKey) return; e.preventDefault(); e.stopPropagation(); tagMenu(id, e); });
 		return b;
 	}
 
@@ -174,6 +176,7 @@
 			return;
 		}
 		T = t;
+		NAV?.clearLinks();
 		F.clear(); kids.clear(); hiddenKids.clear(); tagsById.clear();
 		for (const f of t.folders) F.set(f.id, f);
 		for (const f of t.hidden || []) F.set(f.id, { ...f, isHidden: true });
@@ -203,7 +206,7 @@
 		}
 		const row = el('div', { cls: 'node' + (opts.sel ? ' sel' : ''), vars: { '--ind': (8 + (opts.depth || 0) * 14) + 'px' } }, opts.twisty || el('span', { cls: 'tw' }), go);
 		if (opts.menu) {
-			row.addEventListener('contextmenu', e => { e.preventDefault(); opts.menu(e); });
+			row.addEventListener('contextmenu', e => { if (e.shiftKey) return; e.preventDefault(); opts.menu(e); });
 			go.addEventListener('keydown', e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); opts.menu(e); } });
 		}
 		return row;
@@ -218,64 +221,91 @@
 		return el('li', {}, b);
 	}
 
+	const isSel = (k, v) => !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === k && (view.id === v || view.view === v);
+	/** The notebooks below pid (0.6: NAV.order = pins first, then the chosen sort); top level: pinned ones in a sticky group. */
+	function branch(pid, depth) {
+		const list = el('ul');
+		const pinned = depth === 0 ? el('ul', { cls: 'pinned', 'aria-label': L.nvPinned }) : null;
+		for (const f of NAV.order(kids.get(pid) || [])) {
+			const has = (kids.get(f.id) || []).length > 0 || (hiddenKids.get(f.id) || []).length > 0;
+			const op = open.has(f.id);
+			const tw = el('button', { type: 'button', cls: 'tw', text: has ? (op ? '▾' : '▸') : '', 'aria-expanded': has ? String(op) : null,
+				'aria-label': has ? fmt(L.expand, folderTitle(f)) : null, tabindex: has ? null : '-1' });
+			if (has) tw.addEventListener('click', () => { op ? open.delete(f.id) : open.add(f.id); renderTree(); });
+			const li = el('li', {}, node([folderMark(f), el('span', { cls: 'name', text: folderTitle(f) }), NAV.pinMark(f), f.favorite ? el('span', { cls: 'fav', text: '★', title: L.nvFavorite, 'aria-label': L.nvFavorite }) : null,
+				shareMark(shareFor('folder', f.id)), NAV.colorDot(f), el('span', { cls: 'cnt', text: String(f.total) })], {
+				folder: f.id, depth, twisty: tw, sel: isSel('folder', f.id), go: () => goFolder(f.id), menu: e => folderMenu(f, e),
+				rename: EDIT && !f.enc ? () => renameDialog(f) : null,
+			}));
+			const hide = el('button', { type: 'button', cls: 'hide', title: L.hideTitle, 'aria-label': L.hideTitle + ': ' + folderTitle(f), text: '🙈' });
+			hide.addEventListener('click', () => setHidden([...hiddenIds, f.id]));
+			li.firstChild.append(hide);
+			dragSource(li.firstChild, { kind: 'folder', id: f.id, title: folderTitle(f) });
+			if (has && op && depth < 50) li.append(branch(f.id, depth + 1));
+			(pinned && f.pinned ? pinned : list).append(li);
+		}
+		const line = hiddenLine(pid, depth);
+		if (line) list.append(line);
+		if (!pinned?.childNodes.length) return list;
+		const frag = document.createDocumentFragment();
+		frag.append(pinned, list);
+		return frag;
+	}
+	/** B10 (0.6): open a notebook in place while dragging (no new drawing: the dragged row stays). */
+	function growBranch(id) {
+		const go = $('tree').querySelector(`.navsec[data-sec="nb"] button.go[data-folder="${id}"]`);
+		const li = go?.closest('li');
+		if (!li || open.has(id)) return;
+		open.add(id);
+		const depth = (parseInt(getComputedStyle(li.firstChild).getPropertyValue('--ind'), 10) - 8) / 14 || 0;
+		li.append(branch(id, Math.round(depth) + 1));
+		const tw = li.firstChild.querySelector('.tw');
+		if (tw) { tw.textContent = '▾'; tw.setAttribute('aria-expanded', 'true'); }
+	}
+
 	function renderTree() {
 		const nav = $('tree');
+		NAV.keepScroll();
 		nav.textContent = '';
-		const ul = el('ul');
-		const isSel = (k, v) => !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === k && (view.id === v || view.view === v);
-		if (SH.allowed || SH.shares.length) {
-			ul.append(el('li', {}, node([icon('people'), el('span', { cls: 'name', text: L.shared }), el('span', { cls: 'cnt', text: String(activeShares()) })],
-				{ view: 'shared', sel: sharedOpen, go: showShared })));
-		}
-		ul.append(el('li', {}, node([el('span', { cls: 'ico', text: '🗂️' }), el('span', { cls: 'name', text: L.all }), el('span', { cls: 'cnt', text: String(T.all) })],
+		const views = el('ul');
+		// B32 (0.6): "Shared" always there; greyed while the admin has sharing off and no link exists
+		const shareOff = !(SH.allowed || SH.shares.length);
+		const shn = node([icon('people'), el('span', { cls: 'name', text: L.shared }), el('span', { cls: 'cnt', text: String(activeShares()) })], { view: 'shared', sel: sharedOpen, go: showShared });
+		if (shareOff) { shn.classList.add('off'); shn.title = L.nvShareOff; }
+		views.append(el('li', {}, node([el('span', { cls: 'ico', text: '🗂️' }), el('span', { cls: 'name', text: L.all }), el('span', { cls: 'cnt', text: String(T.all) })],
 			{ view: 'all', sel: isSel('view', 'all'), go: () => goView('all') })));
-		ul.append(el('li', {}, node([icon('clock'), el('span', { cls: 'name', text: L.recent })], { view: 'recent', sel: isSel('view', 'recent'), go: () => goView('recent') })));
-		const branch = (pid, depth) => {
-			const list = el('ul');
-			for (const f of kids.get(pid) || []) {
-				const has = (kids.get(f.id) || []).length > 0 || (hiddenKids.get(f.id) || []).length > 0;
-				const op = open.has(f.id);
-				const tw = el('button', { type: 'button', cls: 'tw', text: has ? (op ? '▾' : '▸') : '', 'aria-expanded': has ? String(op) : null,
-					'aria-label': has ? fmt(L.expand, folderTitle(f)) : null, tabindex: has ? null : '-1' });
-				if (has) tw.addEventListener('click', () => { op ? open.delete(f.id) : open.add(f.id); renderTree(); });
-				const li = el('li', {}, node([folderMark(f), el('span', { cls: 'name', text: folderTitle(f) }), f.favorite ? el('span', { cls: 'fav', text: '★', title: '★' }) : null,
-					shareMark(shareFor('folder', f.id)), el('span', { cls: 'cnt', text: String(f.total) })], {
-					folder: f.id, depth, twisty: tw, sel: isSel('folder', f.id), go: () => goFolder(f.id), menu: e => folderMenu(f, e),
-					rename: EDIT && !f.enc ? () => renameDialog(f) : null,
-				}));
-				const hide = el('button', { type: 'button', cls: 'hide', title: L.hideTitle, 'aria-label': L.hideTitle + ': ' + folderTitle(f), text: '🙈' });
-				hide.addEventListener('click', () => setHidden([...hiddenIds, f.id]));
-				li.firstChild.append(hide);
-				dragSource(li.firstChild, { kind: 'folder', id: f.id, title: folderTitle(f) });
-				if (has && op && depth < 50) li.append(branch(f.id, depth + 1));
-				list.append(li);
-			}
-			const line = hiddenLine(pid, depth);
-			if (line) list.append(line);
-			return list;
-		};
-		ul.append(el('li', {}, el('div', { cls: 'sec nbsec', text: L.notebooks }), branch('', 0)));
-		if (T.orphans) ul.append(el('li', {}, node([el('span', { cls: 'ico', text: '📄' }), el('span', { cls: 'name', text: L.orphans }), el('span', { cls: 'cnt', text: String(T.orphans) })], { view: 'orphans', sel: isSel('view', 'orphans'), go: () => goView('orphans') })));
-		if (T.conflicts) ul.append(el('li', {}, node([el('span', { cls: 'conf', text: '!' }), el('span', { cls: 'name', text: L.conflicts }), el('span', { cls: 'cnt', text: String(T.conflicts) })], { view: 'conflicts', sel: isSel('view', 'conflicts'), go: () => goView('conflicts') })));
-		// B2 (0.5, mockup bl): links between notes as a filter like tags: the notes linking to the open note, and
-		// the notes without any link (to or from another note)
+		views.append(el('li', {}, node([icon('clock'), el('span', { cls: 'name', text: L.recent })], { view: 'recent', sel: isSel('view', 'recent'), go: () => goView('recent') })));
+		views.append(el('li', {}, node([el('span', { cls: 'ico', text: '☆', 'aria-hidden': 'true' }), el('span', { cls: 'name', text: L.nvFavorites }), el('span', { cls: 'cnt', text: String(T.favorites || 0) })],
+			{ view: 'favorites', sel: isSel('view', 'favorites'), go: () => goView('favorites') })));
+		views.append(el('li', {}, shn));
+		nav.append(el('div', { cls: 'navsec', 'data-sec': 'views' }, el('div', { cls: 'secbody' }, views)));
+		// B21: notebooks | links | tags | hidden, each a section of its own (header collapses it, splitters between)
+		const nb = el('ul');
+		const sortB = el('button', { type: 'button', cls: 'sortb', id: 'nb-sort', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: L.nvSort, 'aria-label': L.nvSort + ': ' + NAV.sortLabel() },
+			el('span', { text: NAV.sortLabel() }), el('span', { 'aria-hidden': 'true', text: ' ⌄' }));
+		sortB.addEventListener('click', () => NAV.sortMenu(sortB));
+		const addB = EDIT ? el('button', { type: 'button', cls: 'sortb', id: 'nb-add', title: L.wNewNb, 'aria-label': L.wNewNb, text: '+' }) : null;
+		addB?.addEventListener('click', () => newFolderDialog(''));
+		const nbBody = [el('div', { cls: 'sec nbsec', text: L.notebooks, hidden: 'hidden' }), branch('', 0), nb];
+		if (T.orphans) nb.append(el('li', {}, node([el('span', { cls: 'ico', text: '📄' }), el('span', { cls: 'name', text: L.orphans }), el('span', { cls: 'cnt', text: String(T.orphans) })], { view: 'orphans', sel: isSel('view', 'orphans'), go: () => goView('orphans') })));
+		if (T.conflicts) nb.append(el('li', {}, node([el('span', { cls: 'conf', text: '!' }), el('span', { cls: 'name', text: L.conflicts }), el('span', { cls: 'cnt', text: String(T.conflicts) })], { view: 'conflicts', sel: isSel('view', 'conflicts'), go: () => goView('conflicts') })));
+		nav.append(NAV.section('nb', L.notebooks, nbBody, { extra: [sortB, addB] }));
+		// B2 (0.5, mockup bl) + B30 (0.6): the notes linking to the open note, and the notes without any link
 		if (typeof T.unlinked === 'number') {
 			const ll = el('ul', {}, el('li', { id: 'linked-with' }));
 			ll.append(el('li', { title: L.unlinkedHint }, node([el('span', { cls: 'ico', text: '◌', 'aria-hidden': 'true' }), el('span', { cls: 'name', text: L.unlinked }), el('span', { cls: 'cnt', text: String(T.unlinked) })],
 				{ view: 'unlinked', sel: isSel('view', 'unlinked'), go: () => goView('unlinked') })));
-			ul.append(el('li', {}, el('div', { cls: 'sec', text: L.links }), ll));
+			nav.append(NAV.section('links', L.nvLinks, ll));
 		}
-		if ((T.tags || []).length) {
-			const tl = el('ul');
-			for (const g of T.tags) {
-				const name = g.enc ? L.encrypted : g.title;
-				const state = filter.inc.includes(g.id) ? '✓' : filter.exc.includes(g.id) ? '−' : '';
-				tl.append(el('li', {}, node([el('span', { cls: 'st', text: state, 'aria-hidden': 'true' }), el('span', { cls: 'dot', vars: { '--c': tagColor(name) }, 'aria-hidden': 'true' }),
-					el('span', { cls: 'name', text: '#' + name }), shareMark(shareFor('tag', g.id)), el('span', { cls: 'cnt', text: String(g.count) })],
-				{ tag: g.id, sel: !!state, go: () => addTag(g.id), menu: e => tagMenu(g.id, e) })));
-			}
-			ul.append(el('li', {}, el('div', { cls: 'sec', text: L.tags }), tl));
+		const tl = el('ul');
+		for (const g of T.tags || []) {
+			const name = g.enc ? L.encrypted : g.title;
+			const state = filter.inc.includes(g.id) ? '✓' : filter.exc.includes(g.id) ? '−' : '';
+			tl.append(el('li', {}, node([el('span', { cls: 'st', text: state, 'aria-hidden': 'true' }), el('span', { cls: 'dot', vars: { '--c': tagColor(name) }, 'aria-hidden': 'true' }),
+				el('span', { cls: 'name', text: '#' + name }), shareMark(shareFor('tag', g.id)), el('span', { cls: 'cnt', text: String(g.count) })],
+			{ tag: g.id, sel: !!state, go: () => addTag(g.id), menu: e => tagMenu(g.id, e) })));
 		}
+		if (!(T.tags || []).length) tl.append(el('li', { cls: 'empty', text: L.nvNoTags }));
 		const htags = T.hiddenTags || [];
 		if (htags.length) {
 			const m = el('button', { type: 'button', cls: 'more', id: 'hidden-tags-toggle', 'aria-expanded': String(showHiddenTags), text: fmt(L.hiddenTags, htags.length) });
@@ -295,8 +325,9 @@
 				}
 				li.append(hl);
 			}
-			ul.append(li);
+			tl.append(li);
 		}
+		nav.append(NAV.section('tags', L.tags, tl, { count: (T.tags || []).length }));
 		const roots = (T.hidden || []).filter(f => f.root);
 		if (roots.length) {
 			const m = el('button', { type: 'button', cls: 'more', 'aria-expanded': String(showHidden), text: fmt(L.hiddenCount, roots.length) + ' · ' + L.hiddenManage });
@@ -315,23 +346,19 @@
 				}
 				li.append(hl);
 			}
-			ul.append(li);
+			nav.append(NAV.section('hidden', L.nvHiddenSec, el('ul', {}, li), { count: roots.length }));
 		}
-		ul.append(el('li', { cls: 'trashli' }, node([icon('trash'), el('span', { cls: 'name', text: L.trash })], { view: 'trash', sel: isSel('view', 'trash'), go: () => goView('trash') })));
-		nav.append(ul);
+		nav.append(el('ul', { cls: 'trashul' }, el('li', { cls: 'trashli' }, node([icon('trash'), el('span', { cls: 'name', text: L.trash })], { view: 'trash', sel: isSel('view', 'trash'), go: () => goView('trash') }))));
+		NAV.splitters(nav);
+		NAV.restoreScroll();
 		updateLinked();
+		NAV.paint();
 	}
-	// "Linked with „…“": the notes that link to the note open in column 3 (or the one the list shows)
+	// B30 (0.6): "Links to this note (n)": the notes that link to the note open in column 3 (or the one the list shows)
 	function updateLinked() {
 		const li = $('linked-with');
 		if (!li) return;
-		li.textContent = '';
-		const n = view.kind === 'link' ? { id: view.id, title: view.title } : current;
-		if (!n || n.enc || !ID.test(n.id || '')) return;
-		const sel = !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === 'link' && view.id === n.id;
-		const label = fmt(L.linkedWith, n.title || L.untitled);
-		li.append(node([icon('link'), el('span', { cls: 'name', title: label, text: label })], { view: 'linked', sel, go: () => goLinked(n) }));
-		li.lastChild.append(helpButton('linked'));
+		NAV.linked(li, view.kind === 'link' ? { id: view.id, title: view.title } : current);
 	}
 	function goLinked(n) {
 		leaveShared(); view = { kind: 'link', id: n.id, title: n.title || '' }; query = ''; $('q').value = ''; renderTree(); showList(); level(2);
@@ -408,7 +435,7 @@
 			}
 		} else if (view.kind === 'link') c.append(L.links + ' › ' + fmt(L.linkedWith, view.title || L.untitled));
 		else if (view.view === 'unlinked') c.append(L.links + ' › ' + L.unlinked);
-		else c.append({ all: L.all, orphans: L.orphans, conflicts: L.conflicts, recent: L.recent, trash: L.trash }[view.view] || '');
+		else c.append({ all: L.all, orphans: L.orphans, conflicts: L.conflicts, recent: L.recent, trash: L.trash, favorites: L.nvFavorites }[view.view] || '');
 	}
 
 	function filterBar() {
@@ -478,9 +505,21 @@
 							el('div', {}, el('div', { cls: 't' }, folderTitle(f), shareMark(shareFor('folder', f.id))), el('div', { cls: 'm', text: nNotes(f.total) })));
 						go.addEventListener('click', () => goFolder(f.id));
 						const row = el('div', { cls: 'row sub' }, go);
-						row.addEventListener('contextmenu', e => { e.preventDefault(); folderMenu(f, e); });
+						row.addEventListener('contextmenu', e => { if (e.shiftKey) return; e.preventDefault(); folderMenu(f, e); });
 						box.append(row);
 					}
+				}
+			}
+			const favs = view.kind === 'view' && view.view === 'favorites' && !query && !filtering ? T.folders.filter(f => f.favorite) : [];
+			if (favs.length) { // B14 (0.6): the favourite notebooks first
+				box.append(el('div', { cls: 'sec', text: L.notebooks }));
+				for (const f of favs) {
+					const go = el('button', { type: 'button', cls: 'go', 'data-sub': f.id }, folderMark(f),
+						el('div', {}, el('div', { cls: 't' }, folderTitle(f)), el('div', { cls: 'm', text: folderPath(f.id) })));
+					go.addEventListener('click', () => goFolder(f.id));
+					const row = el('div', { cls: 'row sub' }, go);
+					row.addEventListener('contextmenu', e => { if (e.shiftKey) return; e.preventDefault(); folderMenu(f, e); });
+					box.append(row);
 				}
 			}
 			box.append(el('div', { cls: 'sec', id: 'notes-count', text: fmt(L.notes, r.total) }));
@@ -502,8 +541,15 @@
 			if (c && state.get(c) === 1) for (let i = path.indexOf(c); i < path.length; i++) parent.set(path[i], ''); // a loop
 			for (const q of path) state.set(q, 2);
 		}
+		// B15 (0.6): pinned notes on top (first page; not in search results), in a group that stays visible
+		const pf = NAV.pinnedFirst(r.notes, !!(query || filtering) || !!offset);
+		if (pf.pinned.length) {
+			const wrap = el('div', { cls: 'pinwrap' }, el('div', { cls: 'sec pinsec', text: L.nvPinnedSec }));
+			for (const n of pf.pinned) wrap.append(noteRow(n, 0, showFolder));
+			$('notes-count')?.before(wrap);
+		}
 		const byParent = new Map();
-		for (const n of r.notes) { const p = parent.get(n.id); if (!byParent.has(p)) byParent.set(p, []); byParent.get(p).push(n); }
+		for (const n of pf.rest) { const p = parent.get(n.id); if (!byParent.has(p)) byParent.set(p, []); byParent.get(p).push(n); }
 		const stack = [...(byParent.get('') || [])].reverse().map(n => [n, 0]);
 		while (stack.length) {
 			const [n, depth] = stack.pop();
@@ -514,6 +560,7 @@
 		if (r.offset + r.notes.length < r.total) {
 			box.append(el('button', { type: 'button', cls: 'more', text: fmt(L.more, r.total - r.offset - r.notes.length), on: () => list(r.offset + r.notes.length).catch(fail) }));
 		}
+		NAV.paint();
 		if (!offset && r.hiddenTotal) { // hidden by the user: a line at the end, greyed out when shown
 			const box2 = el('div', { id: 'hidden-notes' });
 			const t = el('button', { type: 'button', cls: 'more', 'aria-expanded': String(showHiddenNotes), text: r.hiddenTotal === 1 ? L.hiddenNote1 : fmt(L.hiddenNotes, r.hiddenTotal) });
@@ -533,7 +580,9 @@
 		}
 	}
 
+	const listNotes = new Map(); // id -> the note of a list row (0.6: multi-select)
 	function noteRow(n, depth, showFolder) {
+		listNotes.set(n.id, n);
 		const title = n.enc ? '🔒 ' + L.encrypted : (n.title || L.untitled);
 		const overdue = n.todo && !n.done && n.due;
 		const f = F.get(n.folder);
@@ -542,7 +591,7 @@
 		if (showFolder && f) meta.append(' · ', folderMark(f), ' ', folderTitle(f));
 		const go = el('button', { type: 'button', cls: 'go', 'data-id': n.id },
 			n.todo ? el('span', { cls: 'chk' + (n.done ? ' on' : ''), role: 'img', 'aria-label': n.done ? '☑' : '☐', text: n.done ? '✓' : '' }) : el('span', { cls: 'ico', text: '📄' }),
-			el('div', {}, el('div', { cls: 't' + (n.enc ? ' enc' : '') }, title, shareMark(shareFor('note', n.id)),
+			el('div', {}, el('div', { cls: 't' + (n.enc ? ' enc' : '') }, NAV.pinMark(n), title, n.favorite ? el('span', { cls: 'fav', text: ' ★', title: L.nvFavorite, 'aria-label': L.nvFavorite }) : null, shareMark(shareFor('note', n.id)),
 				n.attachments ? el('span', { title: L.attachments, 'aria-label': L.attachments, text: ' 📎' }) : null,
 				n.conflict ? el('span', { cls: 'conf', text: L.conflict }) : null,
 				fresh.has(n.id) ? el('span', { cls: 'new', text: L.eNew }) : null), meta));
@@ -550,7 +599,7 @@
 		const tags = n.tags?.length ? el('div', { cls: 'tags' }, ...n.tags.map(id => tagChip(id)).filter(Boolean)) : null;
 		const row = el('div', { cls: 'row' + (n.done ? ' done' : '') + (n.id === selected ? ' sel' : '') + (fresh.has(n.id) ? ' fresh' : ''), 'data-note': n.id, vars: { '--ind': (12 + depth * 18) + 'px' } }, go);
 		if (tags) go.lastChild.append(tags);
-		row.addEventListener('contextmenu', e => { e.preventDefault(); noteMenu(n, e); });
+		row.addEventListener('contextmenu', e => { if (e.shiftKey) return; e.preventDefault(); noteMenu(n, e); });
 		go.addEventListener('keydown', e => {
 			if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); noteMenu(n, e); }
 			else if (e.key === 'Delete' && EDIT && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); trashNoteDialog(n); } // asks first (0.5 m3)
@@ -949,6 +998,7 @@
 			EDIT ? { label: L.wNewSubDots, run: () => newFolderDialog(f.id) } : null,
 			EDIT ? { label: L.mvMenu, run: () => moveDialog('folder', f.id, folderTitle(f), f.parent || '') } : null,
 			EDIT ? { label: L.trMenu, cls: 'red', run: () => trashFolderDialog(f) } : null,
+			'-', ...NAV.folderItems(f),
 		], opener);
 	}
 	function isBelow(id, ancestor) {
@@ -970,6 +1020,7 @@
 				: { label: L.mHideNote, run: () => saveHidden('hiddenNotes', [...hiddenNoteIds, n.id]) },
 			EDIT ? { label: L.mvMenu, run: () => moveDialog('note', n.id, n.enc ? L.encrypted : (n.title || L.untitled), n.folder) } : null,
 			shareItem('note', n.id, n.title || L.untitled, { enc: n.enc, note: true, hidden: hiddenNoteIds.includes(n.id) }),
+			'-', ...NAV.noteItems(n),
 			EDIT ? '-' : null,
 			EDIT ? { label: L.trMenu, cls: 'red', run: () => trashNoteDialog(n) } : null,
 		]);
@@ -1319,7 +1370,7 @@
 		cb.addEventListener('change', () => { showExpired = cb.checked; renderShared(); });
 		const box = el('div', { id: 'shared' }, el('div', { cls: 'top' }, el('h2', { text: fmt(L.ovTitle, activeShares()) }), el('span', { cls: 'hint', text: L.ovHint }),
 			el('label', { cls: 'hint' }, cb, ' ', L.ovExpired)));
-		if (!SH.allowed) box.append(el('div', { cls: 'warn', text: L.ovOff }));
+		if (!SH.allowed) box.append(el('div', { cls: 'warn', id: 'sh-off', text: L.ovOff }));
 		else if (SH.blocked === 'reshare') box.append(el('div', { cls: 'warn', id: 'sh-reshare', text: L.shWhyReshare }));
 		const list = SH.shares.filter(s => showExpired || !isExpired(s));
 		if (!list.length) box.append(el('div', { cls: 'empty', text: L.ovEmpty }));
@@ -2340,57 +2391,10 @@
 	}
 	// Drag and drop (pointer: fine only): a note row or a notebook onto a notebook of the tree; a notebook onto the
 	// heading "Notizbücher" = top level. Targets that would make no change or a cycle do not accept the drop.
-	let drag = null;
-	function dragSource(elm, item) {
-		if (!EDIT || !FINE) return;
-		elm.setAttribute('draggable', 'true');
-		elm.addEventListener('dragstart', e => {
-			drag = item;
-			e.dataTransfer.effectAllowed = 'move';
-			e.dataTransfer.setData('application/x-note4all', item.kind + ':' + item.id);
-			elm.classList.add('dragging');
-		});
-		elm.addEventListener('dragend', () => { drag = null; elm.classList.remove('dragging'); dropOff(); });
-	}
-	function dropOff(keep) {
-		for (const x of document.querySelectorAll('#tree .drop')) if (x !== keep) { x.classList.remove('drop'); x.removeAttribute('aria-dropeffect'); }
-		if (!keep) $('droptip')?.remove();
-	}
-	function dropAt(e) {
-		const node = e.target.closest?.('#tree .node');
-		const go = node?.querySelector(':scope > button.go[data-folder]');
-		if (go && !node.classList.contains('ghost')) return { node, to: go.dataset.folder };
-		const sec = e.target.closest?.('#tree .nbsec');
-		return sec && drag?.kind === 'folder' ? { node: sec, to: '' } : null;
-	}
-	function treeDrop() {
-		if (!EDIT || !FINE) return;
-		const nav = $('tree');
-		nav.addEventListener('dragover', e => {
-			if (!drag) return;
-			const t = dropAt(e);
-			if (!t || !canMove(drag, t.to)) { dropOff(); return; }
-			e.preventDefault();
-			e.dataTransfer.dropEffect = 'move';
-			dropOff(t.node);
-			t.node.classList.add('drop');
-			t.node.setAttribute('aria-dropeffect', 'move');
-			let tip = $('droptip');
-			if (!tip) { tip = el('div', { id: 'droptip', role: 'status' }); document.body.append(tip); }
-			const text = fmt(L.mvDropTip, t.to ? folderPath(t.to) : L.pickTop);
-			if (tip.textContent !== text) tip.textContent = text;
-			tip.style.left = (e.clientX + 14) + 'px';
-			tip.style.top = (e.clientY + 18) + 'px';
-		});
-		nav.addEventListener('dragleave', e => { if (!nav.contains(e.relatedTarget)) dropOff(); });
-		nav.addEventListener('drop', e => {
-			const d = drag, t = d && dropAt(e);
-			dropOff();
-			if (!t || !canMove(d, t.to)) return;
-			e.preventDefault();
-			move(d.kind, d.id, t.to, d.title).then(r => { if (r.status !== 200) toast(writeError(r)); });
-		});
-	}
+	// 0.6 (B5/B8/B10): drag and drop is NAV's (nav.js): several items, badge, forbidden targets, line "between", the note
+	// list as a target, hover opens a notebook, autoscroll, undo
+	function dragSource(elm, item) { NAV.dragSource(elm, item); }
+	function treeDrop() { NAV.treeDrop(); }
 
 	// ---- C3: tags at the note (mockup tg): "＋ Tag" with a combobox, × removes a tag from this note ----
 	function noteTags(n) { const box = el('div', { cls: 'tags', id: 'note-tags' }); fillTags(box, n); return box; }
@@ -3139,6 +3143,17 @@
 		timer = setTimeout(() => { leaveShared(); query = e.target.value.trim(); renderTree(); showList(); if (query) level(2); }, 250);
 	});
 	window.addEventListener('hashchange', () => { if (!writeHash()) fromHash(true); });
+	NAV = NAVF({
+		el, fmt, L, $, prefs, save, fail, loc, root, COLORS, ID, EDIT, FINE, F, kids, hiddenKids, open, node, icon, helpButton, folderTitle, folderPath,
+		renderTree, loadTree, showList, postJson, writeError, toast, menu, modal, cancelButton, moveDialog, move, canMove, isBelow, growBranch,
+		openNote, goLinked, newNote, newFolder, newFolderDialog, newGone, api,
+		view: () => view, selected: () => selected, listNote: id => listNotes.get(id), dialogOpen: () => !!dlgEl || !!menuEl,
+		isLinkSel: n => !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === 'link' && view.id === n.id,
+		focusLater: sel => requestAnimationFrame(() => document.querySelector(sel)?.focus()),
+	});
+	NAV.header();
+	NAV.installSelection();
+	NAV.installMenus();
 	newButton();
 	treeDrop();
 	loadTree().catch(fail);

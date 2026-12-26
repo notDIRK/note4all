@@ -19,7 +19,7 @@ tests/test-checks.sh >/dev/null
 tests/check-syntax.sh release/*.sh webapp-build/*.sh
 tests/test-release.sh >/dev/null
 tests/test-git-isolation.sh >/dev/null
-for f in tests/*.js tests/online/*.js tests/share/*.js app/note4all/bridge/bridge.js app/note4all/online/online.js app/note4all/online/editor.js editor-build/*.js; do node --check "$f"; done
+for f in tests/*.js tests/online/*.js tests/share/*.js app/note4all/bridge/bridge.js app/note4all/online/nav.js app/note4all/online/online.js app/note4all/online/editor.js editor-build/*.js; do node --check "$f"; done
 node tests/check-bridge.js >/dev/null
 python3 tests/check-l10n.py >/dev/null
 # notDIRK style (0.5): one palette, WCAG AA contrast in light and dark, cyan never text, own fonts with their licence.
@@ -73,5 +73,7 @@ CONTAINER=$C NC=$NC NOTES=$NOTES tests/share/check-share.sh
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/style} tests/online/check-style-browser.sh; fi
 # The usability fixes of 0.5 (links to notes, shortcuts, phone, trash date, Delete, rename, fresh lists) in a browser.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/ux} tests/online/check-ux-browser.sh; fi
+# The navigation of 0.6 P1 (multi-select, drag, sort, favourites, pins, menus, symbols, sections) in a browser.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/nav} tests/online/check-nav-browser.sh; fi
 tests/check-static.sh
 if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi
