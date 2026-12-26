@@ -746,14 +746,14 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # as a note, time zone, refusals, edit off, Versions off), links between notes (Linked from, link:,
                                      # Without links, large notes, a 0.4 index, shared links show no outside title), A6
     PW=.. CHROME=.. node tests/online/check-editor-corpus.js
-                                     # 26: the formatted editor's safe mode over 432 Markdown samples (Joplin + CommonMark
+                                     # 27: the formatted editor's safe mode over 432 Markdown samples (Joplin + CommonMark
                                      # spec): unedited byte for byte, an edit stays in its block, a checkbox = one character,
-                                     # neighbours keep their meaning, no empty line saved as <br />, "[ ] ", note links
+                                     # neighbours keep their meaning, a picture in a checklist adds no blank line, no empty line saved as <br />, "[ ] ", note links
                                      # ("[[", Ctrl+K, pasted note address), strict CSP (no Nextcloud needed; also in run.sh)
     tests/check-editor-build.sh      # editor bundle: exact versions, lockfile integrity, no install scripts, rebuilt byte
                                      # for byte, licence list (also in run.sh and CI)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 243 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
+                                     # 245 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
                                      # rename, tags, attachments, trash, an interrupted notebook trash vs. a Joplin multi-delete, export and its limits)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
                                      # 146 (MOCK: 124): stage C in the browser (new, move, rename, tags, attachments, trash, share target)

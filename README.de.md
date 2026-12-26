@@ -766,6 +766,7 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
                                                  # keine verwaisten Anhangsbytes, Papierkorb-Gruppen (0.5)
     php tests/online/unit-struct.php             # 118: Neues, Verschieben, Tags, Anhänge, Papierkorb, Notizbuch umbenennen (0.5)
     php tests/online/unit-export.php             # 18: Export (Testfunktion): Joplins Aufbau Markdown + Front Matter
+    php tests/online/unit-diff.php               # 15: die formatierten Änderungen des Seitenverlaufs (Blöcke, LCS, eingeklappte Teile)
     python3 tests/online/check-readonly-code.py  # statisch: liest nur über die Datei-API, kein Schreibaufruf
     python3 tests/online/check-testgate.py       # statisch: jede Test-Route unter online/api/test/ geht zuerst durch TestGate, POST behält CSRF
     python3 tests/online/check-vendor.py         # mitgelieferter Fremdcode in NOTICE.md mit Version und Lizenz
@@ -776,11 +777,11 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
     tests/check-ids.sh                           # keine internen Entscheidungs-IDs in veröffentlichten Dateien
     [DOCS=<docs>] python3 tests/check-help-anchors.py  # 6: jeder Abschnitt, auf den die Hilfe verweist, steht in guide.{en,de,es}.md
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<Ordner>] tests/online/check-style-browser.sh
-                                     # 92: Stil und Hilfe im Browser, hell und dunkel: Farben, Schriften aus der App, WCAG AA
+                                     # 94: Stil und Hilfe im Browser, hell und dunkel: Farben, Schriften aus der App, WCAG AA
                                      # jedes sichtbaren Texts (Seite, Notiz, Editor, geteilte Seite), die (i)-Popover per Maus,
                                      # Tastatur (Tab und Escape in Dialogen) und auf dem Handy (Paare, Drehen), Link zur Anleitung; keine Anfrage nach außen
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 243 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
+                                     # 248 HTTP (+ 59 Browser mit PW/CHROME): eigene Testnutzer, Nur-lesen-Nachweis (Dateien und
                                      # Datei-Cache vorher/nachher), Schritte + Hintergrundjob, geteilter Ordner, Ordner-Einstellung,
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre
@@ -793,16 +794,27 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
                                      # 6: ein echter WebDAV-Upload zwischen Prüfung und Schreiben bekommt 423
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-history.sh
-                                     # 74 HTTP (+ 43 Browser): Seitenverlauf (Liste, Lesen, ganze Fassung, Wiederherstellen,
-                                     # als eigene Notiz, Ablehnungen), Verweise (Verlinkt von, link:, Ohne Verweise, große
+                                     # 79 HTTP (+ 49 Browser): Seitenverlauf (Liste, Lesen, formatierte Änderungen, ganze Fassung, Wiederherstellen,
+                                     # als eigene Notiz, Zeitzone, Ablehnungen, Bearbeiten aus, Versionen aus), Verweise (Verlinkt von, link:, Ohne Verweise, große
                                      # Notizen, Index aus 0.4, geteilte Links zeigen keinen fremden Titel), A6
+    PW=.. CHROME=.. node tests/online/check-editor-corpus.js
+                                     # 27: der sichere Modus des formatierten Editors über 432 Markdown-Beispiele (Joplin +
+                                     # CommonMark-Spezifikation): unbearbeitet Byte für Byte, eine Änderung bleibt in ihrem Block,
+                                     # ein Kästchen = ein Zeichen, Nachbarn behalten ihre Bedeutung, ein Bild in einer Checkliste fügt
+                                     # keine Leerzeile ein, keine leere Zeile als <br />, "[ ] ", Notizlinks ("[[", Strg+K,
+                                     # eingefügte Notizadresse), strenge CSP (ohne Nextcloud; auch in run.sh)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 243 (+3 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
+                                     # 245 (+3 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
                                      # Notizbuch umbenennen, Tags, Anhänge, Papierkorb, unterbrochener Notizbuch-Papierkorb vs. Mehrfachlöschen in Joplin,
                                      # Export und seine Grenzen)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
                                      # 146 (MOCK: 124): Stufe C im Browser (Neu, Verschieben, Umbenennen, Tags, Anhänge,
                                      # Papierkorb, Teilen-Ziel)
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<Ordner>] tests/online/check-ux-browser.sh
+                                     # 54: die Bedienungs-Verbesserungen von 0.5 (auch in run.sh mit PW/CHROME): Links zu Notizen,
+                                     # Titel → Text, direkt im Editor öffnen, Tastenkürzel und „?“, Pfeiltasten, Umbenennen mit F2,
+                                     # Papierkorb-Datum, Entf fragt, Bildnamen und -menü, frische Listen und Zahlen, Handy
+                                     # (Hinweis, „⋯“, Werkzeugleiste), eine neue Notiz öffnet sofort, auch wenn der Index beschäftigt ist
     JOPLIN=<Joplin-Terminal-App>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
                                      # 116, langsam, nur auf Wunsch (run.sh: JOPLIN_SYNC=1): ein echter Joplin-Client
                                      # (Ziel Nextcloud) gegen die Schreibrouten in einem eigenen Wegwerf-Container
