@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Online view, network view (server part): `GET online/api/graph` (`note=<id>&depth=1|2`, `folder=<id>`, `all=1`)
+  returns the notes, the links between them and the notebook tree for the mind map from the index, never a note body
+  and nothing the lists hide; at most 2000 notes, 10000 links, 2000 notebooks (B36).
 - Online view: a new note takes its title from its first line while you type (as in OneNote), without Markdown marks;
   a title typed by hand is kept.
 

@@ -153,7 +153,7 @@ check('snapshot has the sync folders', before[0].count('\n') > M['items'] and be
 anon = S()
 st, h, _ = anon.get(APP)
 check('page without login goes to the login', st == 303 and '/login' in h.get('Location', ''), f'{st} {h.get("Location")}')
-for path in ('api/tree', 'api/notes?view=all'):
+for path in ('api/tree', 'api/notes?view=all', 'api/graph?all=1'):
     st, _, _ = anon.get(APP + path, headers={'X-Note4ALL': '1'})
     check(f'{path} without login: 401', st == 401, str(st))
 st, _, _ = anon.get(APP + 'note/' + M['notes'][0])
@@ -643,7 +643,7 @@ def settle(want):  # Nextcloud keeps app config in APCu for a few seconds (occ r
     return False
 try:
     check('notes address config active', settle(404))
-    for p in ('', 'app.js', 'api/tree', 'note/' + M['notes'][0], 'res/' + M['images'][0]):
+    for p in ('', 'app.js', 'api/tree', 'api/graph?all=1', 'note/' + M['notes'][0], 'res/' + M['images'][0]):
         st, h, _ = S().get(APP + p, headers={'X-Note4ALL': '1'})
         check(f'online view not served on the notes address: /{p}', st == 404 and '/login' not in h.get('Location', ''), str(st))
     st, _, _ = S().req(APP + 'api/prefs', data=b'{"w1":300}', headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method='POST')

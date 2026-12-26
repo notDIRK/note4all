@@ -42,6 +42,7 @@ php tests/online/unit-edit.php >/dev/null
 php tests/online/unit-writer.php >/dev/null
 php tests/online/unit-struct.php >/dev/null
 php tests/online/unit-export.php >/dev/null
+php tests/online/unit-graph.php >/dev/null
 php tests/online/unit-diff.php >/dev/null
 php tests/share/unit.php >/dev/null
 php tests/share/unit-image.php >/dev/null
@@ -61,6 +62,7 @@ CONTAINER=$C NC=$NC NOTES=$NOTES ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-delegation.sh
 CONTAINER=$C tests/online/unit-in-container.sh >/dev/null
 CONTAINER=$C NC=$NC tests/online/check-online.sh
+CONTAINER=$C NC=$NC tests/online/check-graph.sh
 CONTAINER=$C NC=$NC tests/online/check-edit.sh
 CONTAINER=$C tests/online/check-lock.sh
 CONTAINER=$C NC=$NC tests/online/check-filelock.sh

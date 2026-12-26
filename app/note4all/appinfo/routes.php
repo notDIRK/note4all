@@ -34,6 +34,8 @@ $routes = [
 		['name' => 'editor_asset#style', 'url' => '/online/editor.css', 'verb' => 'GET'],
 		['name' => 'online#tree', 'url' => '/online/api/tree', 'verb' => 'GET'],
 		['name' => 'online#notes', 'url' => '/online/api/notes', 'verb' => 'GET'],
+		// Network view (0.6 B36): ids, titles, notebooks, links, tree; never a note body.
+		['name' => 'online#graph', 'url' => '/online/api/graph', 'verb' => 'GET'],
 		['name' => 'online#note', 'url' => '/online/note/{id}', 'verb' => 'GET'],
 		['name' => 'online#resource', 'url' => '/online/res/{id}', 'verb' => 'GET'],
 		// Version history (0.5 B1): Nextcloud's earlier versions of a note's file, read only (restore: edit#restore).

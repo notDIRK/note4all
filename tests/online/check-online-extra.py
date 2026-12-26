@@ -206,7 +206,7 @@ s.set_folder('Joplin')
 s2 = S()
 st, h, _ = s2.login(U, PW)
 check('password accepted, second factor asked', st == 303 and 'challenge' in h.get('Location', ''), f'{st} {h.get("Location")}')
-for p, hd in (('', {}), ('api/tree', {'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'}), ('api/notes?view=all', {'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'}),
+for p, hd in (('', {}), ('api/tree', {'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'}), ('api/notes?view=all', {'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'}), ('api/graph?all=1', {'X-Note4ALL': '1', 'Sec-Fetch-Site': 'same-origin'}),
               ('note/' + NOTE, {}), ('res/f117f170bde14da4800f67034cdd016f', {})):
     st, h, body = s2.req(APP + p, headers=hd)
     check(f'before the second factor: /online/{p} gives nothing', st != 200 and b'Echt' not in body and b'<article>' not in body, f'{st} {h.get("Location")} {body[:120]}')

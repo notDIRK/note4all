@@ -7,6 +7,7 @@ namespace OCA\Note4All\Controller;
 use OCA\Note4All\BackgroundJob\BuildOnlineIndex;
 use OCA\Note4All\Http\OnlineResponse;
 use OCA\Note4All\Online\BlockDiff;
+use OCA\Note4All\Online\Graph;
 use OCA\Note4All\Online\ImageMeta;
 use OCA\Note4All\Online\Index;
 use OCA\Note4All\Online\IndexStore;
@@ -1201,6 +1202,72 @@ class OnlineController extends Controller {
 		}
 		return OnlineResponse::json($out, 'index;dur=' . ($this->index->stats['total_ms'] ?? 0)
 			. ', text;dur=' . ($this->index->stats['text_ms'] ?? 0) . ', total;dur=' . round((hrtime(true) - $t0) / 1e6, 1));
+	}
+
+	/**
+	 * Network view (0.6 B36), read only: notes as nodes, links between notes (`:/<id>` in a body, as for the backlinks)
+	 * as edges, and the notebook tree for the mind map, from the index (Graph). Never a note body; only what the lists
+	 * show (no trash, conflict, encrypted note, hidden note or notebook, nothing below a hidden notebook).
+	 *
+	 * Exactly one of: `note=<id>&depth=1|2` (the note and the notes up to 1 or 2 link steps away, either direction),
+	 * `folder=<id>` (the notebook, the notebooks below it, their notes), `all=1` (everything). 400 for anything else,
+	 * 404 if the note or notebook is not one the lists show (hidden, in the trash, encrypted note, unknown).
+	 *
+	 * Answer (JSON):
+	 *   scope      'note' | 'folder' | 'all';  center: the note or notebook id, null for all;  depth: 1|2 (note), else 0
+	 *   nodes      [{id, title ('' = untitled), folder (notebook id, '' if none shown), updated (ms), todo, done,
+	 *               parent? (Multitool subpage: the parent note's id, a node of the same notebook)}]
+	 *              note: walk order, the note first; folder/all: most recently changed first
+	 *   edges      [[fromId, toId]]: fromId's text links to toId; both are nodes; each pair once, no self links
+	 *   folders    [{id, title ('' if encrypted), parent ('' = top, or a notebook not in this list), enc,
+	 *               color? (Multitool colour name), hex? (its colour), mark? (Multitool emoji)}]
+	 *              folder/all: the notebooks of the tree; note: the notebooks of the nodes. No notebook icons.
+	 *   tree       folder/all: pre-order list for the mind map [{type: 'folder'|'note', id, parent ('' = top), depth
+	 *              (0 = top)}]: notebooks in the Multitool order then by title, in each first its sub-notebooks, then
+	 *              its notes by title, a subpage below its parent note; all: notes without notebook last at the top.
+	 *              Titles and colours: look up the id in nodes / folders. note: [] (no tree).
+	 *   encrypted  encrypted notes left out (in the scope; note: the neighbours seen)
+	 *   truncated  true if a limit cut the answer; total: {nodes, edges, folders} before the cut;
+	 *   limits     {nodes: 2000, edges: 10000, folders: 2000}
+	 *   updating?  true while the index is being read (the page may ask again)
+	 * While the first index is built: {building: {done, total}} only.
+	 */
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function graph(string $note = '', string $folder = '', string $all = '', string $depth = '1'): Response {
+		$t0 = hrtime(true);
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$given = ($note !== '' ? 1 : 0) + ($folder !== '' ? 1 : 0) + ($all !== '' ? 1 : 0);
+		if ($given !== 1 || ($note !== '' && !preg_match(SyncItem::ID, $note)) || ($folder !== '' && !preg_match(SyncItem::ID, $folder))
+			|| ($all !== '' && $all !== '1') || !in_array($depth, ['1', '2'], true)) {
+			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
+		}
+		$uid = $user->getUID();
+		$idx = $this->load($uid);
+		if ($idx === null) {
+			return OnlineResponse::json(['missing' => true]);
+		}
+		if (!$idx['built']) {
+			return OnlineResponse::json(['building' => ['done' => $idx['total'] - count($idx['pending']), 'total' => $idx['total']]]);
+		}
+		$items = $idx['items'];
+		$graph = new Graph($items, $this->hiddenFolders($uid, $items), array_flip($this->settings->hidden($uid, 'notes')));
+		$out = match (true) {
+			$note !== '' => $graph->note($note, (int)$depth),
+			$folder !== '' => $graph->folder($folder),
+			default => $graph->all(),
+		};
+		if ($out === null) {
+			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
+		}
+		if (!$idx['complete']) {
+			$out['updating'] = true;
+		}
+		return OnlineResponse::json($out, 'index;dur=' . ($this->index->stats['total_ms'] ?? 0)
+			. ', total;dur=' . round((hrtime(true) - $t0) / 1e6, 1));
 	}
 
 	/** One note as a document of its own, rendered and sanitized, for the page's sandboxed iframe. */
