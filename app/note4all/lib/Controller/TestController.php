@@ -239,13 +239,16 @@ class TestController extends Controller {
 		// the temp disk keeps its reserve: what the export holds at most (the sizes of its notes and attachments, at most
 		// MAX_ZIP) must fit into the free space above it, else 507 {reason: space} before anything is written
 		$need = 0;
-		foreach (array_merge(array_keys($plan), array_keys($resources)) as $iid) {
-			$need += (int)($items[$iid]['s'] ?? 0);
+		foreach (array_keys($plan) as $nid) {
+			$need += (int)($items[$nid]['s'] ?? 0);
+		}
+		foreach (array_keys($resources) as $rid) {
+			$need += $this->index->resourceSize($uid, $rid) ?? 0; // the data, not its item file (critic 0.5 E3b M1)
 		}
 		$free = @disk_free_space(sys_get_temp_dir());
 		$reserve = max(0, (int)$this->appConfig->getValueString('note4all', self::RESERVE_KEY, (string)self::RESERVE));
 		if ($free !== false && $free < min($need, self::MAX_ZIP) + $reserve) {
-			$r = OnlineResponse::json(['reason' => 'space']);
+			$r = OnlineResponse::json(['reason' => 'space', 'need' => $need]);
 			$r->setStatus(Http::STATUS_INSUFFICIENT_STORAGE);
 			return $r;
 		}

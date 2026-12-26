@@ -387,9 +387,10 @@ class Shares {
 		$this->pruneCache(); // also leftovers (e.g. a copy cached while its link was revoked)
 	}
 
-	/** Cleaned copies (ShareCache) only of links that still exist. */
+	/** Cleaned copies (ShareCache) only of links that still exist, are active and have not ended. */
 	private function pruneCache(): void {
-		$this->cache->keepOnly(array_map(fn (array $e) => $e[0], $this->ends(null)));
+		$now = $this->time->getTime();
+		$this->cache->keepOnly(array_values(array_map(fn (array $e) => $e[0], array_filter($this->ends(null), fn (array $e) => $e[2] && $e[1] > $now))), $now);
 	}
 
 	/** The user's links that have not ended (under the admin's current maximum; deactivated ones count too). */

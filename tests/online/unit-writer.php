@@ -777,6 +777,13 @@ namespace {
 	$r = (new NoteWriter($fi2, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']))->untrashFolder('u', $P);
 	check('restoring that notebook: the notes deleted on their own before stay in the trash', $r['code'] === 'ok' && $dtOf($f, $P) === '0'
 		&& $dtOf($f, $nn('e')) === '0' && [$dtOf($f, $nn('a')), $dtOf($f, $nn('b'))] === ['100', '100'], json_encode($r));
+	// two stopped runs of this notebook (two records, one of them without items left): done = no record left of either
+	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100'], $nn('e') => ['0', '0']]);
+	$GLOBALS['groupSettings']->runs['u'] = [['t' => '90', 'root' => (string)$f->fid, 'folder' => $P], ['t' => '100', 'root' => (string)$f->fid, 'folder' => $P],
+		['t' => '95', 'root' => (string)$f->fid, 'folder' => $Q]];
+	$r = $w->trashFolder('u', $P);
+	eq('two stopped runs of this notebook, then one that is done: only the record of the other notebook stays', ['95'],
+		array_column($GLOBALS['groupSettings']->runs['u'] ?? [], 't'));
 	// a record of another notebook or of another sync folder with the same time: not this notebook's run
 	foreach (['another notebook' => [(string)7, $Q], 'another sync folder' => ['8', $P]] as $what => [$rootId, $fid]) {
 		[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100'], $nn('e') => ['0', '0']]);

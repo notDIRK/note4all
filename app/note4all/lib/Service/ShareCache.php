@@ -9,6 +9,7 @@ use OCP\Files\AppData\IAppDataFactory;
 use OCP\Files\IAppData;
 use OCP\Files\NotFoundException;
 use OCP\Files\SimpleFS\ISimpleFolder;
+use OCP\IAppConfig;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -17,19 +18,27 @@ use Psr\Log\LoggerInterface;
  * link (`sharecache-<link id>`): nothing cleaned for one link is ever served for another one, also not of the same
  * owner. Keyed by the attachment's Nextcloud file id, its ETag (a changed file is a new key) and ImageMeta::CLEANER
  * (a changed cleaner makes new copies). A file that could not be cleaned is remembered as such (empty entry).
- * Bounded: at most PER_LINK bytes per link (the oldest copies go first) and TOTAL bytes for all links (above it,
- * nothing more is cached: cleaned on each request as before). Removed with the link (revoke, purge, the owner's
- * deletion, "delete all links"; leftovers by the daily purge) and when the app is disabled.
+ * Bounded: at most PER_LINK bytes per link (the oldest copies go first) and TOTAL bytes for all links, each entry
+ * counted as at least MIN_ENTRY bytes; when all is full with other links' copies, nothing is cached for FULL_PAUSE
+ * seconds (cleaned on each request as before, without listing the cache each time). Removed with the link (revoke,
+ * the owner's deletion, "delete all links"), for links that ended or are deactivated, and copies older than MAX_AGE
+ * (a copy of a picture the owner has deleted meanwhile is gone after that, critic 0.5 E3b L5) by the daily purge,
+ * and when the app is disabled.
  * Best effort: any error of the app data means "not cached", never a failed answer.
  */
 class ShareCache {
 	public const PER_LINK = 64 * 1024 * 1024;
 	public const TOTAL = 512 * 1024 * 1024;
+	public const MIN_ENTRY = 4096;
+	public const MAX_AGE = 7 * 24 * 3600;
+	private const FULL_PAUSE = 3600;
+	private const FULL_KEY = 'share_cache_full_until';
 	private const PREFIX = 'sharecache-';
 	private IAppData $appData;
 
 	public function __construct(
 		IAppDataFactory $appDataFactory,
+		private IAppConfig $appConfig,
 		private LoggerInterface $logger,
 	) {
 		$this->appData = $appDataFactory->get('note4all');
@@ -50,8 +59,8 @@ class ShareCache {
 
 	/** Remembers the cleaned copy ('' = not cleanable) of a link, within the bounds. */
 	public function put(int $link, string $key, string $bytes): void {
-		$size = strlen($bytes);
-		if ($size > ImageMeta::MAX_CLEAN || $size > self::PER_LINK) {
+		$size = max(self::MIN_ENTRY, strlen($bytes));
+		if ($size > ImageMeta::MAX_CLEAN || $size > self::PER_LINK || time() < $this->appConfig->getValueInt('note4all', self::FULL_KEY, 0)) {
 			return;
 		}
 		try {
@@ -59,22 +68,25 @@ class ShareCache {
 			$mine = [];
 			foreach ($this->folders() as $name => $dir) {
 				foreach ($dir->getDirectoryListing() as $f) {
-					$total += $f->getSize();
+					$total += max(self::MIN_ENTRY, $f->getSize());
 					if ($name === self::PREFIX . $link) {
 						$mine[] = $f;
 					}
 				}
 			}
 			usort($mine, fn ($a, $b) => $a->getMTime() <=> $b->getMTime());
-			$own = array_sum(array_map(fn ($f) => $f->getSize(), $mine));
+			$own = array_sum(array_map(fn ($f) => max(self::MIN_ENTRY, $f->getSize()), $mine));
 			while ($mine !== [] && ($own + $size > self::PER_LINK || $total + $size > self::TOTAL)) {
 				$old = array_shift($mine);
-				$own -= $old->getSize();
-				$total -= $old->getSize();
+				$cost = max(self::MIN_ENTRY, $old->getSize());
+				$own -= $cost;
+				$total -= $cost;
 				$old->delete();
 			}
 			if ($own + $size > self::PER_LINK || $total + $size > self::TOTAL) {
-				return; // full with copies of other links: not cached
+				// full with copies of other links: not cached, and no listing on every request for a while
+				$this->appConfig->setValueInt('note4all', self::FULL_KEY, time() + self::FULL_PAUSE);
+				return;
 			}
 			$dir = $this->folder($link);
 			try {
@@ -95,15 +107,29 @@ class ShareCache {
 		}
 	}
 
-	/** Everything except the copies of these links (the links that still exist). @param list<int> $links */
-	public function keepOnly(array $links): void {
+	/**
+	 * Everything except the copies of these links (the links that still exist and are active), and of those only the
+	 * copies younger than MAX_AGE. @param list<int> $links
+	 */
+	public function keepOnly(array $links, ?int $now = null): void {
 		$keep = array_flip(array_map(fn ($id) => self::PREFIX . $id, $links));
+		$cut = ($now ?? time()) - self::MAX_AGE;
 		try {
 			foreach ($this->folders() as $name => $dir) {
 				if (!isset($keep[$name])) {
 					$dir->delete();
+					continue;
+				}
+				foreach ($dir->getDirectoryListing() as $f) {
+					if ($f->getMTime() < $cut) {
+						$f->delete();
+					}
 				}
 			}
+		} catch (\Throwable $e) {
+		}
+		try {
+			$this->appConfig->deleteKey('note4all', self::FULL_KEY);
 		} catch (\Throwable $e) {
 		}
 	}

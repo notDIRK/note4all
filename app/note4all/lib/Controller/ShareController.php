@@ -168,9 +168,10 @@ class ShareController extends Controller {
 				$rest = stream_get_contents($h, ImageMeta::MAX_CLEAN + 1 - strlen($head));
 				$all = $head . ($rest === false ? '' : $rest);
 				unset($rest); // one copy less in memory while cleaning
-				$clean = strlen($all) === $size ? ImageMeta::strip($all) : null;
+				$complete = strlen($all) === $size;
+				$clean = $complete ? ImageMeta::strip($all) : null;
 				unset($all);
-				if ($data[3] !== '') {
+				if ($data[3] !== '' && $complete) { // a short read (storage hiccup) is not remembered as "cannot be cleaned"
 					$this->cache->put((int)$row['id'], $key, $clean ?? '');
 				}
 			} elseif ($clean === '') {

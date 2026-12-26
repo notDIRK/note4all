@@ -934,7 +934,8 @@ class NoteWriter {
 			if ($r['code'] !== 'ok') {
 				return $r + $count;
 			}
-			$this->settings->removeTrashRuns($uid, $old === null ? [$t] : [$t, $old]); // done: nothing of it stopped midway
+			// done: the whole notebook is in the trash now, no record of it (or of one below it) is needed any more
+			$this->settings->removeTrashRuns($uid, array_merge([$t], array_map('strval', array_keys($runTimes))));
 			return ['code' => 'ok'] + $count;
 		}, true);
 	}

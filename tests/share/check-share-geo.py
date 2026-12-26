@@ -217,6 +217,28 @@ try:
         u1.post(f'/{sid2}/revoke')
         check('cache: revoking a link removes its cached copies', entries(f'{appdata}/sharecache-{sid2}') == [] and len(entries(cdir)) > 0,
               f'{entries(appdata + "/sharecache-" + str(sid2))} {entries(cdir)}')
+        # the daily purge (critic 0.5 E3b L5): copies of a deactivated link go, and copies older than 7 days
+        JOB = 'OCA\\Note4All\\BackgroundJob\\PurgeShares'
+
+        def purge():
+            jobs = json.loads(occ('background-job:list', '-c', JOB, '--output=json') or '[]')
+            if jobs:
+                occ('background-job:execute', '--force-execute', str(jobs[0]['id']))
+            return bool(jobs)
+        u1.post(f'/{sid}', body={'active': False})
+        ran = purge()
+        check('cache: the daily purge removes the copies of a deactivated link', ran and entries(cdir) == [], f'{ran} {entries(cdir)}')
+        u1.post(f'/{sid}', body={'active': True})
+        for ref in refs[:4]:
+            fetch(ref)
+        have = entries(cdir)
+        if have:
+            subprocess.run(['docker', 'exec', C, 'touch', '-d', '10 days ago', f'{cdir}/{have[0]}'], check=True)
+            occ('files:scan-app-data', 'note4all')  # Nextcloud's file cache keeps the times: let it see the older one
+        purge()
+        left = entries(cdir)
+        check('cache: the daily purge removes copies older than 7 days, keeps the others', len(have) >= 2 and have[0] not in left and set(left) == set(have[1:]), f'{have} {left}')
+        occ('security:bruteforce:reset', GW)
     check('sync folder files unchanged (SHA-256 before and after)', before != '' and sums() == before)
     if sid:
         u1.post(f'/{sid}/revoke')

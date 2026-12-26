@@ -78,17 +78,22 @@ for rx in (r'getStorage\s*\(', r'getCache\s*\(', r'getInternalPath\s*\(', r'\\OC
 if 'getUserFolder' not in idx:
     fail.append('Index does not use the user folder')
 store = code(os.path.join(A, 'lib/Online/IndexStore.php'))
-if re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserFolder|IUserSession|IStorage|Filesystem|\bView\b|IUserMountCache|\\OC\\', store):
+if re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserFolder|IUserSession|IStorage|Filesystem|\bView\b|IUserMountCache|\\OC\\|\bServer\s*::|\\OCP\\Server\b', store) \
+        or re.search(r'^use\s+OCA\\Note4All\\(?!Service\\OnlineSettings;)', store, re.M):
     fail.append("IndexStore can reach users' files")
 # Its only storage: this app's own app data.
 if re.findall(r"IAppDataFactory\s*->\s*get\(|->get\(\s*'[^']*'\s*\)", store) != ["->get('note4all')"] \
         or re.search(r'\buse\s+OCP\\Files\\(?!AppData\\IAppDataFactory|IAppData|NotFoundException|NotPermittedException|GenericFileException|SimpleFS\\ISimpleFolder)', store):
     fail.append("IndexStore uses more than this app's app data")
 # The cleaned copies of shared links' pictures (critic 0.5 E3 L2): the same limits as the IndexStore.
+# Exactly these imports, no service locator, no other class of the app (critic 0.5 E3b L7), one ->get (the app data).
 cache = code(os.path.join(A, 'lib/Service/ShareCache.php'))
-if re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserFolder|IUserSession|IStorage|Filesystem|\bView\b|IUserMountCache|\\OC\\', cache) \
-        or re.findall(r"IAppDataFactory\s*->\s*get\(|->get\(\s*'[^']*'\s*\)", cache) != ["->get('note4all')"] \
-        or re.search(r'\buse\s+OCP\\Files\\(?!AppData\\IAppDataFactory|IAppData|NotFoundException|SimpleFS\\ISimpleFolder)', cache) \
+CACHE_USES = ['OCA\\Note4All\\Online\\ImageMeta', 'OCP\\Files\\AppData\\IAppDataFactory', 'OCP\\Files\\IAppData', 'OCP\\Files\\NotFoundException',
+              'OCP\\Files\\SimpleFS\\ISimpleFolder', 'OCP\\IAppConfig', 'Psr\\Log\\LoggerInterface']
+if re.findall(r'^use\s+([^;]+);', cache, re.M) != CACHE_USES \
+        or re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserFolder|IUserSession|IStorage|Filesystem|\bView\b|IUserMountCache|\\OC\\|\bServer\s*::|\\OCP\\|\\OCA\\|\bnew\s+(?!\w*Exception\b)\w', cache) \
+        or re.findall(r'->\s*get\s*\(', cache) != ['->get('] or "->get('note4all')" not in cache \
+        or re.search(r'(?<!ImageMeta)::\s*\w+\s*\(', cache) \
         or [m.group(0) for m in FUNCS.finditer(cache)]:
     fail.append("ShareCache can reach more than this app's app data")
 # Shared links (0.3): the public controller never uses the Nextcloud session; the share service and its settings

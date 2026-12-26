@@ -708,6 +708,38 @@ except ValueError:
 check('too little free space on the temp disk for this export: 507 space', st == 507 and jb.get('reason') == 'space', f'{st} {b[:100]}')
 st, _, _ = other.get('api/test/export?scope=all')
 check('with the default reserve: export 200', st == 200, st)
+# the estimate counts the attachments' data, not only their small item files (critic 0.5 E3b M1): a note with 40 MiB of
+# attachments; the 507 answer says how much it needs
+BIG = s.post('create/note', {'folder': BOOK_SUB, 'title': 'Grosse Anhaenge', 'body': 'x'})[1].get('id', '')
+T0 = '2026-12-25T10:00:00.000Z'
+links = []
+for k in range(2):
+    rid = f'{k:02d}' + 'bc' * 15
+    dexec('sh', '-c', f'head -c {20 * 1024 * 1024} /dev/urandom > {root(u1)}/.resource/{rid}')
+    meta = (f"big{k}.bin\n\nid: {rid}\nmime: application/octet-stream\nfilename: big{k}.bin\ncreated_time: {T0}\nupdated_time: {T0}\n"
+            f"user_created_time: {T0}\nuser_updated_time: {T0}\nfile_extension: bin\nencryption_cipher_text: \nencryption_applied: 0\n"
+            f"encryption_blob_encrypted: 0\nsize: {20 * 1024 * 1024}\nis_shared: 0\nshare_id: \nmaster_key_id: \nuser_data: \n"
+            f"blob_updated_time: 0\nocr_text: \nocr_details: \nocr_status: 0\nocr_error: \ntype_: 4")
+    dexec('sh', '-c', f'cat > {root(u1)}/{rid}.md', input_=meta.encode())
+    links.append(f'[big{k}.bin](:/{rid})')
+dexec('sh', '-c', f'cat > {root(u1)}/{BIG}.md', input_=text(u1, BIG).replace('Grosse Anhaenge\n\nx\n', 'Grosse Anhaenge\n\n' + '\n\n'.join(links) + '\n', 1).encode())
+dexec('chown', '-R', 'www-data:www-data', root(u1))
+occ('files:scan', '--path', f'/{u1}/files/Joplin')
+for _ in range(5):
+    s.json('tree')
+occ('config:app:set', 'note4all', 'export_temp_reserve', '--value=999999999999999999')
+time.sleep(4)
+st, _, b = s.get(f'api/test/export?scope=note&id={BIG}&format=zip')
+occ('config:app:delete', 'note4all', 'export_temp_reserve')
+time.sleep(4)
+try:
+    jb = json.loads(b)
+except ValueError:
+    jb = {}
+check('export space: the estimate counts the 40 MiB of attachment data (507, need >= 40 MiB)', st == 507 and jb.get('reason') == 'space'
+      and 40 * 1024 * 1024 <= jb.get('need', 0) < 41 * 1024 * 1024, f'{st} {b[:100]}')
+st, _, _ = s.get(f'api/test/export?scope=note&id={BIG}&format=zip')
+check('export space: with the default reserve that note exports (200)', st == 200, st)
 J = os.environ.get('JOPLIN', '')
 if J:
     st, h, b = s.get('api/test/export?scope=all&format=zip&fm=1')
