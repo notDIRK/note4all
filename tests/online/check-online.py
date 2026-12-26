@@ -180,7 +180,7 @@ FONT = NC + '/index.php/apps/note4all/font/'
 check('page CSP: fonts only from the app (font-src = its font route)', re.search(r"(^|; )font-src " + re.escape(FONT) + r";", csp) is not None, csp)
 style = re.search(r'<style>([^<]*)</style>', page)
 urls = re.findall(r'url\(\s*["\']?([^"\')]*)', style.group(1)) if style else []
-check('page: brand with logo in the header; the style loads only the two fonts of the app', '<header><h1 class="brand"><svg class="logo"' in page
+check('page: brand with logo in the header; the style loads only the two fonts of the app', '<header><a class="ncback" id="nc-back"' in page and '<span class="vsep" aria-hidden="true"></span><h1 class="brand"><svg class="logo"' in page
       and sorted(urls) == [FONT + 'Montserrat.woff2', FONT + 'RobotoMono.woff2'] and '@import' not in style.group(1), str(urls))
 for name in ('Montserrat.woff2', 'RobotoMono.woff2'):
     st, h, body = anon.get(FONT + name)
