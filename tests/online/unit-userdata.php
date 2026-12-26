@@ -1,0 +1,86 @@
+<?php
+
+// Unit tests of 0.6 P1 (D-cad): the writers of Joplin's folder icon and of the Notebook Multitool's user_data entry `m`
+// {v, o, f, c, i, p}. Other plugins' entries and every other byte of user_data stay byte-identical; Joplin's shapes:
+// @joplin/lib 3.7 Folder.serializeIcon, models/utils/userData.ts setUserData ({v, t[, d: 1]}).
+// Run: php tests/online/unit-userdata.php   (exit code 0 = all pass)
+declare(strict_types=1);
+
+$lib = __DIR__ . '/../../app/note4all/lib';
+require $lib . '/Online/SyncItem.php';
+require $lib . '/Online/Marks.php';
+require $lib . '/Online/UserData.php';
+
+use OCA\Note4All\Online\Marks;
+use OCA\Note4All\Online\UserData as U;
+
+$fail = 0;
+$n = 0;
+function eq(string $name, $want, $got): void {
+	global $fail, $n;
+	$n++;
+	if ($want !== $got) {
+		$fail++;
+		echo "FAIL $name: want " . var_export($want, true) . ' got ' . var_export($got, true) . "\n";
+	}
+}
+$P = 'io.github.notdirk.notebook-multitool';
+$T = 1766700000000;
+
+// icon: exactly the agreed Joplin shape, '' removes it; only one emoji
+eq('icon emoji', '{"emoji":"📚","name":"","dataUrl":"","type":1}', U::icon('📚'));
+eq('icon remove', '', U::icon(null));
+eq('icon not an emoji', null, U::icon('ab'));
+eq('icon read back by Marks', ['icon' => ['type' => 'emoji', 'emoji' => '📚']], Marks::folder(['icon' => U::icon('📚')]));
+
+// empty user_data: a new namespace and key as Joplin's setUserData writes it
+eq('new colour', '{"' . $P . '":{"m":{"v":{"v":1,"c":"blue"},"t":' . $T . '}}}', U::setMeta('', ['c' => 'blue'], $T));
+eq('version 2 with icon mark', '{"' . $P . '":{"m":{"v":{"v":2,"i":"🌱"},"t":' . $T . '}}}', U::setMeta('', ['i' => '🌱'], $T));
+eq('version 3 with pin', '{"' . $P . '":{"m":{"v":{"v":3,"f":true,"p":true},"t":' . $T . '}}}', U::setMeta('', ['f' => true, 'p' => true], $T));
+eq('order integral float as int', '{"' . $P . '":{"m":{"v":{"v":1,"o":2},"t":' . $T . '}}}', U::setMeta('', ['o' => 2.0], $T));
+eq('order fraction', '{"' . $P . '":{"m":{"v":{"v":1,"o":1.5},"t":' . $T . '}}}', U::setMeta('', ['o' => 1.5], $T));
+
+// foreign entries byte-identical (odd spacing, escapes, other keys of our plugin)
+$foreign = '{"other.plugin" : {"x":{"v":"a\/b \u00e9","t":1}} ,"' . $P . '":{"h":{"v":{"v":1,"p":{}},"t":5},"m":{"v":{"v":1,"c":"red","o":3},"t":7}}, "z":[1,{"q":"}"}]}';
+$out = U::setMeta($foreign, ['c' => 'green'], $T);
+eq('foreign prefix kept', '{"other.plugin" : {"x":{"v":"a\/b \u00e9","t":1}} ,"' . $P . '":{"h":{"v":{"v":1,"p":{}},"t":5},"m":', substr((string)$out, 0, strpos($foreign, '"m":') + 4));
+eq('foreign suffix kept', '}, "z":[1,{"q":"}"}]}', substr((string)$out, -strlen('}, "z":[1,{"q":"}"}]}')));
+eq('merged m', ['v' => 1, 'o' => 3, 'c' => 'green'], json_decode((string)$out, true)[$P]['m']['v']);
+eq('time set', $T, json_decode((string)$out, true)[$P]['m']['t']);
+eq('Marks reads it', ['color' => 'green', 'order' => 3], Marks::folder(['user_data' => (string)$out]));
+
+// our namespace missing: appended, rest untouched
+$o2 = U::setMeta('{"a":{"k":{"v":1,"t":2}}}', ['f' => true], $T);
+eq('append namespace', '{"a":{"k":{"v":1,"t":2}},"' . $P . '":{"m":{"v":{"v":1,"f":true},"t":' . $T . '}}}', $o2);
+// namespace without m: key appended inside
+$o3 = U::setMeta('{"' . $P . '":{"h":{"v":1,"t":2}}}', ['c' => 'teal'], $T);
+eq('append key', '{"' . $P . '":{"h":{"v":1,"t":2},"m":{"v":{"v":1,"c":"teal"},"t":' . $T . '}}}', $o3);
+eq('empty object', '{"' . $P . '":{"m":{"v":{"v":1,"c":"teal"},"t":' . $T . '}}}', U::setMeta('{}', ['c' => 'teal'], $T));
+
+// removing the last field: deleted entry like Joplin's deleteItemUserData; removing a field keeps the others
+eq('delete last', '{"' . $P . '":{"m":{"v":0,"t":' . $T . ',"d":1}}}', U::setMeta('{"' . $P . '":{"m":{"v":{"v":1,"f":true},"t":1}}}', ['f' => null], $T));
+eq('remove pin back to v1', '{"' . $P . '":{"m":{"v":{"v":1,"c":"red"},"t":' . $T . '}}}', U::setMeta('{"' . $P . '":{"m":{"v":{"v":3,"c":"red","p":true},"t":1}}}', ['p' => null], $T));
+eq('deleted entry starts fresh', '{"' . $P . '":{"m":{"v":{"v":1,"c":"red"},"t":' . $T . '}}}', U::setMeta('{"' . $P . '":{"m":{"v":0,"t":1,"d":1}}}', ['c' => 'red'], $T));
+eq('unknown field kept', ['v' => 1, 'c' => 'red', 'x' => 9], json_decode((string)U::setMeta('{"' . $P . '":{"m":{"v":{"v":1,"x":9},"t":1}}}', ['c' => 'red'], $T), true)[$P]['m']['v']);
+
+// refused (null): newer format, broken JSON, wrong shapes, bad values
+eq('newer version refused', null, U::setMeta('{"' . $P . '":{"m":{"v":{"v":9,"c":"red"},"t":1}}}', ['c' => 'blue'], $T));
+eq('broken json', null, U::setMeta('{"a":', ['c' => 'blue'], $T));
+eq('not an object', null, U::setMeta('[1]', ['c' => 'blue'], $T));
+eq('namespace not object', null, U::setMeta('{"' . $P . '":5}', ['c' => 'blue'], $T));
+eq('unknown colour', null, U::setMeta('', ['c' => 'black'], $T));
+eq('bad icon', null, U::setMeta('', ['i' => 'x'], $T));
+eq('unknown field name', null, U::setMeta('', ['zz' => 1], $T));
+eq('bad order', null, U::setMeta('', ['o' => INF], $T));
+eq('flag must be true or null', null, U::setMeta('', ['f' => false], $T));
+eq('duplicate key refused', null, U::setMeta('{"' . $P . '":{"m":{"v":{"v":1},"t":1}},"' . $P . '":{}}', ['c' => 'red'], $T));
+// no change: the same bytes (nothing to write)
+$same = '{"' . $P . '":{"m":{"v":{"v":1,"c":"red"},"t":1}}}';
+eq('same value unchanged', $same, U::setMeta($same, ['c' => 'red'], $T));
+
+// read: pin and favourite of a note or notebook
+eq('read pin', ['f' => true, 'p' => true], U::flags('{"' . $P . '":{"m":{"v":{"v":3,"f":true,"p":true},"t":1}}}'));
+eq('read deleted', [], U::flags('{"' . $P . '":{"m":{"v":0,"t":1,"d":1}}}'));
+
+echo $fail === 0 ? "unit-userdata: $n/0 ok\n" : "unit-userdata: " . ($n - $fail) . "/$fail FAILED\n";
+exit($fail === 0 ? 0 : 1);

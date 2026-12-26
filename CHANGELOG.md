@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Groundwork for notebook icon, colour, order, favourite and pin (0.6 P1, D-cad): writers for Joplin's own folder `icon` and the Notebook Multitool's `user_data` entry `m` (new field `p` = pinned, stored as version 3); other plugins' data stays byte-identical. Not yet wired to the online view.
 - Online view: a new note takes its title from its first line while you type (as in OneNote), without Markdown marks;
   a title typed by hand is kept.
 
