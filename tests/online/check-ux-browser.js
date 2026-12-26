@@ -198,8 +198,11 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await page.keyboard.type(' und mehr');
 		await sleep(500);
 		check('(B2) a title typed by hand stays when the first line changes', await page.locator('#edit-title').inputValue() === 'Eigener Titel', await page.locator('#edit-title').inputValue());
-		await menuItem('Leseansicht'); // updated on purpose (B16): before, "Fertig" (gone)
-		check('(B2) saved with the title typed by hand', await until(async () => { const id = await newNoteId(); return !!id && disk(id).startsWith('Eigener Titel\n'); }, 15000));
+		// updated on purpose (B16): before, "Fertig" (gone); leaving by opening another note (autosave writes first; a new
+		// note's head may have no "⋯" before its first save)
+		const nid2 = await newNoteId();
+		await page.locator(`#list .row[data-note]:not([data-note="${nid2}"]) button.go`).first().click();
+		check('(B2) saved with the title typed by hand', await until(async () => !!nid2 && disk(nid2).startsWith('Eigener Titel\n'), 15000), nid2);
 
 		// ---- a just created note opens at once, also while the tree and the list are loading (the index is busy) ----
 		const race = [];
