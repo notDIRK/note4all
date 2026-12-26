@@ -120,6 +120,12 @@ class Index {
 	 * @param float $budget seconds of reading in this call
 	 * @return array{etag: string, items: array<string, array>, files: array<string, array{0: string, 1: int, 2: int}>, pending: list<array>, total: int, built: bool, complete: bool}|null
 	 */
+	/** load() again, past the result kept for this request (another request may have finished updating meanwhile). */
+	public function reload(string $uid, float $budget = 1.5): ?array {
+		unset($this->memo[$uid]);
+		return $this->load($uid, $budget);
+	}
+
 	public function load(string $uid, float $budget = 1.5): ?array {
 		if (isset($this->memo[$uid])) {
 			return $this->memo[$uid];

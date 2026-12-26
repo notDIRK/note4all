@@ -1,7 +1,7 @@
 // The formatted editor of the online view: toolbar (desktop and phone), OneNote-like shortcuts, link dialog, image
 // size, and the safe-mode core (safe.js). Loaded by online.js only when a note is edited (script editor.js of the
 // app, allowed by the page's policy). The page gives texts (L), the attachment URL and a change callback; it reads
-// the note's Markdown with getBody(). Nothing here talks to the server.
+// the note's Markdown with getBody(). Nothing here talks to the server (the note search of the link dialog asks the page).
 import { callCommand } from '@milkdown/kit/utils';
 import { editorViewCtx } from '@milkdown/kit/core';
 import {
@@ -31,7 +31,8 @@ const key = s => isMac ? s.replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥') : 
 
 /**
  * host: element to fill. o: {body, L, resUrl(id), onChange(), onAttach?() (toolbar button "Attach file"),
- * onFiles?([File]) (files pasted or dropped into the text)}.
+ * onFiles?([File]) (files pasted or dropped into the text), findNotes?(q) -> Promise<[{id, title, path}]> (the link
+ * dialog's note search), noteTitle?(id) -> Promise<string|null> (a pasted note address gets the note's title)}.
  * Returns {info, getBody(), open(md) -> info, focus(), destroy(), el, toolbar}. info.markdownOnly: the note must
  * be edited in the Markdown mode (info.why: 'toolarge' | 'check').
  */
@@ -173,11 +174,14 @@ export async function mount(host, o) {
 		ctxbar.setAttribute('aria-hidden', String(!inT && !sel));
 	};
 
-	// Link dialog (Ctrl+K): address; with an empty selection also the text. Empty address removes the link.
+	// Link dialog (Ctrl+K): address; with an empty selection also the text. Empty address removes the link. With
+	// o.findNotes (the online view) also a note search: a chosen note is linked as Joplin does it, [title](:/id) (a
+	// backlink for the online view, a working link in every Joplin app). "[[" opens it with the focus in the search
+	// (mode.bracket: where the two brackets were; they come back if the dialog is closed without a choice).
 	let dlg = null;
-	function linkDialog() {
-		if (dlg) { dlg.querySelector('input')?.focus(); return; }
-		const v = E.view, st = v.state, lt = st.schema.marks.link;
+	function linkDialog(mode = {}) {
+		if (dlg) { dlg.querySelector(mode.note ? '#n4a-link-q' : 'input')?.focus(); return; }
+		const v = E.view, st = v.state, lt = st.schema.marks.link, doc0 = st.doc;
 		let { from, to } = st.selection;
 		const $f = st.doc.resolve(from);
 		const cur = lt.isInSet($f.marks()) || (from < to ? null : null);
@@ -193,35 +197,119 @@ export async function mount(host, o) {
 		const ok = h('button', { type: 'button', cls: 'n4a-b txt pri', text: L.ok || 'OK' });
 		const rm = cur ? h('button', { type: 'button', cls: 'n4a-b txt', text: L.linkRemove }) : null;
 		const no = h('button', { type: 'button', cls: 'n4a-b txt', text: L.cancel });
+		// the note search (combobox: arrow keys choose, Enter links, a click links)
+		let q = null, res = null, hits = [], act = 0, seq = 0, timer = null;
+		const find = !!o.findNotes;
+		if (find) {
+			q = h('input', { type: 'search', cls: 'n4a-in', id: 'n4a-link-q', autocomplete: 'off', spellcheck: 'false', role: 'combobox',
+				'aria-expanded': 'false', 'aria-controls': 'n4a-link-res', 'aria-autocomplete': 'list', placeholder: L.noteSearchPh || '' });
+			res = h('ul', { cls: 'n4a-res', id: 'n4a-link-res', role: 'listbox', 'aria-label': L.noteSearch || 'Notes' });
+		}
+		const draw = () => {
+			res.textContent = '';
+			hits.forEach((n, i) => {
+				const li = h('li', { role: 'option', id: 'n4a-link-o' + i, cls: i === act ? 'hl' : null, 'aria-selected': String(i === act) },
+					h('span', { cls: 'n4a-rt', text: n.title || L.untitled || '…' }), n.path ? h('span', { cls: 'n4a-rp', text: n.path }) : null);
+				li.addEventListener('mousedown', e => e.preventDefault());
+				li.addEventListener('click', () => pick(n));
+				res.append(li);
+			});
+			if (!hits.length && q.value.trim()) res.append(h('li', { cls: 'n4a-none', text: L.noteNone || '–' }));
+			q.setAttribute('aria-expanded', String(hits.length > 0));
+			if (hits.length) q.setAttribute('aria-activedescendant', 'n4a-link-o' + act); else q.removeAttribute('aria-activedescendant');
+		};
+		const search = () => {
+			const my = ++seq, s = q.value.trim();
+			if (!s) { hits = []; draw(); return; }
+			Promise.resolve(o.findNotes(s)).then(r => { if (my !== seq || !dlg) return; hits = (Array.isArray(r) ? r : []).filter(n => /^[0-9a-f]{32}$/.test(n?.id || '')).slice(0, 8); act = 0; draw(); }, () => {});
+		};
 		dlg = h('div', { cls: 'n4a-dlg', role: 'dialog', 'aria-label': L.link, 'aria-modal': 'false' },
 			h('label', { for: 'n4a-link-url', text: L.linkUrl }), url,
 			needText ? h('label', { for: 'n4a-link-text', text: L.linkText }) : null, needText ? txt : null,
+			find ? h('label', { for: 'n4a-link-q', text: L.linkNote || 'Note' }) : null, q, res,
 			h('div', { cls: 'n4a-dlg-f' }, rm, no, ok));
-		const close = () => { dlg?.remove(); dlg = null; v.focus(); };
-		const apply = () => {
-			const href = url.value.trim();
-			if (href && !/^(https?:\/\/\S*|mailto:\S*|:\/[0-9a-f]{32}(?:[?#]\S*)?|#\S*)$/i.test(href)) { url.setCustomValidity(L.linkBad || 'http(s)'); url.reportValidity(); return; }
+		let done = false;
+		const close = () => {
+			if (!dlg) return;
+			dlg.remove(); dlg = null; clearTimeout(timer);
+			if (!done && mode.bracket != null) { // "[[" without a choice: the brackets and what was typed in the search
+				const at = v.state.doc === doc0 ? mode.bracket : v.state.selection.from;
+				v.dispatch(v.state.tr.insertText('[[' + (q?.value || '').replace(/[\r\n]+/g, ' '), at));
+			}
+			v.focus();
+		};
+		/** Inserts or sets the link (href), with text t where nothing was selected. */
+		const put = (href, t) => {
 			let tr = v.state.tr;
 			if (!href) tr = tr.removeMark(from, to, lt);
-			else if (from === to) { const t = txt.value || href; tr = tr.insert(from, st.schema.text(t, [lt.create({ href })])); }
+			else if (from === to) { tr = tr.insert(from, st.schema.text(t || href, [lt.create({ href })])); tr = tr.removeStoredMark(lt); }
 			else tr = tr.removeMark(from, to, lt).addMark(from, to, lt.create({ href }));
+			done = true;
 			v.dispatch(tr); close();
 		};
+		const pick = n => put(':/' + n.id, txt.value || n.title || n.id);
+		const apply = () => {
+			let href = url.value.trim();
+			const nid = noteIdOf(href); // the online view's address of a note: Joplin's own note link
+			if (nid) href = ':/' + nid;
+			if (href && !/^(https?:\/\/\S*|mailto:\S*|:\/[0-9a-f]{32}(?:[?#]\S*)?|#\S*)$/i.test(href)) { url.setCustomValidity(L.linkBad || 'http(s)'); url.reportValidity(); return; }
+			if (!href && from === to) { close(); return; }
+			put(href, txt.value);
+		};
 		url.addEventListener('input', () => url.setCustomValidity(''));
-		ok.addEventListener('click', apply);
+		ok.addEventListener('click', () => (q && document.activeElement === q && hits[act] && !url.value.trim() ? pick(hits[act]) : apply()));
 		no.addEventListener('click', close);
-		rm?.addEventListener('click', () => { v.dispatch(v.state.tr.removeMark(from, to, lt)); close(); });
+		rm?.addEventListener('click', () => { done = true; v.dispatch(v.state.tr.removeMark(from, to, lt)); close(); });
+		q?.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 150); });
+		q?.addEventListener('keydown', e => {
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) { act = (act + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; draw(); } }
+			else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (hits[act]) pick(hits[act]); else if (url.value.trim()) apply(); }
+		});
 		dlg.addEventListener('keydown', e => {
 			if (e.key === 'Tab') { // Tab stays inside the dialog
 				const f = [...dlg.querySelectorAll('input,button')], i = f.indexOf(document.activeElement);
 				e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
 			}
 			if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-			else if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); apply(); }
+			else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target !== q) { e.preventDefault(); apply(); }
 		});
 		host.insertBefore(dlg, area);
-		url.focus();
+		(mode.note && q ? q : url).focus();
 	}
+	/** A note link from an address of the online view (…/apps/note4all/online/#note=<id>, this server), else null. */
+	function noteIdOf(s) {
+		try {
+			const u = new URL(String(s).trim()), m = /^#note=([0-9a-f]{32})$/.exec(u.hash);
+			return m && u.origin === location.origin && /\/apps\/note4all\/online\/?$/.test(u.pathname) ? m[1] : null;
+		} catch { return null; }
+	}
+	// "[[" (not in code): the note search; the second bracket is not typed, the first one taken out again
+	const textInput = (view, from, to, text) => {
+		if (text !== '[' || !o.findNotes || from !== to || dlg) return false;
+		const $p = view.state.doc.resolve(from);
+		if (!$p.parent.inlineContent || $p.parent.type.spec.code || $p.marks().some(m => m.type.name === 'inlineCode')) return false;
+		if (from - $p.start() < 1 || view.state.doc.textBetween(from - 1, from) !== '[') return false;
+		view.dispatch(view.state.tr.delete(from - 1, from));
+		linkDialog({ note: true, bracket: from - 1 });
+		return true;
+	};
+	// A pasted address of a note in the online view: the note's link with its title (selected words keep theirs)
+	const pasteText = (view, t) => {
+		const id = noteIdOf(t);
+		if (!id) return false;
+		const s = view.state, sel = s.selection, lt = s.schema.marks.link, doc0 = s.doc;
+		const ins = title => {
+			const v = E.view, same = v.state.doc === doc0, { from, to } = same ? sel : v.state.selection;
+			const mark = lt.create({ href: ':/' + id });
+			let tr = v.state.tr;
+			if (from < to) tr = tr.addMark(from, to, mark);
+			else tr = tr.insert(from, v.state.schema.text(title || id, [mark])).removeStoredMark(lt);
+			v.dispatch(tr.scrollIntoView());
+		};
+		if (sel.from < sel.to || !o.noteTitle) ins('');
+		else Promise.resolve(o.noteTitle(id)).then(t => ins(typeof t === 'string' ? t : ''), () => ins(''));
+		return true;
+	};
 
 	// OneNote-like shortcuts where the browser leaves them free (Ctrl+B/I and Ctrl+Z/Y come with the editor).
 	const keymap = e => {
@@ -245,7 +333,7 @@ export async function mount(host, o) {
 		else if (e.altKey && k === 'h') f = mark('n4a_mark');
 		else if (!e.altKey && e.code === 'Digit1' && e.key === '1') f = task(true);
 		else if (!e.altKey && k === 'u') f = mark('n4a_ins');
-		else if (!e.altKey && k === 'k') f = linkDialog;
+		else if (!e.altKey && k === 'k') f = () => linkDialog();
 		else if (!e.altKey && k === '.') f = () => run(toggleBulletListCommand);
 		else if (!e.altKey && k === '/') f = () => run(toggleOrderedListCommand);
 		if (!f) return false;
@@ -254,7 +342,7 @@ export async function mount(host, o) {
 		return true;
 	};
 
-	E = await createEditor(area, { L, resUrl: o.resUrl, onChange: () => o.onChange?.(), onSelection: () => refresh(), keymap, onFiles: o.onFiles });
+	E = await createEditor(area, { L, resUrl: o.resUrl, onChange: () => o.onChange?.(), onSelection: () => refresh(), keymap, onFiles: o.onFiles, textInput, pasteText });
 	E.view.dom.id = 'n4a-pm';
 	const api = {
 		el: E.view.dom, toolbar: bar, core: E,

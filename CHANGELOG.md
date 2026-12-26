@@ -75,6 +75,14 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
 - **notDIRK style** in light and dark mode, with the fonts Montserrat and Roboto Mono bundled (nothing loaded from
   elsewhere).
 - The admin page and the editor say whether Nextcloud keeps file versions (app *Versions*).
+- **Links to notes from the editor:** `[[` or Ctrl+K opens a note search; the editor writes Joplin's `[title](:/id)`,
+  which works in every Joplin app and counts in *Linked from*. A pasted address of a note in the online view becomes
+  such a link; `[ ] ` and `[x] ` at the start of a line make a checklist item.
+- **Keyboard:** Ctrl+Alt+N new note, `/` or Ctrl+E search, `?` an overview of all shortcuts (also from the head of the
+  page and every help box), arrow keys in the notebook column and the note list, F2 or a double click renames a
+  notebook, Delete on a note in the list moves it to the trash (asks first; Enter confirms, *Undo* stays). Enter or
+  arrow down in the title goes on to the text.
+- **Open notes straight in the editor:** a switch in *View* (off by default, only where editing is allowed).
 
 ### Changed
 - Saving holds Nextcloud's file lock from the version check to the write: a Joplin upload of the same note in that
@@ -87,6 +95,14 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
 - German texts: Nextcloud's app is called „Versionen“, a state of a note „Fassung“.
 - The search reads the links of a large note (over 256 KB) from the whole file; an index built by 0.4 picks them up
   at the next change of the sync folder.
+- Page history: *Changes* shows the changes formatted as in the note (added parts marked, removed ones struck
+  through, unchanged parts folded); *Markdown* shows the changed lines. Versions within one minute are told apart by
+  their seconds.
+- On phones only *Edit* and *⋯* stay above the note (*Open in Joplin*, *Copy link*, *View*, *Page history* and
+  attachments are in *⋯*); the home screen tip is a one-line message, shown once and never over the editor.
+- *Remove from the note* below a picture is in a small menu *⋯*; *Rename …* is first in the notebook menu.
+- Pasted pictures are named *Screenshot YYYY-MM-DD HH-MM* (local time) instead of all *image.png*.
+- The trash shows and sorts by the time an item went into it, not by its last edit.
 
 ### Fixed
 - A new account without the sync folder `Joplin/` can sync from the web app: its first sync creates the folder (before,
@@ -102,6 +118,12 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
 - Export: one export per user at a time; a second one gets a clear message.
 - Read view: a backslash before punctuation is an escape as in Joplin (`\<` from OneNote imports); an image first in a
   list item stands on its own line; U+FFFC in a tag stays a space also inside quoted attribute values.
+- Formatted editor: empty lines at the end of a new or changed text are dropped instead of being saved as `<br />`
+  (which opened as a protected part next time); untouched blocks stay byte for byte.
+- The title of a version restored as a note of its own has the time in the browser's time zone, as in the list.
+- A note opened by its address brings its notebook into the list; the *Without links* count follows a new link.
+- A note saved a moment ago could show "refused to connect" while another request was updating the index; the note
+  now waits for it (at most about 2 s). After *Delete* in the list the focus goes on with the next note.
 
 ### Security
 - Every new write (create, move, rename, tags, attachments, trash, restore) has the same protection as editing: login,

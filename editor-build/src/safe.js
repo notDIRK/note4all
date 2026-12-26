@@ -14,6 +14,8 @@ import { $prose } from '@milkdown/kit/utils';
 import { Plugin, EditorState, NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { Fragment, Slice } from '@milkdown/kit/prose/model';
+import { inputRules, InputRule } from '@milkdown/kit/prose/inputrules';
+import { findWrapping } from '@milkdown/kit/prose/transform';
 import { render } from './oracle.js';
 import { preview, RES } from './preview.js';
 import { remarkJoplin, HANDLERS, markMark, insMark, supMark, subMark, mathNode, imgHtmlNode, rawNode, IMG_HTML } from './joplin.js';
@@ -44,6 +46,8 @@ const strip = j => {
 const same = (a, b) => a === b || (a.type === b.type && JSON.stringify(strip(a.toJSON())) === JSON.stringify(strip(b.toJSON())));
 const TASK = /^([ \t]*(?:>[ \t]*)*(?:[-*+]|\d{1,9}[.)])[ \t]+)\[([ xX])\](?=[ \t]+\S)/gm;
 const tasks = n => { const out = []; n.descendants(c => { if (c.type.name === 'list_item' && c.attrs.checked != null) out.push(!!c.attrs.checked); }); return out; };
+/** An empty line (Enter pressed): a paragraph with nothing but line breaks or spaces. Never saved (it would become `<br />`). */
+const emptyLine = n => n.type.name === 'paragraph' && n.content.content.every(c => c.type.name === 'hardbreak' || (c.isText && !c.text.trim()));
 const withoutChecks = j => { if (j.attrs && 'checked' in j.attrs) j = { ...j, attrs: { ...j.attrs, checked: j.attrs.checked == null ? null : false } }; if (j.content) j = { ...j, content: j.content.map(withoutChecks) }; return j; };
 
 export async function createEditor(root, o) {
@@ -105,6 +109,29 @@ export async function createEditor(root, o) {
 		return false;
 	} } })));
 	o.keymap && plugins.push($prose(() => new Plugin({ props: { handleKeyDown: (view, e) => o.keymap(e) } })));
+	// Typed text and pasted text the page handles itself (ui.js: "[[" opens the note search, an address of the online
+	// view becomes a note link); false = the editor's own handling.
+	o.textInput && plugins.push($prose(() => new Plugin({ props: { handleTextInput: (view, from, to, text) => o.textInput(view, from, to, text) } })));
+	o.pasteText && plugins.push($prose(() => new Plugin({ props: { handlePaste: (view, e) => {
+		if (e.clipboardData?.files?.length) return false;
+		const t = e.clipboardData?.getData('text/plain') || '';
+		if (!t || !o.pasteText(view, t)) return false;
+		e.preventDefault(); return true;
+	} } })));
+	// "[ ] " or "[x] " at the start of a line outside a list: a checklist item (as in Joplin's own editor); inside a
+	// list item the preset's rule makes the item a task.
+	plugins.push($prose(() => inputRules({ rules: [new InputRule(/^\[([ xX])\] $/, (state, m, start, end) => {
+		const $s = state.doc.resolve(start), s = state.schema;
+		if ($s.parent.type !== s.nodes.paragraph || $s.node(-1)?.type === s.nodes.list_item) return null;
+		const tr = state.tr.delete(start, end);
+		const range = tr.doc.resolve(start).blockRange();
+		const wrap = range && findWrapping(range, s.nodes.bullet_list);
+		if (!wrap) return null;
+		const item = wrap.find(w => w.type === s.nodes.list_item);
+		if (!item) return null;
+		item.attrs = { ...(item.attrs || {}), checked: m[1] !== ' ' };
+		return tr.wrap(range, wrap);
+	})] })));
 	// Node views: images (attachments via the app's URL, resize handle), protected blocks (preview + "Quelle bearbeiten").
 	plugins.push($prose(() => new Plugin({ props: { nodeViews: {
 		image: (n, v, g) => imageView(n, v, g, o),
@@ -193,7 +220,9 @@ export async function createEditor(root, o) {
 	};
 	E.save = () => {
 		const md = E.md, P = E.parts, nodes = [];
-		E.view.state.doc.forEach(n => nodes.push(n));
+		// empty lines the user added (Enter at the end, between blocks) are not written: Markdown has no empty
+		// paragraph, the serializer would write `<br />` (a protected HTML block when the note is opened again)
+		E.view.state.doc.forEach(n => { if (!emptyLine(n) || E.orig?.has(n)) nodes.push(n); });
 		if (!P) return md;
 		if (!P.length) { const t = serBlock(nodes); return t === '' ? md : t + (md.endsWith('\n') ? '\n' : ''); }
 		// 1. untouched nodes -> their original block

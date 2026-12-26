@@ -19,7 +19,7 @@ check('help texts: section names found', len(anchors) >= 12, str(anchors))
 # Each (i) opens the guide at the section of exactly its function (0.5.0), not at a general one.
 EXACT = {'edit': 'editor', 'auto': 'autosave', 'hist': 'history', 'linked': 'backlinks', 'move': 'move',
          'trash': 'trash', 'tags': 'tags-edit', 'attach': 'attachments-upload', 'maps': 'map-links', 'share': 'share',
-         'menu': 'more-menu', 'view': 'view-settings', 'rename': 'rename'}
+         'menu': 'more-menu', 'view': 'view-settings', 'rename': 'rename', 'keys': 'shortcuts'}
 pairs = dict(re.findall(r"^\t+'([a-z]+)' => \$h\(.*?, '([a-z][a-z0-9-]*)'\),?\s*$", body.group(0) if body else '', re.M))
 check('help texts: each (i) links the section of its own function', pairs == EXACT,
       str({k: (pairs.get(k), v) for k, v in {**EXACT, **pairs}.items() if pairs.get(k) != EXACT.get(k)}))

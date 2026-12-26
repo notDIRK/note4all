@@ -469,14 +469,14 @@ async function login(ctx, u) {
 	const hint = mp.locator('#pwa-hint');
 	await hint.waitFor({ timeout: 10000 }).catch(() => {});
 	check('(h) phone browser: hint "Zum Startbildschirm hinzufügen"', await hint.isVisible() && /Startbildschirm/.test(await hint.innerText()));
-	check('(h) hint is honest: nothing stored on the phone, no offline', /nichts gespeichert/i.test(await hint.innerText().catch(() => '')) && /Internet/.test(await hint.innerText().catch(() => '')));
 	await hint.locator('button', { hasText: "So geht's" }).click().catch(() => {});
 	const how = await hint.innerText().catch(() => '');
+	check('(h) hint is honest: nothing stored on the phone, no offline', /nichts gespeichert/i.test(how) && /Internet/.test(how), how);
 	check('(h) "So geht\'s": Android and iPhone steps', /Android/.test(how) && /iPhone/.test(how), how);
 	await mp.screenshot({ path: path.join(OUT, 'pwa-hint-phone.png') });
 	await mp.goto(ONLINE + '#note=' + M.uiphone);
 	await mp.locator('#reader iframe').waitFor({ timeout: 30000 });
-	await mp.locator('#pwa-hint button', { hasText: 'Nicht mehr zeigen' }).click().catch(() => {});
+	await mp.locator('#pwa-hint button.x').click().catch(() => {}); // gone anyway once editing starts
 	await mp.locator('#edit-note').click();
 	await mp.locator('#edit-body').waitFor({ timeout: 10000 });
 	await mp.locator('#edit-body').fill('Vom Handy');
@@ -501,7 +501,7 @@ async function login(ctx, u) {
 	await mp.reload();
 	await mp.locator('#reader iframe').waitFor({ timeout: 30000 });
 	await mp.waitForTimeout(800);
-	check('(h) "Nicht mehr zeigen" kept on the server: no hint after a reload', await mp.locator('#pwa-hint').count() === 0);
+	check('(h) shown once (kept on the server): no hint after a reload', await mp.locator('#pwa-hint').count() === 0);
 	await mob.close();
 	const desk = await page.locator('#pwa-hint').count();
 	check('(h) no hint in a wide desktop window', desk === 0);

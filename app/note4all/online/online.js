@@ -193,6 +193,10 @@
 	function node(label, opts) {
 		const go = el('button', { type: 'button', cls: 'go', 'data-folder': opts.folder, 'data-view': opts.view, 'data-tag': opts.tag }, ...label);
 		go.addEventListener('click', opts.go);
+		if (opts.rename) { // F2 and a double click rename a notebook (0.5 m6)
+			go.addEventListener('dblclick', e => { e.preventDefault(); opts.rename(); });
+			go.addEventListener('keydown', e => { if (e.key === 'F2' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); opts.rename(); } });
+		}
 		const row = el('div', { cls: 'node' + (opts.sel ? ' sel' : ''), vars: { '--ind': (8 + (opts.depth || 0) * 14) + 'px' } }, opts.twisty || el('span', { cls: 'tw' }), go);
 		if (opts.menu) {
 			row.addEventListener('contextmenu', e => { e.preventDefault(); opts.menu(e); });
@@ -233,6 +237,7 @@
 				const li = el('li', {}, node([folderMark(f), el('span', { cls: 'name', text: folderTitle(f) }), f.favorite ? el('span', { cls: 'fav', text: '★', title: '★' }) : null,
 					shareMark(shareFor('folder', f.id)), el('span', { cls: 'cnt', text: String(f.total) })], {
 					folder: f.id, depth, twisty: tw, sel: isSel('folder', f.id), go: () => goFolder(f.id), menu: e => folderMenu(f, e),
+					rename: EDIT && !f.enc ? () => renameDialog(f) : null,
 				}));
 				const hide = el('button', { type: 'button', cls: 'hide', title: L.hideTitle, 'aria-label': L.hideTitle + ': ' + folderTitle(f), text: '🙈' });
 				hide.addEventListener('click', () => setHidden([...hiddenIds, f.id]));
@@ -412,7 +417,7 @@
 	function showList(retries = 0) {
 		crumb(); filterBar();
 		const trash = view.kind === 'view' && view.view === 'trash' && !query && !filter.inc.length && !filter.exc.length;
-		(trash ? trashList() : list(0, retries)).catch(listFail);
+		return (trash ? trashList() : list(0, retries)).catch(listFail);
 	}
 	// A list that could not be loaded (network, server): said, with "Wiederholen"
 	function listFail(e) {
@@ -516,19 +521,23 @@
 				n.attachments ? el('span', { title: L.attachments, 'aria-label': L.attachments, text: ' 📎' }) : null,
 				n.conflict ? el('span', { cls: 'conf', text: L.conflict }) : null,
 				fresh.has(n.id) ? el('span', { cls: 'new', text: L.eNew }) : null), meta));
-		go.addEventListener('click', () => openNote(n));
+		go.addEventListener('click', () => openNote(n, null, 'user'));
 		const tags = n.tags?.length ? el('div', { cls: 'tags' }, ...n.tags.map(id => tagChip(id)).filter(Boolean)) : null;
 		const row = el('div', { cls: 'row' + (n.done ? ' done' : '') + (n.id === selected ? ' sel' : '') + (fresh.has(n.id) ? ' fresh' : ''), 'data-note': n.id, vars: { '--ind': (12 + depth * 18) + 'px' } }, go);
 		if (tags) go.lastChild.append(tags);
 		row.addEventListener('contextmenu', e => { e.preventDefault(); noteMenu(n, e); });
-		go.addEventListener('keydown', e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); noteMenu(n, e); } });
+		go.addEventListener('keydown', e => {
+			if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); noteMenu(n, e); }
+			else if (e.key === 'Delete' && EDIT && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); trashNoteDialog(n); } // asks first (0.5 m3)
+		});
 		dragSource(row, { kind: 'note', id: n.id, title: n.enc ? L.encrypted : (n.title || L.untitled), folder: n.folder });
 		return row;
 	}
 
 	// ---- Column 3: the note ----
 	let current = null;
-	function openNote(n, msg = null) {
+	/** how: 'user' = the user opened it (list, address, link): with "open in the editor" on, the editor comes at once. */
+	function openNote(n, msg = null, how = '') {
 		if (!ID.test(n.id || '')) { if (n.isNew && !ed) newGone(); return; } // a new note closed before it was saved
 		closePop(false);
 		if (ed) { // another note (list, link, hash) while editing: autosave writes first, else ask if changed
@@ -536,7 +545,7 @@
 			leaveEdit().then(ok => {
 				if (!ok) { history.replaceState(null, '', '#note=' + was.n.id); return; }
 				if (ed === was) closeEditor();
-				openNote(n, msg);
+				openNote(n, msg, how);
 			});
 			return;
 		}
@@ -563,11 +572,12 @@
 				el('div', { cls: 'shbar', id: 'share-bar' }),
 				el('div', { cls: 'btns' },
 					helpPair(editButton(n), 'edit'),
-					el('a', { cls: 'btn pri open', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
-					n.enc ? null : el('button', { type: 'button', cls: 'btn', id: 'copy-link', text: L.copy, on: copyLink }),
-					n.enc ? null : helpPair(el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
-						icon('hist'), el('span', { text: L.history })), 'hist'),
-					n.enc ? null : helpPair(viewButton(), 'view'),
+					// on a phone only "Edit" and "⋯" stay in the row (0.5 M4): the others are in the menu "⋯"
+					el('a', { cls: 'btn pri open wide', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
+					n.enc ? null : el('button', { type: 'button', cls: 'btn wide', id: 'copy-link', text: L.copy, on: copyLink }),
+					n.enc ? null : wide(helpPair(el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
+						icon('hist'), el('span', { text: L.history })), 'hist')),
+					n.enc ? null : wide(helpPair(viewButton(), 'view')),
 					...headButtons(n),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
@@ -580,6 +590,7 @@
 		applyView();
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
+		if (how === 'user' && EDIT && prefs.openEdit && !n.enc && !msg) startEdit(n);
 	}
 	// ---- Page history (0.5 B1; mockup vh1-vh4): Nextcloud's earlier versions of the note's file ----
 	// The list on the right; an earlier version in place of the note: its changes against now (line diff, + and −
@@ -622,9 +633,12 @@
 			close.focus();
 			return;
 		}
+		// equal times (several saves in one minute) told apart: with seconds, and if those are equal too, a number
+		const at = verTimes(j.versions);
+		j.versions.forEach((v, k) => { v.when = at[k]; });
 		for (const v of j.versions) {
 			const b = el('button', { type: 'button', cls: 'ver' + (v.current ? ' sel' : ''), 'aria-pressed': String(!!v.current), 'data-rev': v.rev },
-				el('b', { text: date(v.time * 1000) }), el('div', { cls: 'm', text: [v.current ? L.histCurrent : '', v.label || '', kb(v.size)].filter(Boolean).join(' · ') }));
+				el('b', { text: v.when }), el('div', { cls: 'm', text: [v.current ? L.histCurrent : '', agoText(v.time * 1000), v.label || '', kb(v.size)].filter(Boolean).join(' · ') }));
 			b.addEventListener('click', () => showVersion(n, v, b));
 			lst.append(b);
 		}
@@ -632,6 +646,28 @@
 		lst.append(el('div', { cls: 'pad', text: L.histAbout }));
 		(lst.querySelector('.ver:not(.sel)') || lst.querySelector('.ver') || close).focus();
 	}
+	const dateS = ms => new Date(ms).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'medium' });
+	/** The versions' times as shown: minutes; seconds where two share a minute; "#n" where they share a second too. */
+	function verTimes(vs) {
+		const count = f => { const c = new Map(); for (const v of vs) { const k = f(v); c.set(k, (c.get(k) || 0) + 1); } return c; };
+		const byMin = count(v => date(v.time * 1000)), bySec = count(v => dateS(v.time * 1000));
+		const seen = new Map();
+		return vs.map(v => {
+			const m = date(v.time * 1000), sec = dateS(v.time * 1000);
+			if (byMin.get(m) < 2) return m;
+			if (bySec.get(sec) < 2) return sec;
+			const k = (seen.get(sec) || 0) + 1; seen.set(sec, k);
+			return sec + ' · #' + k;
+		});
+	}
+	const rtf = (() => { try { return new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }); } catch { return null; } })();
+	/** "vor 2 Minuten" for the last day, else nothing (the date says it). */
+	function agoText(ms) {
+		const s = Math.round((ms - Date.now()) / 1000);
+		if (!rtf || s > 60 || s < -86400) return '';
+		return Math.abs(s) < 60 ? rtf.format(Math.round(s), 'second') : Math.abs(s) < 3600 ? rtf.format(Math.round(s / 60), 'minute') : rtf.format(Math.round(s / 3600), 'hour');
+	}
+	const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
 	function closeHistory(n) {
 		if (dlgEl) return;
 		openNote(n);
@@ -650,14 +686,14 @@
 		if (frame) frame.hidden = true;
 		const box = el('div', { id: 'vcmp' }, el('div', { cls: 'vbody', role: 'status', text: L.histLoading }));
 		main.append(box);
-		const { status, j } = await getJson(base + 'api/note/' + n.id + '/versions/' + encodeURIComponent(v.rev));
+		const { status, j } = await getJson(base + 'api/note/' + n.id + '/versions/' + encodeURIComponent(v.rev) + (TZ ? '?tz=' + encodeURIComponent(TZ) : ''));
 		if (!box.isConnected || btn.getAttribute('aria-pressed') !== 'true') return;
 		box.textContent = '';
 		if (status !== 200 || typeof j.body !== 'string' || typeof j.current?.body !== 'string') {
 			box.append(el('div', { cls: 'vbody', role: 'alert', text: status === 403 ? (REASON[j.reason] || fmt(L.error, 'HTTP 403')) : fmt(L.error, status ? 'HTTP ' + status : L.eNet) }));
 			return;
 		}
-		const when = date(v.time * 1000);
+		const when = v.when || date(v.time * 1000);
 		const live = $('hist-live');
 		if (live) live.textContent = fmt(L.histShown, when);
 		if (matchMedia('(max-width: 760px)').matches) box.scrollIntoView({ block: 'start' });
@@ -666,33 +702,39 @@
 		bRestore?.addEventListener('click', () => restoreDialog(n, v, j, bRestore));
 		const bChanges = el('button', { type: 'button', cls: 'btn', id: 'hist-changes', 'aria-pressed': 'true', text: L.histChanges });
 		const bWhole = el('button', { type: 'button', cls: 'btn', id: 'hist-whole', 'aria-pressed': 'false', text: L.histWhole });
+		const bMd = el('button', { type: 'button', cls: 'btn', id: 'hist-md', 'aria-pressed': 'false', title: L.histMdT, text: L.histMd });
 		const body = el('div', { cls: 'vbody' });
 		const why = !canRestore ? el('span', { id: 'hist-why', cls: 'vnote', text: !EDIT ? L.histNoEdit : j.markup !== 1 ? L.histHtml : '' }) : null;
 		box.append(el('div', { cls: 'vhead' }, el('div', { cls: 'm', text: fmt(L.histCompare, when) }),
-			el('div', { cls: 'btns' }, bRestore, el('span', { cls: 'seg', role: 'group', 'aria-label': L.histShow }, bChanges, bWhole), why)), body);
-		const show = whole => {
-			bChanges.setAttribute('aria-pressed', String(!whole)); bWhole.setAttribute('aria-pressed', String(whole));
+			el('div', { cls: 'btns' }, bRestore, el('span', { cls: 'seg', role: 'group', 'aria-label': L.histShow }, bChanges, bWhole, bMd), why)), body);
+		// mode: 'changes' (formatted, the server marks added and removed parts), 'whole' (the version as a note), 'md' (lines)
+		const show = mode => {
+			for (const [b, m] of [[bChanges, 'changes'], [bWhole, 'whole'], [bMd, 'md']]) b.setAttribute('aria-pressed', String(mode === m));
 			body.textContent = '';
 			body.hidden = false;
 			box.querySelector(':scope > iframe')?.remove();
-			if (whole) {
+			box.querySelector(':scope > .leg')?.remove();
+			if (mode !== 'md') {
 				body.hidden = true;
-				box.append(el('iframe', { title: fmt(L.histCompare, when), referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals',
-					src: base + 'note/' + n.id + '?version=' + encodeURIComponent(v.rev) }));
+				if (mode === 'changes') box.append(el('div', { cls: 'leg vleg' }, el('span', { cls: 'la', text: L.histAdded }), el('span', { cls: 'ld', text: L.histRemoved })));
+				box.append(el('iframe', { title: fmt(mode === 'changes' ? L.histChangesOf : L.histCompare, when), referrerpolicy: 'no-referrer', id: mode === 'changes' ? 'hist-fdiff' : null,
+					sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-modals',
+					src: base + 'note/' + n.id + '?version=' + encodeURIComponent(v.rev) + (mode === 'changes' ? '&diff=1' : '') }));
 				applyView(); // the account's view settings, as for the note
 				return;
 			}
 			const d = lineDiff(j.body.split('\n'), j.current.body.split('\n'));
-			if (d === null) { body.append(el('p', { cls: 'vnote', text: L.histBig })); show(true); return; }
+			if (d === null) { body.append(el('p', { cls: 'vnote', text: L.histBig })); show('whole'); return; }
 			body.append(el('div', { cls: 'leg' }, el('span', { cls: 'la', text: L.histAdded }), el('span', { cls: 'ld', text: L.histRemoved })),
 				el('p', { cls: 'vnote', style: null, text: j.title === j.current.title ? L.histTitleSame : fmt(L.histTitleWas, j.title || L.untitled) }));
 			if (!d.some(x => x[0] !== 's')) body.append(el('p', { text: L.histSame }));
 			else body.append(diffView(d));
 			body.append(el('p', { cls: 'vnote', text: L.histTextOnly }));
 		};
-		bChanges.addEventListener('click', () => show(false));
-		bWhole.addEventListener('click', () => show(true));
-		show(false);
+		bChanges.addEventListener('click', () => show('changes'));
+		bWhole.addEventListener('click', () => show('whole'));
+		bMd.addEventListener('click', () => show('md'));
+		show('changes');
 	}
 	/**
 	 * Line diff of the text then (a) and now (b): [['s'|'d'|'a', line], …] (s same, d only then = removed since,
@@ -738,7 +780,7 @@
 	/** Mockup vh4: restore asks first; Escape / Cancel = nothing; focus stays in the dialog and goes back after. */
 	function restoreDialog(n, v, j, opener) {
 		closeDialog();
-		const when = date(v.time * 1000);
+		const when = v.when || date(v.time * 1000);
 		const cb = el('input', { type: 'checkbox', id: 'hist-asnote' });
 		const err = el('div', { cls: 'err', id: 'hist-err', role: 'alert', hidden: 'hidden' });
 		const okText = el('span', { text: L.histDoRestore });
@@ -768,7 +810,7 @@
 			let r;
 			try {
 				const res = await fetch(base + 'api/note/' + n.id + '/restore', {
-					method: 'POST', cache: 'no-store', credentials: 'same-origin', body: JSON.stringify(copy ? { rev: v.rev, copy } : { rev: v.rev, ver: j.current.ver, copy }),
+					method: 'POST', cache: 'no-store', credentials: 'same-origin', body: JSON.stringify(copy ? { rev: v.rev, copy, tz: TZ } : { rev: v.rev, ver: j.current.ver, copy, tz: TZ }),
 					headers: { 'X-Note4ALL': '1', requesttoken: token, 'Content-Type': 'application/json' },
 				});
 				r = { status: res.status, j: await res.json().catch(() => ({})) };
@@ -796,15 +838,27 @@
 		const u = location.origin + location.pathname + '#note=' + selected;
 		navigator.clipboard?.writeText(u).then(() => { const b = $('copy-link'); if (b) b.textContent = L.copied; }, () => {});
 	}
-	function fromHash() {
+	/** changed: the address changed while the page is open (a link in a note, the address bar). */
+	function fromHash(changed = false) {
 		const m = /^#note=([0-9a-f]{32})$/.exec(location.hash);
 		if (!m || m[1] === selected) return;
 		const id = m[1];
 		// A5: the note's list entry first (title, notebook, encrypted …); without it (not in the index yet) only the id
 		api('notes', { note: id }).catch(() => ({})).then(r => {
 			if (location.hash !== '#note=' + id || selected === id) return;
-			openNote((r.notes || []).concat(r.hidden || []).find(x => x.id === id) || { id, title: '', updated: 0 });
+			const n = (r.notes || []).concat(r.hidden || []).find(x => x.id === id) || { id, title: '', updated: 0 };
+			openNote(n, null, 'user');
+			if (changed) listFor(n);
 		});
+	}
+	// A note opened by its address (0.5 m7): column 2 is drawn again (new notes, titles, counts); if the note is not
+	// in it (another search, another notebook), it shows the note's notebook with the note selected.
+	function listFor(n) {
+		if (sharedOpen || !ID.test(n.id || '')) return;
+		if (document.querySelector(`#list .row[data-note="${n.id}"]`) || !F.has(n.folder)) { showList(); return; }
+		view = { kind: 'folder', id: n.folder }; query = ''; $('q').value = ''; filter = { inc: [], exc: [], mode: 'all' };
+		for (let p = F.get(n.folder)?.parent, seen = new Set([n.folder]); p && !seen.has(p) && seen.size < 100; p = F.get(p)?.parent) { seen.add(p); open.add(p); }
+		renderTree(); showList();
 	}
 	function fail(e) {
 		const t = $('tree');
@@ -859,6 +913,8 @@
 	function folderMenu(f, e, opener) {
 		const below = (T.hidden || []).filter(h => h.root && isBelow(h.id, f.id));
 		menu(e, [
+			EDIT && !f.enc ? { label: L.rnMenu, hint: 'F2', run: () => renameDialog(f) } : null,
+			EDIT && !f.enc ? '-' : null,
 			f.isHidden ? { label: L.unhide, run: () => setHidden(hiddenIds.filter(id => id !== f.id)) } : { label: L.hide, run: () => setHidden([...hiddenIds, f.id]) },
 			{ label: L.unhideSub, disabled: !below.length, run: () => setHidden(hiddenIds.filter(id => !below.some(h => h.id === id))) },
 			{ label: L.unhideAll, disabled: !hiddenIds.length, run: () => setHidden([]) },
@@ -867,7 +923,6 @@
 			EDIT ? '-' : null,
 			EDIT ? { label: L.wNewSubDots, run: () => newFolderDialog(f.id) } : null,
 			EDIT ? { label: L.mvMenu, run: () => moveDialog('folder', f.id, folderTitle(f), f.parent || '') } : null,
-			EDIT && !f.enc ? { label: L.rnMenu, run: () => renameDialog(f) } : null,
 			EDIT ? { label: L.trMenu, cls: 'red', run: () => trashFolderDialog(f) } : null,
 		], opener);
 	}
@@ -877,7 +932,7 @@
 	}
 	function noteMenu(n, e) {
 		menu(e, [
-			{ label: L.mOpen, run: () => openNote(n) },
+			{ label: L.mOpen, run: () => openNote(n, null, 'user') },
 			{ label: L.open, run: () => { location.href = joplinUrl(n.id); } },
 			n.enc ? null : { label: L.copy, run: () => { selected = n.id; copyLink(); } },
 			'-',
@@ -1408,6 +1463,32 @@
 		return editorLoad;
 	}
 	const resUrl = id => base + 'res/' + id;
+	// The link dialog's note search (0.5 M1): titles from the index (as the search of column 2), not encrypted ones.
+	const findNotes = async q => {
+		const r = await api('notes', { q, offset: 0 });
+		return (r.notes || []).filter(n => !n.enc && ID.test(n.id || '')).slice(0, 8).map(n => ({ id: n.id, title: n.title || L.untitled, path: F.has(n.folder) ? folderPath(n.folder) : '' }));
+	};
+	const noteTitle = async id => {
+		const r = await api('notes', { note: id }).catch(() => ({}));
+		const n = (r.notes || []).concat(r.hidden || []).find(x => x.id === id);
+		return n && !n.enc ? (n.title || L.untitled) : null;
+	};
+	/** An address of a note in this online view (…/online/#note=<id>), else null. */
+	const noteIdOfUrl = s => {
+		try { const u = new URL(String(s).trim()), m = /^#note=([0-9a-f]{32})$/.exec(u.hash); return m && u.origin === location.origin && u.pathname === new URL(base).pathname ? m[1] : null; } catch { return null; }
+	};
+	// Pasted pictures get a name of their own (local time), not all "image.png" (0.5 m5): "Screenshot 2026-12-26 01-31.png".
+	const pastedNames = files => {
+		const d = new Date(), p = x => String(x).padStart(2, '0');
+		const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}`;
+		let k = 0;
+		return files.map(f => {
+			if (!/^image\/(png|jpeg|gif|webp|bmp)$/.test(f.type) || !/^(image\.(png|jpe?g|gif|webp|bmp)|)$/i.test(f.name || '')) return f;
+			const ext = { 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' }[f.type] || 'png';
+			k++;
+			return new File([f], `${L.shotName || 'Screenshot'} ${stamp}${k > 1 ? ' (' + k + ')' : ''}.${ext}`, { type: f.type, lastModified: f.lastModified });
+		});
+	};
 	/** hooks (stage C): {attach() (toolbar button), files([File]) (pasted or dropped)}: the page uploads, then insert(results). */
 	function noteEditor(j, onChange, hooks) {
 		const title = el('input', { type: 'text', cls: 'title', id: 'edit-title', autocomplete: 'off', spellcheck: 'true' });
@@ -1415,6 +1496,27 @@
 		const body = el('textarea', { cls: 'md', id: 'edit-body', 'aria-label': L.eBody, spellcheck: 'true' });
 		body.value = j.body;
 		for (const f of [title, body]) f.addEventListener('input', onChange);
+		// Enter or ↓ in the title: on to the text (0.5 M2), at its start
+		title.addEventListener('keydown', e => {
+			if ((e.key !== 'Enter' && e.key !== 'ArrowDown') || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+			e.preventDefault();
+			if (mode === 'wys' && wys) wys.focus(); else { body.focus(); body.setSelectionRange(0, 0); body.scrollTop = 0; }
+		});
+		// the Markdown field: a pasted address of a note in the online view becomes Joplin's note link [title](:/id) (0.5 M1)
+		body.addEventListener('paste', e => {
+			if (e.clipboardData?.files?.length) return;
+			const id = noteIdOfUrl(e.clipboardData?.getData('text/plain') || '');
+			if (!id) return;
+			e.preventDefault();
+			const s0 = body.selectionStart, e0 = body.selectionEnd, sel = body.value.slice(s0, e0);
+			// as typed (execCommand), so that Ctrl+Z takes it back; setRangeText only where the browser has no insertText
+			const put = t => {
+				const md = '[' + (t || id).replace(/([\[\]\\])/g, '\\$1') + '](:/' + id + ')';
+				body.focus(); body.setSelectionRange(s0, e0);
+				if (!document.execCommand('insertText', false, md)) { body.setRangeText(md, s0, e0, 'end'); body.dispatchEvent(new Event('input', { bubbles: true })); }
+			};
+			if (sel) put(sel); else noteTitle(id).then(put, () => put(''));
+		});
 		const host = el('div', { cls: 'n4a-wys', id: 'edit-wys', hidden: 'hidden' });
 		const note = el('div', { cls: 'wysnote', id: 'edit-wys-note', role: 'status' });
 		const bWys = el('button', { type: 'button', id: 'edit-mode-wys', 'aria-pressed': 'false', title: W.modeWysT, text: W.modeWys });
@@ -1436,7 +1538,7 @@
 			try {
 				const N = await loadEditor();
 				if (gone) return false;
-				if (!wys) wys = await N.mount(host, { body: text, L: W, resUrl, onChange, ...(hooks ? { onAttach: hooks.attach, onFiles: hooks.files } : {}) });
+				if (!wys) wys = await N.mount(host, { body: text, L: W, resUrl, onChange, findNotes, noteTitle, ...(hooks ? { onAttach: hooks.attach, onFiles: hooks.files } : {}) });
 				const info = wys.info ?? wys.open(text);
 				wys.info = null;
 				if (info.markdownOnly) say(info.why === 'toolarge' ? W.tooLarge : W.mdOnly);
@@ -1502,6 +1604,15 @@
 		b.addEventListener('click', () => viewPanel(b));
 		return b;
 	}
+	function openEditSwitch() {
+		const sw = el('button', { type: 'button', cls: 'sw', id: 'view-openedit', role: 'switch', 'aria-checked': String(!!prefs.openEdit), text: L.openEdit });
+		sw.addEventListener('click', () => {
+			prefs.openEdit = sw.getAttribute('aria-checked') !== 'true';
+			sw.setAttribute('aria-checked', String(prefs.openEdit));
+			save({ openEdit: prefs.openEdit }).catch(() => {}); // a setting of the account (all devices)
+		});
+		return el('div', { cls: 'openedit' }, sw, el('div', { cls: 'hint', text: L.openEditHint }));
+	}
 	function viewPanel(b) {
 		if ($('view-dlg')) { $('view-dlg').remove(); b.setAttribute('aria-expanded', 'false'); return; }
 		loadCss().catch(() => {});
@@ -1512,6 +1623,7 @@
 					r.checked = vset[k] === v;
 					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); saveView(); });
 					return el('label', { for: 'view-' + k + '-' + v }, r, ' ' + W[k + '_' + v]); }))),
+			EDIT ? openEditSwitch() : null,
 			el('p', { cls: 'hint', text: W.viewHint }), close);
 		const outside = e => { if (!box.contains(e.target) && !b.contains(e.target)) { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); } };
 		const off = () => document.removeEventListener('pointerdown', outside, true);
@@ -1521,6 +1633,14 @@
 		box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
 		b.setAttribute('aria-expanded', 'true');
 		(b.parentElement?.classList.contains('hw') ? b.parentElement : b).insertAdjacentElement('afterend', box); // after the button and its (i): placed as before
+		// Above the note (not in the editor's row, which places it below itself): below its button and always inside
+		// the window, scrolling within if the window is low (0.5: it was centred on the row and its top under the head).
+		if (!box.parentElement?.closest('.modes')) {
+			const r = b.getBoundingClientRect(), head = document.querySelector('header')?.getBoundingClientRect().bottom || 0;
+			const top = Math.max(head + 4, Math.min(r.bottom + 4, innerHeight - 168));
+			Object.assign(box.style, { position: 'fixed', top: top + 'px', marginTop: '0', maxHeight: Math.max(160, innerHeight - top - 8) + 'px', overflow: 'auto' });
+			if (!NARROW()) box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px';
+		}
 		box.querySelector('input:checked')?.focus();
 	}
 
@@ -1681,7 +1801,13 @@
 			agoEl.textContent = ' · ' + (s < 5 ? L.eAgoNow : s < 60 ? fmt(L.eAgoS, String(s)) : fmt(L.eAgoM, String(Math.round(s / 60))));
 		};
 		let shown = '';
+		const linksOf = b => [...new Set(String(b).match(/:\/[0-9a-f]{32}/g) || [])].sort().join();
+		let links = linksOf(j.body), treeT = null;
 		const show = (st, info) => {
+			if (st === 'saved') { // a link added or removed: the tree's counts again (once, after the save)
+				const l = linksOf(editor.getContent().body);
+				if (l !== links) { links = l; clearTimeout(treeT); treeT = setTimeout(() => loadTree().catch(() => {}), 600); }
+			}
 			const text = st === 'saving' ? L.eSaving : st === 'saved' ? (autosave ? L.eSavedS : L.eNoChanges) : st === 'clean' ? L.eNoChanges
 				: st === 'stopped' ? L.eStoppedS : st === 'held' ? L.eHeldS : autosave ? L.eUnsavedS : L.eUnsaved;
 			if (!autosave) { if (st !== 'saving') say(text); }
@@ -1741,6 +1867,7 @@
 			cur.saver.autosaveChanged();
 		});
 		ed = cur;
+		pwaGone(); // the home screen message never covers the editor
 		cur.tick = setInterval(() => { if (ed === cur) ago(); }, 5000);
 		let editBox;
 		reader.append(
@@ -1873,6 +2000,8 @@
 	const subCount = id => { let c = 0; const st = [...(kids.get(id) || [])]; while (st.length && c < 100000) { c++; st.push(...(kids.get(st.pop().id) || [])); } return c; };
 	const firstFolder = () => (kids.get('') || [])[0]?.id || '';
 	const selFolder = () => view.kind === 'folder' && F.has(view.id) ? view.id : '';
+	/** The notebook of a new note: the one shown, else the open note's, else the first one. */
+	const newFolder = () => selFolder() || (current && F.has(current.folder) ? current.folder : '') || firstFolder();
 
 	/** A modal dialog like the share dialog: focus stays inside, Escape = cancel (busy(): not now), focus back after. */
 	function modal({ id, title, body, foot, focus, role = 'dialog', busy, onClose, back, help }) {
@@ -1942,7 +2071,7 @@
 		const t = document.querySelector('#p2 .ptitle');
 		const b = el('button', { type: 'button', cls: 'btn pri newb', id: 'new-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('plus'), el('span', { text: L.wNew }));
 		b.addEventListener('click', () => {
-			const sel = selFolder(), f = sel || (current && F.has(current.folder) ? current.folder : '') || firstFolder();
+			const sel = selFolder(), f = newFolder();
 			menu({}, [
 				{ label: L.wNewNote, icon: 'file', hint: f ? fmt(L.wIn, folderTitle(F.get(f))) : null, disabled: !f, run: () => newNote(f) },
 				{ label: L.wNewNb, icon: 'folder', run: () => newFolderDialog('') },
@@ -2324,24 +2453,32 @@
 	}
 
 	// ---- The note's head: "Anhang" and "Mehr" (mockup mn) ----
+	const NARROW = () => matchMedia('(max-width: 760px)').matches; // the phone layout of the page's CSS
+	const wide = x => { x?.classList.add('wide'); return x; };
 	function headButtons(n) {
 		const out = [];
 		if (EDIT && !n.enc) {
-			const a = el('button', { type: 'button', cls: 'btn', id: 'attach-btn' }, icon('clip'), el('span', { text: L.upBtn }));
+			const a = el('button', { type: 'button', cls: 'btn wide', id: 'attach-btn' }, icon('clip'), el('span', { text: L.upBtn }));
 			a.addEventListener('click', () => uploadDialog(n));
 			out.push(a);
 		}
-		if (EDIT || (TEST && !n.enc)) {
-			const m = el('button', { type: 'button', cls: 'btn', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'), el('span', { text: L.wMore }));
-			m.addEventListener('click', () => moreMenu(n, m));
-			m.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); moreMenu(n, m); } });
-			out.push(helpPair(m, 'menu'));
-		}
+		// "⋯": with editing (or the test features) always, else only on a phone (it holds the buttons left out there)
+		const m = el('button', { type: 'button', cls: 'btn', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'), el('span', { text: L.wMore }));
+		m.addEventListener('click', () => moreMenu(n, m));
+		m.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); moreMenu(n, m); } });
+		const pair = helpPair(m, 'menu');
+		if (!(EDIT || (TEST && !n.enc))) pair.classList.add('narrow');
+		out.push(pair);
 		return out;
 	}
 	function moreMenu(n, b) {
 		const title = n.enc ? L.encrypted : (n.title || L.untitled);
+		const ph = NARROW();
 		menu({}, [
+			ph ? { label: L.open, icon: 'link', run: () => { location.href = joplinUrl(n.id); } } : null,
+			ph && !n.enc ? { label: L.copy, icon: 'copy', run: copyLink } : null,
+			ph && !n.enc ? { label: W.view, run: () => viewPanel($('more-btn')) } : null,
+			ph ? '-' : null,
 			EDIT ? { label: L.mvMenu, icon: 'move', run: () => moveDialog('note', n.id, title, n.folder, { back: $('more-btn') }) } : null,
 			EDIT && !n.enc ? { label: L.tgEdit, icon: 'tag', run: () => tagPopover(n) } : null,
 			EDIT && !n.enc ? { label: L.upMenu, icon: 'clip', run: () => uploadDialog(n) } : null,
@@ -2542,7 +2679,7 @@
 		if (!ID.test(cur.n.id || '')) { toast(L.upSaveFirst); return; }
 		const back = cur.editor.area();
 		const insert = res => { if (ed === cur) cur.editor.insert(res); };
-		if (files) { if (files.length) uploadProgress(cur.n, files, { append: false, keep: prefs.keepMeta !== false, back, done: insert }); }
+		if (files) { if (files.length) uploadProgress(cur.n, pastedNames(files), { append: false, keep: prefs.keepMeta !== false, back, done: insert }); }
 		else uploadDialog(cur.n, { insert, back });
 	}
 	// Files dropped into the editor's text field or pasted (a screenshot with Ctrl+V): uploaded, links at the cursor.
@@ -2561,7 +2698,7 @@
 			} });
 		};
 		const hasFiles = dt => [...(dt?.types || [])].includes('Files');
-		ta.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (!fs.length) return; e.preventDefault(); up(fs); });
+		ta.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (!fs.length) return; e.preventDefault(); up(pastedNames(fs)); });
 		ta.addEventListener('dragover', e => { if (hasFiles(e.dataTransfer)) { e.preventDefault(); ta.classList.add('over'); } });
 		ta.addEventListener('dragleave', () => ta.classList.remove('over'));
 		ta.addEventListener('drop', e => {
@@ -2648,7 +2785,8 @@
 		const err = el('div', { cls: 'err', role: 'alert', hidden: 'hidden' });
 		const cancel = cancelButton();
 		let busy = false;
-		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNoteT, title), focus: cancel, busy: () => busy, help: 'trash',
+		// the default button (Enter) is "Move to trash": nothing is lost, the message right after offers to undo it
+		const d = modal({ id: 'del-dlg', role: 'alertdialog', title: fmt(L.trNoteT, title), focus: ok, busy: () => busy, help: 'trash',
 			body: [el('p', { text: L.trNoteB }), el('div', { cls: 'infob', text: L.trFinal }), err], foot: [cancel, ok] });
 		cancel.addEventListener('click', () => d.close());
 		ok.addEventListener('click', async () => {
@@ -2657,7 +2795,9 @@
 			busy = false;
 			if (r.status !== 200 || r.j.ok !== true) { err.textContent = writeError(r); err.hidden = false; ok.disabled = false; return; }
 			d.close(false);
-			afterTrash(fmt(L.trDone, title), { kind: 'note', id: n.id, title }, current?.id === n.id);
+			// the focus goes on with the note that is now in its place in the list (as OneNote selects the next page)
+			const at = [...document.querySelectorAll('#list .row[data-note]')].findIndex(x => x.dataset.note === n.id);
+			afterTrash(fmt(L.trDone, title), { kind: 'note', id: n.id, title }, current?.id === n.id, at);
 		});
 	}
 	async function trashFolderDialog(f) {
@@ -2681,12 +2821,20 @@
 			afterTrash(fmt(L.trDone, title), { kind: 'folder', id: f.id, title }, !!current && F.has(current.folder) && inside(current.folder));
 		});
 	}
-	async function afterTrash(text, it, closeNote) {
+	async function afterTrash(text, it, closeNote, at = -1) {
 		toast(text, EDIT ? { label: L.undo, undo: true, run: () => untrash(it) } : null);
 		if (closeNote) { closePop(false); selected = null; current = null; newGone(); history.replaceState(null, '', location.pathname + location.search); }
 		await loadTree().catch(fail);
-		showList(3);
-		setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) ($('list').querySelector('button.go') || $('tree').querySelector('button.go'))?.focus(); }, 0);
+		const lost = () => !document.activeElement || document.activeElement === document.body;
+		const refocus = () => {
+			if (!lost()) return;
+			const rows = [...$('list').querySelectorAll('.row[data-note] button.go')];
+			((at >= 0 && rows.length ? rows[Math.min(at, rows.length - 1)] : null) || $('list').querySelector('button.go') || $('tree').querySelector('button.go'))?.focus();
+		};
+		if (at >= 0) document.activeElement?.blur(); // the dialog gave it back to "+ Neu" or the removed row: on to the list
+		await showList(3);
+		refocus();
+		setTimeout(refocus, 800); // the list may be drawn once more (the index was busy)
 	}
 	const getTrash = async () => {
 		try {
@@ -2704,7 +2852,7 @@
 		trashed = [...(j.folders || []).map(f => ({ ...f, kind: 'folder' })), ...(j.notes || []).map(x => ({ ...x, kind: 'note' }))]
 			.filter(x => ID.test(x.id || ''))
 			.concat((j.groups || []).filter(g => /^[1-9][0-9]{0,15}$/.test(g.time || '')).map(g => ({ ...g, kind: 'group', id: 'g' + g.time, title: '' })))
-			.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+			.sort((a, b) => (b.deleted || b.updated || 0) - (a.deleted || a.updated || 0));
 		box.textContent = '';
 		box.append(el('div', { cls: 'sec', id: 'notes-count', text: fmt(L.trIn, trashed.length) }));
 		if (!trashed.length) box.append(el('div', { cls: 'empty', text: L.trEmpty }));
@@ -2719,7 +2867,7 @@
 	const trashTitle = it => it.kind === 'group' ? fmt(L.tgRow, [nNotes(it.notes || 0), it.folders ? nSubs(it.folders) : ''].filter(Boolean).join(', '))
 		: it.kind === 'folder' ? fmt(L.trNbRow, it.title || L.untitled, nNotes(it.notes || 0) + ', ' + nSubs(it.folders || 0)) : (it.title || L.untitled);
 	const trashFrom = it => it.kind === 'group' ? (it.folderTitle || '') : it.kind === 'note' ? (it.folderTitle ? (it.folderGone ? fmt(L.trGone, it.folderTitle) : it.folderTitle) : '') : (it.parentTitle || '');
-	const trashMeta = it => [fmt(L.trWhen, date(it.updated)), trashFrom(it) ? fmt(L.trFrom, trashFrom(it)) : ''].filter(Boolean).join(' · ');
+	const trashMeta = it => [fmt(L.trWhen, date(it.deleted || it.updated)), trashFrom(it) ? fmt(L.trFrom, trashFrom(it)) : ''].filter(Boolean).join(' · ');
 	function openTrashed(it) {
 		if (ed) { const was = ed; leaveEdit().then(ok => { if (ok) { if (ed === was) closeEditor(); openTrashed(it); } }); return; }
 		closePop(false);
@@ -2731,7 +2879,7 @@
 		const restore = EDIT ? el('button', { type: 'button', cls: 'btn pri', id: 'untrash' }, icon('restore'), el('span', { text: L.trRestore })) : null;
 		restore?.addEventListener('click', () => untrash(it, restore));
 		const from = trashFrom(it);
-		reader.append(el('div', { cls: 'head' }, el('h2', { text: trashTitle(it) }), el('div', { cls: 'm', text: [fmt(L.trSince, date(it.updated)), from ? fmt(L.trBefore, from) : ''].filter(Boolean).join(' · ') })),
+		reader.append(el('div', { cls: 'head' }, el('h2', { text: trashTitle(it) }), el('div', { cls: 'm', text: [fmt(L.trSince, date(it.deleted || it.updated)), from ? fmt(L.trBefore, from) : ''].filter(Boolean).join(' · ') })),
 			el('div', { cls: 'msg infob', role: 'note' }, icon('trash'), el('div', {}, it.kind === 'note' ? L.trReadOnly : it.kind === 'group' ? L.tgInfo : L.trNbInfo, ' ', restore)),
 			it.kind === 'group' ? el('ul', { id: 'tg-items' }, ...(it.items || []).filter(x => ID.test(x.id || '')).map(x => {
 				// one of them alone (e.g. notes Joplin deleted together, of which only one should come back; critic E2 M2)
@@ -2780,16 +2928,25 @@
 	}
 
 	// ---- Home screen (PWA stage 1; mockup state h): a hint in narrow browser windows, not in the installed app ----
+	// 0.5 M4: a small message at the bottom, once (shown = done, a Nextcloud user setting), gone after 20 s unless
+	// the user opened "So geht's"; never while a note is edited (it would cover the text).
 	function pwaHint() {
-		if (!prefs.pwaHint || !matchMedia('(max-width:760px)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
-		const how = el('ol', { hidden: 'hidden' }, el('li', { text: L.pwaAndroid }), el('li', { text: L.pwaIos }));
-		const show = el('button', { type: 'button', cls: 'btn pri', text: L.pwaHow, 'aria-expanded': 'false' });
-		const hide = el('button', { type: 'button', cls: 'btn', text: L.pwaHide });
-		const box = el('div', { id: 'pwa-hint', role: 'note' }, el('b', { text: L.pwaB }), el('span', { text: L.pwaT }), how, el('div', { cls: 'r' }, show, hide));
+		if (!prefs.pwaHint || ed || !matchMedia('(max-width:760px)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+		prefs.pwaHint = false;
+		save({ pwaHint: false }).catch(() => {});
+		// one line with "So geht's" and ✕; the steps and what it means (nothing on the phone, needs internet) open below
+		const how = el('div', { cls: 'how', hidden: 'hidden' }, el('p', { text: L.pwaT }), el('ol', {}, el('li', { text: L.pwaAndroid }), el('li', { text: L.pwaIos })));
+		const show = el('button', { type: 'button', cls: 'lnk', text: L.pwaHow, 'aria-expanded': 'false' });
+		const hide = el('button', { type: 'button', cls: 'x', text: '✕', title: L.pwaHide, 'aria-label': L.pwaHide });
+		const box = el('div', { id: 'pwa-hint', role: 'note' }, el('div', { cls: 't' }, el('b', { text: L.pwaB }), ' ', show), hide, how);
+		const gone = () => { clearTimeout(t); box.remove(); };
+		const t = setTimeout(() => { if (how.hidden && !box.contains(document.activeElement)) gone(); }, 20000);
 		show.addEventListener('click', () => { how.hidden = !how.hidden; show.setAttribute('aria-expanded', String(!how.hidden)); });
-		hide.addEventListener('click', () => { box.remove(); save({ pwaHint: false }).catch(fail); }); // a Nextcloud user setting
+		hide.addEventListener('click', gone);
+		pwaGone = gone;
 		document.body.append(box);
 	}
+	let pwaGone = () => {};
 
 	// ---- Help (0.5, E1): an (i) button next to each main function opens a short text and a link to the guide ----
 	// A non-modal dialog next to the button: focus goes into it, Escape or ✕ closes it and puts the focus back on the
@@ -2842,8 +2999,10 @@
 		const pop = el('div', { cls: 'hpop', id: 'help-pop', role: 'dialog', 'aria-labelledby': 'help-t', 'aria-describedby': 'help-b', tabindex: '-1' },
 			el('div', { cls: 'hh' }, el('b', { id: 'help-t', text: h.t }), x),
 			el('p', { id: 'help-b', text: h.b }),
-			el('a', { id: 'help-more', href: HELP.url + '#' + encodeURIComponent(h.a), target: '_blank', rel: 'noopener noreferrer' }, HELP.more, el('span', { 'aria-hidden': 'true', text: ' ↗' })));
+			el('a', { id: 'help-more', href: HELP.url + '#' + encodeURIComponent(h.a), target: '_blank', rel: 'noopener noreferrer' }, HELP.more, el('span', { 'aria-hidden': 'true', text: ' ↗' })),
+			key === 'keys' || b.closest('.dlg') ? null : el('button', { type: 'button', cls: 'lnk', id: 'help-keys', text: (L.keys?.title || '') + ' (?)' }));
 		x.addEventListener('click', () => closeHelp(true));
+		pop.querySelector('#help-keys')?.addEventListener('click', () => { closeHelp(false); shortcutsDialog(); });
 		pop.addEventListener('focusout', e => { if (help?.pop === pop && e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== b) closeHelp(false); });
 		// Right after its button: Tab goes from the button into the help and on to what follows, also in a dialog (its
 		// focus trap includes the help). Fixed position: it takes no room in the row.
@@ -2862,13 +3021,79 @@
 		pop.focus();
 	}
 
+	// ---- Keyboard (0.5 M6): shortcuts of the page, arrow keys in columns 1 and 2, the overview "?" ----
+	const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+	const kmod = MAC ? '⌘' : L.kCtrl || 'Ctrl';
+	const kk = s => s.replace(/Ctrl\+/g, kmod + '+').replace(/Alt\+/g, MAC ? '⌥' : (L.kAlt || 'Alt') + '+');
+	function focusSearch() { const q = $('q'); q.focus(); q.select(); }
+	function shortcutsDialog() {
+		const K = L.keys || {};
+		const groups = [
+			[K.gPage, [['Ctrl+Alt+N', K.newNote], ['/', K.search], ['Ctrl+E', K.search], ['?', K.overview], ['↑ ↓', K.move], ['→ ←', K.open], ['F2', K.rename],
+				[L.kDel || 'Delete', K.trash], ['Shift+F10', K.menu], ['Ctrl+Z', K.undo]]],
+			[K.gEdit, [['Ctrl+S', K.save], ['Enter', K.titleNext], ['Ctrl+K', K.link], ['[[', K.noteLink], ['[\u00a0] ␣', K.check], ['Ctrl+B', W.bold], ['Ctrl+I', W.italic],
+				['Ctrl+U', W.underline], ['Ctrl+Alt+1 … 3', K.heads], ['Ctrl+1', W.checklist], ['Ctrl+.', W.bullet], ['Ctrl+/', W.numbered], ['Ctrl+Alt+H', W.mark],
+				['Ctrl+Alt+X', W.strike], ['Ctrl+E', W.code], ['Tab', W.indent], ['Shift+Tab', W.outdent]]],
+		];
+		const body = groups.map(([t, rows]) => el('section', { cls: 'keys' }, el('h3', { text: t }),
+			el('dl', {}, ...rows.flatMap(([k, d]) => [el('dt', {}, ...kk(k).split(' ').map((x, i) => [i ? ' ' : '', el('kbd', { text: x })]).flat()), el('dd', { text: d || '' })]))));
+		const close = el('button', { type: 'button', cls: 'btn pri', id: 'keys-close', text: W.close || 'OK' });
+		const d = modal({ id: 'keys-dlg', title: K.title, body: [...body, el('p', { cls: 'hint', text: K.hint })], foot: [close], focus: close, help: 'keys' });
+		close.addEventListener('click', () => d.close());
+	}
+	document.addEventListener('keydown', e => {
+		if (e.defaultPrevented || e.isComposing || dlgEl || menuEl) return;
+		const mod = MAC ? e.metaKey : e.ctrlKey;
+		// a new note, also from the editor; by the key's place (code), so also where Windows reports Ctrl+Alt as AltGr:
+		// AltGr+N types no character on the usual layouts
+		if (mod && e.altKey && !e.shiftKey && e.code === 'KeyN') {
+			if (!EDIT) return;
+			e.preventDefault();
+			const f = newFolder();
+			if (f) newNote(f); else newFolderDialog('', L.newNoNb);
+			return;
+		}
+		if (typing() || (e.getModifierState && e.getModifierState('AltGraph'))) return;
+		if ((e.key === '/' && !mod && !e.altKey) || (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'e')) { e.preventDefault(); focusSearch(); return; }
+		if (e.key === '?' && !mod && !e.altKey) { e.preventDefault(); shortcutsDialog(); }
+	});
+	// Arrow keys between the entries of the notebook column and of the list (a list of buttons: one Tab stop each
+	// column is not changed, ↑ ↓ Home End move; in the tree → opens a notebook with sub-notebooks, ← closes it or goes up)
+	for (const [col, sel] of [['tree', 'button.go'], ['list', 'button.go']]) {
+		$(col).addEventListener('keydown', e => {
+			if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !e.target.matches?.(sel)) return;
+			const all = [...$(col).querySelectorAll(sel)].filter(b => b.getClientRects().length);
+			const i = all.indexOf(e.target);
+			const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key];
+			if (to !== undefined) { if (all[to]) { e.preventDefault(); all[to].focus(); } return; }
+			if (col !== 'tree' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+			const id = e.target.dataset.folder, f = id && F.get(id);
+			if (!f) return;
+			const has = (kids.get(id) || []).length > 0 || (hiddenKids.get(id) || []).length > 0;
+			e.preventDefault();
+			if (e.key === 'ArrowRight' && has && !open.has(id)) { open.add(id); renderTree(); }
+			else if (e.key === 'ArrowLeft' && open.has(id)) { open.delete(id); renderTree(); }
+			else if (e.key === 'ArrowLeft' && f.parent && F.has(f.parent)) { $('tree').querySelector(`button.go[data-folder="${f.parent}"]`)?.focus(); return; }
+			else if (e.key === 'ArrowRight' && has) { $('tree').querySelector(`button.go[data-folder="${(kids.get(id) || [])[0]?.id}"]`)?.focus(); return; }
+			else return;
+			$('tree').querySelector(`button.go[data-folder="${id}"]`)?.focus();
+		});
+	}
+	(() => { // the overview also from the page's head (next to the search) and from every help
+		const b = el('button', { type: 'button', cls: 'keysb', id: 'keys-btn', title: (L.keys?.title || '') + ' (?)', 'aria-label': (L.keys?.title || '') + ' (?)', 'aria-keyshortcuts': '?' },
+			el('span', { 'aria-hidden': 'true', text: '⌨' }));
+		b.addEventListener('click', shortcutsDialog);
+		$('q').after(b);
+		$('q').setAttribute('aria-keyshortcuts', '/ Control+E');
+	})();
+
 	// ---- Search ----
 	let timer = null;
 	$('q').addEventListener('input', e => {
 		clearTimeout(timer);
 		timer = setTimeout(() => { leaveShared(); query = e.target.value.trim(); renderTree(); showList(); if (query) level(2); }, 250);
 	});
-	window.addEventListener('hashchange', () => { if (!writeHash()) fromHash(); });
+	window.addEventListener('hashchange', () => { if (!writeHash()) fromHash(true); });
 	newButton();
 	treeDrop();
 	loadTree().catch(fail);

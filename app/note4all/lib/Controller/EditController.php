@@ -142,7 +142,8 @@ class EditController extends Controller {
 		if ($title === null || $body === null) {
 			return self::status(['reason' => 'format'], Http::STATUS_FORBIDDEN);
 		}
-		$copyTitle = Versions::copyTitle($this->l, $title, $v['time']);
+		$tz = $this->request->getParam('tz', '');
+		$copyTitle = Versions::copyTitle($this->l, $title, $v['time'], is_string($tz) ? $tz : '');
 		$r = $copy ? $this->writer->saveCopy($uid, $id, $copyTitle, $body)
 			: $this->writer->save($uid, $id, $title, $body, (string)$ver, $copyTitle, true);
 		return match ($r['code']) {

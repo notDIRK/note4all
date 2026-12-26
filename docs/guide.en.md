@@ -207,6 +207,11 @@ In Joplin you can link one note to another. The online view shows these links in
   - **Without links**: notes that link to no other note and that no other note links to.
 - In the search, `link:"title"` finds the notes that link to a note with that title.
 
+**Linking a note while you edit** (formatted editor): type `[[`, or press Ctrl+K (or the link button) and use
+**Or link to a note**. Type part of a title, pick the note with the arrow keys and Enter. The editor writes a Joplin
+link `[title](:/id)`, so the link works in every Joplin app and counts in *Linked from*. Pasting the address of a note
+in the online view (*Copy link*) also becomes such a link.
+
 Only notes you can see count: no conflict copies, nothing from the trash and nothing you have hidden.
 
 <a id="hide"></a>
@@ -236,6 +241,9 @@ These choices are kept in your Nextcloud account, so you find them again on ever
 The change shows at once. It changes **only the display, never the note**. It is a setting of your account, so it is
 the same on every device. It also applies to earlier versions in the page history and to notes in the trash.
 **Close**, Escape or a click outside closes the panel.
+
+Where editing is allowed, the panel also has the switch **Open notes straight in the editor** (off by default). With it
+on, a note you open from the list, from a link or by its address starts in the editor.
 
 <a id="open-in-joplin"></a>
 ## Open in Joplin, copy link, print
@@ -438,8 +446,10 @@ app or in the online view. **Page history** (above the note, or in **More**) sho
 
 1. Click **Page history**. The list on the right shows the versions with date and time; *current* marks the note as
    it is now.
-2. Click a version. **Changes** shows what differs from now (*+ added since then*, *− removed since then*);
-   **Whole version** shows the version as a note.
+2. Click a version. **Changes** shows what differs from now, formatted as in the note: added parts marked
+   *+ added since then*, removed ones struck through (*− removed since then*), unchanged parts folded away.
+   **Whole version** shows the version as a note, **Markdown** the changed lines of the text. Several versions within
+   one minute are told apart by their seconds.
 3. To bring it back, click **Restore as new version** and confirm with **Restore**. Its title and text become the
    current version; notebook, tags and attachments stay as they are now. The current text is not lost: it stays in
    the page history.
@@ -589,6 +599,15 @@ Ctrl+Enter finishes. Characters typed with AltGr (such as ² ³ { @ €) are alw
 | Arrow keys on a column line | change the column width |
 | Escape | close a dialog, menu, help box or the page history |
 | Enter in a name field | confirm (create, rename) |
+| ? | show all shortcuts (also the ⌨ button next to the search and the link in every help box) |
+| / or Ctrl+E | go to the search |
+| Ctrl+Alt+N | new note (in the notebook shown) |
+| Arrow up, down (Home, End) | previous or next notebook or note in its column; right, left: open or close a notebook |
+| F2 or double click on a notebook | rename it |
+| Delete on a note in the list | move it to the trash (asks first; Enter confirms, the message offers to undo it) |
+| Enter or arrow down in the title of the editor | on to the text |
+
+The shortcuts of the page (?, /, Ctrl+E, the arrow keys) work when no text field has the focus.
 
 <a id="share"></a>
 ## Sharing by link

@@ -69,6 +69,12 @@
 .n4a-dlg label{color:var(--muted,#6b6f76);font-size:12px}
 .n4a-in{font:14px system-ui,sans-serif;padding:6px 8px;border:1px solid var(--line,#cfd3d8);border-radius:5px;background:var(--bg,#fff);color:var(--fg,#1d1f23);width:100%}
 .n4a-dlg-f{display:flex;gap:6px;justify-content:flex-end;margin-top:4px}
+/* the note search of the link dialog (0.5): results as a list box, the active one marked like a selection */
+.n4a-res{list-style:none;margin:0;padding:0;max-height:13em;overflow:auto;border-radius:5px}
+.n4a-res li{display:flex;gap:8px;align-items:baseline;justify-content:space-between;padding:6px 8px;border-radius:5px;cursor:pointer;color:var(--fg,#1d1f23)}
+.n4a-res li:hover,.n4a-res li.hl{background:var(--sel,#d6fdff);box-shadow:inset 3px 0 0 var(--selbar,#1a1a1a)}
+.n4a-res .n4a-rt{font-weight:600;overflow-wrap:anywhere}.n4a-res .n4a-rp{font-size:12px;color:var(--muted,#6b6f76);flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n4a-res li.n4a-none{cursor:default;color:var(--muted,#6b6f76);background:none;box-shadow:none}
 /* mode switch Formatiert | Markdown, notices */
 .n4a-mode{display:inline-flex;border:1px solid var(--field,#8a919c);border-radius:6px;overflow:hidden}
 .n4a-mode button{min-height:44px;padding:0 12px;border:0;background:var(--bg,#fff);color:var(--fg,#1d1f23);font:600 13px var(--fh,system-ui,sans-serif);cursor:pointer}
@@ -80,9 +86,11 @@
 .n4a-view.ff-serif .n4a-pm{font-family:Georgia,"Times New Roman",serif}.n4a-view.ff-mono .n4a-pm{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .n4a-view.w-narrow .n4a-pm{max-width:38em;margin:0 auto}.n4a-view.w-normal .n4a-pm{max-width:52em;margin:0 auto}.n4a-view.w-wide .n4a-pm{max-width:72em;margin:0 auto}
 @media (max-width:760px){
-	.n4a-tb{gap:2px;padding:4px;position:static} /* all buttons in rows; not sticky (three rows would cover the text) */
+	/* one row that scrolls sideways (0.5): the text keeps the screen; it stays at the top while scrolling the text */
+	.n4a-tb{gap:2px;padding:4px;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
 	.n4a-tb2.idle{display:none} /* no reserved row on a phone */
-	.n4a-g{display:contents}
+	.n4a-g{flex:none}
+	.n4a-res li{min-height:44px;align-items:center}
 	.n4a-b{min-width:44px;height:44px;flex:none}
 	.n4a-sel{height:44px}
 	.n4a-ed{padding:8px 10px}
@@ -104,4 +112,6 @@
 .viewdlg input{accent-color:var(--swon,#1a1a1a);width:18px;height:18px;margin:0}
 .viewdlg .hint{grid-column:1/-1;margin:4px 0 0;color:var(--muted,#6b6f76);font-size:12px}
 .viewdlg #view-close{grid-column:1/-1;justify-self:end;min-height:40px}
+/* notes open straight in the editor (0.5): a switch below the four settings */
+.viewdlg .openedit{grid-column:1/-1;display:grid;gap:2px;border-top:1px solid var(--line,#e3e5e8);padding-top:8px}
 @media (max-width:760px){.viewdlg{left:8px;right:8px;max-width:none;grid-template-columns:1fr 1fr}.viewdlg label{min-height:44px}}

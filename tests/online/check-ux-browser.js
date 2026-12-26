@@ -1,0 +1,320 @@
+// Browser test of the 0.5 usability fixes (the OneNote comparison): links to notes from the editor ("[[", Ctrl+K), title →
+// text, "Notizen direkt im Editor öffnen", the phone (one-time home screen message, "⋯", toolbar in one row), page shortcuts
+// and the overview "?", arrow keys in the columns, the trash date, Delete with its default button, names of pasted
+// pictures, rename first / F2 / double click, fresh list and counts. Headless Chromium via playwright-core, run by
+// tests/online/check-ux-browser.sh (its user 1, synthetic data of gen-ux.py).
+// env: PW, CHROME, NC, CONTAINER, DATA, MANIFEST, USER_1, PASS_1, OUT (screenshots). Passwords are never printed.
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { chromium } = require(process.env.PW);
+const NC = process.env.NC;
+const C = process.env.CONTAINER;
+const DATA = process.env.DATA;
+const I = JSON.parse(fs.readFileSync(process.env.MANIFEST, 'utf8'));
+const OUT = process.env.OUT || '.';
+const USER = process.env.USER_1;
+const ONLINE = NC + '/index.php/apps/note4all/online/';
+let fails = 0, n = 0, at = '';
+const check = (name, ok, detail = '') => { n++; at = name; console.log((ok ? 'PASS ' : 'FAIL ') + name + (!ok && detail ? ': ' + detail : '')); if (!ok) fails++; };
+const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a], { encoding: 'utf8' });
+const setting = k => { try { return occ('user:setting', USER, 'note4all', k).trim(); } catch { return ''; } }; // '' when not set
+const disk = id => { try { return execFileSync('docker', ['exec', C, 'cat', `${DATA}/${USER}/files/Joplin/${id}.md`], { encoding: 'utf8' }); } catch { return ''; } };
+const field = (s, k) => (new RegExp('^' + k + ': (.*)$', 'm').exec(s) || [])[1];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if (await fn()) return true; await sleep(200); } return false; };
+
+(async () => {
+	for (const k of ['online_editor', 'online_view', 'online_open_edit', 'online_pwa_hint']) occ('user:setting', '--delete', USER, 'note4all', k);
+	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
+	const ctx = await browser.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1400, height: 850 } });
+	const page = await ctx.newPage();
+	const errors = [];
+	page.on('pageerror', e => errors.push(at + ': ' + String(e)));
+	const posts = [];
+	page.on('response', async r => { if (r.request().method() === 'POST' && /\/online\/api\//.test(r.url())) posts.push(r.url().replace(/.*\/online\/api\//, '') + ' ' + r.status() + ' ' + (r.request().postData() || '').slice(0, 120) + ' -> ' + (await r.text().catch(() => '')).slice(0, 120)); });
+	page.on('console', m => { if (/Content.Security.Policy|Refused/i.test(m.text())) errors.push(at + ': ' + m.text() + ' @ ' + (m.location()?.url || '')); });
+	await page.goto(NC + '/index.php/login');
+	await page.fill('#user', USER);
+	await page.fill('#password', process.env['PASS_' + '1']);
+	await Promise.all([page.waitForURL(x => !x.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
+	const shot = async name => page.screenshot({ path: path.join(OUT, name) }).catch(() => {});
+	const ready = async (hash = '') => {
+		await page.goto(ONLINE + hash);
+		await page.locator(`#tree button.go[data-folder="${I.P}"]`).waitFor({ timeout: 30000 });
+	};
+	const goFolder = async id => {
+		const got = page.waitForResponse(r => r.url().includes('/api/notes?') && r.url().includes(id), { timeout: 15000 }).catch(() => null);
+		await page.locator(`#tree button.go[data-folder="${id}"]`).click();
+		await got;
+		await page.waitForFunction(() => !!document.querySelector('#notes-count'), null, { timeout: 15000 });
+		await sleep(200);
+	};
+	const listIds = () => page.$$eval('#list .row[data-note]', rs => rs.map(r => r.dataset.note));
+	const unlinkedCount = () => page.locator('#tree button.go[data-view="unlinked"] .cnt').innerText().then(Number, () => NaN);
+	const focusId = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.closest('[id]')?.id || '');
+
+	try {
+		// ---- M6: page shortcuts, the overview "?", arrow keys ----
+		await ready();
+		await page.locator('body').click({ position: { x: 700, y: 5 } }).catch(() => {});
+		await page.evaluate(() => document.activeElement?.blur());
+		await page.keyboard.press('/');
+		check('(M6) "/" puts the focus into the search', await focusId() === 'q');
+		await page.keyboard.type('Alpha');
+		check('(M6) typing in the search is not taken as a shortcut', await page.locator('#q').inputValue() === 'Alpha');
+		await page.locator('#q').fill('');
+		await page.evaluate(() => document.activeElement?.blur());
+		await page.keyboard.press('Control+e');
+		check('(M6) Ctrl+E puts the focus into the search', await focusId() === 'q');
+		await page.evaluate(() => document.activeElement?.blur());
+		await page.keyboard.press('Shift+?');
+		const kd = page.locator('#keys-dlg');
+		await kd.waitFor({ timeout: 5000 }).catch(() => {});
+		const kt = await kd.innerText().catch(() => '');
+		const emptyKeys = await kd.locator('kbd').evaluateAll(ks => ks.filter(k => !k.textContent.trim()).length).catch(() => -1);
+		check('(M6) the overview has no empty key boxes', emptyKeys === 0, String(emptyKeys));
+		check('(M6) "?" opens the overview of all shortcuts (page and editor)', /Tastenkürzel/.test(kt) && /Strg\+Alt\+N/.test(kt) && /Neue Notiz/.test(kt) && /\[\[/.test(kt) && /Strg\+K/.test(kt), kt.slice(0, 300));
+		await shot('ux-keys.png');
+		await page.keyboard.press('Escape');
+		check('(M6) Escape closes it', await kd.count() === 0);
+		await page.locator('#keys-btn').click();
+		check('(M6) the overview also from the button in the head', await kd.waitFor({ timeout: 5000 }).then(() => true, () => false));
+		await page.keyboard.press('Escape');
+		await page.goto(ONLINE + '#note=' + I.K);
+		await page.locator('#reader .hlp').first().click().catch(() => {});
+		const hk = page.locator('#help-keys');
+		check('(M6) and from every help box', await hk.waitFor({ timeout: 5000 }).then(() => true, () => false));
+		await hk.click().catch(() => {});
+		check('(M6) the link in the help box opens it', await kd.waitFor({ timeout: 5000 }).then(() => true, () => false));
+		await page.keyboard.press('Escape');
+		await page.locator(`#tree button.go[data-folder="${I.P}"]`).focus();
+		await page.keyboard.press('ArrowDown');
+		const next = await page.evaluate(() => document.activeElement?.closest('#tree') ? document.activeElement.textContent : '');
+		check('(M6) ↓ in the notebook column: the next entry', next !== '' && !/Projekte/.test(next), next);
+		await page.keyboard.press('ArrowUp');
+		check('(M6) ↑: back', await page.evaluate(p => document.activeElement?.dataset.folder === p, I.P));
+		await page.keyboard.press('ArrowRight');
+		check('(M6) →: opens the notebook with sub-notebooks', await page.locator(`#tree button.go[data-folder="${I.S}"]`).isVisible().catch(() => false));
+		await goFolder(I.P);
+		await page.locator('#list .row[data-note] button.go').first().focus();
+		await page.keyboard.press('ArrowDown');
+		check('(M6) ↓ in the list: the next note', await page.evaluate(() => document.activeElement?.closest('.row')?.dataset.note || '') === (await listIds())[1]);
+
+		// ---- m6: rename first, F2, double click ----
+		await page.locator(`#tree button.go[data-folder="${I.Q}"]`).click({ button: 'right' });
+		const first = (await page.locator('.cmenu button').allInnerTexts())[0] || '';
+		check('(m6) the notebook menu starts with "Umbenennen …"', /^Umbenennen/.test(first.trim()), first);
+		await page.keyboard.press('Escape');
+		await page.locator(`#tree button.go[data-folder="${I.Q}"]`).focus();
+		await page.keyboard.press('F2');
+		check('(m6) F2 on a notebook: rename', await page.locator('#rn-name').waitFor({ timeout: 5000 }).then(() => true, () => false));
+		await page.keyboard.press('Escape');
+		await page.locator(`#tree button.go[data-folder="${I.Q}"]`).dblclick();
+		check('(m6) double click on a notebook: rename', await page.locator('#rn-name').waitFor({ timeout: 5000 }).then(() => true, () => false));
+		await page.keyboard.press('Escape');
+
+		// ---- m1: the trash by the date of deleting ----
+		await page.locator('#tree button.go[data-view="trash"]').click();
+		const tr = page.locator('#list', { hasText: 'Alter Entwurf' });
+		await tr.waitFor({ timeout: 15000 }).catch(() => {});
+		const ttext = await page.locator('#list').innerText().catch(() => '');
+		check('(m1) the trash names the day it was deleted (11.12.), not the last edit (2.12.)', /11\.12\.2026|11\. Dez/.test(ttext) && !/0?2\.12\.2026|2\. Dez/.test(ttext), ttext.slice(0, 300));
+
+		// ---- M1 + M2: a new note (Ctrl+Alt+N), Enter in the title, "[[" links a note ----
+		await goFolder(I.P);
+		const before = await unlinkedCount();
+		await page.evaluate(() => document.activeElement?.blur());
+		await page.keyboard.press('Control+Alt+n');
+		await page.locator('#edit-title').waitFor({ timeout: 15000 });
+		check('(M6) Ctrl+Alt+N: a new note, the title has the focus', await focusId() === 'edit-title');
+		await page.keyboard.type('Verweis-Test');
+		await page.locator('#n4a-pm').waitFor({ timeout: 20000 });
+		await page.keyboard.press('Enter');
+		check('(M2) Enter in the title: on to the text', await page.evaluate(() => !!document.activeElement?.closest('#n4a-pm')));
+		await page.keyboard.type('Siehe ');
+		await page.keyboard.type('[[');
+		const q = page.locator('#n4a-link-q');
+		check('(M1) "[[" opens the note search', await q.waitFor({ timeout: 5000 }).then(() => true, () => false));
+		await page.keyboard.type('Lose');
+		const opt = page.locator('#n4a-link-res [role=option]', { hasText: 'Lose Notiz' });
+		check('(M1) it finds the note by its title, with its notebook', await opt.waitFor({ timeout: 8000 }).then(() => true, () => false)
+			&& /Privat/.test(await opt.innerText()), await page.locator('#n4a-link-res').innerText().catch(() => ''));
+		await shot('ux-link-search.png');
+		await page.keyboard.press('Enter');
+		await sleep(300);
+		const inEd = await page.locator('#n4a-pm').innerHTML().catch(() => '');
+		check('(M1) Enter picks it: a link with the title in the text', /<a [^>]*>Lose Notiz<\/a>/.test(inEd), inEd.slice(0, 300));
+		await page.locator('#edit-done').click();
+		const saved = await until(async () => {
+			const id = await page.evaluate(() => (/#note=([0-9a-f]{32})/.exec(location.hash) || [])[1] || '');
+			return id && disk(id).includes(`[Lose Notiz](:/${I.L})`) ? id : false;
+		}, 15000);
+		const newId = await page.evaluate(() => (/#note=([0-9a-f]{32})/.exec(location.hash) || [])[1] || '');
+		check('(M1) saved as a Joplin link [title](:/id)', saved && disk(newId).includes(`Siehe [Lose Notiz](:/${I.L})`), newId + ' ' + disk(newId).slice(0, 200) + ' | ' + posts.join(' || ') + ' | ' + (await page.locator('#reader').innerText().catch(() => '')).slice(0, 200));
+		check('(m7) "Ohne Verweise" counts one note less, without reloading', await until(async () => await unlinkedCount() === before - 1, 8000), `${before} → ${await unlinkedCount()}`);
+		let href = '';
+		await until(async () => { href = await page.frameLocator('#reader iframe').locator('a', { hasText: 'Lose Notiz' }).first().getAttribute('href', { timeout: 1000 }).catch(() => '') || ''; return !!href; }, 15000);
+		check('(M1) the link opens the note in the online view', href.includes(I.L), href + ' | ' + await page.locator('#reader iframe').count() + ' | ' + await page.locator('#reader iframe').getAttribute('src').catch(() => '')
+			+ ' | ' + JSON.stringify((await page.frameLocator('#reader iframe').locator('body').innerText({ timeout: 2000 }).catch(e => 'ERR ' + e.message.split('\n')[0])).slice(0, 200)) + ' | ' + newId);
+
+		// ---- a just created note opens at once, also while the tree and the list are loading (the index is busy) ----
+		const race = [];
+		for (let k = 0; k < 8; k++) {
+			const id = await page.evaluate(async ([u, folder, k]) => {
+				const t = document.getElementById('n4o').dataset.token;
+				const c = await (await fetch(u + 'api/create/note', { method: 'POST', headers: { 'X-Note4ALL': '1', requesttoken: t, 'Content-Type': 'application/json' }, body: JSON.stringify({ folder, title: 'Gleich ' + k, body: 'x' }) })).json();
+				fetch(u + 'api/tree', { headers: { 'X-Note4ALL': '1' } }); fetch(u + 'api/notes?folder=' + folder, { headers: { 'X-Note4ALL': '1' } }); // as the page does after a save
+				return c.id;
+			}, [ONLINE, I.S, k]);
+			race.push((await page.request.get(ONLINE + 'note/' + id)).status());
+		}
+		check('a just created note opens at once, also while tree and list load (8 of 8)', race.every(x => x === 200), JSON.stringify(race));
+
+		// ---- m7: a note opened by its address: the list follows ----
+		await goFolder(I.Q);
+		await page.evaluate(id => { location.hash = '#note=' + id; }, I.K);
+		check('(m7) opened by its address: the list shows its notebook with it selected', await until(async () =>
+			(await page.locator(`#list .row.sel[data-note="${I.K}"]`).count()) === 1, 10000), (await listIds()).join(','));
+
+		// ---- M3: "Notizen direkt im Editor öffnen" ----
+		await page.locator('#view-btn').click();
+		const sw = page.locator('#view-openedit');
+		await sw.waitFor({ timeout: 5000 }).catch(() => {});
+		const vb = await page.evaluate(() => { const d = document.querySelector('.viewdlg'), r = d?.getBoundingClientRect(), h = document.querySelector('header')?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, head: h ? h.bottom : 0, vh: innerHeight } : null; });
+		check('(M3) the View panel stays inside the window, below the page head', !!vb && vb.top >= vb.head - 1 && vb.bottom <= vb.vh + 1, JSON.stringify(vb));
+		check('(M3) the view settings have the switch "Notizen direkt im Editor öffnen", off', await sw.waitFor({ timeout: 5000 }).then(() => true, () => false)
+			&& /Notizen direkt im Editor öffnen/.test(await sw.innerText()) && await sw.getAttribute('aria-checked') === 'false');
+		await sw.click();
+		await until(() => setting('online_open_edit') === 'yes', 5000);
+		check('(M3) switched on: kept in the account', setting('online_open_edit') === 'yes');
+		await page.keyboard.press('Escape');
+		await goFolder(I.P);
+		await page.locator(`#list .row[data-note="${I.A}"] button.go`).click();
+		check('(M3) a note from the list opens in the editor', await page.locator('#n4a-pm').waitFor({ timeout: 15000 }).then(() => true, () => false));
+		await page.locator('#edit-done').click({ timeout: 5000 }).catch(() => {});
+		check('(M3) "Fertig" shows the note (not the editor again)', await page.locator('#reader iframe').waitFor({ timeout: 10000 }).then(() => true, () => false)
+			&& await page.locator('#n4a-pm').count() === 0);
+		await page.locator('#view-btn').click();
+		await page.locator('#view-openedit').click();
+		await page.keyboard.press('Escape');
+		check('(M3) switched off again', await until(() => setting('online_open_edit') !== 'yes', 5000));
+
+		// ---- m5: a pasted picture gets a name of its own ----
+		await page.locator(`#list .row[data-note="${I.B}"] button.go`).click();
+		await page.locator('#edit-note').click();
+		await page.locator('#n4a-pm').waitFor({ timeout: 15000 });
+		await page.locator('#n4a-pm').click();
+		const att = page.waitForRequest(r => /\/api\/note\/[0-9a-f]{32}\/attach\?/.test(r.url()), { timeout: 10000 }).catch(() => null);
+		await page.evaluate(() => {
+			const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='), c => c.charCodeAt(0));
+			const dt = new DataTransfer();
+			dt.items.add(new File([png], 'image.png', { type: 'image/png' }));
+			document.querySelector('#n4a-pm').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+		});
+		const ar = await att;
+		const nm = ar ? new URL(ar.url()).searchParams.get('name') : '';
+		check('(m5) a pasted "image.png" is uploaded as "Bildschirmfoto JJJJ-MM-TT HH-MM.png" (local time)', /^Bildschirmfoto \d{4}-\d\d-\d\d \d\d-\d\d\.png$/.test(nm || ''), nm);
+		const up = page.locator('#up-dlg');
+		await up.waitFor({ timeout: 10000 }).catch(() => {});
+		await until(async () => /eingefügt/.test(await up.innerText().catch(() => '')) || await up.count() === 0, 15000);
+		const upText = await up.innerText().catch(() => '');
+		check('(m5) the upload went through', !/nicht eingefügt/.test(upText), upText.slice(0, 200));
+		if (await up.count()) await up.locator('button', { hasText: 'Fertig' }).click().catch(() => {});
+		await sleep(2500); // autosave
+		await page.locator('#edit-done').click().catch(() => {});
+		await page.locator('#reader iframe').waitFor({ timeout: 15000 }).catch(() => {});
+
+		// ---- m8: "Aus der Notiz entfernen" behind "⋯" ----
+		const imgFrame = page.frameLocator('#reader iframe');
+		await imgFrame.locator('img').first().waitFor({ timeout: 10000 }).catch(() => {});
+		const unl = await imgFrame.locator('a[href*="#unlink="]').evaluateAll(as => as.map(a => [!!a.closest('details.n4a-imenu'), a.checkVisibility()])).catch(() => []);
+		check('(m8) the remove link is inside the picture menu "⋯", hidden until opened', unl.length >= 1 && unl.every(([inMenu, shown]) => inMenu && !shown), JSON.stringify(unl));
+		await imgFrame.locator('details.n4a-imenu summary').first().click().catch(() => {});
+		check('(m8) "⋯" opens it', await imgFrame.locator('a[href*="#unlink="]').first().evaluate(a => a.checkVisibility()).catch(() => false));
+		await shot('ux-picture-menu.png');
+
+		// ---- m3: Delete on a note in the list, Enter confirms, undo stays ----
+		await goFolder(I.P);
+		await page.locator(`#list .row[data-note="${I.B}"] button.go`).focus();
+		await page.keyboard.press('Delete');
+		const dd = page.locator('#del-dlg');
+		check('(m3) Delete on a note in the list asks first', await dd.waitFor({ timeout: 5000 }).then(() => true, () => false));
+		check('(m3) the default button is "In den Papierkorb"', await focusId() === 'del-ok');
+		await page.keyboard.press('Enter');
+		check('(m3) Enter: in the trash', await until(() => (field(disk(I.B), 'deleted_time') || '0') !== '0', 10000));
+		check('(m3) the focus goes to the next note in the list (Delete again, arrow keys work on)', await until(() => page.evaluate(() => !!document.activeElement?.closest('#list .row[data-note]')), 5000),
+			await page.evaluate(() => document.activeElement?.outerHTML?.slice(0, 120)));
+		const undo = page.locator('#toast button', { hasText: 'Rückgängig' });
+		check('(m3) the message offers to undo it', await undo.waitFor({ timeout: 5000 }).then(() => true, () => false));
+		await undo.click().catch(() => {});
+		check('(m3) undone', await until(() => (field(disk(I.B), 'deleted_time') || '0') === '0', 10000));
+
+		// ---- m7: a moved note keeps its place by date ----
+		const mv = await page.evaluate(async ([u, id, f]) => {
+			const t = document.getElementById('n4o').dataset.token;
+			const r = await fetch(u + 'api/note/' + id + '/move', { method: 'POST', headers: { 'X-Note4ALL': '1', requesttoken: t, 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: f }) });
+			return r.status;
+		}, [ONLINE, I.A, I.Q]);
+		await goFolder(I.Q);
+		const order = await listIds();
+		check('(m7) moved: the note sorted by its edit date, not on top', mv === 200 && JSON.stringify(order.filter(x => [I.E, I.A, I.L].includes(x))) === JSON.stringify([I.E, I.A, I.L]), `${mv} ${order.join(',')}`);
+		// ---- a note address pasted in the Markdown field: a link, and Ctrl+Z takes it back ----
+		occ('user:setting', USER, 'note4all', 'online_editor', 'markdown');
+		await page.goto(ONLINE + '#note=' + I.L);
+		await page.reload(); // the editor mode is read when the page loads
+		await page.locator('#edit-note').click();
+		const ta = page.locator('#edit-body');
+		await ta.waitFor({ timeout: 15000 });
+		await ta.evaluate(t => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+		const before2 = await ta.inputValue();
+		await ta.evaluate((t, url) => { const dt = new DataTransfer(); dt.setData('text/plain', url); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, ONLINE + '#note=' + I.K);
+		await until(async () => (await ta.inputValue()).includes(`(:/${I.K})`), 5000);
+		check('(M1) a note address pasted in the Markdown field becomes [title](:/id)', (await ta.inputValue()).includes(`[Kickoff Nordlicht](:/${I.K})`), await ta.inputValue());
+		await page.keyboard.press('Control+z');
+		check('(M1) Ctrl+Z takes the pasted link back', await until(async () => await ta.inputValue() === before2, 3000), await ta.inputValue());
+		await page.locator('#edit-done, #edit-cancel').first().click().catch(() => {});
+		occ('user:setting', '--delete', USER, 'note4all', 'online_editor');
+		check('no script error, no CSP violation (desktop)', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+		// ---- M4: phone ----
+		const phone = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await ctx.storageState() });
+		const pp = await phone.newPage();
+		const perr = [];
+		pp.on('pageerror', e => perr.push(String(e)));
+		await pp.goto(ONLINE + '#note=' + I.K);
+		await pp.locator('#reader iframe').waitFor({ timeout: 30000 });
+		const hint = pp.locator('#pwa-hint');
+		await hint.waitFor({ timeout: 8000 }).catch(() => {});
+		const hb = await hint.boundingBox().catch(() => null);
+		check('(M4) the home screen message is small (at most 96 px high) with a ✕', !!hb && hb.height <= 96 && await hint.locator('button.x').count() === 1, JSON.stringify(hb));
+		await pp.screenshot({ path: path.join(OUT, 'ux-phone-hint.png') }).catch(() => {});
+		const row = await pp.$$eval('#reader .btns > *', es => es.filter(e => e.getClientRects().length).map(e => e.id || e.querySelector('[id]')?.id || e.className));
+		check('(M4) phone: only "Bearbeiten" and "⋯" in the note row', row.length <= 3 && row.some(x => /edit-note/.test(x)) && row.some(x => /more-btn|hlp/.test(x))
+			&& !(await pp.locator('#open-joplin').isVisible()) && !(await pp.locator('#history-btn').isVisible()), JSON.stringify(row));
+		await pp.locator('#more-btn').click();
+		const mt = (await pp.locator('.cmenu button').allInnerTexts()).join(' | ');
+		check('(M4) phone: "⋯" has open in Joplin, copy link, view, history, attachment', /In Joplin öffnen/.test(mt) && /Link kopieren/.test(mt) && /Ansicht/.test(mt) && /Seitenverlauf/.test(mt) && /Anhang/.test(mt), mt);
+		await pp.keyboard.press('Escape');
+		await pp.locator('#edit-note').click();
+		await pp.locator('#n4a-pm').waitFor({ timeout: 20000 });
+		check('(M4) the message never covers the editor: gone when editing starts', await pp.locator('#pwa-hint').count() === 0);
+		const tb = await pp.evaluate(() => { const t = document.querySelector('.n4a-tb'), r = t.getBoundingClientRect(); return { h: Math.round(r.height), sw: t.scrollWidth, cw: t.clientWidth, page: document.documentElement.scrollWidth > innerWidth + 1 }; });
+		check('(M4) phone: the toolbar is one row that scrolls sideways (the page does not)', tb.h <= 60 && tb.sw > tb.cw && !tb.page, JSON.stringify(tb));
+		await pp.screenshot({ path: path.join(OUT, 'ux-phone-edit.png') }).catch(() => {});
+		await pp.locator('#edit-done').click().catch(() => {});
+		await pp.reload();
+		await pp.locator('#reader iframe').waitFor({ timeout: 30000 });
+		await sleep(800);
+		check('(M4) the message comes once: not again after a reload', await pp.locator('#pwa-hint').count() === 0);
+		check('no script error (phone)', perr.length === 0, perr.slice(0, 2).join(' | '));
+		await phone.close();
+	} catch (e) {
+		check('browser run (after: ' + at + ')', false, e.message.split('\n')[0]);
+		await shot('ux-error.png');
+	}
+	await browser.close();
+	for (const k of ['online_editor', 'online_view', 'online_open_edit', 'online_pwa_hint']) occ('user:setting', '--delete', USER, 'note4all', k);
+	console.log(`${n} checks, ${fails} failed`);
+	process.exit(fails ? 1 : 0);
+})().catch(e => { console.error('ERR', e.stack); process.exit(2); });

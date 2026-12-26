@@ -134,6 +134,8 @@ const CONTRAST = () => {
 		await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
 		check(`${scheme}: keyboard: Enter opens, Tab reaches ✕ and the guide link`, await page.evaluate(() => document.activeElement?.id) === 'help-more');
 		await page.keyboard.press('Tab');
+		check(`${scheme}: Tab: then the link to the keyboard shortcuts (0.5)`, await page.evaluate(() => document.activeElement?.id) === 'help-keys');
+		await page.keyboard.press('Tab');
 		check(`${scheme}: Tab out of the popover closes it`, await pop.count() === 0 && await hb.getAttribute('aria-expanded') === 'false');
 		await page.locator('#reader .hlp[data-help="hist"]').click();
 		await pop.waitFor();
@@ -211,7 +213,7 @@ const CONTRAST = () => {
 		await page.locator('#tree button.go').first().waitFor({ timeout: 20000 });
 		await search('Nordlicht');
 		await sleep(300);
-		const hint = page.locator('#pwa-hint .btn:not(.pri)');
+		const hint = page.locator('#pwa-hint button.x');
 		if (await hint.count()) await hint.click(); // the home screen hint ("not again") would cover the screenshots
 		await shot(page, `5-handy-liste-${scheme}`);
 		await page.locator('#list .row[data-note="' + I.K + '"] button.go').first().click();

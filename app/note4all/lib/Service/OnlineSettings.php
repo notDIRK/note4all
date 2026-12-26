@@ -104,6 +104,21 @@ class OnlineSettings {
 		return true;
 	}
 
+	/** Notes open straight in the editor (0.5, a view setting of the account; off by default, only where editing is allowed). */
+	public const OPEN_EDIT_KEY = 'online_open_edit';
+
+	public function openEdit(string $uid): bool {
+		return $this->config->getUserValue($uid, self::APP, self::OPEN_EDIT_KEY, '') === 'yes';
+	}
+
+	public function setOpenEdit(string $uid, bool $on): void {
+		if ($on) {
+			$this->config->setUserValue($uid, self::APP, self::OPEN_EDIT_KEY, 'yes');
+		} else {
+			$this->config->deleteUserValue($uid, self::APP, self::OPEN_EDIT_KEY);
+		}
+	}
+
 	/** Editor of the online view (0.5, W): 'wysiwyg' (formatted, the default) or 'markdown'; kept for the account. */
 	public const EDITOR_KEY = 'online_editor';
 	public const EDITOR_MODES = ['wysiwyg', 'markdown'];

@@ -709,7 +709,7 @@ async function mock(ctx) {
 		// ---- B leftover: "Öffnen" after restoring as a note of its own ----
 		await page.route(new RegExp(`/api/note/${I.A}/versions$`), r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ available: true, versions: [
 			{ rev: 'cur', time: 1766700000, size: 10, current: true }, { rev: '1766600000', time: 1766600000, size: 9 }] }) }));
-		await page.route(new RegExp(`/api/note/${I.A}/versions/1766600000$`), r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+		await page.route(new RegExp(`/api/note/${I.A}/versions/1766600000(\\?|$)`), r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
 			title: 'Kickoff Nordlicht', body: 'alt', markup: 1, copyTitle: 'Kickoff Nordlicht (Fassung)', current: { title: 'Kickoff Nordlicht', body: 'neu', ver: 'x' } }) }));
 		await page.route(new RegExp(`/api/note/${I.A}/restore$`), r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ copied: true, copyId: I.D, copyTitle: 'Kickoff Nordlicht (Fassung)' }) }));
 		await openNote(I.A);
@@ -760,7 +760,9 @@ async function mock(ctx) {
 		await pp.goto(ONLINE + '#note=' + I.A);
 		await pp.locator('#more-btn').waitFor({ timeout: 30000 });
 		check('(phone) note rows not draggable', await pp.locator('#list .row[draggable="true"]').count() === 0 && await pp.locator('#tree .node[draggable="true"]').count() === 0);
-		await pp.locator('#attach-btn').click();
+		// on a phone "Anhang" is in the menu "⋯" (0.5 M4)
+		await pp.locator('#more-btn').click();
+		await pp.locator('.cmenu button', { hasText: 'Anhang' }).click();
 		const pu = pp.locator('#up-dlg');
 		await pu.waitFor();
 		check('(up1 phone) "Foto aufnehmen" (capture), "Aus Fotos", "Datei wählen"', await pu.locator('input[type=file][capture=environment][accept="image/*"]').count() === 1
@@ -779,7 +781,7 @@ async function mock(ctx) {
 		// Nextcloud caches the app config for a few seconds (APCu): load again until the page says editing is off
 		for (let t = 0; t < 30; t++) { await openNote(I.A); await page.reload(); await page.locator('#reader iframe').waitFor({ timeout: 30000 }); if (await page.evaluate(() => document.getElementById('n4o').dataset.edit) === '0') break; await sleep(1000); }
 		check('(off) no "Neu", no "Anhang", no "＋ Tag", no "Mehr" (no test features)', await page.locator('#new-btn').count() === 0 && await page.locator('#attach-btn').count() === 0
-			&& await page.locator('#tag-add').count() === 0 && await page.locator('#more-btn').count() === 0);
+			&& await page.locator('#tag-add').count() === 0 && !(await page.locator('#more-btn').isVisible())); // "⋯" only on a phone then (it holds the row's buttons)
 		await page.locator(`#list .row[data-note="${I.A}"]`).click({ button: 'right' }).catch(() => {});
 		const ctxm = await menuTexts();
 		check('(off) note context menu without move/trash', !ctxm.some(t => /Verschieben|Papierkorb/.test(t)), JSON.stringify(ctxm));

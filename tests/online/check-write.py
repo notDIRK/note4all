@@ -392,6 +392,9 @@ check('note view: info line under the photo with time and OSM link', st == 200 a
 check('note view: place link to openstreetmap.org, new tab, no referrer', 'href="https://www.openstreetmap.org/?mlat=52.51620&amp;mlon=13.37770' in html
       and 'target="_blank" rel="noopener noreferrer"' in html, html[-600:])
 check('note view: links to the page for map choice and removing', '#maps" target="_top"' in html and f'#unlink={NEW}/{R1}" target="_top"' in html)
+check('note view: "remove from the note" only in the picture\'s menu ⋯ (details, no link under every picture)',
+      re.search(r'<details class="n4a-imenu"><summary[^>]*>⋯</summary><a href="[^"]*#unlink=' + NEW + '/' + R1, html) is not None
+      and all(m.start() > html.rfind('<details', 0, m.start()) >= 0 for m in re.finditer('#unlink=', html)), html[-700:])
 check('note view: no info line for the cleaned photo (only "remove")', html.count('class="n4a-imeta"') == 2, html.count('class="n4a-imeta"'))
 st, _, b = s.req(ONLINE + 'api/prefs', data=json.dumps({'maps': 'google'}).encode(), method='POST',
                  headers={'Content-Type': 'application/json', 'X-Note4ALL': '1', 'requesttoken': s.token(), 'Sec-Fetch-Site': 'same-origin'})
@@ -420,6 +423,9 @@ unchanged(u1, before, {NEW + '.md'}, 'trash note')
 s.json('tree')
 st, tr = s.json('trash')
 check('trash list: the note', st == 200 and NEW in [x['id'] for x in tr.get('notes', [])], tr)
+tn = next((x for x in tr.get('notes', []) if x['id'] == NEW), {})
+check('trash list: "deleted" = the note\'s deleted_time (not its last edit, user_updated_time)', str(tn.get('deleted')) == t['props']['deleted_time']
+      and tn.get('updated') != tn.get('deleted'), f"{tn} {t['props'].get('deleted_time')}")
 st, _, _ = s.get(f'note/{NEW}')
 check('trashed note: not shown normally (404)', st == 404, st)
 st, _, b = s.get(f'note/{NEW}?trash=1')

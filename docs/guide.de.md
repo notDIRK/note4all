@@ -216,6 +216,11 @@ Richtungen:
   - **Ohne Verweise**: Notizen, die auf keine andere Notiz verweisen und auf die keine andere verweist.
 - In der Suche findet `link:"Titel"` die Notizen, die auf eine Notiz mit diesem Titel verweisen.
 
+**Eine Notiz beim Bearbeiten verlinken** (formatierter Editor): Tippe `[[`, oder drücke Strg+K (oder den Link-Knopf) und
+nutze **Oder eine Notiz verlinken**. Tippe einen Teil des Titels, wähle die Notiz mit den Pfeiltasten und Enter. Der
+Editor schreibt einen Joplin-Link `[Titel](:/id)`; er funktioniert in jeder Joplin-App und zählt bei *Verlinkt von*.
+Fügst du die Adresse einer Notiz der Online-Ansicht ein (*Link kopieren*), wird daraus ebenfalls so ein Link.
+
 Es zählen nur Notizen, die du sehen darfst: keine Konfliktkopien, nichts aus dem Papierkorb und nichts, was du
 ausgeblendet hast.
 
@@ -248,6 +253,9 @@ Bearbeiten:
 Die Änderung wirkt sofort. Sie ändert **nur die Anzeige, nie die Notiz**. Sie ist eine Einstellung deines Kontos und
 gilt deshalb auf jedem Gerät. Sie gilt auch für frühere Fassungen im Seitenverlauf und für Notizen im Papierkorb.
 **Schließen**, Escape oder ein Klick daneben schließt das Feld.
+
+Ist Bearbeiten erlaubt, hat das Feld auch den Schalter **Notizen direkt im Editor öffnen** (anfangs aus). Ist er an,
+startet eine Notiz, die du aus der Liste, über einen Link oder ihre Adresse öffnest, im Editor.
 
 <a id="open-in-joplin"></a>
 ## In Joplin öffnen, Link kopieren, drucken
@@ -466,8 +474,10 @@ eine Joplin-App oder in der Online-Ansicht. **Seitenverlauf** (über der Notiz o
 
 1. Klicke auf **Seitenverlauf**. Die Liste rechts zeigt die Fassungen mit Datum und Uhrzeit; *aktuell* steht bei der
    Notiz, wie sie jetzt ist.
-2. Klicke auf eine Fassung. **Änderungen** zeigt, was sich von jetzt unterscheidet (*+ hinzugekommen seit damals*,
-   *− seitdem entfernt*); **Ganze Fassung** zeigt die Fassung als Notiz.
+2. Klicke auf eine Fassung. **Änderungen** zeigt, was sich von jetzt unterscheidet, formatiert wie in der Notiz:
+   Hinzugekommenes markiert (*+ hinzugekommen seit damals*), Entferntes durchgestrichen (*− seitdem entfernt*),
+   Unverändertes zusammengefaltet. **Ganze Fassung** zeigt die Fassung als Notiz, **Markdown** die geänderten Zeilen
+   des Texts. Mehrere Fassungen in einer Minute unterscheiden sich durch die Sekunden.
 3. Um sie zurückzuholen, klicke auf **Als neue Fassung wiederherstellen** und bestätige mit **Wiederherstellen**.
    Titel und Text von damals werden die aktuelle Fassung; Notizbuch, Tags und Anhänge bleiben, wie sie jetzt sind.
    Der aktuelle Text geht nicht verloren: Er bleibt im Seitenverlauf.
@@ -629,6 +639,15 @@ immer getippt, nie als Tastenkürzel verstanden.
 | Pfeiltasten auf einer Spaltenlinie | Spaltenbreite ändern |
 | Escape | Dialog, Menü, Hilfe-Fenster oder Seitenverlauf schließen |
 | Enter in einem Namensfeld | bestätigen (anlegen, umbenennen) |
+| ? | alle Tastenkürzel zeigen (auch der Knopf ⌨ neben der Suche und der Link in jedem Hilfe-Fenster) |
+| / oder Strg+E | zur Suche |
+| Strg+Alt+N | neue Notiz (im gezeigten Notizbuch) |
+| Pfeil hoch, runter (Pos1, Ende) | voriges oder nächstes Notizbuch bzw. Notiz in der Spalte; rechts, links: Notizbuch auf- oder zuklappen |
+| F2 oder Doppelklick auf ein Notizbuch | umbenennen |
+| Entf auf einer Notiz in der Liste | in den Papierkorb (fragt vorher; Enter bestätigt, die Meldung bietet Rückgängig an) |
+| Enter oder Pfeil runter im Titel des Editors | weiter zum Text |
+
+Die Kürzel der Seite (?, /, Strg+E, die Pfeiltasten) wirken, wenn kein Textfeld den Fokus hat.
 
 <a id="share"></a>
 ## Teilen per Link

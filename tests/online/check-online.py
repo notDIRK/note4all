@@ -551,7 +551,7 @@ st, _, _ = prefs({'w1': 300}, header=False)
 check('prefs without X-Note4ALL refused', st == 412, str(st))
 st, _, _ = S().req(APP + 'api/prefs', data=b'{"w1":300}', headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method='POST')
 check('prefs without login refused', st in (401, 403, 412), str(st))
-for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, {}, {'other': 1}, {'pwaHint': 'no'}, {'pwaHint': 0}, {'autosave': 'on'}, {'autosave': 1}):
+for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, {}, {'other': 1}, {'pwaHint': 'no'}, {'pwaHint': 0}, {'autosave': 'on'}, {'autosave': 1}, {'openEdit': 'yes'}, {'openEdit': 1}):
     st, _, _ = prefs(bad)
     check(f'prefs refuse {bad}', st == 400, str(st))
 page = u2.get(APP)[2].decode()
@@ -566,6 +566,11 @@ check('prefs: autosave off, kept for the account', st == 200 and json.loads(body
 check('page carries autosave off', '&quot;autosave&quot;:false' in u2.get(APP)[2].decode())
 st, _, body = prefs({'autosave': True})
 check('prefs: autosave on again', st == 200 and json.loads(body).get('autosave') is True, body[:200])
+check('page: notes open in the editor off by default (0.5)', '&quot;openEdit&quot;:false' in page)
+st, _, body = prefs({'openEdit': True})
+check('prefs: notes open in the editor, kept for the account', st == 200 and json.loads(body).get('openEdit') is True and '&quot;openEdit&quot;:true' in u2.get(APP)[2].decode(), body[:200])
+st, _, body = prefs({'openEdit': False})
+check('prefs: notes open in the editor off again', st == 200 and json.loads(body).get('openEdit') is False, body[:200])
 st, _, body = prefs({'w1': 333, 'w2': 99999, 'c2': True})
 check('prefs: layout saved (clamped)', st == 200 and json.loads(body)['layout'] == {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, body[:200])
 page = u2.get(APP)[2].decode()
@@ -592,7 +597,7 @@ check('hidden note: out of search, tag counts', titles(q='aufgabe') == ['Aufgabe
 check('hidden tag: out of the tag list, listed apart, notes stay', [t['title'] for t in th['tags']] == ['wichtig'] and [t['id'] for t in th.get('hiddenTags', [])] == [xid] and 'Seite Kind' in [n['title'] for n in lst['notes']])
 check('hidden tag: no chip at notes, no search hit on its name', all(xid not in n['tags'] for n in lst['notes']) and titles(q='onerror') == [])
 st, _, body = prefs({'hidden': [], 'hiddenNotes': [], 'hiddenTags': []})
-check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'keepMeta': True, 'maps': 'osm', 'editor': 'wysiwyg', 'view': {'lh': 'm', 'fs': 'm', 'ff': 'sans', 'w': 'full'}, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
+check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'keepMeta': True, 'maps': 'osm', 'editor': 'wysiwyg', 'view': {'lh': 'm', 'fs': 'm', 'ff': 'sans', 'w': 'full'}, 'openEdit': False, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
 st, loc = u2.set_folder('Joplin')
 
 # --- Incremental: unchanged etag = no parse; folder untouched by the view ---

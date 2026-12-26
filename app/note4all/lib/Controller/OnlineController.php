@@ -6,6 +6,7 @@ namespace OCA\Note4All\Controller;
 
 use OCA\Note4All\BackgroundJob\BuildOnlineIndex;
 use OCA\Note4All\Http\OnlineResponse;
+use OCA\Note4All\Online\BlockDiff;
 use OCA\Note4All\Online\ImageMeta;
 use OCA\Note4All\Online\Index;
 use OCA\Note4All\Online\IndexStore;
@@ -171,8 +172,18 @@ class OnlineController extends Controller {
 		. '.spin{width:12px;height:12px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-2px;animation:n4spin .8s linear infinite}@keyframes n4spin{to{transform:rotate(360deg)}}'
 		. 'details.why{margin:8px 0 0;border:1px solid var(--line);border-radius:6px;background:var(--bg2);font-size:12.5px;flex:none;max-height:45vh;overflow:auto}'
 		. 'details.why summary{cursor:pointer;padding:6px 10px;font-weight:600}details.why .in{padding:0 12px 8px}details.why dt{font-weight:700;margin-top:6px}details.why dd{margin:2px 0 0}details.why ul{margin:2px 0;padding-left:18px}'
-		. '#pwa-hint{position:fixed;left:10px;right:10px;bottom:10px;z-index:15;background:var(--toast);color:var(--toastfg);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 4px 18px #0005}'
-		. '#pwa-hint b{display:block;margin-bottom:2px}#pwa-hint .r{display:flex;gap:8px;margin-top:8px}#pwa-hint .btn{border-color:#555;background:#2b2e33;color:#fff}#pwa-hint .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}#pwa-hint ol{margin:6px 0 0;padding-left:18px}'
+		. '#pwa-hint{position:fixed;left:8px;right:8px;bottom:8px;z-index:15;display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;background:var(--toast);color:var(--toastfg);border-radius:8px;padding:6px 6px 6px 12px;font-size:12.5px;line-height:1.4;box-shadow:0 4px 18px #0005}'
+		. '#pwa-hint .t{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:44px}#pwa-hint .lnk{all:unset;cursor:pointer;color:var(--toastacc);font-weight:600;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}#pwa-hint .lnk:focus-visible,#pwa-hint .x:focus-visible{outline:2px solid var(--toastacc)}'
+		. '#pwa-hint .x{all:unset;cursor:pointer;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none}#pwa-hint .how{flex-basis:100%;padding:0 6px 4px 0}#pwa-hint .how p{margin:0 0 4px}#pwa-hint ol{margin:0;padding-left:18px}'
+		// 0.5: on a phone only "Edit" and "⋯" in the row of the note (the rest is in "⋯"), the keyboard overview
+		. '.btns .narrow{display:none!important}@media (max-width:760px){.btns .wide{display:none!important}.btns .narrow{display:inline-flex!important}}'
+		. 'header .keysb{all:unset;cursor:pointer;color:var(--hdrfg);font-size:18px;line-height:1;padding:4px 8px;border-radius:6px;border:1px solid var(--hdrline)}header .keysb:focus-visible{outline:2px solid var(--hdracc);outline-offset:1px}'
+		. '#keys-dlg{width:min(640px,96vw)}#keys-dlg .bd{grid-template-columns:1fr 1fr;align-items:start}#keys-dlg .bd>.hint{grid-column:1/-1}#keys-dlg h3{margin:0 0 6px;font:700 13px var(--fh)}'
+		. '#keys-dlg dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:12.5px}#keys-dlg dt{white-space:nowrap}#keys-dlg dd{margin:0;color:var(--fg)}'
+		. 'kbd{font:600 11.5px var(--fm);border:1px solid var(--field);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--bg2);color:var(--fg)}'
+		. '.hpop .lnk{all:unset;cursor:pointer;display:block;margin-top:6px;color:var(--link);font-weight:600;text-decoration:underline}.hpop .lnk:focus-visible{outline:2px solid var(--ring)}'
+		. '#vcmp .vleg{padding:6px 22px 0;margin:0}'
+		. '@media (max-width:760px){header .keysb{display:none}#keys-dlg .bd{grid-template-columns:1fr}#vcmp .vleg{padding:6px 14px 0}.hpop .lnk{min-height:44px;display:flex;align-items:center}}'
 		. '@media (prefers-color-scheme:dark){.okb{background:#123222;border-color:#245c3c;color:#8fd6a8}.unsaved{color:#ff9b5c}'
 		. '.err{background:#3b1519;border-color:#6b2a2f;color:#ffb3ba}.fav{color:#e2b308}.enc{color:#f0a060}.shm.soon{color:#ff9b5c}}'
 		. '@media (max-width:760px){#reader .head{padding:12px 14px 0}.edit{padding:0 14px 12px}.msg{margin:0 14px 10px}textarea.md,.edit input.title{font-size:16px}.btns .btn{padding:7px 12px}}'
@@ -273,6 +284,15 @@ class OnlineController extends Controller {
 		. '.n4a-notice{border-left:4px solid var(--mag);background:var(--note);padding:8px 12px}'
 		. '.n4a-bl{margin-top:28px;border-top:1px solid var(--line);padding-top:6px}.n4a-bl h3{font:700 13px var(--fh);color:var(--muted);margin:6px 0}.n4a-bl ul{margin:4px 0;padding-left:20px}.n4a-bl li{margin:3px 0}.n4a-bl .m{font:12px var(--fm);color:var(--muted)}'
 		. '.n4a-imeta{display:block;font:12px/1.5 var(--fm);color:var(--muted);margin:2px 0 10px}.n4a-imeta a{margin-right:4px}.n4a-imeta small{font-size:inherit;margin-right:10px}'
+		. '.n4a-imenu{display:inline-block;position:relative;vertical-align:top}.n4a-imenu summary{list-style:none;cursor:pointer;padding:0 8px;border:1px solid var(--line);border-radius:5px;color:var(--fg);min-width:24px;text-align:center}'
+		. '.n4a-imenu summary::-webkit-details-marker{display:none}.n4a-imenu summary:focus-visible{outline:2px solid var(--ring)}'
+		. '.n4a-imenu[open] a{position:absolute;left:0;top:calc(100% + 2px);z-index:1;white-space:nowrap;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;box-shadow:0 4px 14px #0003}'
+		// the page history's changes, formatted (0.5): added and removed blocks marked by colour, a bar and (removed) a line through
+		. '.n4a-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
+		. '.n4a-dadd,.n4a-ddel{border-left:4px solid;border-radius:4px;padding:1px 12px;margin:8px 0}.n4a-dadd *,.n4a-ddel *{color:inherit}'
+		. '.n4a-dadd{background:#e3f5e8;color:#0f4d24;border-color:#1f7a3f}.n4a-ddel{background:#fde7e9;color:#7d1420;border-color:#a3221d;border-left-style:dashed;text-decoration:line-through}'
+		. '.n4a-dgap{font:italic 12px var(--fm);color:var(--muted);margin:10px 0}.n4a-dtitle{font-size:13px;color:var(--muted)}'
+		. '@media (prefers-color-scheme:dark){.n4a-dadd{background:#123222;color:#8fd6a8;border-color:#8fd6a8}.n4a-ddel{background:#3b1519;color:#ffb3ba;border-color:#ffb3ba}}'
 		. '@media print{body{margin:0;background:#fff;color:#000}a{color:#000}}';
 
 	public function __construct(
@@ -565,6 +585,9 @@ class OnlineController extends Controller {
 			'histShow' => $this->l->t('Display'),
 			'histAdded' => $this->l->t('+ added since then'),
 			'histRemoved' => $this->l->t('− removed since then'),
+			'histMd' => $this->l->t('Markdown'),
+			'histMdT' => $this->l->t('The changed lines of the Markdown text'),
+			'histChangesOf' => $this->l->t('Changes since the version of %s', ['%s']),
 			'histTitleSame' => $this->l->t('Title: unchanged.'),
 			'histTitleWas' => $this->l->t('Title then: “%s”', ['%s']),
 			'histDiff' => $this->l->t('Differences'),
@@ -762,6 +785,23 @@ class OnlineController extends Controller {
 			'newNoNb' => $this->l->t('Create a notebook first: a new note needs one.'),
 			'upKeptS' => $this->l->t('photo data kept'),
 			'topLevel' => $this->l->t('Top level'),
+			// 0.5 usability: pasted pictures, notes open in the editor, keyboard
+			'shotName' => $this->l->t('Screenshot'),
+			'openEdit' => $this->l->t('Open notes straight in the editor'),
+			'openEditHint' => $this->l->t('A note you open from the list or a link starts in the editor. A setting of your account.'),
+			'kCtrl' => $this->l->t('Ctrl'), 'kAlt' => $this->l->t('Alt'), 'kDel' => $this->l->t('Delete'),
+			'keys' => [
+				'title' => $this->l->t('Keyboard shortcuts'),
+				'hint' => $this->l->t('Shortcuts of the page work when no text field has the focus.'),
+				'gPage' => $this->l->t('Page'), 'gEdit' => $this->l->t('Editing'),
+				'newNote' => $this->l->t('New note'), 'search' => $this->l->t('Search'), 'overview' => $this->l->t('This overview'),
+				'move' => $this->l->t('Previous or next notebook or note'), 'open' => $this->l->t('Open or close a notebook'),
+				'rename' => $this->l->t('Rename the notebook'), 'trash' => $this->l->t('Move the note to the trash (asks first)'),
+				'menu' => $this->l->t('Menu of the notebook or note'), 'undo' => $this->l->t('Undo a move or trash (while its message is shown)'),
+				'save' => $this->l->t('Save'), 'titleNext' => $this->l->t('In the title: on to the text'), 'link' => $this->l->t('Link (web address or note)'),
+				'noteLink' => $this->l->t('Link to another note'), 'check' => $this->l->t('At the start of a line: checklist item'),
+				'heads' => $this->l->t('Heading 1 to 3'),
+			],
 		];
 		$title = $this->l->t('Note4ALL Online');
 		$back = $e($this->l->t('Back'));
@@ -769,7 +809,7 @@ class OnlineController extends Controller {
 		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID()),
 			'autosave' => $this->settings->autosave($user->getUID()), 'keepMeta' => $this->settings->keepMeta($user->getUID()),
 			'maps' => $this->settings->maps($user->getUID()), 'ncMaps' => $this->ncMaps($user),
-			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID())];
+			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID())];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
@@ -848,7 +888,8 @@ class OnlineController extends Controller {
 			'share' => $h($this->l->t('Share by link'), $this->l->t('A read-only link for people without a Nextcloud account: to a note, a notebook or a tag. You choose how long it is valid and whether it needs a password. Revoked links stop working at once.'), 'share'),
 			'menu' => $h($this->l->t('More'), $this->l->t('Move, tags, attachments, page history and trash of this note.') . ($test ? ' ' . $this->l->t('“Export” (test feature): the note as a ZIP download in Markdown; nothing changes in your notes.') : ''), 'more-menu'),
 			'rename' => $h($this->l->t('Rename notebook'), $this->l->t('Gives the notebook a new name; its notes and sub-notebooks stay as they are. Right after, the message offers to undo it. Your Joplin apps show the new name after their next sync.'), 'rename'),
-			'view' => $h($this->l->t('View'), $this->l->t('Line spacing, font size, font and width for reading and editing. Only the display changes, never the note. A setting of your account, the same on every device.'), 'view-settings'),
+			'view' => $h($this->l->t('View'), $this->l->t('Line spacing, font size, font and width for reading and editing. Only the display changes, never the note. A setting of your account, the same on every device.') . ' ' . $this->l->t('With editing allowed, the switch “Open notes straight in the editor” starts every note you open in the editor.'), 'view-settings'),
+			'keys' => $h($this->l->t('Keyboard shortcuts'), $this->l->t('Press ? to see all shortcuts, / or Ctrl+E to search, Ctrl+Alt+N for a new note. They work when no text field has the focus.'), 'shortcuts'),
 		];
 	}
 
@@ -1158,7 +1199,7 @@ class OnlineController extends Controller {
 	/** One note as a document of its own, rendered and sanitized, for the page's sandboxed iframe. */
 	#[PublicPage]
 	#[NoCSRFRequired]
-	public function note(string $id, string $formatted = '', string $version = '', string $trash = ''): Response {
+	public function note(string $id, string $formatted = '', string $version = '', string $trash = '', string $diff = ''): Response {
 		$t0 = hrtime(true);
 		$user = $this->docUser();
 		if ($user instanceof Response) {
@@ -1169,6 +1210,12 @@ class OnlineController extends Controller {
 		}
 		$uid = $user->getUID();
 		$idx = $this->load($uid);
+		// A note written a moment ago (a new note, a save) while another request is updating the index: that request
+		// has the new file; wait for it instead of answering "not found" (at most about 2 s, only while busy).
+		for ($k = 0; $idx !== null && !isset($idx['items'][$id]) && !$idx['complete'] && $k < 12; $k++) {
+			usleep(150000);
+			$idx = $this->index->reload($uid, self::STEP_SECONDS);
+		}
 		$row = $idx['items'][$id] ?? null;
 		// C5: a note in Joplin's trash only when asked for (the trash view), read only
 		if ($row === null || $row['t'] !== SyncItem::NOTE || (($row['f'] & 1) && $trash !== '1') || ($trash === '1' && $version !== '')) {
@@ -1219,17 +1266,20 @@ class OnlineController extends Controller {
 			);
 			$renderer = new Renderer($sanitizer);
 			$size = strlen($item['body']);
+			$showDiff = $old !== null && $diff === '1';
 			// "Show formatted": only for this request, only up to Renderer::MAX_FORMATTED, one at a time per user.
-			$askFormatted = $formatted === '1' && !$large && $size <= Renderer::MAX_FORMATTED;
+			$askFormatted = !$showDiff && $formatted === '1' && !$large && $size <= Renderer::MAX_FORMATTED;
 			$claimed = $askFormatted && $this->store->claimFormatted($uid);
 			try {
-				$body = $renderer->body($item['body'], $item['markup'], $claimed);
+				$body = $showDiff ? $this->diffBody($uid, $id, $item, $renderer) : $renderer->body($item['body'], $item['markup'], $claimed);
 			} finally {
 				if ($claimed) {
 					$this->store->releaseFormatted();
 				}
 			}
-			if ($askFormatted && !$claimed) {
+			if ($showDiff) {
+				// the changes only: no notices of the whole version below
+			} elseif ($askFormatted && !$claimed) {
 				$body = '<p class="n4a-notice n4a-busy">' . Sanitizer::e($this->l->t('Another note is being formatted right now; this one is shown as plain text. Try again in a moment.')) . '</p>' . $body;
 			} elseif ($renderer->plain && ($renderer->why === 'complex' || $askFormatted)) {
 				$body = '<p class="n4a-notice n4a-complex">' . Sanitizer::e($this->l->t('This note is too complex to be formatted here; it is shown as plain text.')) . '</p>' . $body;
@@ -1239,7 +1289,7 @@ class OnlineController extends Controller {
 					? ' <a class="n4a-fmt" href="?' . Sanitizer::e($old !== null ? 'version=' . rawurlencode($version) . '&formatted=1' : 'formatted=1') . '">' . Sanitizer::e($this->l->t('Show formatted')) . '</a>' : '';
 				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is too large to be formatted automatically; it is shown as plain text.')) . $button . '</p>' . $body;
 			}
-			if ($large || strlen($item['body']) > Renderer::MAX_PLAIN) {
+			if (!$showDiff && ($large || strlen($item['body']) > Renderer::MAX_PLAIN)) {
 				$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is very large; only its beginning is shown.')) . '</p>' . $body;
 			}
 		}
@@ -1262,6 +1312,43 @@ class OnlineController extends Controller {
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 		$r->addHeader('Server-Timing', 'index;dur=' . ($this->index->stats['total_ms'] ?? 0) . ', total;dur=' . round((hrtime(true) - $t0) / 1e6, 1));
 		return $r;
+	}
+
+	/**
+	 * The page history's changes of an earlier version against the current note, formatted (0.5): both texts split
+	 * into their blocks (BlockDiff), each block rendered and sanitized like the note itself, added and removed ones
+	 * marked (and said to screen readers), long unchanged runs shortened. Too much to compare: a notice.
+	 */
+	private function diffBody(string $uid, string $id, array $old, Renderer $renderer): string {
+		$e = [Sanitizer::class, 'e'];
+		$cur = $this->versions->read($uid, $id, 'current');
+		if ($cur['code'] !== 'ok') {
+			return '<p class="n4a-notice">' . $e($this->l->t('The current version cannot be read right now; try again in a moment.')) . '</p>';
+		}
+		$now = $cur['item'];
+		$d = strlen($old['body']) + strlen($now['body']) <= Renderer::MAX_FORMATTED
+			? BlockDiff::diff(BlockDiff::blocks($old['body']), BlockDiff::blocks($now['body'])) : null;
+		if ($d === null) {
+			return '<p class="n4a-notice">' . $e($this->l->t('Too many changes to show them formatted: “Whole version” shows the earlier version, “Markdown” the changed lines.')) . '</p>';
+		}
+		$out = $old['title'] !== $now['title'] ? '<p class="n4a-dtitle">' . $e($this->l->t('Title then: “%s”', [$old['title'] !== '' ? $old['title'] : $this->l->t('(untitled)')])) . '</p>' : '';
+		$same = true;
+		$added = $e($this->l->t('Added since:'));
+		$removed = $e($this->l->t('Removed since:'));
+		foreach (BlockDiff::shorten($d, 1) as [$op, $v]) {
+			if ($op === 'gap') {
+				$out .= '<p class="n4a-dgap">' . $e($v === 1 ? $this->l->t('⋯ 1 unchanged part') : $this->l->t('⋯ %s unchanged parts', [(string)$v])) . '</p>';
+				continue;
+			}
+			$html = $renderer->body((string)$v, (int)$old['markup']);
+			if ($op === 's') {
+				$out .= '<div class="n4a-dsame">' . $html . '</div>';
+				continue;
+			}
+			$same = false;
+			$out .= '<div class="' . ($op === 'a' ? 'n4a-dadd' : 'n4a-ddel') . '"><span class="n4a-vh">' . ($op === 'a' ? $added : $removed) . ' </span>' . $html . '</div>';
+		}
+		return ($same ? '<p class="n4a-notice">' . $e($this->l->t('The text is the same as now.')) . '</p>' : '') . $out;
 	}
 
 	/**
@@ -1300,7 +1387,7 @@ class OnlineController extends Controller {
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
-	public function version(string $id, string $rev): Response {
+	public function version(string $id, string $rev, string $tz = ''): Response {
 		$user = $this->apiUser();
 		if ($user instanceof Response) {
 			return $user;
@@ -1325,7 +1412,7 @@ class OnlineController extends Controller {
 			};
 		}
 		return OnlineResponse::json(['title' => $v['item']['title'], 'body' => $v['item']['body'], 'time' => $v['time'], 'markup' => $v['item']['markup'],
-			'currentVersion' => $v['current'], 'copyTitle' => Versions::copyTitle($this->l, $v['item']['title'], $v['time']),
+			'currentVersion' => $v['current'], 'copyTitle' => Versions::copyTitle($this->l, $v['item']['title'], $v['time'], $tz),
 			'current' => ['title' => $c['item']['title'], 'body' => $c['item']['body'], 'markup' => $c['item']['markup'],
 				'ver' => \OCA\Note4All\Online\JoplinFormat::version($c['etag'], $c['bytes'])]]);
 	}
@@ -1483,8 +1570,9 @@ class OnlineController extends Controller {
 		$maps = array_key_exists('maps', $params) ? $params['maps'] : null;
 		$editor = array_key_exists('editor', $params) ? $params['editor'] : null; // 0.5: 'wysiwyg' | 'markdown'
 		$view = array_key_exists('view', $params) ? $params['view'] : null;       // 0.5: view settings (display only)
-		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null)
-			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep))
+		$openEdit = array_key_exists('openEdit', $params) ? $params['openEdit'] : null; // 0.5: notes open in the editor
+		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null)
+			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
 			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
 			|| ($view !== null && OnlineSettings::normalizeView($view) === null)
@@ -1520,9 +1608,12 @@ class OnlineController extends Controller {
 		if ($view !== null) {
 			$this->settings->setView($uid, $view);
 		}
+		if ($openEdit !== null) {
+			$this->settings->setOpenEdit($uid, $openEdit);
+		}
 		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid),
 			'keepMeta' => $this->settings->keepMeta($uid), 'maps' => $this->settings->maps($uid),
-			'editor' => $this->settings->editorMode($uid), 'view' => $this->settings->view($uid)];
+			'editor' => $this->settings->editorMode($uid), 'view' => $this->settings->view($uid), 'openEdit' => $this->settings->openEdit($uid)];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$out[$key] = $this->settings->hidden($uid, $kind);
 		}
@@ -1570,8 +1661,10 @@ class OnlineController extends Controller {
 					$parts[] = '<a href="' . Sanitizer::e($page . '#maps') . '" target="_top">' . Sanitizer::e($this->l->t('Choose map service')) . '</a>';
 				}
 			}
-			if ($editable) {
-				$parts[] = '<a href="' . Sanitizer::e($page . '#unlink=' . $noteId . '/' . $rid) . '" target="_top">' . Sanitizer::e($this->l->t('Remove from the note')) . '</a>';
+			if ($editable) { // in a small menu "⋯" (no script: a details element), not as a link under every picture
+				$label = Sanitizer::e($this->l->t('More for this picture'));
+				$parts[] = '<details class="n4a-imenu"><summary title="' . $label . '" aria-label="' . $label . '">⋯</summary><a href="'
+					. Sanitizer::e($page . '#unlink=' . $noteId . '/' . $rid) . '" target="_top">' . Sanitizer::e($this->l->t('Remove from the note')) . '</a></details>';
 			}
 			if ($parts === []) {
 				continue;
@@ -1613,7 +1706,7 @@ class OnlineController extends Controller {
 	/**
 	 * C5 (0.5): what is in Joplin's trash, read only: notebooks whose parent is not in the trash (with how many notes
 	 * and notebooks below them are in it), and notes whose notebook is not (a note inside a trashed notebook comes back
-	 * with it). 'updated' = the time of the change (Joplin sets updated_time when it puts an item into the trash).
+	 * with it). 'deleted' = when it went into the trash (deleted_time), newest first; 'updated' = the time of the change.
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
@@ -1627,6 +1720,8 @@ class OnlineController extends Controller {
 		$deleted = fn (string $fid) => isset($items[$fid]) && $items[$fid]['t'] === SyncItem::FOLDER && ($items[$fid]['f'] & 1);
 		$exists = fn (string $fid) => isset($items[$fid]) && $items[$fid]['t'] === SyncItem::FOLDER;
 		$title = fn (string $id) => ($items[$id]['f'] & 4) ? $this->l->t('(encrypted)') : ($items[$id]['n'] !== '' ? $items[$id]['n'] : $this->l->t('(untitled)'));
+		// when it went into the trash (Joplin's deleted_time, ms); rows of indexes before 0.5 E: the time of the change
+		$deletedAt = fn (array $r) => isset($r['dt']) && preg_match('/^[1-9][0-9]{0,15}\z/', (string)$r['dt']) ? (int)$r['dt'] : (int)$r['u'];
 		$byParent = [];
 		foreach ($items as $id => $r) {
 			if (($r['t'] === SyncItem::FOLDER || $r['t'] === SyncItem::NOTE) && ($r['f'] & 1)) {
@@ -1648,7 +1743,7 @@ class OnlineController extends Controller {
 				continue;
 			}
 			if ($r['t'] === SyncItem::NOTE && !($r['f'] & 2)) {
-				$notes[] = ['id' => $id, 'title' => $title($id), 'updated' => $r['u'], 'folder' => $r['p'], 'enc' => (bool)($r['f'] & 4),
+				$notes[] = ['id' => $id, 'title' => $title($id), 'updated' => $r['u'], 'deleted' => $deletedAt($r), 'folder' => $r['p'], 'enc' => (bool)($r['f'] & 4),
 					'folderTitle' => $exists($r['p']) ? $title($r['p']) : '', 'folderGone' => !$exists($r['p'])];
 			} elseif ($r['t'] === SyncItem::FOLDER) {
 				$n = $f = 0;
@@ -1667,7 +1762,7 @@ class OnlineController extends Controller {
 						}
 					}
 				}
-				$folders[] = ['id' => $id, 'title' => $title($id), 'updated' => $r['u'], 'parent' => $r['p'], 'notes' => $n, 'folders' => $f,
+				$folders[] = ['id' => $id, 'title' => $title($id), 'updated' => $r['u'], 'deleted' => $deletedAt($r), 'parent' => $r['p'], 'notes' => $n, 'folders' => $f,
 					'parentTitle' => $exists($r['p']) ? $title($r['p']) : ''];
 			}
 		}
@@ -1678,7 +1773,7 @@ class OnlineController extends Controller {
 					continue;
 				}
 				$isF = isset($e['parent']);
-				$g = $groups[$t] ?? ['time' => $t, 'updated' => 0, 'notes' => 0, 'folders' => 0, 'items' => [], 'parents' => []];
+				$g = $groups[$t] ?? ['time' => $t, 'updated' => 0, 'deleted' => (int)$t, 'notes' => 0, 'folders' => 0, 'items' => [], 'parents' => []];
 				$g['updated'] = max($g['updated'], $e['updated']);
 				$g['notes'] += $isF ? $e['notes'] : 1;
 				$g['folders'] += $isF ? 1 + $e['folders'] : 0;
@@ -1710,7 +1805,7 @@ class OnlineController extends Controller {
 				$groups[$t] = $g + ['folder' => $at, 'folderTitle' => $at !== '' && !($items[$at]['f'] & 1) ? $title($at) : ''];
 			}
 		}
-		$by = fn ($a, $b) => $b['updated'] <=> $a['updated'];
+		$by = fn ($a, $b) => $b['deleted'] <=> $a['deleted'];
 		usort($notes, $by);
 		usort($folders, $by);
 		$groups = array_values($groups);
