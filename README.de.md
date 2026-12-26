@@ -296,7 +296,7 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   Fassung. *Als neue Fassung wiederherstellen* speichert Titel und Text von damals als neue, aktuelle Fassung über
   denselben geprüften Schreibweg wie das Bearbeiten: Der jetzige Text geht nicht verloren, er wird eine Fassung im
   Verlauf; wurde die Notiz inzwischen geändert, wird nichts überschrieben und der alte Text wird eine eigene Notiz.
-  Oder *Stattdessen als eigene Notiz anlegen* ankreuzen (ihr Titel trägt Datum und Uhrzeit der Fassung). Wiederherstellen braucht eingeschaltetes Bearbeiten; es holt
+  Oder *Als neue Notiz* wählen statt *In diese Notiz übernehmen* (ihr Titel trägt Datum und Uhrzeit der Fassung). Wiederherstellen braucht eingeschaltetes Bearbeiten; es holt
   nur Titel und Text zurück (Notizbuch, Tags, Anhänge bleiben wie jetzt); HTML-Fassungen und verschlüsselte Notizen
   lassen sich nicht wiederherstellen. Ohne die App *Versionen* sagt der Seitenverlauf das (ebenso die
   Bearbeiten-Ansicht und die Admin-Seite).

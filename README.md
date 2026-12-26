@@ -282,7 +282,7 @@ the web app).
   then, also marked by sign) or the whole version. *Restore as new version* saves the old title and text as the new
   current version through the same checked write as editing: the current text is not lost, it becomes a version in
   the history; if the note changed in between, nothing is overwritten and the old text becomes a note of its own.
-  Or tick *Instead, create it as a note of its own* (its title carries the date and time of the version). Restoring needs editing switched on; it brings back title and
+  Or choose *As a new note* instead of *Into this note* (its title carries the date and time of the version). Restoring needs editing switched on; it brings back title and
   text only (notebook, tags, attachments stay as they are now); HTML versions and encrypted notes cannot be restored.
   Without the app *Versions* the page history says so (and so does the edit view and the admin page).
 - **Edit a note (0.4, formatted since 0.5):** a note opens straight in the editor where editing is allowed and changes
