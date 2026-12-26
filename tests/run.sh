@@ -75,5 +75,7 @@ if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/ux} tests/online/check-ux-browser.sh; fi
 # Settings and place on several devices (B37-B40 0.6): hidden items, view settings, the address, refresh on the phone.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/prefs} tests/online/check-prefs-browser.sh; fi
+# Slow, hanging and failing answers (B25 "frozen columns"): time limits, "Wiederholen" in the column, one tree poll.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/robust} tests/online/check-robust-browser.sh; fi
 tests/check-static.sh
 if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi
