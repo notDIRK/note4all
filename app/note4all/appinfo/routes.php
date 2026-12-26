@@ -32,6 +32,7 @@ $routes = [
 		// The formatted editor (0.5): loaded only when a note is edited.
 		['name' => 'editor_asset#script', 'url' => '/online/editor.js', 'verb' => 'GET'],
 		['name' => 'editor_asset#style', 'url' => '/online/editor.css', 'verb' => 'GET'],
+		['name' => 'editor_asset#graph', 'url' => '/online/graph.js', 'verb' => 'GET'],
 		['name' => 'online#tree', 'url' => '/online/api/tree', 'verb' => 'GET'],
 		['name' => 'online#notes', 'url' => '/online/api/notes', 'verb' => 'GET'],
 		// Network view (0.6 B36): ids, titles, notebooks, links, tree; never a note body.

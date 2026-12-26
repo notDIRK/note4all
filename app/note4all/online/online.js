@@ -565,6 +565,7 @@
 	function openNote(n, msg = null, how = '') {
 		if (!ID.test(n.id || '')) { if (n.isNew && !ed) newGone(); return; } // a new note closed before it was saved
 		closePop(false);
+		closeGraphView();
 		if (ed) { // another note (list, link, hash) while editing: autosave writes first, else ask if changed
 			const was = ed;
 			leaveEdit().then(ok => {
@@ -603,6 +604,7 @@
 					n.enc ? null : wide(helpPair(el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
 						icon('hist'), el('span', { text: L.history })), 'hist')),
 					n.enc ? null : wide(helpPair(viewButton(), 'view')),
+					n.enc ? null : el('button', { type: 'button', cls: 'btn wide', id: 'graph-btn', on: () => openGraph(n) }, icon('graph'), el('span', { text: G.btn })),
 					...headButtons(n),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
@@ -866,11 +868,11 @@
 	/** changed: the address changed while the page is open (a link in a note, the address bar). */
 	function fromHash(changed = false) {
 		const m = /^#note=([0-9a-f]{32})$/.exec(location.hash);
-		if (!m || m[1] === selected) return;
+		if (!m || (m[1] === selected && !graphView)) return; // the network view open: its note again
 		const id = m[1];
 		// A5: the note's list entry first (title, notebook, encrypted …); without it (not in the index yet) only the id
 		api('notes', { note: id }).catch(() => ({})).then(r => {
-			if (location.hash !== '#note=' + id || selected === id) return;
+			if (location.hash !== '#note=' + id || (selected === id && !graphView)) return;
 			const n = (r.notes || []).concat(r.hidden || []).find(x => x.id === id) || { id, title: '', updated: 0 };
 			openNote(n, null, 'user');
 			if (changed) listFor(n);
@@ -945,6 +947,7 @@
 			{ label: L.unhideAll, disabled: !hiddenIds.length, run: () => setHidden([]) },
 			'-',
 			shareItem('folder', f.id, folderTitle(f), { enc: f.enc, hidden: f.isHidden }),
+			f.enc || f.isHidden ? null : { label: G.mindMenu, run: () => { selected = null; current = null; openGraph(null, { folder: f.id, mode: 'mind' }); } },
 			EDIT ? '-' : null,
 			EDIT ? { label: L.wNewSubDots, run: () => newFolderDialog(f.id) } : null,
 			EDIT ? { label: L.mvMenu, run: () => moveDialog('folder', f.id, folderTitle(f), f.parent || '') } : null,
@@ -1486,6 +1489,58 @@
 			editorLoad.catch(() => { editorLoad = null; });
 		}
 		return editorLoad;
+	}
+	// ---- The network view (0.6 B36): graph.js, loaded only when the view is opened (the page's policy allows this URL) ----
+	const G = L.graph || {};
+	let graphLoad = null, graphView = null;
+	function loadGraph() {
+		if (window.Note4ALLGraph) return Promise.resolve(window.Note4ALLGraph);
+		if (!graphLoad) {
+			graphLoad = new Promise((ok, no) => {
+				const js = el('script', { src: base + 'graph.js' });
+				js.addEventListener('load', () => (window.Note4ALLGraph ? ok(window.Note4ALLGraph) : no(new Error('graph.js'))));
+				js.addEventListener('error', () => { js.remove(); no(new Error('graph.js')); });
+				document.head.append(js);
+			});
+			graphLoad.catch(() => { graphLoad = null; });
+		}
+		return graphLoad;
+	}
+	function closeGraphView() { graphView?.dispose(); graphView = null; }
+	/** In column 3 instead of the note: the graph around note n (or of notebook o.folder), or the mind map (o.mode). Reads only. */
+	async function openGraph(n, o = {}) {
+		if (ed) { const ok = await leaveEdit(); if (!ok) return; if (ed) closeEditor(); }
+		closePop(false);
+		closeGraphView();
+		const back = n ? n : null, opener = n ? 'graph-btn' : null;
+		const reader = $('reader');
+		reader.textContent = '';
+		reader.append(el('div', { cls: 'empty', role: 'status', text: G.loading }));
+		level(3);
+		let lib;
+		try { lib = await loadGraph(); } catch (e) {
+			reader.textContent = '';
+			reader.append(el('div', { cls: 'empty', role: 'alert', text: fmt(L.error, e.message) }));
+			return;
+		}
+		if (n && selected !== n.id) return; // another note opened meanwhile
+		reader.textContent = '';
+		graphView = lib.mount({
+			host: reader, L: G, untitled: L.untitled, encrypted: L.encrypted, error: m => fmt(L.error, m), fmt, loc,
+			api, note: n && !n.enc ? { id: n.id, title: n.title, folder: n.folder } : null, folder: o.folder || '', mode: o.mode || 'net',
+			folderOf: id => F.get(id), colors: COLORS,
+			open: id => {
+				if (!ID.test(id)) return;
+				if (current && id === current.id) { openNote(current); return; }
+				location.hash = '#note=' + id;
+			},
+			close: () => {
+				closeGraphView();
+				if (back && selected === back.id) { openNote(back); $(opener)?.focus(); }
+				else { const r = $('reader'); r.textContent = ''; r.append(el('div', { cls: 'empty', text: L.select || '' })); level(2); }
+			},
+		});
+		(reader.querySelector('#graph [aria-pressed="true"]') || reader.querySelector('#graph button'))?.focus();
 	}
 	const resUrl = id => base + 'res/' + id;
 	// The link dialog's note search (0.5 M1): titles from the index (as the search of column 2), not encrypted ones.
@@ -2528,6 +2583,7 @@
 			EDIT && !n.enc ? { label: L.tgEdit, icon: 'tag', run: () => tagPopover(n) } : null,
 			EDIT && !n.enc ? { label: L.upMenu, icon: 'clip', run: () => uploadDialog(n) } : null,
 			!n.enc ? { label: L.history, icon: 'hist', run: () => { if (!$('hist')) openHistory(n); } } : null,
+			!n.enc ? { label: G.menu, icon: 'graph', run: () => openGraph(n) } : null,
 			TEST && !n.enc ? { label: L.exMenu, icon: 'export', hint: L.test, run: () => exportNote(n) } : null,
 			'-',
 			EDIT ? { label: L.trMenu, icon: 'trash', cls: 'red', run: () => trashNoteDialog(n) } : null,

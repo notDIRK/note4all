@@ -18,9 +18,11 @@ use OCP\IRequest;
  * The formatted editor of the online view (0.5): its script and style, files of the app (built from editor-build/,
  * licences in online/editor.js.LICENSES.txt). The page loads them only when a note is edited; its policy allows
  * exactly these two URLs. The same for everyone (no user data); not on the notes address.
+ * Also the network view's script (0.6 B36, online/graph.js, no build step), loaded only when that view is opened.
  */
 class EditorAssetController extends Controller {
-	private const FILES = ['editor.js' => 'text/javascript; charset=utf-8', 'editor.css' => 'text/css; charset=utf-8'];
+	private const FILES = ['editor.js' => 'text/javascript; charset=utf-8', 'editor.css' => 'text/css; charset=utf-8',
+		'graph.js' => 'text/javascript; charset=utf-8'];
 
 	public function __construct(string $appName, IRequest $request, private Origins $origins) {
 		parent::__construct($appName, $request);
@@ -38,9 +40,15 @@ class EditorAssetController extends Controller {
 		return $this->file('editor.css');
 	}
 
+	#[PublicPage]
+	#[NoCSRFRequired]
+	public function graph(): Response {
+		return $this->file('graph.js');
+	}
+
 	/** The page's policy for the editor: its script and style, and the note's images (attachments, as in the note view). */
 	public static function policy(Origins $o): array {
-		return ['script' => $o->app('online/editor.js'), 'style' => $o->app('online/editor.css'), 'img' => $o->app('online/res/')];
+		return ['script' => $o->app('online/editor.js'), 'graph' => $o->app('online/graph.js'), 'style' => $o->app('online/editor.css'), 'img' => $o->app('online/res/')];
 	}
 
 	/** Texts of the editor (online.js passes them to editor.js). */

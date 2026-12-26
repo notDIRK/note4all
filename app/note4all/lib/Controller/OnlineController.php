@@ -74,6 +74,34 @@ class OnlineController extends Controller {
 	 * at a time (data-level) with a back button.
 	 */
 	private const PAGE_CSS = ':root{--due:var(--danger);--fresh:var(--note)}'
+		// the network view (0.6 B36, online/graph.js): graph and mind map in column 3
+		. '#graph{flex:1;display:flex;flex-direction:column;min-height:0;background:var(--bg);color:var(--fg)}#graph .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}'
+		. '#graph .gtool{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:6px 0 8px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}'
+		. '#graph .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--bg2)}'
+		. '#graph .seg button{border:0;background:none;color:var(--muted);font:500 12.5px var(--fb);padding:4px 10px;border-radius:6px;cursor:pointer;min-height:30px;white-space:nowrap}'
+		. '#graph .seg button[aria-pressed=true]{background:var(--bg);color:var(--fg);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.15)}'
+		. '#graph button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}'
+		. '#graph .hint{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}'
+		. '#graph .gbtns{display:inline-flex;gap:4px;margin-left:auto}'
+		. '#graph .gib{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;min-width:32px;min-height:32px;padding:0 7px;cursor:pointer;font:600 14px var(--fb)}'
+		. '#graph .gib .gt{font:500 12.5px var(--fb)}#graph .gib[aria-pressed=true]{background:var(--sel)}#graph .gib:hover{background:var(--hov)}'
+		. '#graph .gstage{flex:1;position:relative;min-height:240px;overflow:hidden;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:18px 18px}'
+		. '#graph .gmsg{padding:20px;color:var(--muted)}'
+		. '#graph-svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}#graph-svg.panning{cursor:grabbing}'
+		. '#graph-svg text{font:12.5px var(--fb);fill:var(--fg);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}'
+		. '.gn{cursor:pointer;outline:none}.gn circle{stroke:var(--bg);stroke-width:1.5}.gn.me circle{stroke:var(--fg);stroke-width:3}.gn.me text{font-weight:700}#graph-svg .gn text{pointer-events:none}'
+		. '.gn:focus-visible circle{stroke:var(--ring);stroke-width:4}.gn.dim{opacity:.25}'
+		. '#graph-svg.many .gn text{display:none}#graph-svg.many .gn.lbl text,#graph-svg.many .gn.me text,#graph-svg.many.zoomed .gn text,#graph-svg.many.hl .gn.nb text,#graph-svg .gn:focus text{display:inline}'
+		. '.ge{stroke:var(--muted);stroke-opacity:.5;stroke-width:1.2}.ge.hl{stroke:var(--fg);stroke-opacity:1;stroke-width:2}.ge.dim{stroke-opacity:.1}.arh{fill:var(--muted)}'
+		. '.mn{cursor:pointer;outline:none}.mn .box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}#graph-svg .mn text{font-size:13px;stroke-width:0}'
+		. '.mn.root .box{fill:var(--fg);stroke:var(--fg)}#graph-svg .mn.root text{fill:var(--bg);font-weight:700}'
+		. '.mn:focus-visible .box,.mn:focus-visible circle{stroke:var(--ring);stroke-width:3}.mn:focus-visible text{text-decoration:underline}.lk{fill:none;stroke-width:1.8}'
+		. '#graph .glegend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:7px 0 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}'
+		. '#graph .glegend .sp{flex:1}#graph .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:var(--c);flex:none}'
+		. '#graph-listv{flex:1;overflow:auto;margin:0;padding:6px 0;list-style:none;position:absolute;inset:0;background:var(--bg)}'
+		. '#graph-listv button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;color:var(--fg);padding:8px 10px;font:inherit;cursor:pointer;border-radius:6px;min-height:40px}'
+		. '#graph-listv button:hover{background:var(--hov)}#graph-listv button[aria-current=true]{font-weight:700}#graph-listv .t{overflow-wrap:anywhere}#graph-listv .m{color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap}'
+		. '@media (max-width:760px){#graph .seg button,#graph .gib{min-height:44px;min-width:44px}#graph .hint,#graph .gib .gt,#graph .glegend .lgt,#graph .gtool .lbl{display:none}#graph .gbtns{margin-left:0}}'
 		. '*{box-sizing:border-box}html,body{margin:0;height:100%}'
 		. 'body{font:14px/1.45 var(--fb);color:var(--fg);background:var(--bg)}'
 		. '#n4o{height:100vh;display:flex;flex-direction:column}'
@@ -246,6 +274,7 @@ class OnlineController extends Controller {
 	 * Microsoft graphics), used by the page script as <svg><use href="#i-…">. A constant: nothing from a user.
 	 */
 	private const ICONS = '<svg class="sprite" aria-hidden="true" focusable="false">'
+		. '<symbol id="i-graph" viewBox="0 0 20 20"><circle cx="5" cy="5" r="2.1"/><circle cx="15" cy="6.5" r="2.1"/><circle cx="7.5" cy="15" r="2.1"/><circle cx="15" cy="15" r="1.7"/><path d="M7 5.3l6 .9M5.6 7l1.4 6M9.6 15h3.7M15 8.6v4.7"/></symbol>'
 		. '<symbol id="i-people" viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="2.75"/><path d="M2.75 16c.4-2.6 2.4-4.25 4.75-4.25s4.35 1.65 4.75 4.25"/><circle cx="14" cy="7.75" r="2.1"/><path d="M13.5 11.8c2 .1 3.4 1.4 3.75 3.7"/></symbol>'
 		. '<symbol id="i-share" viewBox="0 0 20 20"><path d="M11 3.5h5.5V9"/><path d="M16.5 3.5 9.5 10.5"/><path d="M14.5 12v2.75a1.75 1.75 0 0 1-1.75 1.75h-7.5a1.75 1.75 0 0 1-1.75-1.75v-7.5A1.75 1.75 0 0 1 5.25 5.5H8"/></symbol>'
 		. '<symbol id="i-link" viewBox="0 0 20 20"><path d="M8.5 11.5a3 3 0 0 0 4.25 0l2.5-2.5a3 3 0 0 0-4.25-4.25l-.9.9"/><path d="M11.5 8.5a3 3 0 0 0-4.25 0l-2.5 2.5a3 3 0 0 0 4.25 4.25l.9-.9"/></symbol>'
@@ -820,6 +849,43 @@ class OnlineController extends Controller {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
 		$text['wys'] = EditorAssetController::texts($this->l); // the formatted editor (0.5, W)
+		// the network view (0.6 B36, online/graph.js)
+		$text['graph'] = [
+			'btn' => $this->l->t('Network view'),
+			'menu' => $this->l->t('Show in network view'),
+			'mindMenu' => $this->l->t('Show as mind map'),
+			'net' => $this->l->t('Network'),
+			'mind' => $this->l->t('Mind map'),
+			'view' => $this->l->t('View'),
+			'scope' => $this->l->t('Scope'),
+			'sNote' => $this->l->t('This note'),
+			'sFolder' => $this->l->t('Notebook “%s”', ['%s']),
+			'sAll' => $this->l->t('All'),
+			'depth' => $this->l->t('Depth'),
+			'depthT' => $this->l->t('Link steps from this note'),
+			'list' => $this->l->t('As list'),
+			'zin' => $this->l->t('Zoom in'),
+			'zout' => $this->l->t('Zoom out'),
+			'fit' => $this->l->t('Fit to the view'),
+			'close' => $this->l->t('Close network view'),
+			'hintNet' => $this->l->t('Point at a note: its neighbours · click: open'),
+			'hintMind' => $this->l->t('Notebook “%s” as a tree · click on a notebook: open or close it', ['%s']),
+			'hintMindAll' => $this->l->t('All notebooks as a tree · click on a notebook: open or close it'),
+			'legendNet' => $this->l->t('Arrow = link · size = number of links'),
+			'legendMind' => $this->l->t('Box = notebook · dot = note'),
+			'status' => $this->l->t('%1$s notes · %2$s links', ['%1$s', '%2$s']),
+			'cut' => $this->l->t('Too many to show all: the most recently changed are shown (%1$s of %2$s).', ['%1$s', '%2$s']),
+			'enc' => $this->l->t('Encrypted notes left out: %s', ['%s']),
+			'loading' => $this->l->t('Loading the network …'),
+			'building' => $this->l->t('Reading the notes (%1$s of %2$s) …', ['%1$s', '%2$s']),
+			'none' => $this->l->t('No links to or from this note yet.'),
+			'empty' => $this->l->t('No notes here.'),
+			'netLabel' => $this->l->t('Network of notes: arrow keys move between notes, Enter opens one'),
+			'mindLabel' => $this->l->t('Mind map: arrow keys move, right and left open or close a notebook, Enter opens a note'),
+			'node' => $this->l->t('%1$s – %2$s, links: %3$s', ['%1$s', '%2$s', '%3$s']),
+			'noFolder' => $this->l->t('no notebook'),
+			'listT' => $this->l->t('Notes of the network'),
+		];
 		$text['help'] = $this->helpTexts($this->settings->testFeatures($user->getUID()));
 		$editor = EditorAssetController::policy($this->origins);
 		$fonts = $this->origins->app('font/');
@@ -854,7 +920,7 @@ class OnlineController extends Controller {
 			. '<main id="reader"><div class="empty">' . $e($this->l->t('Select a note.')) . '</div></main></section></main></div>'
 			. '<script src="' . $e($script) . '"></script></body></html>';
 		$note = $this->origins->app('online/note/');
-		$csp = "default-src 'none'; script-src " . $script . ' ' . $editor['script'] . "; style-src 'sha256-" . base64_encode(hash('sha256', $css, true)) . "' " . $editor['style'] . '; font-src ' . $fonts . '; '
+		$csp = "default-src 'none'; script-src " . $script . ' ' . $editor['script'] . ' ' . $editor['graph'] . "; style-src 'sha256-" . base64_encode(hash('sha256', $css, true)) . "' " . $editor['style'] . '; font-src ' . $fonts . '; '
 			. 'connect-src ' . $this->origins->app('online/api/') . '; frame-src ' . $note . '; child-src ' . $note . '; '
 			. 'manifest-src ' . $manifest . '; '
 			// data: only for notebook icons: PNG/JPEG/GIF/WebP decoded, checked (type, size) and written as a new data URL by the server (Marks; the image is not re-encoded), never SVG;

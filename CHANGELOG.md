@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Online view, network view (server part): `GET online/api/graph` (`note=<id>&depth=1|2`, `folder=<id>`, `all=1`)
   returns the notes, the links between them and the notebook tree for the mind map from the index, never a note body
   and nothing the lists hide; at most 2000 notes, 10000 links, 2000 notebooks (B36).
+- Online view, network view: the button “Network view” beside a note (and “Show in network view” in “⋯”) shows its
+  links as a graph – depth 1 or 2, or the whole notebook, or all notes – coloured by notebook; pointing at a note
+  highlights its neighbours, a click opens it; zoom and pan, arrow keys, “As list”; “Mind map” shows the notebook as
+  an expandable tree (also from a notebook's menu). Read only; its script (online/graph.js) loads only when opened;
+  1300 notes are laid out in about 0.15 s (B36).
 - Online view: a new note takes its title from its first line while you type (as in OneNote), without Markdown marks;
   a title typed by hand is kept.
 

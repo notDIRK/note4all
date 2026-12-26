@@ -166,8 +166,8 @@ st, h, body = u1.get(APP)
 page = body.decode()
 check('page 200 with its own script and translated texts', st == 200 and '/online/app.js"' in page and 'data-l10n="' in page, str(st))
 csp = h.get('Content-Security-Policy', '')
-check('page CSP: only its script (+ the editor, loaded on Edit), no inline script, images only data: (notebook icons), the web app icons and attachments (editor), no forms, not framed',
-      "script-src " + APP + "app.js " + APP + "editor.js;" in csp and "'unsafe" not in csp
+check('page CSP: only its script (+ the editor, loaded on Edit, and the network view, loaded when opened), no inline script, images only data: (notebook icons), the web app icons and attachments (editor), no forms, not framed',
+      "script-src " + APP + "app.js " + APP + "editor.js " + APP + "graph.js;" in csp and "'unsafe" not in csp
       and "img-src data: " + APP + "icon/ " + APP + "res/;" in csp and re.search(r"style-src 'sha256-[A-Za-z0-9+/=]+' " + re.escape(APP + 'editor.css') + ";", csp) and "manifest-src " + APP + "manifest.webmanifest;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
 # notDIRK style (0.5): the app's own fonts, nothing from elsewhere; logo and brand in the dark header.
 FONT = NC + '/index.php/apps/note4all/font/'
