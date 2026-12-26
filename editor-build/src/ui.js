@@ -345,12 +345,42 @@ export async function mount(host, o) {
 
 	E = await createEditor(area, { L, resUrl: o.resUrl, onChange: () => o.onChange?.(), onSelection: () => refresh(), keymap, onFiles: o.onFiles, textInput, pasteText });
 	E.view.dom.id = 'n4a-pm';
+	let dropMark = null; // B35: where a dragged note would be linked (the page has no drop cursor of its own)
 	const api = {
 		el: E.view.dom, toolbar: bar, core: E,
 		open: md => { const i = E.open(md); refresh(); return i; },
 		getBody: () => E.save(),
 		focus: () => E.view.focus(),
-		destroy: () => { dlg?.remove(); E.destroy(); host.textContent = ''; },
+		destroy: () => { dlg?.remove(); dropMark?.remove(); E.destroy(); host.textContent = ''; },
+		/** B35: the mark at the window point (x, y) while a note is dragged over the text; mark(null) removes it. */
+		mark: (x, y) => {
+			const v = E.view, at = x == null ? null : v.posAtCoords({ left: x, top: y });
+			if (!at) { dropMark?.remove(); dropMark = null; return; }
+			const c = v.coordsAtPos(at.pos);
+			if (!dropMark) { dropMark = h('div', { cls: 'n4a-dropmark', 'aria-hidden': 'true' }); document.body.append(dropMark); }
+			Object.assign(dropMark.style, { left: Math.round(c.left) + 'px', top: Math.round(c.top) + 'px', height: Math.max(12, Math.round(c.bottom - c.top)) + 'px' });
+		},
+		/**
+		 * B35: a note dropped at the window point (x, y): its link as Joplin writes it, [title](:/id), at that place
+		 * (in code as the Markdown text). The cursor ends after it; typing on is not part of the link. false: not in the text.
+		 */
+		linkAt: (x, y, id, title) => {
+			api.mark(null);
+			if (!/^[0-9a-f]{32}$/.test(id || '')) return false;
+			const v = E.view, at = v.posAtCoords({ left: x, top: y });
+			if (!at) return false;
+			const st = v.state, s = st.schema, $p = st.doc.resolve(at.pos);
+			if (!$p.parent.inlineContent) return false;
+			const text = String(title || id).replace(/[\r\n]+/g, ' ');
+			const code = $p.parent.type.spec.code || $p.marks().some(m => m.type.spec.code);
+			let tr = code ? st.tr.insertText('[' + text.replace(/([\[\]\\])/g, '\\$1') + '](:/' + id + ')', at.pos)
+				: st.tr.insert(at.pos, s.text(text, [s.marks.link.create({ href: ':/' + id })]));
+			const end = at.pos + tr.doc.content.size - st.doc.content.size;
+			tr = tr.setSelection(TextSelection.create(tr.doc, end)).setStoredMarks([]);
+			v.dispatch(tr.scrollIntoView());
+			v.focus();
+			return true;
+		},
 		/**
 		 * Stage C: attachments at the cursor, [{id, name, image}]: pictures as images, other files as links. In a
 		 * paragraph of its own level (not in a list, quote or table) each goes into a paragraph of its own (as the

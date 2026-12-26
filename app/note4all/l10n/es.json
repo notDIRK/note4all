@@ -344,7 +344,6 @@
         "Restore the version of %s?": "¿Restaurar la versión del %s?",
         "Title and text from then are saved as the new, current version. Notebook, tags and attachments stay as they are now. The current version is not lost: it stays in the page history.": "El título y el texto de entonces se guardan como la versión nueva y actual. La libreta, las etiquetas y los adjuntos se quedan como están ahora. La versión actual no se pierde: queda en el historial de la página.",
         "Create as a note": "Crear como nota",
-        "Instead, create it as a note of its own: “%s”": "En su lugar, crearla como nota independiente: “%s”",
         "Restore": "Restaurar",
         "Version restored. The previous one is in the page history.": "Versión restaurada. La anterior está en el historial de la página.",
         "Created as a note of its own: “%s”": "Creada como nota independiente: “%s”",
@@ -665,7 +664,6 @@
         "The server has too little free temporary space for this export right now. Export less at once, or try again later.": "El servidor tiene ahora muy poco espacio temporal libre para esta exportación. Exporta menos de una vez o inténtalo más tarde.",
         "Unfinished functions of the online view, for trying them out: without any promise, they may change or go away in the next version. Users see them only after they switch them on in their personal settings; they are marked \"Test\". Test features that write a note use the same safeguards as editing (version check, read back, never overwrite). Switched off, nobody can reach them. Test features now: export of a note as a ZIP download in Markdown.": "Funciones sin terminar de la vista en línea, para probarlas: sin ninguna garantía, pueden cambiar o desaparecer en la próxima versión. Los usuarios solo las ven después de activarlas en sus ajustes personales; están marcadas como \"Prueba\". Las funciones de prueba que escriben una nota usan las mismas protecciones que la edición (comprobación de versión, relectura, nunca sobrescribir). Desactivadas, nadie puede acceder a ellas. Función de prueba ahora: exportar una nota como descarga ZIP en Markdown.",
         "Show test features in the online view (unfinished, without any promise; marked \"Test\"; now: export of a note)": "Mostrar funciones de prueba en la vista en línea (sin terminar, sin ninguna garantía; marcadas como \"Prueba\"; ahora: exportar una nota)",
-        "A note you open from the list or a link starts in the editor. A setting of your account.": "Una nota que abres desde la lista o desde un enlace empieza en el editor. Un ajuste de tu cuenta.",
         "Added since:": "Añadido desde entonces:",
         "Alt": "Alt",
         "At the start of a line: checklist item": "Al inicio de una línea: elemento de lista de tareas",
@@ -682,7 +680,6 @@
         "Move the note to the trash (asks first)": "Mover la nota a la papelera (pregunta antes)",
         "No note with this title.": "Ninguna nota con este título.",
         "Notes found": "Notas encontradas",
-        "Open notes straight in the editor": "Abrir las notas directamente en el editor",
         "Open or close a notebook": "Abrir o cerrar una libreta",
         "Or link to a note": "O enlazar una nota",
         "Page": "Página",
@@ -701,7 +698,14 @@
         "Undo a move or trash (while its message is shown)": "Deshacer un traslado o la papelera (mientras se ve su mensaje)",
         "With editing allowed, the switch “Open notes straight in the editor” starts every note you open in the editor.": "Si se permite editar, con el interruptor «Abrir las notas directamente en el editor» cada nota que abres empieza en el editor.",
         "⋯ %s unchanged parts": "⋯ %s partes sin cambios",
-        "⋯ 1 unchanged part": "⋯ 1 parte sin cambios"
+        "⋯ 1 unchanged part": "⋯ 1 parte sin cambios",
+        "Reading view": "Vista de lectura",
+        "Open in the editor": "Abrir en el editor",
+        "Into this note": "En esta nota",
+        "The note gets this title and text again. Notebook, tags and attachments stay as they are now.": "La nota vuelve a tener este título y este texto. La libreta, las etiquetas y los adjuntos se quedan como están ahora.",
+        "As a new note": "Como nota nueva",
+        "A copy “%s” in the same notebook.": "Una copia “%s” en la misma libreta.",
+        "The current version stays in the page history and can be restored at any time. If the note was changed elsewhere in the meantime, Note4ALL creates a copy instead and overwrites nothing.": "La versión actual se queda en el historial de la página y se puede recuperar en cualquier momento. Si la nota se cambió en otro sitio mientras tanto, Note4ALL crea una copia en su lugar y no sobrescribe nada."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

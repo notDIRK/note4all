@@ -382,7 +382,6 @@
         "The text is compared. Attachments are not part of the history.": "Verglichen wird der Text. Anhänge gehören nicht zum Verlauf.",
         "Restore as new version": "Als neue Fassung wiederherstellen",
         "Restore the version of %s?": "Fassung vom %s wiederherstellen?",
-        "Instead, create it as a note of its own: “%s”": "Stattdessen als eigene Notiz anlegen: „%s“",
         "Restore": "Wiederherstellen",
         "Version restored. The previous one is in the page history.": "Fassung wiederhergestellt. Die vorige ist im Seitenverlauf.",
         "Created as a note of its own: “%s”": "Als eigene Notiz angelegt: „%s“",
@@ -665,7 +664,6 @@
         "Gives the notebook a new name; its notes and sub-notebooks stay as they are. Right after, the message offers to undo it. Your Joplin apps show the new name after their next sync.": "Gibt dem Notizbuch einen neuen Namen; seine Notizen und Unter-Notizbücher bleiben, wie sie sind. Gleich danach bietet die Meldung „Rückgängig“ an. Ihre Joplin-Apps zeigen den neuen Namen nach ihrer nächsten Synchronisation.",
         "Unfinished functions of the online view, for trying them out: without any promise, they may change or go away in the next version. Users see them only after they switch them on in their personal settings; they are marked \"Test\". Test features that write a note use the same safeguards as editing (version check, read back, never overwrite). Switched off, nobody can reach them. Test features now: export of a note as a ZIP download in Markdown.": "Unfertige Funktionen der Online-Ansicht zum Ausprobieren: ohne Zusage, sie können sich in der nächsten Version ändern oder wegfallen. Benutzer sehen sie erst, wenn sie sie in ihren persönlichen Einstellungen einschalten; sie sind mit „Test“ gekennzeichnet. Testfunktionen, die eine Notiz schreiben, nutzen dieselben Sicherungen wie das Bearbeiten (Versionsprüfung, Zurücklesen, nie überschreiben). Ausgeschaltet sind sie für niemanden erreichbar. Testfunktion zurzeit: Export einer Notiz als ZIP-Download in Markdown.",
         "Show test features in the online view (unfinished, without any promise; marked \"Test\"; now: export of a note)": "Testfunktionen in der Online-Ansicht zeigen (unfertig, ohne Zusage; mit „Test“ gekennzeichnet; zurzeit: Export einer Notiz)",
-        "A note you open from the list or a link starts in the editor. A setting of your account.": "Eine Notiz, die Sie aus der Liste oder über einen Link öffnen, startet im Editor. Eine Einstellung Ihres Kontos.",
         "Added since:": "Hinzugekommen seit damals:",
         "Alt": "Alt",
         "At the start of a line: checklist item": "Am Zeilenanfang: Checklisten-Punkt",
@@ -682,7 +680,6 @@
         "Move the note to the trash (asks first)": "Notiz in den Papierkorb (fragt vorher)",
         "No note with this title.": "Keine Notiz mit diesem Titel.",
         "Notes found": "Gefundene Notizen",
-        "Open notes straight in the editor": "Notizen direkt im Editor öffnen",
         "Open or close a notebook": "Notizbuch auf- oder zuklappen",
         "Or link to a note": "Oder eine Notiz verlinken",
         "Page": "Seite",
@@ -701,7 +698,14 @@
         "Undo a move or trash (while its message is shown)": "Verschieben oder Papierkorb rückgängig (solange die Meldung steht)",
         "With editing allowed, the switch “Open notes straight in the editor” starts every note you open in the editor.": "Ist Bearbeiten erlaubt, startet mit dem Schalter „Notizen direkt im Editor öffnen“ jede Notiz, die Sie öffnen, im Editor.",
         "⋯ %s unchanged parts": "⋯ %s unveränderte Abschnitte",
-        "⋯ 1 unchanged part": "⋯ 1 unveränderter Abschnitt"
+        "⋯ 1 unchanged part": "⋯ 1 unveränderter Abschnitt",
+        "Reading view": "Leseansicht",
+        "Open in the editor": "Im Editor öffnen",
+        "Into this note": "In diese Notiz übernehmen",
+        "The note gets this title and text again. Notebook, tags and attachments stay as they are now.": "Die Notiz bekommt wieder diesen Titel und Text. Notizbuch, Tags und Anhänge bleiben, wie sie jetzt sind.",
+        "As a new note": "Als neue Notiz",
+        "A copy “%s” in the same notebook.": "Kopie „%s“ im selben Notizbuch.",
+        "The current version stays in the page history and can be restored at any time. If the note was changed elsewhere in the meantime, Note4ALL creates a copy instead and overwrites nothing.": "Der jetzige Stand bleibt im Seitenverlauf und lässt sich jederzeit wieder zurückholen. Wurde die Notiz inzwischen woanders geändert, legt Note4ALL stattdessen eine Kopie an und überschreibt nichts."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

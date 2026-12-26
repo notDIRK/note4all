@@ -101,6 +101,17 @@ class OnlineController extends Controller {
 		. '.chk{width:15px;height:15px;border:1.5px solid var(--field);border-radius:3px;flex:none;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:11px}'
 		. '.chk.on{background:#1f7a3f;border-color:#1f7a3f;color:#fff}.due{color:var(--due)}.enc{color:#b45309}'
 		. '.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}'
+		// B22 (mockup head A): one quiet line under the title: time, notebook path, tags
+		. '.nmeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:12.5px;color:var(--muted);margin:2px 0 8px}'
+		. '.nmeta .mi{display:inline-flex;align-items:center;gap:4px;min-height:24px}.nmeta .mi>.ic{width:14px;height:14px}'
+		. '.nmeta .crumb{border:0;background:none;color:inherit;font:inherit;padding:2px 3px;border-radius:4px;cursor:pointer}'
+		. '.nmeta .crumb:hover{color:var(--fg);background:var(--hov)}.nmeta .crumb:focus-visible{outline:2px solid var(--ring);outline-offset:1px}'
+		. '.nmeta .sep{opacity:.7}.nmeta .tags{margin-top:0}.edit .nmeta{margin:4px 0 6px}'
+		// B17: the two choices of "restore a version"
+		. '.opts .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer}'
+		. '.opts .opt.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}.opts .opt input{margin-top:3px}'
+		. '.opts .opt b{display:block;font:600 14px var(--fh)}.opts .opt small{color:var(--muted)}'
+		. '#restore-dlg .info{display:flex;gap:8px;align-items:flex-start;color:var(--muted);font-size:13px;margin:12px 0 0}'
 		. '.tag{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:0 7px;border-radius:9px;background:var(--chip);line-height:18px}.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}'
 		. '.tag:focus-visible{outline:2px solid var(--ring)}.tag.exc{text-decoration:line-through;opacity:.8}.tag .x{font-size:10px;opacity:.7}'
 		. '.conf,.new{font:700 10px/16px var(--fh);letter-spacing:.5px;text-transform:uppercase;color:var(--badgefg);background:var(--mag);border-radius:4px;padding:0 6px}.new{margin-left:4px}'
@@ -378,6 +389,8 @@ class OnlineController extends Controller {
 			'mShowIn' => $this->l->t('Show in notebook'),
 			'mByTags' => $this->l->t('Filter by the tags of this note'),
 			'mPrint' => $this->l->t('Print / save as PDF'),
+			'readView' => $this->l->t('Reading view'),
+			'editView' => $this->l->t('Open in the editor'),
 			'mHideNote' => $this->l->t('Hide note'),
 			'mUnhideNote' => $this->l->t('Show note again'),
 			'mShare' => $this->l->t('Share …'),
@@ -600,8 +613,12 @@ class OnlineController extends Controller {
 			'histRestoreT' => $this->l->t('Restore the version of %s?', ['%s']),
 			'histRestoreB' => $this->l->t('Title and text from then are saved as the new, current version. Notebook, tags and attachments stay as they are now. The current version is not lost: it stays in the page history.'),
 			'histDoCopy' => $this->l->t('Create as a note'),
-			'histAsNote' => $this->l->t('Instead, create it as a note of its own: “%s”', ['%s']),
-			'histDoRestore' => $this->l->t('Restore'),
+			'histDoRestore' => $this->l->t('Apply'),
+			'histInto' => $this->l->t('Into this note'),
+			'histIntoT' => $this->l->t('The note gets this title and text again. Notebook, tags and attachments stay as they are now.'),
+			'histNew' => $this->l->t('As a new note'),
+			'histNewT' => $this->l->t('A copy “%s” in the same notebook.', ['%s']),
+			'histInfo' => $this->l->t('The current version stays in the page history and can be restored at any time. If the note was changed elsewhere in the meantime, Note4ALL creates a copy instead and overwrites nothing.'),
 			'histRestored' => $this->l->t('Version restored. The previous one is in the page history.'),
 			'histCopied' => $this->l->t('Created as a note of its own: “%s”', ['%s']),
 			'histConflict' => $this->l->t('The note was changed elsewhere in the meantime – nothing was overwritten; the version from then is now the note “%s”.', ['%s']),
@@ -792,8 +809,6 @@ class OnlineController extends Controller {
 			'topLevel' => $this->l->t('Top level'),
 			// 0.5 usability: pasted pictures, notes open in the editor, keyboard
 			'shotName' => $this->l->t('Screenshot'),
-			'openEdit' => $this->l->t('Open notes straight in the editor'),
-			'openEditHint' => $this->l->t('A note you open from the list or a link starts in the editor. A setting of your account.'),
 			'kCtrl' => $this->l->t('Ctrl'), 'kAlt' => $this->l->t('Alt'), 'kDel' => $this->l->t('Delete'),
 			'keys' => [
 				'title' => $this->l->t('Keyboard shortcuts'),

@@ -561,6 +561,8 @@
 
 	// ---- Column 3: the note ----
 	let current = null;
+	let readFor = null; // the note shown in the reading view on purpose (B16): it does not open in the editor
+	let histBack = false; // the page history was opened from the editor: closing it goes back there
 	/** how: 'user' = the user opened it (list, address, link): with "open in the editor" on, the editor comes at once. */
 	function openNote(n, msg = null, how = '') {
 		if (!ID.test(n.id || '')) { if (n.isNew && !ed) newGone(); return; } // a new note closed before it was saved
@@ -581,10 +583,9 @@
 		document.querySelector(`#list .row[data-note="${n.id}"]`)?.classList.add('sel');
 		const reader = $('reader');
 		reader.textContent = '';
-		const f = F.get(n.folder);
-		const meta = el('div', { cls: 'm' }, n.updated ? fmt(L.changed, date(n.updated)) : '');
-		if (n.todo && n.due) meta.append(' · ', el('span', { cls: n.done ? '' : 'due', text: fmt(L.due, day(n.due)) }));
-		if (f) meta.append(' · ', el('span', { id: 'note-nb', text: fmt(L.inNotebook, folderTitle(f)) }));
+		// B16 (D-cab): where editing is possible the note opens in the editor at once; the reading view stays when the
+		// user chose it ("⋯ › Leseansicht", the page history) or when the editor cannot open (the reason is shown)
+		if (how === 'read') readFor = n.id; else if (readFor !== n.id || how === 'user') readFor = null;
 		// column 3 in a wrapper from the start: the page history opens beside it without moving the note's frame
 		// (a moved iframe loads again)
 		const rmain = el('div', { cls: 'rmain', id: 'rmain' });
@@ -592,18 +593,9 @@
 		rmain.append(
 			el('div', { cls: 'head' },
 				el('h2', { text: (n.todo ? (n.done ? '☑ ' : '☐ ') : '') + (n.enc ? '🔒 ' + L.encrypted : (n.title || L.untitled)) }),
-				meta,
-				n.tags?.length || (EDIT && !n.enc) ? noteTags(n) : null,
+				noteMeta(n),
 				el('div', { cls: 'shbar', id: 'share-bar' }),
-				el('div', { cls: 'btns' },
-					helpPair(editButton(n), 'edit'),
-					// on a phone only "Edit" and "⋯" stay in the row (0.5 M4): the others are in the menu "⋯"
-					el('a', { cls: 'btn pri open wide', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
-					n.enc ? null : el('button', { type: 'button', cls: 'btn wide', id: 'copy-link', text: L.copy, on: copyLink }),
-					n.enc ? null : wide(helpPair(el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
-						icon('hist'), el('span', { text: L.history })), 'hist')),
-					n.enc ? null : wide(helpPair(viewButton(), 'view')),
-					...headButtons(n),
+				el('div', { cls: 'btns' }, ...noteButtons(n, true),
 					n.enc && EDIT ? el('span', { id: 'edit-why', text: L.rEncrypted }) : null)),
 			msg ?? '',
 			// No allow-scripts: nothing in the note can run. allow-same-origin only so that the note's images load
@@ -615,7 +607,47 @@
 		applyView();
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
-		if (how === 'user' && EDIT && prefs.openEdit && !n.enc && !msg) startEdit(n);
+		if (EDIT && !n.enc && !msg && readFor !== n.id) startEdit(n, how === 'user');
+	}
+	/** The note's buttons, in the reading view and in the editor (B16; there "Ansicht" is in the editor's own row). On a
+	 * phone only "⋯" stays in the row (0.5 M4): the others are in the menu "⋯". */
+	function noteButtons(n, view) {
+		return [
+			el('a', { cls: 'btn pri open wide', id: 'open-joplin', href: joplinUrl(n.id), title: L.openTitle, text: L.open }),
+			n.enc ? null : el('button', { type: 'button', cls: 'btn wide', id: 'copy-link', text: L.copy, on: copyLink }),
+			n.enc ? null : wide(helpPair(el('button', { type: 'button', cls: 'btn', id: 'history-btn', 'aria-expanded': 'false', 'aria-controls': 'hist', on: () => ($('hist') ? closeHistory(n) : openHistory(n)) },
+				icon('hist'), el('span', { text: L.history })), 'hist')),
+			n.enc || !view ? null : wide(helpPair(viewButton(), 'view')),
+			...headButtons(n),
+		];
+	}
+	/** B22 (mockup head A): one quiet line under the title: the time of the last change relative ("vor 5 Min.", the
+	 * full date as tooltip), the notebook's path (each part opens it in the list), the tags as chips. */
+	const RTF = (() => { try { return new Intl.RelativeTimeFormat(loc, { numeric: 'auto', style: 'short' }); } catch { return null; } })();
+	function relTime(ms) {
+		const s = Math.round((ms - Date.now()) / 1000), a = Math.abs(s);
+		if (!RTF || a >= 30 * 86400) return day(ms);
+		const [v, u] = a < 60 ? [s, 'second'] : a < 3600 ? [Math.round(s / 60), 'minute'] : a < 86400 ? [Math.round(s / 3600), 'hour'] : [Math.round(s / 86400), 'day'];
+		return u === 'second' ? RTF.format(0, 'second') : RTF.format(v, u);
+	}
+	function noteMeta(n) {
+		const m = el('div', { cls: 'nmeta', id: 'note-meta' });
+		if (n.updated) m.append(el('span', { cls: 'mi', id: 'note-when', title: fmt(L.changed, date(n.updated)) }, icon('clock'), el('span', { text: relTime(n.updated) })));
+		if (n.todo && n.due) m.append(el('span', { cls: 'mi' + (n.done ? '' : ' due'), text: fmt(L.due, day(n.due)) }));
+		const chain = [];
+		for (let f = F.get(n.folder), k = 0; f && k < 100; f = F.get(f.parent), k++) chain.unshift(f);
+		if (chain.length) {
+			const nav = el('span', { cls: 'mi path', id: 'note-nb', role: 'group', 'aria-label': fmt(L.inNotebook, chain.map(folderTitle).join(' › ')) }, icon('folder'));
+			chain.forEach((f, i) => {
+				if (i) nav.append(el('span', { cls: 'sep', 'aria-hidden': 'true', text: '›' }));
+				const b = el('button', { type: 'button', cls: 'crumb', 'data-folder': f.id, text: folderTitle(f) });
+				b.addEventListener('click', () => goFolder(f.id, n.id));
+				nav.append(b);
+			});
+			m.append(nav);
+		}
+		if (n.tags?.length || (EDIT && !n.enc)) m.append(el('span', { cls: 'mi tg' }, icon('tag'), noteTags(n)));
+		return m;
 	}
 	// ---- Page history (0.5 B1; mockup vh1-vh4): Nextcloud's earlier versions of the note's file ----
 	// The list on the right; an earlier version in place of the note: its changes against now (line diff, + and −
@@ -630,6 +662,13 @@
 		} catch { return { status: 0, j: {} }; }
 	};
 	async function openHistory(n) {
+		if (ed) { // B16: the history shows versions in place of the note: the reading view first (the editor saves or asks)
+			const was = ed;
+			if (!(await leaveEdit())) return;
+			if (ed === was) closeEditor();
+			histBack = true;
+			openNote(current && current.id === n.id ? current : n, null, 'read');
+		}
 		if (selected !== n.id || ed) return;
 		const reader = $('reader');
 		if (!$('rmain')) return;
@@ -695,6 +734,7 @@
 	const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
 	function closeHistory(n) {
 		if (dlgEl) return;
+		if (histBack) { histBack = false; readFor = null; }
 		openNote(n);
 		$('history-btn')?.focus();
 	}
@@ -806,31 +846,43 @@
 	function restoreDialog(n, v, j, opener) {
 		closeDialog();
 		const when = v.when || date(v.time * 1000);
-		const cb = el('input', { type: 'checkbox', id: 'hist-asnote' });
+		// B17 (mockup): two choices, "In diese Notiz übernehmen" first and chosen (the server's conditional write: the
+		// version is written as the newest one, the current one stays in the history; changed elsewhere meanwhile: a copy
+		// instead), or "Als neue Notiz" (a copy in the same notebook)
+		const opt = (v, label, hint) => {
+			const r = el('input', { type: 'radio', name: 'hist-how', id: 'hist-' + v, value: v, 'aria-describedby': 'hist-' + v + '-d' });
+			return el('label', { cls: 'opt', for: 'hist-' + v }, r, el('span', {}, el('b', { text: label }), el('small', { id: 'hist-' + v + '-d', text: hint })));
+		};
+		const oInto = opt('into', L.histInto, L.histIntoT), oNew = opt('asnote', L.histNew, fmt(L.histNewT, j.copyTitle || ''));
+		const rInto = oInto.querySelector('input'), cb = oNew.querySelector('input');
+		rInto.checked = true;
 		const err = el('div', { cls: 'err', id: 'hist-err', role: 'alert', hidden: 'hidden' });
 		const okText = el('span', { text: L.histDoRestore });
 		const bOk = el('button', { type: 'button', cls: 'btn pri', id: 'hist-do' }, icon('restore'), okText);
-		cb.addEventListener('change', () => { okText.textContent = cb.checked ? L.histDoCopy : L.histDoRestore; });
+		const sync = () => { okText.textContent = cb.checked ? L.histDoCopy : L.histDoRestore; oInto.classList.toggle('on', rInto.checked); oNew.classList.toggle('on', cb.checked); };
+		rInto.addEventListener('change', sync); cb.addEventListener('change', sync);
 		const bCancel = el('button', { type: 'button', cls: 'btn', id: 'hist-cancel', text: L.eCancel });
 		const box = el('div', { cls: 'dlg', id: 'restore-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hist-dt', 'aria-describedby': 'hist-db' },
 			el('h2', { id: 'hist-dt', text: fmt(L.histRestoreT, when) }),
-			el('div', { cls: 'bd' }, el('p', { id: 'hist-db', text: L.histRestoreB }),
-				el('div', {}, el('label', {}, cb, ' ', fmt(L.histAsNote, j.copyTitle || ''))), err),
+			el('div', { cls: 'bd' },
+				el('div', { cls: 'opts', role: 'radiogroup', 'aria-labelledby': 'hist-dt' }, oInto, oNew),
+				el('p', { cls: 'info', id: 'hist-db' }, icon('hist'), el('span', { text: L.histInfo })), err),
 			el('div', { cls: 'ft' }, el('span', { cls: 'sp' }), bCancel, bOk));
+		sync();
 		const ov = el('div', { cls: 'ov' }, box);
 		dlgEl = ov;
 		const done = () => { closeDialog(); if (opener.isConnected) opener.focus(); };
 		const trap = e => {
 			if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!bOk.disabled) done(); return; }
 			if (e.key !== 'Tab') return;
-			const fs = [cb, bCancel, bOk], k = fs.indexOf(document.activeElement);
+			const fs = [cb.checked ? cb : rInto, bCancel, bOk], k = fs.indexOf(document.activeElement);
 			e.preventDefault(); fs[(k + (e.shiftKey ? fs.length - 1 : 1)) % fs.length].focus();
 		};
 		box.addEventListener('keydown', trap);
 		ov.addEventListener('click', e => { if (e.target === ov && !bOk.disabled) done(); });
 		bCancel.addEventListener('click', done);
 		bOk.addEventListener('click', async () => {
-			bOk.disabled = true; bCancel.disabled = true; cb.disabled = true;
+			bOk.disabled = true; bCancel.disabled = true; cb.disabled = true; rInto.disabled = true;
 			const copy = cb.checked;
 			let r;
 			try {
@@ -841,16 +893,18 @@
 				r = { status: res.status, j: await res.json().catch(() => ({})) };
 			} catch { r = { status: 0, j: {} }; }
 			const copyId = ID.test(r.j.copyId || '') ? r.j.copyId : null;
+			const back = () => { if (histBack) { histBack = false; readFor = null; } }; // B16: into the editor again, as before the history
 			if (r.status === 200 && r.j.ok === true) {
+				back();
 				closeDialog(); toast(L.histRestored); showList(3); openNote(n); $('history-btn')?.focus(); return;
 			}
 			if ((r.status === 200 && r.j.copied === true || r.status === 409 && r.j.conflict === true) && copyId) {
 				fresh.add(copyId); loadTree().catch(() => {}); showList(3);
 				closeDialog(); toast(fmt(r.status === 409 ? L.histConflict : L.histCopied, String(r.j.copyTitle || '')), { label: L.mOpen, run: () => { location.hash = '#note=' + copyId; } });
-				if (r.status === 409) { openNote(n); $('history-btn')?.focus(); } else if (opener.isConnected) opener.focus();
+				if (r.status === 409) { back(); openNote(n); $('history-btn')?.focus(); } else if (opener.isConnected) opener.focus();
 				return;
 			}
-			bOk.disabled = false; bCancel.disabled = false; cb.disabled = false;
+			bOk.disabled = false; bCancel.disabled = false; cb.disabled = false; rInto.disabled = false;
 			err.textContent = r.status === 423 ? L.eBusyB : r.status === 429 ? L.eLimitT : r.status === 403 ? (REASON[r.j.reason] || (r.j.reason === 'off' ? L.histOff : fmt(L.error, 'HTTP 403')))
 				: r.status === 404 ? L.rGone : fmt(L.error, r.status ? 'HTTP ' + r.status : L.eNet);
 			err.hidden = false;
@@ -1567,6 +1621,18 @@
 		const bWys = el('button', { type: 'button', id: 'edit-mode-wys', 'aria-pressed': 'false', title: W.modeWysT, text: W.modeWys });
 		const bMd = el('button', { type: 'button', id: 'edit-mode-md', 'aria-pressed': 'false', title: W.modeMdT, text: W.modeMd });
 		const modes = el('div', { cls: 'n4a-mode', role: 'group', 'aria-label': W.modeGroup }, bWys, bMd);
+		// B35: a note dragged from the list into the formatted text: its link [title](:/id) where it is dropped (a mark
+		// shows the place). Before ProseMirror's own handling (capture), so the drop never inserts the dragged text as
+		// such. The Markdown field takes the link as the browser's own text drop (dragSource gives it as text/plain).
+		const noteDrag = e => (drag?.kind === 'note' && [...(e.dataTransfer?.types || [])].includes(DRAG_T) && wys && mode === 'wys' ? drag : null);
+		host.addEventListener('dragover', e => { if (!noteDrag(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; wys.mark(e.clientX, e.clientY); }, true);
+		host.addEventListener('dragleave', e => { if (drag && !host.contains(e.relatedTarget)) wys?.mark(null); }, true);
+		host.addEventListener('drop', e => {
+			const d = noteDrag(e);
+			if (!d) return;
+			e.preventDefault(); e.stopPropagation();
+			wys.linkAt(e.clientX, e.clientY, d.id, d.title);
+		}, true);
 		let mode = 'md', wys = null, gone = false;
 		const show = m => {
 			mode = m;
@@ -1596,8 +1662,9 @@
 		bWys.addEventListener('click', async () => { if (mode === 'wys') return; if (await toWys()) { save({ editor: 'wysiwyg' }).catch(() => {}); prefs.editor = 'wysiwyg'; wys.focus(); } });
 		bMd.addEventListener('click', () => { if (mode === 'md') return; toMd(); save({ editor: 'markdown' }).catch(() => {}); prefs.editor = 'markdown'; body.focus(); });
 		show('md');
-		const ready = prefs.editor === 'markdown' ? Promise.resolve(false) : toWys().then(ok => { if (ok && document.activeElement === document.body) wys.focus(); return ok; });
+		const ready = prefs.editor === 'markdown' ? Promise.resolve(false) : toWys().then(ok => { if (ok && hooks?.focus !== false && document.activeElement === document.body) wys.focus(); return ok; });
 		return {
+			titleEl: title,
 			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
 				el('div', { cls: 'modes' }, modes, helpPair(viewButton(), 'view')), note, host, body],
 			getContent: () => { follow(); return { title: title.value, body: text() }; },
@@ -1649,15 +1716,6 @@
 		b.addEventListener('click', () => viewPanel(b));
 		return b;
 	}
-	function openEditSwitch() {
-		const sw = el('button', { type: 'button', cls: 'sw', id: 'view-openedit', role: 'switch', 'aria-checked': String(!!prefs.openEdit), text: L.openEdit });
-		sw.addEventListener('click', () => {
-			prefs.openEdit = sw.getAttribute('aria-checked') !== 'true';
-			sw.setAttribute('aria-checked', String(prefs.openEdit));
-			save({ openEdit: prefs.openEdit }).catch(() => {}); // a setting of the account (all devices)
-		});
-		return el('div', { cls: 'openedit' }, sw, el('div', { cls: 'hint', text: L.openEditHint }));
-	}
 	function viewPanel(b) {
 		if ($('view-dlg')) { $('view-dlg').remove(); b.setAttribute('aria-expanded', 'false'); return; }
 		loadCss().catch(() => {});
@@ -1668,7 +1726,6 @@
 					r.checked = vset[k] === v;
 					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); saveView(); });
 					return el('label', { for: 'view-' + k + '-' + v }, r, ' ' + W[k + '_' + v]); }))),
-			EDIT ? openEditSwitch() : null,
 			el('p', { cls: 'hint', text: W.viewHint }), close);
 		const outside = e => { if (!box.contains(e.target) && !b.contains(e.target)) { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); } };
 		const off = () => document.removeEventListener('pointerdown', outside, true);
@@ -1764,23 +1821,20 @@
 	}
 	function closeEditor() { ed?.saver.dispose(); ed?.dispose?.(); clearInterval(ed?.tick); const after = ed?.onClose; ed = null; after?.(); }
 
-	function editButton(n) {
-		if (!EDIT) return null;
-		const b = el('button', { type: 'button', cls: 'btn', id: 'edit-note', title: L.editTitle, disabled: n.enc ? 'disabled' : null,
-			'aria-describedby': n.enc ? 'edit-why' : null }, icon(n.enc ? 'lock' : 'edit'), el('span', { text: L.edit }));
-		b.addEventListener('click', () => startEdit(n));
-		return b;
-	}
-	// Why this note cannot be edited (or why not now): one line next to the buttons.
-	function editWhy(text, off) {
-		const b = $('edit-note');
-		if (!b) return;
-		b.disabled = !!off;
-		if (off) { b.textContent = ''; b.append(icon('lock'), el('span', { text: L.edit })); }
+	// Why this note opens in the reading view (B16): one line under its buttons; for a passing reason (busy, network)
+	// with "Erneut versuchen".
+	function editWhy(n, text, off) {
+		const row = document.querySelector('#rmain .btns');
+		if (!row) return;
 		let w = $('edit-why');
-		if (!w) { w = el('span', { id: 'edit-why' }); b.parentNode.append(w); }
-		w.textContent = text;
-		b.setAttribute('aria-describedby', 'edit-why');
+		if (!w) { w = el('span', { id: 'edit-why', role: 'status' }); row.append(w); }
+		w.textContent = '';
+		w.append(icon('lock'), el('span', { text }));
+		if (!off) {
+			const again = el('button', { type: 'button', cls: 'lnk', id: 'edit-retry', text: L.retry });
+			again.addEventListener('click', () => { w.remove(); startEdit(n, true); });
+			w.append(' ', again);
+		}
 	}
 	function message(kind, ico, ...parts) {
 		const close = kind === 'okb' ? el('button', { type: 'button', cls: 'x', 'aria-label': L.eClose, title: L.eClose, text: '✕' }) : null;
@@ -1790,33 +1844,32 @@
 	}
 	const bold = t => el('b', { text: t });
 
-	async function startEdit(n) {
-		const b = $('edit-note');
-		if (!b || b.disabled || ed) return;
-		b.disabled = true;
+	let editing = null; // the note whose text is being fetched for the editor
+	async function startEdit(n, user = false) {
+		if (ed || editing === n || selected !== n.id) return;
+		editing = n;
 		let r = null, j = {};
 		try {
 			r = await fetch(base + 'api/note/' + n.id + '/source', { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
 			j = await r.json().catch(() => ({}));
 		} catch { r = null; }
-		if (selected !== n.id || !$('edit-note')) return; // another note was opened meanwhile
-		if (r?.status === 200 && j.editable === true && typeof j.body === 'string' && typeof j.title === 'string' && typeof j.ver === 'string') return renderEdit(n, j);
-		if (r?.status === 403) return editWhy(REASON[j.reason] || fmt(L.error, 'HTTP 403'), true);
-		if (r?.status === 404) return editWhy(L.rGone, true);
-		if (r?.status === 423) return editWhy(L.eBusyB, false);
-		editWhy(fmt(L.error, r ? 'HTTP ' + r.status : L.eNet), false);
+		if (editing === n) editing = null;
+		if (selected !== n.id || current !== n || ed || readFor === n.id) return; // another note (or the reading view) meanwhile
+		if (r?.status === 200 && j.editable === true && typeof j.body === 'string' && typeof j.title === 'string' && typeof j.ver === 'string') return renderEdit(n, j, user);
+		if (r?.status === 403) return editWhy(n, REASON[j.reason] || fmt(L.error, 'HTTP 403'), true);
+		if (r?.status === 404) return editWhy(n, L.rGone, true);
+		if (r?.status === 423) return editWhy(n, L.eBusyB, false);
+		editWhy(n, fmt(L.error, r ? 'HTTP ' + r.status : L.eNet), false);
 	}
 
-	function renderEdit(n, j) {
+	function renderEdit(n, j, user = false) {
 		if (!n.title) n = { ...n, title: j.title }; // a note opened by its link (#note=...) knows only its id
 		const reader = $('reader');
+		const fid = reader.contains(document.activeElement) ? document.activeElement.id : ''; // e.g. "Seitenverlauf": on it again
 		reader.textContent = '';
 		const opened = Date.now();
-		const headEl = el('div', { cls: 'm' });
-		const headText = () => { // the notebook again after a move while editing
-			const f = F.get(cur.n.folder);
-			headEl.textContent = [L.eHead, f ? fmt(L.inNotebook, folderTitle(f)) : '', fmt(L.eOpened, time(opened))].filter(Boolean).join(' · ');
-		};
+		let headEl = noteMeta(n); // B22: the head line under the title field
+		const headText = () => { const m = noteMeta(cur.n); headEl.replaceWith(m); headEl = m; }; // the path again after a move while editing
 		const status = el('span', { id: 'edit-dirty', cls: 'saved' });
 		// Screen readers: a quiet live region. With autosave every pause in typing would say "Unsaved", "Saving …",
 		// "Saved": only "Saved" is said, at most every 30 s (a pause, a conflict and errors come as alerts).
@@ -1829,7 +1882,9 @@
 		const foot = el('div', { cls: 'foot' });
 		const cur = { n, opened, saving: false, headText };
 		headText();
-		const editor = noteEditor(j, () => cur.saver?.changed(), { attach: () => editorUpload(cur, null), files: fs => editorUpload(cur, fs) });
+		// B16: on a phone (no fine pointer) the editor gets no focus by itself, so that no keyboard pops up
+		const focusIt = user && FINE;
+		const editor = noteEditor(j, () => cur.saver?.changed(), { attach: () => editorUpload(cur, null), files: fs => editorUpload(cur, fs), focus: focusIt });
 		cur.dispose = editor.dispose;
 		cur.editor = editor;
 		const keys = e => { // Ctrl+S anywhere in the editor (fields, switch, buttons)
@@ -1883,23 +1938,12 @@
 		const bar = () => {
 			actions.textContent = '';
 			foot.textContent = '';
-			if (autosave) {
-				const done = el('button', { type: 'button', cls: 'btn pri', id: 'edit-done', text: L.eDone });
-				done.addEventListener('click', async () => {
-					if (!(await leaveEdit()) || ed !== cur) return;
-					const wrote = cur.saver.savedAt > 0;
-					closeEditor();
-					openNote({ ...n, title: editor.getContent().title.replace(/[\r\n]+/g, ' ') || n.title, updated: Date.now() });
-					if (wrote) showList(5);
-				});
-				actions.append(done);
-				foot.append(el('span', { text: L.eAutoFoot1 }), el('span', { text: L.eAutoFoot2 }));
-			} else {
+			// B16 (D-cab): no "Fertig" and no "Abbrechen": the note stays in the editor; leaving saves (autosave) or asks
+			if (autosave) foot.append(el('span', { text: L.eAutoFoot1 }), el('span', { text: L.eAutoFoot2 }));
+			else {
 				const save = el('button', { type: 'button', cls: 'btn pri', id: 'edit-save' }, el('span', { text: L.eSave }));
 				save.addEventListener('click', saveEdit);
-				const cancel = el('button', { type: 'button', cls: 'btn', id: 'edit-cancel', text: L.eCancel });
-				cancel.addEventListener('click', async () => { if (await leaveEdit() && ed === cur) { closeEditor(); openNote(n); } });
-				actions.append(save, cancel);
+				actions.append(save);
 				foot.append(el('span', { text: L.eOffFoot1 }), el('span', { text: L.eOffFoot2 }));
 			}
 			show(cur.saver.state);
@@ -1915,19 +1959,22 @@
 		pwaGone(); // the home screen message never covers the editor
 		cur.tick = setInterval(() => { if (ed === cur) ago(); }, 5000);
 		let editBox;
+		const parts = [...editor.parts];
+		parts.splice(parts.indexOf(editor.titleEl) + 1, 0, headEl); // B22: title, then its head line
 		reader.append(
-			el('div', { cls: 'head' }, headEl),
+			el('div', { cls: 'head' }, el('div', { cls: 'btns' }, ...noteButtons(n, false))),
 			el('div', { id: 'edit-slot' }),
 			editBox = el('div', { cls: 'edit' },
 				el('div', { cls: 'bar' }, sw, helpButton('auto'), el('span', { cls: 'st' }, status, agoEl), live, el('span', { cls: 'sp' }), actions),
-				...editor.parts,
+				...parts,
 				foot,
 				root.dataset.versions === '0' ? el('div', { cls: 'warn', id: 'edit-noversions', role: 'note', text: L.eNoVersions }) : null,
 				whyBox()));
 		editBox.addEventListener('keydown', keys);
 		bar();
 		applyView();
-		editor.focus();
+		if (focusIt) editor.focus();
+		else if (fid && $(fid) && reader.contains($(fid))) $(fid).focus();
 		editorAttach(cur); // stage C: files dropped or pasted into the text field
 	}
 
@@ -2341,17 +2388,24 @@
 	// Drag and drop (pointer: fine only): a note row or a notebook onto a notebook of the tree; a notebook onto the
 	// heading "Notizbücher" = top level. Targets that would make no change or a cycle do not accept the drop.
 	let drag = null;
+	const DRAG_T = 'application/x-note4all';
 	function dragSource(elm, item) {
 		if (!EDIT || !FINE) return;
 		elm.setAttribute('draggable', 'true');
 		elm.addEventListener('dragstart', e => {
 			drag = item;
-			e.dataTransfer.effectAllowed = 'move';
-			e.dataTransfer.setData('application/x-note4all', item.kind + ':' + item.id);
+			// a note may also go into the text of the note being edited (B35): there as a link, in the Markdown field as text
+			e.dataTransfer.effectAllowed = item.kind === 'note' ? 'copyMove' : 'move';
+			e.dataTransfer.setData(DRAG_T, item.kind + ':' + item.id);
+			if (item.kind === 'note') e.dataTransfer.setData('text/plain', '[' + String(item.title || '').replace(/[\r\n]+/g, ' ').replace(/([\[\]\\])/g, '\\$1') + '](:/' + item.id + ')');
 			elm.classList.add('dragging');
 		});
-		elm.addEventListener('dragend', () => { drag = null; elm.classList.remove('dragging'); dropOff(); });
+		elm.addEventListener('dragend', () => { drag = null; elm.classList.remove('dragging'); dropOff(); document.querySelector('.n4a-dropmark')?.remove(); });
 	}
+	// A dragged note gives its link as text (B35, for the Markdown field): no other field takes it (title, search).
+	const noInput = e => drag && e.target instanceof HTMLInputElement;
+	document.addEventListener('dragover', e => { if (noInput(e)) e.dataTransfer.dropEffect = 'none'; }, true);
+	document.addEventListener('drop', e => { if (noInput(e)) e.preventDefault(); }, true);
 	function dropOff(keep) {
 		for (const x of document.querySelectorAll('#tree .drop')) if (x !== keep) { x.classList.remove('drop'); x.removeAttribute('aria-dropeffect'); }
 		if (!keep) $('droptip')?.remove();
@@ -2524,6 +2578,11 @@
 			ph && !n.enc ? { label: L.copy, icon: 'copy', run: copyLink } : null,
 			ph && !n.enc ? { label: W.view, run: () => viewPanel($('more-btn')) } : null,
 			ph ? '-' : null,
+			// B16 (D-cab): the reading view on request (and back), printing from it
+			EDIT && !n.enc && ed ? { label: L.readView, icon: 'note', run: () => toRead(n) } : null,
+			EDIT && !n.enc && !ed && readFor === n.id ? { label: L.editView, icon: 'edit', run: () => { histBack = false; readFor = null; openNote(current?.id === n.id ? current : n); } } : null,
+			{ label: L.mPrint, icon: 'file', run: () => (ed ? toRead(n).then(ok => { if (ok && current) printNote(current); }) : printNote(n)) },
+			'-',
 			EDIT ? { label: L.mvMenu, icon: 'move', run: () => moveDialog('note', n.id, title, n.folder, { back: $('more-btn') }) } : null,
 			EDIT && !n.enc ? { label: L.tgEdit, icon: 'tag', run: () => tagPopover(n) } : null,
 			EDIT && !n.enc ? { label: L.upMenu, icon: 'clip', run: () => uploadDialog(n) } : null,
@@ -2532,6 +2591,18 @@
 			'-',
 			EDIT ? { label: L.trMenu, icon: 'trash', cls: 'red', run: () => trashNoteDialog(n) } : null,
 		], b);
+	}
+	/** B16: from the editor to the reading view of the note (autosave writes first, else the question when changed). */
+	async function toRead(n) {
+		const was = ed;
+		if (was) {
+			if (!(await leaveEdit())) return false;
+			const t = was.editor.getContent().title.replace(/[\r\n]+/g, ' ');
+			if (ed === was) closeEditor();
+			n = { ...(current?.id === n.id ? current : n), ...(t ? { title: t } : {}), ...(was.saver.savedAt > 0 ? { updated: was.saver.savedAt } : {}) };
+		}
+		openNote(n, null, 'read');
+		return true;
 	}
 	async function exportNote(n) { // test feature: the note as a ZIP download (nothing changes in the sync folder)
 		try {

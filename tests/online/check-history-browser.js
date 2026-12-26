@@ -19,6 +19,8 @@ const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php'
 const disk = id => { try { return execFileSync('docker', ['exec', C, 'cat', `${DATA}/${U1.user}/files/Joplin/${id}.md`], { encoding: 'utf8' }); } catch { return ''; } };
 const files = () => execFileSync('docker', ['exec', C, 'ls', `${DATA}/${U1.user}/files/Joplin`], { encoding: 'utf8' }).split('\n').filter(Boolean);
 const title = s => s.split('\n')[0];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if (await fn()) return true; await sleep(200); } return false; };
 
 (async () => {
 	// view settings of the account (0.5 W): they apply to every view of a note, also the versions shown here
@@ -138,9 +140,13 @@ const title = s => s.split('\n')[0];
 	await page.locator('#hist-restore').click();
 	await page.locator('#restore-dlg').waitFor();
 	const dtext = await page.locator('#restore-dlg').innerText();
-	check('(vh4) dialog: question, "bleibt im Seitenverlauf", checkbox "als eigene Notiz"', /Fassung vom .* wiederherstellen\?/.test(dtext) && /bleibt im Seitenverlauf/.test(dtext)
-		&& /Stattdessen als eigene Notiz anlegen: „Plan dritte Fassung \(Fassung vom /.test(dtext), dtext);
-	check('(vh4) focus on "Wiederherstellen"', await page.evaluate(() => document.activeElement?.id === 'hist-do'));
+	// B17 (0.6, updated on purpose: the checkbox became two choices): "In diese Notiz übernehmen" first and chosen, "Als neue Notiz"
+	check('(vh4/B17) dialog: question, two choices, "bleibt im Seitenverlauf", copy title named', /Fassung vom .* wiederherstellen\?/.test(dtext) && /bleibt im Seitenverlauf/.test(dtext)
+		&& /In diese Notiz übernehmen/.test(dtext) && /Als neue Notiz/.test(dtext) && /Kopie „Plan dritte Fassung \(Fassung vom /.test(dtext), dtext);
+	check('(B17) "In diese Notiz übernehmen" is chosen, the button says "Übernehmen"', await page.locator('#hist-into').isChecked() && !(await page.locator('#hist-asnote').isChecked())
+		&& (await page.locator('#hist-do').innerText()).trim() === 'Übernehmen');
+	check('(B17) the choices are a radio group', await page.locator('#restore-dlg [role=radiogroup] input[type=radio]').count() === 2);
+	check('(vh4) focus on "Übernehmen"', await page.evaluate(() => document.activeElement?.id === 'hist-do'));
 	await shot('history-vh4.png');
 	await page.keyboard.press('Escape');
 	check('(vh4) Escape: dialog closed, focus back on the button, nothing written', await page.locator('#restore-dlg').count() === 0
@@ -148,7 +154,7 @@ const title = s => s.split('\n')[0];
 	// as a note of its own
 	await page.locator('#hist-restore').click();
 	await page.locator('#hist-asnote').check();
-	check('(vh4) ticked: the button says "Als Notiz anlegen"', (await page.locator('#hist-do').innerText()).trim() === 'Als Notiz anlegen');
+	check('(B17) "Als neue Notiz" chosen: the button says "Als Notiz anlegen"', (await page.locator('#hist-do').innerText()).trim() === 'Als Notiz anlegen');
 	await page.locator('#hist-do').click();
 	await page.waitForFunction(() => !document.getElementById('restore-dlg'), null, { timeout: 15000 });
 	const nf = files();
@@ -165,24 +171,27 @@ const title = s => s.split('\n')[0];
 	await page.waitForFunction(() => !document.getElementById('hist'), null, { timeout: 15000 }).catch(() => {});
 	const now = disk(I.H);
 	check('(vh4) restored: the old text is the note now', title(now) === 'Plan dritte Fassung' && now.includes('\n\nZeile eins\nneu\n\n'), now.slice(0, 120));
-	check('(vh4) restored: the note shown again, focus on "Seitenverlauf"', await page.locator('#reader iframe').first().isVisible()
-		&& await page.evaluate(() => document.activeElement?.id === 'history-btn'));
+	// B16 (0.6, updated on purpose): the history was opened from the editor, so the note is in the editor again
+	check('(vh4/B16) restored: the note in the editor again, focus on "Seitenverlauf"', await page.locator('#n4a-pm').waitFor({ timeout: 20000 }).then(() => true, () => false)
+		&& await until(() => page.evaluate(() => document.activeElement?.id === 'history-btn'), 5000));
 	check('(vh4) restored: a message', /Fassung wiederhergestellt/.test(await page.locator('body').innerText()));
 	await hb.click();
 	await page.locator('#hist .ver').first().waitFor();
 	check('(vh4) the replaced version is in the history', await page.locator('#hist .ver').count() === vers.length + 1);
 	await page.keyboard.press('Escape');
 	check('Escape closes the page history, focus on its button', await page.locator('#hist').count() === 0 && await page.evaluate(() => document.activeElement?.id === 'history-btn'));
-	// the formatted editor after a restore: it opens with the restored text; while editing there is no page history
-	await page.locator('#edit-note').click();
+	// the formatted editor after a restore: it shows the restored text (B16, updated on purpose: no "Bearbeiten" click)
 	await page.locator('#n4a-pm').waitFor({ timeout: 20000 });
 	const pmText = await page.locator('#n4a-pm').innerText();
-	check('(W) "Bearbeiten" after the restore: the formatted editor shows the restored text', /Zeile eins/.test(pmText) && /neu/.test(pmText) && !/Zeile zwei/.test(pmText)
+	check('(W) after the restore: the formatted editor shows the restored text', /Zeile eins/.test(pmText) && /neu/.test(pmText) && !/Zeile zwei/.test(pmText)
 		&& await page.locator('#edit-title').inputValue() === 'Plan dritte Fassung', pmText.slice(0, 200));
-	check('(W) while editing: no "Seitenverlauf" (it would show a version the editor does not have)', await page.locator('#history-btn').count() === 0 && await page.locator('#hist').count() === 0);
 	check('(W) the editor has the view settings too', /\blh-xl\b/.test(await page.locator('#reader .edit').getAttribute('class')));
-	await page.locator('#edit-done').click();
-	await page.locator('#history-btn').waitFor({ timeout: 10000 });
+	// B16 (updated on purpose; before: no "Seitenverlauf" while editing): it leaves the editor for the reading view first
+	await page.locator('#history-btn').click();
+	check('(B16) "Seitenverlauf" in the editor: the history beside the reading view, the editor closed', await page.locator('#hist .ver').first().waitFor({ timeout: 15000 }).then(() => true, () => false)
+		&& await page.locator('#reader .edit').count() === 0);
+	await page.keyboard.press('Escape');
+	check('(B16) closing the history: back in the editor', await page.locator('#n4a-pm').waitFor({ timeout: 20000 }).then(() => true, () => false));
 	check('(W) nothing written by opening and closing the editor', disk(I.H) === now);
 	// files_versions off: said openly
 	occ('app:disable', 'files_versions');

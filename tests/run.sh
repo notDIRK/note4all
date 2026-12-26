@@ -73,5 +73,7 @@ CONTAINER=$C NC=$NC NOTES=$NOTES tests/share/check-share.sh
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/style} tests/online/check-style-browser.sh; fi
 # The usability fixes of 0.5 (links to notes, shortcuts, phone, trash date, Delete, rename, fresh lists) in a browser.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/ux} tests/online/check-ux-browser.sh; fi
+# 0.6 note column: open in the editor (B16), note head (B22), links by dragging (B35).
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/note} tests/online/check-note-browser.sh; fi
 tests/check-static.sh
 if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi
