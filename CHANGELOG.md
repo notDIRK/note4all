@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Online view: a new note could leave its editor on its own and show the note opened before, when the notebooks
+  were drawn again meanwhile (after a save or a tag change, on a slow server); the address now no longer names the
+  previous note while a new one is written.
 - Online view: the browser tab shows the Note4ALL icon again.
 - Online view: the notes list and the note could stay frozen while the notebooks still reacted (B25, for example
   during a big Joplin sync). Every request of the page now has a time limit; a list or note that does not come says so

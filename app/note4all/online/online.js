@@ -2383,6 +2383,9 @@
 		const seq = ++newSeq;
 		let made = null;
 		selected = null; current = null;
+		// the address no longer names the note shown before: else the tree, drawn again while the new note is written
+		// (after a save, a tag, a slow answer), opened that note from the address and the new note's editor went away
+		if (/^#note=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
 		document.querySelectorAll('#list .row.sel').forEach(b => b.classList.remove('sel'));
 		$('new-row')?.remove();
 		const row = el('div', { cls: 'row sel fresh', id: 'new-row' }, el('span', { cls: 'ico', text: '📄' }),
