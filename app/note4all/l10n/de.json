@@ -716,7 +716,18 @@
         "Automatic (as the system)": "Automatisch (wie das System)",
         "Automatic (as Nextcloud)": "Automatisch (wie Nextcloud)",
         "Light": "Hell",
-        "Dark": "Dunkel"
+        "Dark": "Dunkel",
+        "Quick note": "Schnellnotiz",
+        "Quick note in the default notebook (%s)": "Schnellnotiz ins Standard-Notizbuch (%s)",
+        "Quick notes": "Schnellnotizen",
+        "New notebook “%s”: quick notes go there from now on.": "Neues Notizbuch „%s“: Schnellnotizen landen ab jetzt dort.",
+        "Quick notes go to “%s” from now on.": "Schnellnotizen landen ab jetzt in „%s“.",
+        "Default": "Standard",
+        "Default notebook: quick notes go here": "Standard-Notizbuch: Schnellnotizen landen hier",
+        "Default notebook for new notes": "Standard-Notizbuch für neue Notizen",
+        "None (“%s” is made when needed)": "Keins („%s“ wird bei Bedarf angelegt)",
+        "“Quick note” (Alt+N) writes into it. A setting of your account.": "„Schnellnotiz“ (Alt+N) schreibt hinein. Eine Einstellung deines Kontos.",
+        "Quick note in the default notebook": "Schnellnotiz ins Standard-Notizbuch"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

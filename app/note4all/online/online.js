@@ -303,6 +303,7 @@
 					'aria-label': has ? fmt(L.expand, folderTitle(f)) : null, tabindex: has ? null : '-1' });
 				if (has) tw.addEventListener('click', () => { op ? open.delete(f.id) : open.add(f.id); renderTree(); });
 				const li = el('li', {}, node([folderMark(f), el('span', { cls: 'name', text: folderTitle(f) }), f.favorite ? el('span', { cls: 'fav', text: '★', title: '★' }) : null,
+					f.id === stdId() ? el('span', { cls: 'std', title: L.stdHint, text: L.stdBadge }) : null, // B11: the default notebook
 					shareMark(shareFor('folder', f.id)), el('span', { cls: 'cnt', text: String(f.total) })], {
 					folder: f.id, depth, twisty: tw, sel: isSel('folder', f.id), go: () => goFolder(f.id), menu: e => folderMenu(f, e),
 					rename: EDIT && !f.enc ? () => renameDialog(f) : null,
@@ -1777,6 +1778,21 @@
 		});
 		return el('div', { cls: 'openedit' }, sw, el('div', { cls: 'hint', text: L.openEditHint }));
 	}
+	/** B11: the default notebook for new notes (a setting of the account): none, or a notebook that is not encrypted. */
+	function stdChooser() {
+		const s = el('select', { id: 'view-default' });
+		s.append(el('option', { value: '', text: fmt(L.stdNone, L.quickName) }));
+		const walk = (pid, d) => {
+			for (const f of kids.get(pid) || []) {
+				if (!f.enc) s.append(el('option', { value: f.id, text: '\u00a0\u00a0'.repeat(d) + folderTitle(f) }));
+				if (d < 50) walk(f.id, d + 1);
+			}
+		};
+		walk('', 0);
+		s.value = stdId();
+		s.addEventListener('change', () => setDefaultFolder(s.value).catch(() => { s.value = stdId(); }));
+		return el('div', { cls: 'stdpick' }, el('label', { cls: 'lbl', for: 'view-default', text: L.stdLabel }), s, el('div', { cls: 'hint', text: L.stdHintSet }));
+	}
 	function viewPanel(b) {
 		if ($('view-dlg')) { $('view-dlg').remove(); b.setAttribute('aria-expanded', 'false'); return; }
 		loadCss().catch(() => {});
@@ -1788,6 +1804,7 @@
 					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); saveView(k, v); });
 					return el('label', { for: 'view-' + k + '-' + v }, r, ' ' + W[k + '_' + v]); }))),
 			EDIT ? openEditSwitch() : null,
+			EDIT ? stdChooser() : null,
 			el('p', { cls: 'hint', text: W.viewHint }), close);
 		const outside = e => { if (!box.contains(e.target) && !b.contains(e.target)) { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); } };
 		const off = () => document.removeEventListener('pointerdown', outside, true);
@@ -2394,7 +2411,7 @@
 	 * version. Nothing typed: nothing created. pre: {title, body} of a share target: written only by "Speichern".
 	 */
 	let newSeq = 0;
-	async function newNote(folder, pre = null) {
+	async function newNote(folder, pre = null, opts = {}) {
 		if (!EDIT || !F.has(folder)) return;
 		if (ed) { const was = ed; if (!(await leaveEdit())) return; if (ed === was) closeEditor(); }
 		leaveShared(); closePop(false); $('hist')?.remove();
@@ -2427,7 +2444,11 @@
 		renderEdit({ id: null, isNew: seq, folder, title: '', tags: [] }, { title: pre?.title || '', body: pre?.body || '', ver: '', editable: true, post, base: { title: '', body: '' }, auto: !pre?.title });
 		if (ed?.n.isNew === seq) {
 			if (pre) { ed.onClose = () => { autosave = was; }; ed.saver.changed(); $('edit-title')?.before(el('div', { cls: 'msg infob', id: 'st-hint', role: 'note', text: L.stHint })); }
-			$('edit-title')?.focus();
+			if (opts.text) { // a quick note (B11): the cursor in the text (the title follows its first line), also once the formatted editor is there
+				const cur = ed, idle = () => { const a = document.activeElement; return !a || a === document.body || a.id === 'edit-body'; };
+				cur.editor.focus();
+				cur.editor.ready?.then(() => { if (ed === cur && idle()) cur.editor.focus(); });
+			} else $('edit-title')?.focus();
 		}
 		level(3);
 	}
@@ -3256,6 +3277,62 @@
 		pop.focus();
 	}
 
+	// ---- B11 (0.6, mockup scene 1): quick note and the default notebook for new notes ----
+	// The default notebook is a Nextcloud user setting (api/prefs defaultFolder), checked by the server: only a notebook
+	// of the user's own sync folder, not in the trash, not encrypted; the tree answers it only while it still is one.
+	const stdId = () => { const id = T.defaultFolder || ''; return id && F.has(id) && !F.get(id).enc ? id : ''; };
+	/** Sets the default notebook (id; null or '' = none). Resolves with the id now set; rejects if the server refuses it. */
+	async function setDefaultFolder(id, quiet = false) {
+		id = id || '';
+		if (id !== '' && !ID.test(id)) throw new Error('not a notebook id');
+		let j;
+		try { j = await save({ defaultFolder: id }); } catch (e) { if (!quiet) toast(fmt(L.error, e.message)); throw e; }
+		T.defaultFolder = typeof j.defaultFolder === 'string' ? j.defaultFolder : id;
+		renderTree();
+		if (!quiet && T.defaultFolder && F.has(T.defaultFolder)) toast(fmt(L.stdNow, folderTitle(F.get(T.defaultFolder))));
+		return T.defaultFolder;
+	}
+	/**
+	 * The default notebook, or none set (or gone, in the trash): the notebook "Quick notes" at the top level (an existing
+	 * one, else made through create/folder), set as the default and said. Null if it could not be made (said).
+	 */
+	async function quickFolder() {
+		const id = stdId();
+		if (id) return id;
+		const name = L.quickName;
+		let f = [...F.values()].find(x => !x.enc && !x.parent && x.title === name)?.id, made = false;
+		if (!f) {
+			const r = await postJson('create/folder', { parent: '', title: name });
+			if (r.status !== 200 || !ID.test(r.j?.id || '')) { toast(writeError(r)); return null; }
+			f = r.j.id; made = true;
+		}
+		try { await setDefaultFolder(f, true); } catch (e) { toast(fmt(L.error, e.message)); if (made) await loadTree().catch(() => {}); return null; }
+		await loadTree().catch(() => {});
+		if (!F.has(f)) return null;
+		toast(fmt(made ? L.quickMade : L.quickTaken, name));
+		return f;
+	}
+	let quickBusy = false;
+	/** "Quick note" (head, Alt+N): a new note in the default notebook at once, the cursor in its text. */
+	async function quickNote() {
+		if (!EDIT) { toast(L.rDisabled); return; }
+		if (quickBusy) return;
+		quickBusy = true;
+		try {
+			const f = await quickFolder();
+			if (f) await newNote(f, null, { text: true });
+		} finally { quickBusy = false; }
+	}
+	/**
+	 * For other parts of the page (e.g. the notebook menu's "Als Standard für neue Notizen", B11 0.6):
+	 * - window.Note4ALL.setDefaultFolder(folderId): Promise; stores the default notebook for new notes (a setting of the
+	 *   account), marks it in the tree and says so. null or '' resets (then "Quick note" makes or takes "Quick notes").
+	 *   Resolves with the id now set ('' = none); rejects (and says so) if the server refuses it: not a notebook of the
+	 *   user, in the trash, encrypted.
+	 * - window.Note4ALL.defaultFolderId(): the default notebook's id while it is usable, else ''.
+	 */
+	window.Note4ALL = Object.assign(window.Note4ALL || {}, { setDefaultFolder: id => setDefaultFolder(id), defaultFolderId: () => stdId() });
+
 	// ---- Keyboard (0.5 M6): shortcuts of the page, arrow keys in columns 1 and 2, the overview "?" ----
 	const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
 	const kmod = MAC ? '⌘' : L.kCtrl || 'Ctrl';
@@ -3264,7 +3341,7 @@
 	function shortcutsDialog() {
 		const K = L.keys || {};
 		const groups = [
-			[K.gPage, [['Ctrl+Alt+N', K.newNote], ['/', K.search], ['Ctrl+E', K.search], ['?', K.overview], ['↑ ↓', K.move], ['→ ←', K.open], ['F2', K.rename],
+			[K.gPage, [['Alt+N', K.quick], ['Ctrl+Alt+N', K.newNote], ['/', K.search], ['Ctrl+E', K.search], ['?', K.overview], ['↑ ↓', K.move], ['→ ←', K.open], ['F2', K.rename],
 				[L.kDel || 'Delete', K.trash], ['Shift+F10', K.menu], ['Ctrl+Z', K.undo]]],
 			[K.gEdit, [['Ctrl+S', K.save], ['Enter', K.titleNext], ['Ctrl+K', K.link], ['[[', K.noteLink], ['[\u00a0] ␣', K.check], ['Ctrl+B', W.bold], ['Ctrl+I', W.italic],
 				['Ctrl+U', W.underline], ['Ctrl+Alt+1 … 3', K.heads], ['Ctrl+1', W.checklist], ['Ctrl+.', W.bullet], ['Ctrl+/', W.numbered], ['Ctrl+Alt+H', W.mark],
@@ -3286,6 +3363,13 @@
 			e.preventDefault();
 			const f = newFolder();
 			if (f) newNote(f); else newFolderDialog('', L.newNoNb);
+			return;
+		}
+		// B11: a quick note into the default notebook, also from the editor; not AltGr (it types characters), and on a
+		// Mac not while typing (Option+N types ˜ for ñ there)
+		if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyN' && !e.getModifierState?.('AltGraph') && !(MAC && typing())) {
+			e.preventDefault();
+			quickNote();
 			return;
 		}
 		if (typing() || (e.getModifierState && e.getModifierState('AltGraph'))) return;
@@ -3342,6 +3426,14 @@
 		b.addEventListener('pointerdown', () => { wasOpen = menuBtn === b; });
 		b.addEventListener('click', () => { if (wasOpen) { wasOpen = false; return; } open(); });
 		b.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); open(); } });
+	})();
+	(() => { // the button in the head, before "Appearance"; shown on a phone too (its icon, the name for screen readers)
+		const h = $('hacts');
+		if (!h) return;
+		const b = el('button', { type: 'button', cls: 'btn pri quickb', id: 'quick-btn', 'aria-label': L.quick, 'aria-keyshortcuts': 'Alt+N',
+			'aria-disabled': EDIT ? null : 'true', title: EDIT ? fmt(L.quickT, kk('Alt+N')) : L.rDisabled }, icon('bolt'), el('span', { cls: 'ql', text: L.quick }));
+		b.addEventListener('click', quickNote);
+		h.prepend(b);
 	})();
 	(() => { // the overview also from the page's head (next to the search) and from every help
 		const b = el('button', { type: 'button', cls: 'keysb', id: 'keys-btn', title: (L.keys?.title || '') + ' (?)', 'aria-label': (L.keys?.title || '') + ' (?)', 'aria-keyshortcuts': '?' },

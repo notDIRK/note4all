@@ -164,6 +164,32 @@ class OnlineSettings {
 		return $t === 'auto' ? $this->ncTheme($uid) : $t;
 	}
 
+	/**
+	 * The default notebook for new notes (B11 0.6): the notebook "Quick note" (head, Alt+N) writes into, a Joplin
+	 * notebook id or none. Only here (a Nextcloud user setting), never in Joplin's data. Whether the id is a notebook of
+	 * the user that is not in the trash and not encrypted is checked against the index where it is set and where it is
+	 * used (OnlineController::usableFolder); here only its form.
+	 */
+	public const DEFAULT_NB_KEY = 'online_default_folder';
+
+	public function defaultFolder(string $uid): string {
+		$v = $this->config->getUserValue($uid, self::APP, self::DEFAULT_NB_KEY, '');
+		return preg_match('/^[0-9a-f]{32}\z/', $v) ? $v : '';
+	}
+
+	/** Stores the id ('' = none); false if it is not one. */
+	public function setDefaultFolder(string $uid, string $id): bool {
+		if ($id === '') {
+			$this->config->deleteUserValue($uid, self::APP, self::DEFAULT_NB_KEY);
+			return true;
+		}
+		if (!preg_match('/^[0-9a-f]{32}\z/', $id)) {
+			return false;
+		}
+		$this->config->setUserValue($uid, self::APP, self::DEFAULT_NB_KEY, $id);
+		return true;
+	}
+
 	/** Editor of the online view (0.5, W): 'wysiwyg' (formatted, the default) or 'markdown'; kept for the account. */
 	public const EDITOR_KEY = 'online_editor';
 	public const EDITOR_MODES = ['wysiwyg', 'markdown'];
@@ -539,7 +565,8 @@ class OnlineSettings {
 	public function all(string $uid): array {
 		$out = ['layout' => $this->layout($uid), 'pwaHint' => $this->pwaHint($uid), 'autosave' => $this->autosave($uid),
 			'keepMeta' => $this->keepMeta($uid), 'maps' => $this->maps($uid),
-			'editor' => $this->editorMode($uid), 'view' => $this->view($uid), 'openEdit' => $this->openEdit($uid), 'theme' => $this->theme($uid)];
+			'editor' => $this->editorMode($uid), 'view' => $this->view($uid), 'openEdit' => $this->openEdit($uid), 'theme' => $this->theme($uid),
+			'defaultFolder' => $this->defaultFolder($uid)];
 		foreach (self::HIDDEN_PARAMS as $key => $kind) {
 			$out[$key] = $this->hidden($uid, $kind);
 		}

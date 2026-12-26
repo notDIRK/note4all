@@ -186,6 +186,12 @@ class OnlineController extends Controller {
 		. 'header .hacts{display:flex;align-items:center;gap:6px;flex:none}header .ro~.hacts{margin-left:0}'
 		. 'header .hbtn{all:unset;cursor:pointer;box-sizing:border-box;min-width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:var(--hdrmuted)}header .hbtn:hover{background:var(--hdrin);color:var(--hdrfg)}header .hbtn .ic{width:20px;height:20px}'
 		. '@media (max-width:760px){header .ncback span,header .vsep{display:none}header .ncback{min-width:40px;min-height:40px;justify-content:center;padding:0}header .hacts{margin-left:auto}}'
+		// B11: "Quick note" in the head (accent, as in the mockup; on a phone only its icon), the mark of the default notebook
+		. 'header .btn.quickb{display:inline-flex;align-items:center;gap:6px;height:34px;box-sizing:border-box;border-radius:8px;padding:0 12px;white-space:nowrap}header .quickb .ic{width:16px;height:16px;margin:0}'
+		. 'header .quickb:focus-visible{outline:2px solid var(--hdracc);outline-offset:2px}header .quickb[aria-disabled=true]{opacity:.55;cursor:not-allowed}'
+		. '@media (max-width:760px){header .quickb .ql{display:none}header input{order:1}header .ro~.hacts{margin-left:auto}header .btn.quickb{min-width:40px;height:40px;padding:0;justify-content:center}}'
+		. '#tree .std{margin-left:auto;font:600 10px var(--fh);color:var(--fg);background:var(--bg2);border:1px solid var(--line);border-radius:4px;padding:0 5px;flex:none}#tree .std~.cnt{margin-left:6px}'
+		. '.viewdlg .stdpick{grid-column:1/-1;margin:0}.viewdlg .stdpick .lbl{display:block;font:600 12px var(--fh);margin:0 0 3px}.viewdlg .stdpick select{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--field);border-radius:6px;padding:5px 8px}'
 		. 'header .keysb{all:unset;cursor:pointer;color:var(--hdrfg);font-size:18px;line-height:1;padding:4px 8px;border-radius:6px;border:1px solid var(--hdrline)}header .keysb:focus-visible{outline:2px solid var(--hdracc);outline-offset:1px}'
 		. '#keys-dlg{width:min(640px,96vw)}#keys-dlg .bd{grid-template-columns:1fr 1fr;align-items:start}#keys-dlg .bd>.hint{grid-column:1/-1}#keys-dlg h3{margin:0 0 6px;font:700 13px var(--fh)}'
 		. '#keys-dlg dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:12.5px}#keys-dlg dt{white-space:nowrap}#keys-dlg dd{margin:0;color:var(--fg)}'
@@ -284,6 +290,7 @@ class OnlineController extends Controller {
 		. '<symbol id="i-apps" viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="5" height="5" rx="1"/><rect x="11.5" y="3.5" width="5" height="5" rx="1"/><rect x="3.5" y="11.5" width="5" height="5" rx="1"/><rect x="11.5" y="11.5" width="5" height="5" rx="1"/></symbol>'
 		. '<symbol id="i-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.25"/><path d="M10 2.5v1.5M10 16v1.5M4.7 4.7l1.06 1.06M14.24 14.24l1.06 1.06M2.5 10H4M16 10h1.5M4.7 15.3l1.06-1.06M14.24 5.76l1.06-1.06"/></symbol>'
 		. '<symbol id="i-moon" viewBox="0 0 20 20"><path d="M16.5 12.1A6.75 6.75 0 0 1 7.9 3.5a6.75 6.75 0 1 0 8.6 8.6z"/></symbol>'
+		. '<symbol id="i-bolt" viewBox="0 0 20 20"><path d="M11 2.75 4.5 11.25h5l-1 6 6.5-8.5h-5z"/></symbol>' // B11: quick note
 		. '<symbol id="i-auto" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.75"/><path d="M10 3.25a6.75 6.75 0 0 1 0 13.5z" fill="currentColor"/></symbol>'
 		. '</svg>';
 
@@ -817,12 +824,24 @@ class OnlineController extends Controller {
 			'thLight' => $this->l->t('Light'),
 			'thDark' => $this->l->t('Dark'),
 			'thMenu' => $this->l->t('Appearance'),
+			// 0.6 B11: quick note and the default notebook for new notes
+			'quick' => $this->l->t('Quick note'),
+			'quickT' => $this->l->t('Quick note in the default notebook (%s)', ['%s']),
+			'quickName' => $this->l->t('Quick notes'),
+			'quickMade' => $this->l->t('New notebook “%s”: quick notes go there from now on.', ['%s']),
+			'quickTaken' => $this->l->t('Quick notes go to “%s” from now on.', ['%s']),
+			'stdNow' => $this->l->t('Quick notes go to “%s” from now on.', ['%s']),
+			'stdBadge' => $this->l->t('Default'),
+			'stdHint' => $this->l->t('Default notebook: quick notes go here'),
+			'stdLabel' => $this->l->t('Default notebook for new notes'),
+			'stdNone' => $this->l->t('None (“%s” is made when needed)', ['%s']),
+			'stdHintSet' => $this->l->t('“Quick note” (Alt+N) writes into it. A setting of your account.'),
 			'kCtrl' => $this->l->t('Ctrl'), 'kAlt' => $this->l->t('Alt'), 'kDel' => $this->l->t('Delete'),
 			'keys' => [
 				'title' => $this->l->t('Keyboard shortcuts'),
 				'hint' => $this->l->t('Shortcuts of the page work when no text field has the focus.'),
 				'gPage' => $this->l->t('Page'), 'gEdit' => $this->l->t('Editing'),
-				'newNote' => $this->l->t('New note'), 'search' => $this->l->t('Search'), 'overview' => $this->l->t('This overview'),
+				'newNote' => $this->l->t('New note'), 'quick' => $this->l->t('Quick note in the default notebook'), 'search' => $this->l->t('Search'), 'overview' => $this->l->t('This overview'),
 				'move' => $this->l->t('Previous or next notebook or note'), 'open' => $this->l->t('Open or close a notebook'),
 				'rename' => $this->l->t('Rename the notebook'), 'trash' => $this->l->t('Move the note to the trash (asks first)'),
 				'menu' => $this->l->t('Menu of the notebook or note'), 'undo' => $this->l->t('Undo a move or trash (while its message is shown)'),
@@ -1108,6 +1127,8 @@ class OnlineController extends Controller {
 		$unlinked = count(array_diff_key($visibleNotes, $linked));
 		$out = ['folders' => $list, 'hidden' => $hiddenList, 'tags' => $tagList, 'hiddenTags' => $hiddenTagList, 'all' => $all, 'conflicts' => $conflicts, 'orphans' => $orphans,
 			'unlinked' => $unlinked,
+			// B11: the default notebook for new notes while it is still usable (else none: the page makes one)
+			'defaultFolder' => self::usable($idx['items'], $this->settings->defaultFolder($uid)) ? $this->settings->defaultFolder($uid) : '',
 			'encrypted' => $encrypted, 'items' => count($idx['items']), 'index' => $stats,
 			'unreadable' => count($idx['bad'] ?? []), 'noText' => count($idx['noText'] ?? [])];
 		if (!$idx['complete']) {
@@ -1622,7 +1643,12 @@ class OnlineController extends Controller {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
 		$theme = array_key_exists('theme', $params) ? $params['theme'] : null;          // 0.6 B24: 'auto' | 'light' | 'dark'
-		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $theme === null)
+		// 0.6 B11: the default notebook for new notes; '' or null = none
+		$std = array_key_exists('defaultFolder', $params) ? ($params['defaultFolder'] ?? '') : null;
+		if ($std !== null && (!is_string($std) || ($std !== '' && !$this->usableFolder($uid, $std)))) {
+			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
+		}
+		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $theme === null && $std === null)
 			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
 			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
@@ -1668,6 +1694,9 @@ class OnlineController extends Controller {
 		}
 		if ($theme !== null) {
 			$this->settings->setTheme($uid, $theme);
+		}
+		if ($std !== null) {
+			$this->settings->setDefaultFolder($uid, $std);
 		}
 		return OnlineResponse::json($this->settings->all($uid));
 	}
@@ -1945,6 +1974,22 @@ class OnlineController extends Controller {
 			}
 		}
 		return Marks::hiddenFolders($parentOf, $hidden);
+	}
+
+	/**
+	 * B11: $id may be the default notebook: a notebook of the user's own sync folder (their index, never another
+	 * user's), not in the trash, not encrypted. False also while the index is not read yet.
+	 */
+	private function usableFolder(string $uid, string $id): bool {
+		if (!preg_match('/^[0-9a-f]{32}\z/', $id)) {
+			return false;
+		}
+		$idx = $this->load($uid);
+		return $idx !== null && $idx['built'] && self::usable($idx['items'], $id);
+	}
+
+	private static function usable(array $items, string $id): bool {
+		return isset($items[$id]) && $items[$id]['t'] === SyncItem::FOLDER && !($items[$id]['f'] & 5);
 	}
 
 	private function isFolder(array $items, string $id): bool {

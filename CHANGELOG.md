@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Online view: "Quick note" in the page head (also on a phone) and Alt+N make a note in the default notebook at once,
+  the cursor in its text. The default notebook is a setting of the account (view settings, or the notebook menu),
+  checked by the server and marked "Default" in the tree; without one, the notebook "Quick notes" is made (B11).
 - Online view: a new note takes its title from its first line while you type (as in OneNote), without Markdown marks;
   a title typed by hand is kept.
 - Online view: search results and the lists of several notebooks (All notes, recent, tags, links) show the full path
