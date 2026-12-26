@@ -54,10 +54,25 @@ async function login(ctx, u) {
 	page.on('dialog', d => { dialogs.push(d.type() + ' ' + d.message()); (accept ? d.accept() : d.dismiss()).catch(() => {}); });
 	page.on('console', m => consoleMsgs.push(m.type() + ' ' + m.text()));
 	page.on('request', r => requests.push(r.method() + ' ' + r.url()));
-	const openNote = async id => {
+	// updated on purpose (B16): a note opens straight in the editor where editing is possible (before: always the reading
+	// view first). want 'edit' waits for a new editor (not the one of the note before), 'read' for this note's reading view.
+	const openNote = async (id, want = 'edit') => {
+		await page.evaluate(() => document.querySelector('#reader .edit')?.setAttribute('data-was', '1')).catch(() => {});
 		await page.goto(ONLINE + '#note=' + id);
 		// the page fetches the note's list entry first (A5): wait for this note, not the one shown before
-		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 });
+		await page.waitForFunction(([i, w]) => location.hash === '#note=' + i && (w === 'edit' ? !!document.querySelector('#reader .edit:not([data-was]) #edit-title')
+			: (document.querySelector('#rmain > iframe')?.getAttribute('src') || '').endsWith('note/' + i)), [id, want], { timeout: 30000 });
+	};
+	const editorUp = (p = page) => p.locator('#reader .edit #edit-title').waitFor({ timeout: 15000 }).then(() => true, () => false);
+	const readUp = (p = page) => p.locator('#rmain > iframe').waitFor({ timeout: 15000 }).then(() => true, () => false);
+	// B16: "⋯ › Leseansicht" (from the editor) and "⋯ › Im Editor öffnen" (back from the reading view chosen by the user)
+	const menuItem = async (label, p = page) => {
+		if (!(await p.locator('#more-btn').isVisible())) return false; // (with editing off "⋯" is only on a phone)
+		await p.locator('#more-btn').click();
+		const it = p.locator('.cmenu [role=menuitem]', { hasText: label });
+		const has = await it.count() > 0;
+		if (has) await it.first().click(); else await p.keyboard.press('Escape');
+		return has;
 	};
 	const frameText = () => page.frameLocator('#reader iframe').locator('body').innerText({ timeout: 10000 }).catch(() => '');
 
@@ -73,32 +88,33 @@ async function login(ctx, u) {
 	check('page links the web app manifest, theme colour, apple-touch-icon', links.manifest === ONLINE + 'manifest.webmanifest' && links.theme === '#1a1a1a'
 		&& /\/online\/icon\/apple-180\.png$/.test(links.apple || ''), JSON.stringify(links));
 
-	// ---- (a) View: "Bearbeiten" next to "In Joplin öffnen", nothing loaded before the click ----
+	// ---- (a) An editable note opens straight in the editor (B16), the note's buttons in a row above it ----
 	await openNote(M.ui);
-	const edit = page.locator('#edit-note');
-	check('(a) "Bearbeiten" button on an editable note', await edit.isVisible() && (await edit.innerText()).trim() === 'Bearbeiten');
-	check('(a) "Bearbeiten" left of "In Joplin öffnen"', await page.evaluate(() => {
-		const e = document.getElementById('edit-note'), o = document.getElementById('open-joplin');
-		return !!e && !!o && e.compareDocumentPosition(o) === Node.DOCUMENT_POSITION_FOLLOWING;
+	// updated on purpose (B16): before, a "Bearbeiten" button stood on the note and nothing was loaded before its click
+	check('(a) an editable note opens straight in the editor, no "Bearbeiten" button', await page.locator('#edit-body').isVisible() && await page.locator('#edit-note').count() === 0);
+	// updated on purpose (B16): before, "Bearbeiten" left of "In Joplin öffnen"
+	check('(a) "In Joplin öffnen" in the row above the editor', await page.evaluate(() => {
+		const o = document.getElementById('open-joplin'), e = document.querySelector('#reader .edit');
+		return !!e && !!o && !!o.closest('#reader .head .btns') && (o.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 	}));
-	check('(a) nothing of the note loaded for editing before the click', !requests.some(r => r.includes('/source')));
 	await page.screenshot({ path: path.join(OUT, 'edit-a-view-desktop.png') });
 
 	// ---- (b) Edit mode ----
-	await edit.click();
-	await page.locator('#edit-body').waitFor({ timeout: 10000 });
-	check('(b) source fetched on the click', requests.filter(r => r.startsWith('GET ') && r.includes('/api/note/' + M.ui + '/source')).length === 1);
+	// updated on purpose (B16): before, the source was fetched on the click on "Bearbeiten"; now on opening, once
+	check('(b) source fetched once on opening', requests.filter(r => r.startsWith('GET ') && r.includes('/api/note/' + M.ui + '/source')).length === 1);
 	check('(b) title field and Markdown text field filled from the server', await page.locator('#edit-title').inputValue() === 'Edit ui'
 		&& await page.locator('#edit-body').inputValue() === 'Text of ui\n\nwith a blank line');
-	check('(b) Speichern / Abbrechen, no preview toggle', await page.locator('#edit-save').innerText() === 'Speichern'
-		&& await page.locator('#edit-cancel').innerText() === 'Abbrechen' && await page.locator('#reader', { hasText: 'Vorschau' }).count() === 0);
+	// updated on purpose (B16): before, "Speichern" and "Abbrechen"
+	check('(b) Speichern, no "Abbrechen", no preview toggle', await page.locator('#edit-save').innerText() === 'Speichern'
+		&& await page.locator('#edit-cancel').count() === 0 && await page.locator('#reader', { hasText: 'Vorschau' }).count() === 0);
 	check('(b) no changes yet', (await page.locator('#edit-dirty').innerText()).includes('Keine Änderungen'));
 	const autoSw = page.locator('#edit-auto');
 	check('(A1) switch "Automatisch speichern" in the bar, a switch, off for this account', await autoSw.isVisible() && await autoSw.getAttribute('role') === 'switch'
 		&& await autoSw.getAttribute('aria-checked') === 'false' && (await autoSw.innerText()).trim() === 'Automatisch speichern');
 	check('(A1) off: foot says it is written only at "Speichern"', /erst bei „Speichern“/.test(await page.locator('.edit .foot').innerText()), await page.locator('.edit .foot').innerText());
-	const gap = await page.evaluate(() => document.getElementById('edit-save').getBoundingClientRect().top - document.querySelector('#reader .head .m').getBoundingClientRect().bottom);
-	check('(b) space between the head line and the buttons (mockup b)', gap >= 6, String(gap));
+	// updated on purpose (B16/B22): before, the space between the head line "Bearbeiten · …" (gone) and the buttons
+	const gap = await page.evaluate(() => document.getElementById('edit-save').getBoundingClientRect().top - document.querySelector('#reader .head .btns').getBoundingClientRect().bottom);
+	check('(b) space between the note\'s button row and the editor bar (mockup b)', gap >= 6, String(gap));
 	const why = page.locator('details.why');
 	check('(b) info box closed by default', await why.count() === 1 && !(await why.evaluate(d => d.open)));
 	await why.locator('summary').click();
@@ -112,12 +128,13 @@ async function login(ctx, u) {
 	await page.locator('#edit-body').fill('Text of ui\n\nwith a blank line\n- neu aus dem Browser');
 	check('(b) unsaved changes shown', (await page.locator('#edit-dirty').innerText()).includes('Ungespeicherte Änderungen'));
 	await page.screenshot({ path: path.join(OUT, 'edit-desktop.png') });
-	// Leaving with changes asks: cancel (dismissed: stays), reload (beforeunload, dismissed: stays).
-	await page.locator('#edit-cancel').click();
+	// Leaving with changes asks: the reading view (dismissed: stays), reload (beforeunload, dismissed: stays).
+	// updated on purpose (B16): before, "Abbrechen" of the editor opened the dialog; now "⋯ › Leseansicht"
+	await menuItem('Leseansicht');
 	const leave = page.locator('#leave-dlg');
 	await leave.waitFor({ timeout: 5000 }).catch(() => {});
 	const lt = await leave.innerText().catch(() => '');
-	check('(A1) "Abbrechen" with changes: dialog "Ungespeicherte Änderungen in „Edit ui“" (mockup as3)', await leave.getAttribute('role').catch(() => '') === 'alertdialog'
+	check('(A1) "⋯ › Leseansicht" with changes: dialog "Ungespeicherte Änderungen in „Edit ui“" (mockup as3)', await leave.getAttribute('role').catch(() => '') === 'alertdialog'
 		&& /Ungespeicherte Änderungen in „Edit ui“/.test(lt) && ['Speichern', 'Verwerfen', 'Abbrechen'].every(t => lt.includes(t)), lt);
 	check('(A1) leave dialog: focus on "Speichern"', await page.evaluate(() => document.activeElement?.id) === 'leave-save');
 	await page.keyboard.press('Tab');
@@ -153,32 +170,36 @@ async function login(ctx, u) {
 	await page.locator('#edit-save').click();
 	await page.locator('#edit-save').click({ timeout: 300, force: true }).catch(() => {}); // double click
 	const saving = page.locator('#edit-save');
-	check('saving: button shows "Speichert …" and is disabled, cancel too', (await saving.innerText()).includes('Speichert') && await saving.isDisabled() && await page.locator('#edit-cancel').isDisabled());
+	// updated on purpose (B16): before, "Abbrechen" was disabled too (it is gone)
+	check('saving: button shows "Speichert …" and is disabled', (await saving.innerText()).includes('Speichert') && await saving.isDisabled());
 	await page.locator('#edit-msg.okb').waitFor({ timeout: 15000 });
 	check('saving: a double click sends one save', posts === 1, String(posts));
 	await page.unroute('**/online/api/note/*');
 	const ok = await page.locator('#edit-msg').innerText();
 	check('(c) success: "Gespeichert – erscheint in Joplin nach dem nächsten Sync."', /Gespeichert/.test(ok) && /nächsten Sync/.test(ok), ok);
 	await page.screenshot({ path: path.join(OUT, 'edit-saved-desktop.png') });
-	check('(c) back in the view, no edit fields', await page.locator('#edit-body').count() === 0 && await page.locator('#edit-note').isVisible());
+	// updated on purpose (B16): before, back in the view with the "Bearbeiten" button
+	check('(c) back in the reading view, no edit fields', await page.locator('#edit-body').count() === 0 && await page.locator('#rmain > iframe').isVisible());
 	check('(c) note reloaded from the server: new title and text', (await page.locator('#reader h2').innerText()).includes('Edit ui geändert') && (await frameText()).includes('neu aus dem Browser'));
 	const saved = disk(U[0].user, M.ui);
 	check('(c) file on the server: new title and text', saved.startsWith('Edit ui geändert\n\nText of ui\n\nwith a blank line\n- neu aus dem Browser\n\n'), saved.slice(0, 120));
+	// B16: the reading view after "Speichern" has the way back into the editor in "⋯"
+	check('(c) after saving: "⋯ › Im Editor öffnen" leads back to the editor', await menuItem('Im Editor öffnen') && await editorUp()
+		&& await page.locator('#edit-title').inputValue() === 'Edit ui geändert');
 	dialogs.length = 0;
 	await page.reload();
-	await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+	await page.locator('#reader .edit #edit-title').waitFor({ timeout: 30000 }); // updated on purpose (B16): before, the reading view
 	check('(c) after saving, leaving asks nothing', dialogs.length === 0, dialogs.join('|'));
 
 	// ---- (d) Conflict: the file changed after opening -> own text as a copy, link to it, newer version shown ----
 	await openNote(M.uiconflict);
 	// A5: a note opened by its link (#note=) shows its title and notebook at once
-	await page.locator('#reader .head .m').waitFor({ timeout: 10000 });
-	check('(A5) #note= link: title in the header', (await page.locator('#reader h2').innerText()).includes('Edit uiconflict'), await page.locator('#reader h2').innerText());
-	check('(A5) #note= link: notebook in the header', /Notizbuch /.test(await page.locator('#reader .head .m').innerText()), await page.locator('#reader .head .m').innerText());
+	// updated on purpose (B16/B22): before, in the reading view's h2 and the line "Geändert … · Notizbuch …" (.head .m)
+	check('(A5) #note= link: title in the editor\'s title field', await page.locator('#edit-title').inputValue() === 'Edit uiconflict', await page.locator('#edit-title').inputValue());
+	const crumbs = async () => (await page.$$eval('#note-meta #note-nb button.crumb', bs => bs.map(b => b.textContent))).join(' › ');
+	check('(A5) #note= link: notebook in the head line (path)', (await crumbs()).length > 0, await page.locator('#note-meta').innerText().catch(() => 'no #note-meta'));
 	const allCount = async () => Number(await page.locator('#tree .go[data-view="all"] .cnt').innerText().catch(() => 'NaN'));
 	const allBefore = await allCount();
-	await page.locator('#edit-note').click();
-	await page.locator('#edit-body').waitFor({ timeout: 10000 });
 	await page.locator('#edit-body').fill('Meine Fassung aus dem Browser');
 	const other = disk(U[0].user, M.uiconflict).replace(/^Edit uiconflict\n\nText of uiconflict/, 'Edit uiconflict\n\nAndere Fassung vom Laptop');
 	const putSt = await dav(U[0], M.uiconflict, other);
@@ -219,14 +240,14 @@ async function login(ctx, u) {
 	await page.screenshot({ path: path.join(OUT, 'edit-conflict-desktop.png') });
 	await copyLink.click();
 	await page.waitForFunction(h => location.hash === h, href, { timeout: 10000 });
+	await editorUp();
 	await page.waitForTimeout(800);
-	check('(d) the link opens the copy with the own text', (await frameText()).includes('Meine Fassung aus dem Browser'));
-	check('(A5) the copy opened by its link: its title in the header', (await page.locator('#reader h2').innerText()).includes('Kopie aus der Online-Ansicht'), await page.locator('#reader h2').innerText());
+	// updated on purpose (B16): before, the copy in the reading view (frame text, h2); now it opens in the editor
+	check('(d) the link opens the copy with the own text (in the editor)', await page.locator('#edit-body').inputValue().catch(() => '') === 'Meine Fassung aus dem Browser');
+	check('(A5) the copy opened by its link: its title in the title field', (await page.locator('#edit-title').inputValue().catch(() => '')).includes('Kopie aus der Online-Ansicht'), await page.locator('#edit-title').inputValue().catch(() => ''));
 
 	// ---- (e) Busy: a fresh lock file of an old Joplin client -> nothing written, text kept, retry ----
-	await openNote(M.uibusy);
-	await page.locator('#edit-note').click();
-	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await openNote(M.uibusy); // updated on purpose (B16): before, a click on "Bearbeiten"
 	await page.locator('#edit-body').fill('Busy-Text bleibt');
 	const before = disk(U[0].user, M.uibusy);
 	dexec('sh', '-c', `echo '{}' > ${LOCKS}/2_1_n4abrowser.json && chown www-data ${LOCKS}/2_1_n4abrowser.json`);
@@ -244,9 +265,7 @@ async function login(ctx, u) {
 	check('(e) "Noch einmal speichern" saves', disk(U[0].user, M.uibusy).includes('Busy-Text bleibt'));
 
 	// ---- "Not confirmed" and network errors: never "saved", text kept ----
-	await openNote(M.uiguard);
-	await page.locator('#edit-note').click();
-	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await openNote(M.uiguard); // updated on purpose (B16): before, a click on "Bearbeiten"
 	await page.locator('#edit-body').fill('Unbestätigt');
 	await page.route('**/online/api/note/*', r => r.request().method() === 'POST'
 		? r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":true,"reason":"unconfirmed"}' }) : r.continue());
@@ -263,15 +282,18 @@ async function login(ctx, u) {
 	check('network error: error message, nothing reported as saved, text kept', /nicht gespeichert/i.test(net) && !/Gespeichert –/.test(net)
 		&& await page.locator('#edit-body').inputValue() === 'Unbestätigt', net);
 	await page.unroute('**/online/api/note/*');
-	await page.locator('#edit-cancel').click();
+	// updated on purpose (B16): before, "Abbrechen" of the editor; now "⋯ › Leseansicht"
+	await menuItem('Leseansicht');
 	await page.locator('#leave-discard').click({ timeout: 5000 });
 	await page.waitForTimeout(500);
-	check('"Abbrechen" then "Verwerfen": back to the view, file untouched', await page.locator('#edit-body').count() === 0 && !disk(U[0].user, M.uiguard).includes('Unbestätigt'));
-	check('"Verwerfen": the focus on "Bearbeiten" of the note shown, not lost', await page.evaluate(() => document.activeElement?.id) === 'edit-note',
+	check('"⋯ › Leseansicht" then "Verwerfen": the reading view, file untouched', await page.locator('#edit-body').count() === 0 && await page.locator('#rmain > iframe').count() === 1
+		&& !disk(U[0].user, M.uiguard).includes('Unbestätigt'));
+	// updated on purpose (B16): before, the focus on "Bearbeiten" (gone); now on the note shown (its title or "⋯")
+	check('"Verwerfen": the focus on the note shown, not lost', await page.evaluate(() => !!document.activeElement?.closest('#rmain') && !document.activeElement.closest('.edit')),
 		await page.evaluate(() => document.activeElement?.tagName + '#' + document.activeElement?.id));
-	// leaving for another note of the list: after "Verwerfen" the focus is on that list entry
-	await page.locator('#edit-note').click();
-	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	// leaving for another note of the list: after "Verwerfen" that note opens
+	// updated on purpose (B16): before, back into the editor by "Bearbeiten"; now by "⋯ › Im Editor öffnen"
+	check('the reading view chosen in "⋯": "⋯ › Im Editor öffnen" leads back', await menuItem('Im Editor öffnen') && await editorUp());
 	await page.locator('#edit-body').fill('Wird verworfen');
 	const otherRow = page.locator("#list .row[data-note] button.go").filter({ hasNotText: "Edit uiguard" }).first();
 	const otherId = await otherRow.getAttribute("data-id");
@@ -279,29 +301,34 @@ async function login(ctx, u) {
 	await page.keyboard.press('Enter');
 	await page.locator('#leave-discard').click({ timeout: 5000 });
 	await page.waitForTimeout(500);
-	check('"Verwerfen" on the way to another note: that note open, the focus on its list entry', await page.evaluate(() => document.activeElement?.getAttribute('data-id')) === otherId
+	// updated on purpose (B16): before, the other note in the reading view with the focus on its list entry; now it opens in
+	// the editor and, opened by the user on a computer, the editor has the focus (a note that cannot be edited: its list entry)
+	await page.waitForFunction(i => location.hash === '#note=' + i && (document.querySelector('#reader .edit') || document.getElementById('edit-why')), otherId, { timeout: 15000 }).catch(() => {});
+	await page.waitForTimeout(500);
+	check('"Verwerfen" on the way to another note: that note open, the focus in its editor (or on its list entry)', await page.evaluate(i => location.hash === '#note=' + i
+		&& (document.querySelector('#reader .edit') ? !!document.activeElement?.closest('#reader .edit') : document.activeElement?.getAttribute('data-id') === i), otherId)
 		&& !disk(U[0].user, M.uiguard).includes('Wird verworfen'), await page.evaluate(() => document.activeElement?.tagName + '#' + document.activeElement?.id));
 
 	// ---- (f) Not editable: honest reason ----
-	await openNote(ENCRYPTED);
-	// A5: a hash-opened note knows it is encrypted (the list entry is fetched): disabled at once, no "Link kopieren"
+	// updated on purpose (B16) in all (f) checks: before, the "Bearbeiten" button was disabled with the reason; now the
+	// note stays in the reading view by itself (no editor) with the reason in #edit-why
+	const noEditor = async (p = page) => await p.locator('#reader .edit').count() === 0 && await p.locator('#rmain > iframe').count() === 1;
+	await openNote(ENCRYPTED, 'read');
+	// A5: a hash-opened note knows it is encrypted (the list entry is fetched): the reading view at once, no "Link kopieren"
 	await page.locator('#edit-why').waitFor({ timeout: 10000 });
 	check('(A5) encrypted note: no "Link kopieren"', await page.locator('#copy-link').count() === 0);
-	check('(f) encrypted note: button disabled, reason "Verschlüsselt … Joplin-Apps … Schlüssel"', await page.locator('#edit-note').isDisabled()
+	check('(f) encrypted note: reading view by itself, reason "Verschlüsselt … Joplin-Apps … Schlüssel"', await noEditor()
 		&& /Verschlüsselt/.test(await page.locator('#edit-why').innerText()) && /Schlüssel/.test(await page.locator('#edit-why').innerText()), await page.locator('#edit-why').innerText());
 	await page.screenshot({ path: path.join(OUT, 'edit-encrypted-desktop.png') });
-	await openNote(HTML);
-	await page.locator('#edit-note').click();
+	await openNote(HTML, 'read');
 	await page.locator('#edit-why').waitFor({ timeout: 10000 });
-	check('(f) HTML note: disabled, reason HTML', await page.locator('#edit-note').isDisabled() && /HTML/.test(await page.locator('#edit-why').innerText()));
-	await openNote(M.locked);
-	await page.locator('#edit-note').click();
+	check('(f) HTML note: reading view by itself, reason HTML', await noEditor() && /HTML/.test(await page.locator('#edit-why').innerText()));
+	await openNote(M.locked, 'read');
 	await page.locator('#edit-why').waitFor({ timeout: 10000 });
-	check('(f) locked note: disabled, reason locked', await page.locator('#edit-note').isDisabled() && /gesperrt/i.test(await page.locator('#edit-why').innerText()));
-	await openNote(M.big);
-	await page.locator('#edit-note').click();
+	check('(f) locked note: reading view by itself, reason locked', await noEditor() && /gesperrt/i.test(await page.locator('#edit-why').innerText()));
+	await openNote(M.big, 'read');
 	await page.locator('#edit-why').waitFor({ timeout: 10000 });
-	check('(f) note over 1 MiB: disabled, reason too large', await page.locator('#edit-note').isDisabled() && /zu groß/i.test(await page.locator('#edit-why').innerText()));
+	check('(f) note over 1 MiB: reading view by itself, reason too large', await noEditor() && /zu groß/i.test(await page.locator('#edit-why').innerText()));
 	// Encrypted note opened from the list: disabled at once, without asking the server.
 	requests.length = 0;
 	await page.goto(ONLINE);
@@ -312,7 +339,7 @@ async function login(ctx, u) {
 	if (await encRow.count()) {
 		await encRow.click();
 		await page.locator('#edit-why').waitFor({ timeout: 10000 });
-		check('(f) encrypted note from the list: disabled at once, no request', await page.locator('#edit-note').isDisabled() && !requests.some(r => r.includes('/source')));
+		check('(f) encrypted note from the list: reading view at once, no request', await noEditor() && !requests.some(r => r.includes('/source')));
 		check('(A5) encrypted note from the list: no "Link kopieren"', await page.locator('#copy-link').count() === 0);
 	} else check('(f) encrypted note found in the list of all notes', false);
 
@@ -321,11 +348,11 @@ async function login(ctx, u) {
 		const c2 = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
 		const p2 = await login(c2, u);
 		await p2.goto(ONLINE + '#note=' + MD);
-		await p2.locator('#reader iframe').waitFor({ timeout: 60000 });
-		await p2.locator('#edit-note').click();
+		await p2.locator('#reader iframe, #reader .edit').first().waitFor({ timeout: 60000 }).catch(() => {});
 		await p2.locator('#edit-why').waitFor({ timeout: 10000 }).catch(() => {});
 		const t = await p2.locator('#edit-why').innerText().catch(() => '');
-		check(`(f) ${name}: disabled with its reason`, await p2.locator('#edit-note').isDisabled().catch(() => false) && reason.test(t), t);
+		check(`(f) ${name}: reading view by itself with its reason`, await noEditor(p2) && reason.test(t), t + ' | ' + await p2.evaluate(() => location.hash + ' ' + document.getElementById('reader')?.innerText.slice(0, 200)).catch(() => ''));
+		await p2.screenshot({ path: path.join(OUT, 'edit-f-' + name.replace(/\W+/g, '-') + '.png') }).catch(() => {});
 		await c2.close();
 	}
 
@@ -340,13 +367,12 @@ async function login(ctx, u) {
 	});
 	const sentFor = id => notePosts.filter(x => x.id === id);
 	const status = () => page.locator('#edit-dirty').innerText().catch(() => '');
-	await openNote(M.uiauto);
-	await page.locator('#edit-note').click();
-	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await openNote(M.uiauto); // updated on purpose (B16): before, a click on "Bearbeiten"
 	await page.locator('#edit-auto').focus();
 	await page.keyboard.press('Space');
-	check('(A1) switch on by keyboard: aria-checked, "Fertig" instead of Speichern/Abbrechen', await page.locator('#edit-auto').getAttribute('aria-checked') === 'true'
-		&& await page.locator('#edit-done').isVisible() && await page.locator('#edit-save').count() === 0 && await page.locator('#edit-cancel').count() === 0);
+	// updated on purpose (B16): before, "Fertig" in place of Speichern/Abbrechen; now no button at all
+	check('(A1) switch on by keyboard: aria-checked, no button (no Speichern, Fertig, Abbrechen)', await page.locator('#edit-auto').getAttribute('aria-checked') === 'true'
+		&& await page.locator('#edit-done').count() === 0 && await page.locator('#edit-save').count() === 0 && await page.locator('#edit-cancel').count() === 0);
 	await page.waitForTimeout(800);
 	check('(A1) the choice is saved for the account', prefBodies.some(b => b.includes('"autosave":true')) && !(() => { try { return occ('user:setting', U[0].user, 'note4all', 'online_autosave'); } catch { return ''; } })().includes('off'),
 		prefBodies.join('|'));
@@ -358,9 +384,10 @@ async function login(ctx, u) {
 	await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('edit-dirty')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
 	check('(A1) after the pause: one save, without a copy (copy: false), "Gespeichert"', sentFor(M.uiauto).length === 1 && sentFor(M.uiauto)[0].copy === false
 		&& /Gespeichert/.test(await status()), JSON.stringify(sentFor(M.uiauto).map(x => x.copy)));
-	check('(A1) status on one line, left of "Fertig" (critic: crushed on desktop)', await page.evaluate(() => {
-		const st = document.querySelector('.edit .st').getBoundingClientRect(), d = document.getElementById('edit-done').getBoundingClientRect();
-		return st.height < 30 && st.right <= d.left;
+	// updated on purpose (B16): before, "left of Fertig" (gone); now within the editor bar
+	check('(A1) status on one line, within the bar (critic: crushed on desktop)', await page.evaluate(() => {
+		const st = document.querySelector('.edit .st').getBoundingClientRect(), b = document.querySelector('.edit .bar').getBoundingClientRect();
+		return st.height < 30 && st.right <= b.right && st.left >= b.left;
 	}));
 	check('(A1) screen readers: a quiet live region apart from the visible status', await page.locator('#edit-live[role=status]').count() === 1
 		&& await page.locator('#edit-dirty').getAttribute('role') === null);
@@ -402,24 +429,25 @@ async function login(ctx, u) {
 	check('(A1) "als Kopie speichern": a copy with the own text, the original stays the other version', mdCount() === files + 1 && disk(U[0].user, M.uiauto) === otherAuto
 		&& /Kopie/.test(await page.locator('#edit-msg').innerText().catch(() => '')));
 	// Leaving with autosave on: written first, no question
-	await openNote(M.uiauto2);
-	await page.locator('#edit-note').click();
-	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+	await openNote(M.uiauto2); // updated on purpose (B16): before, a click on "Bearbeiten"
 	await page.locator('#edit-body').fill('Sofort weg');
 	const before2 = dialogs.length;
+	await page.evaluate(() => document.querySelector('#reader .edit')?.setAttribute('data-was', '1'));
 	await page.evaluate(id => { location.hash = '#note=' + id; }, M.uiauto3);
-	await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), M.uiauto3, { timeout: 15000 }).catch(() => {});
+	// updated on purpose (B16): before, the other note's reading view; now its editor
+	await page.waitForFunction(i => location.hash === '#note=' + i && !!document.querySelector('#reader .edit:not([data-was]) #edit-title'), M.uiauto3, { timeout: 15000 }).catch(() => {});
 	check('(A1) another note right after typing: saved first, no question', disk(U[0].user, M.uiauto2).includes('Sofort weg') && await page.locator('#leave-dlg').count() === 0
-		&& dialogs.length === before2);
-	await page.locator('#edit-note').click();
-	await page.locator('#edit-body').waitFor({ timeout: 10000 });
+		&& dialogs.length === before2, await page.evaluate(() => location.hash + ' | ' + (document.querySelector('.ov')?.innerText || 'no overlay').slice(0, 300) + ' | ' + (document.getElementById('edit-dirty')?.textContent || '')));
+	await page.screenshot({ path: path.join(OUT, 'edit-a1-other-note.png') });
 	await page.locator('#edit-body').fill('Fertig gedrückt');
-	await page.locator('#edit-done').click();
+	// updated on purpose (B16): before, "Fertig" (gone); now "⋯ › Leseansicht"
+	await menuItem('Leseansicht');
 	await page.locator('#edit-body').waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
-	check('(A1) "Fertig": written, back in the view', disk(U[0].user, M.uiauto3).includes('Fertig gedrückt') && await page.locator('#edit-body').count() === 0
-		&& (await frameText()).includes('Fertig gedrückt'));
+	await readUp();
+	check('(A1) "⋯ › Leseansicht": written first, no question, the reading view', disk(U[0].user, M.uiauto3).includes('Fertig gedrückt') && await page.locator('#edit-body').count() === 0
+		&& await page.locator('#leave-dlg').count() === 0 && (await frameText()).includes('Fertig gedrückt'));
 	// Autosave holds back a big deletion until it is confirmed; Ctrl+S saves at once
-	await page.locator('#edit-note').click();
+	await menuItem('Im Editor öffnen'); // updated on purpose (B16): before, "Bearbeiten"
 	await page.locator('#edit-body').waitFor({ timeout: 10000 });
 	const n3 = sentFor(M.uiauto3).length;
 	await page.locator('#edit-body').fill('');
@@ -439,25 +467,28 @@ async function login(ctx, u) {
 	// The Markdown text field of 0.4 (the formatted editor of 0.5 has its own check, check-editor-browser.js).
 	occ('user:setting', U[0].user, 'note4all', 'online_editor', 'markdown'); // the phone checks below use Speichern
 
-	// ---- Admin switch off: no button at all ----
+	// ---- Admin switch off: the reading view, no editor ----
+	// updated on purpose (B16): before, "no Bearbeiten button" / "the button is back"; now the reading view without an
+	// editor (and no way into it in "⋯") / the note opens in the editor again
 	occ('config:app:set', 'note4all', 'edit_enabled', '--value=no');
 	let gone = false;
 	for (let i = 0; i < 20 && !gone; i++) {
 		await page.goto(ONLINE + '?reload=' + i + '#note=' + M.ui); // a real load each time (a hash change keeps the page)
-		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
-		gone = await page.locator('#edit-note').count() === 0;
+		await page.locator('#reader iframe, #reader .edit #edit-title').first().waitFor({ timeout: 30000 }); // (still on: the editor, B16)
+		gone = await page.evaluate(() => document.querySelector('[data-edit]')?.dataset.edit) !== '1';
 		if (!gone) await page.waitForTimeout(500);
 	}
-	check('admin switch off: no "Bearbeiten" button', gone);
+	await page.waitForTimeout(1000);
+	check('admin switch off: the reading view, no editor, no "Im Editor öffnen"', gone && await noEditor() && !(await menuItem('Im Editor öffnen')));
 	occ('config:app:delete', 'note4all', 'edit_enabled');
 	let back = false;
 	for (let i = 0; i < 40 && !back; i++) {
 		await page.goto(ONLINE + '?back=' + i + '#note=' + M.ui);
-		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
-		back = await page.locator('#edit-note').count() === 1;
+		await page.locator('#reader iframe, #reader .edit #edit-title').first().waitFor({ timeout: 30000 });
+		back = await page.evaluate(() => document.querySelector('[data-edit]')?.dataset.edit) === '1';
 		if (!back) await page.waitForTimeout(500);
 	}
-	check('admin switch on again: the button is back', back);
+	check('admin switch on again: the note opens in the editor', back && await editorUp());
 
 	// ---- (g) Phone: one column, edit over the full width, buttons on top; (h) home screen hint ----
 	const mob = await browser.newContext({ locale: 'de-DE', viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, storageState: await ctx.storageState() });
@@ -475,10 +506,9 @@ async function login(ctx, u) {
 	check('(h) "So geht\'s": Android and iPhone steps', /Android/.test(how) && /iPhone/.test(how), how);
 	await mp.screenshot({ path: path.join(OUT, 'pwa-hint-phone.png') });
 	await mp.goto(ONLINE + '#note=' + M.uiphone);
-	await mp.locator('#reader iframe').waitFor({ timeout: 30000 });
+	// updated on purpose (B16): before, the reading view and a tap on "Bearbeiten"; now the editor at once
+	await mp.locator('#reader .edit #edit-body').waitFor({ timeout: 30000 });
 	await mp.locator('#pwa-hint button.x').click().catch(() => {}); // gone anyway once editing starts
-	await mp.locator('#edit-note').click();
-	await mp.locator('#edit-body').waitFor({ timeout: 10000 });
 	await mp.locator('#edit-body').fill('Vom Handy');
 	const bb = await mp.locator('#edit-body').boundingBox(), sb = await mp.locator('#edit-save').boundingBox();
 	check('(g) phone: only the note column, edit field over the full width', !(await mp.locator('#p1').isVisible()) && !(await mp.locator('#p2').isVisible()) && bb.width >= 340, JSON.stringify(bb));
@@ -499,7 +529,7 @@ async function login(ctx, u) {
 	await mp.screenshot({ path: path.join(OUT, 'edit-saved-phone.png') });
 	check('(g) phone: saved', disk(U[0].user, M.uiphone).includes('Vom Handy'));
 	await mp.reload();
-	await mp.locator('#reader iframe').waitFor({ timeout: 30000 });
+	await mp.locator('#reader .edit #edit-title').waitFor({ timeout: 30000 }); // updated on purpose (B16): before, the reading view
 	await mp.waitForTimeout(800);
 	check('(h) shown once (kept on the server): no hint after a reload', await mp.locator('#pwa-hint').count() === 0);
 	await mob.close();

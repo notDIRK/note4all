@@ -1,5 +1,5 @@
 // Browser test of the 0.5 usability fixes (the OneNote comparison): links to notes from the editor ("[[", Ctrl+K), title →
-// text, "Notizen direkt im Editor öffnen", the phone (one-time home screen message, "⋯", toolbar in one row), page shortcuts
+// text, notes open in the editor (B16; the switch "Notizen direkt im Editor öffnen" is gone), the phone (one-time home screen message, "⋯", toolbar in one row), page shortcuts
 // and the overview "?", arrow keys in the columns, the trash date, Delete with its default button, names of pasted
 // pictures, rename first / F2 / double click, fresh list and counts. Headless Chromium via playwright-core, run by
 // tests/online/check-ux-browser.sh (its user 1, synthetic data of gen-ux.py).
@@ -53,6 +53,14 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 	const listIds = () => page.$$eval('#list .row[data-note]', rs => rs.map(r => r.dataset.note));
 	const unlinkedCount = () => page.locator('#tree button.go[data-view="unlinked"] .cnt').innerText().then(Number, () => NaN);
 	const focusId = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.closest('[id]')?.id || '');
+	// B16: "⋯ › Leseansicht" leaves the editor (autosave writes first); it replaces "Fertig" in the steps below
+	const menuItem = async (label, p = page) => {
+		await p.locator('#more-btn').click();
+		const it = p.locator('.cmenu [role=menuitem]', { hasText: label });
+		const has = await it.count() > 0;
+		if (has) await it.first().click(); else await p.keyboard.press('Escape');
+		return has;
+	};
 
 	try {
 		// ---- M6: page shortcuts, the overview "?", arrow keys ----
@@ -149,7 +157,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await sleep(300);
 		const inEd = await page.locator('#n4a-pm').innerHTML().catch(() => '');
 		check('(M1) Enter picks it: a link with the title in the text', /<a [^>]*>Lose Notiz<\/a>/.test(inEd), inEd.slice(0, 300));
-		await page.locator('#edit-done').click();
+		await menuItem('Leseansicht'); // updated on purpose (B16): before, "Fertig" (gone)
 		const saved = await until(async () => {
 			const id = await page.evaluate(() => (/#note=([0-9a-f]{32})/.exec(location.hash) || [])[1] || '');
 			return id && disk(id).includes(`[Lose Notiz](:/${I.L})`) ? id : false;
@@ -176,7 +184,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await page.keyboard.type('Milch und Brot');
 		check('(B2) the empty title follows the first line while typing (heading marks left out)', await until(async () => await page.locator('#edit-title').inputValue() === 'Einkauf Samstag', 3000),
 			await page.locator('#edit-title').inputValue());
-		await page.locator('#edit-done').click();
+		await menuItem('Leseansicht'); // updated on purpose (B16): before, "Fertig" (gone)
 		const autoId = await until(async () => { const id = await newNoteId(); return id && disk(id).startsWith('Einkauf Samstag\n') ? id : false; }, 15000);
 		check('(B2) saved with that title (the Joplin file\'s first line)', !!autoId, (await newNoteId()) + ' ' + disk(await newNoteId()).slice(0, 80));
 		await page.keyboard.press('Control+Alt+n');
@@ -190,7 +198,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await page.keyboard.type(' und mehr');
 		await sleep(500);
 		check('(B2) a title typed by hand stays when the first line changes', await page.locator('#edit-title').inputValue() === 'Eigener Titel', await page.locator('#edit-title').inputValue());
-		await page.locator('#edit-done').click();
+		await menuItem('Leseansicht'); // updated on purpose (B16): before, "Fertig" (gone)
 		check('(B2) saved with the title typed by hand', await until(async () => { const id = await newNoteId(); return !!id && disk(id).startsWith('Eigener Titel\n'); }, 15000));
 
 		// ---- a just created note opens at once, also while the tree and the list are loading (the index is busy) ----
@@ -224,33 +232,27 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(B13) the note has the focus (Enter opens it, arrow keys go on from it)', await until(() => page.evaluate(id => document.activeElement?.closest('.row')?.dataset.note === id, I.B), 5000));
 		check('(B13) the search is left', await page.locator('#q').inputValue() === '');
 
-		// ---- M3: "Notizen direkt im Editor öffnen" ----
+		// ---- M3: notes open in the editor (B16: always; the switch "Notizen direkt im Editor öffnen" is gone) ----
 		await page.locator('#view-btn').click();
-		const sw = page.locator('#view-openedit');
-		await sw.waitFor({ timeout: 5000 }).catch(() => {});
+		await page.locator('#view-dlg').waitFor({ timeout: 5000 }).catch(() => {});
 		const vb = await page.evaluate(() => { const d = document.querySelector('.viewdlg'), r = d?.getBoundingClientRect(), h = document.querySelector('header')?.getBoundingClientRect(); return r ? { top: r.top, bottom: r.bottom, head: h ? h.bottom : 0, vh: innerHeight } : null; });
 		check('(M3) the View panel stays inside the window, below the page head', !!vb && vb.top >= vb.head - 1 && vb.bottom <= vb.vh + 1, JSON.stringify(vb));
-		check('(M3) the view settings have the switch "Notizen direkt im Editor öffnen", off', await sw.waitFor({ timeout: 5000 }).then(() => true, () => false)
-			&& /Notizen direkt im Editor öffnen/.test(await sw.innerText()) && await sw.getAttribute('aria-checked') === 'false');
-		await sw.click();
-		await until(() => setting('online_open_edit') === 'yes', 5000);
-		check('(M3) switched on: kept in the account', setting('online_open_edit') === 'yes');
+		// updated on purpose (B16): before, the panel had the switch "Notizen direkt im Editor öffnen" (off), and the checks
+		// "switched on: kept in the account" / "switched off again"; the switch is removed (opening in the editor is always on)
+		check('(M3) the View panel has no switch "Notizen direkt im Editor öffnen" any more', await page.locator('#view-openedit').count() === 0
+			&& !/Notizen direkt im Editor öffnen/.test(await page.locator('#view-dlg').innerText().catch(() => '')));
 		await page.keyboard.press('Escape');
 		await goFolder(I.P);
 		await page.locator(`#list .row[data-note="${I.A}"] button.go`).click();
 		check('(M3) a note from the list opens in the editor', await page.locator('#n4a-pm').waitFor({ timeout: 15000 }).then(() => true, () => false));
-		await page.locator('#edit-done').click({ timeout: 5000 }).catch(() => {});
-		check('(M3) "Fertig" shows the note (not the editor again)', await page.locator('#reader iframe').waitFor({ timeout: 10000 }).then(() => true, () => false)
+		// updated on purpose (B16): before, "Fertig" (gone) showed the note; now "⋯ › Leseansicht"
+		await menuItem('Leseansicht');
+		check('(M3) "⋯ › Leseansicht" shows the note (not the editor again)', await page.locator('#reader iframe').waitFor({ timeout: 10000 }).then(() => true, () => false)
 			&& await page.locator('#n4a-pm').count() === 0);
-		await page.locator('#view-btn').click();
-		await page.locator('#view-openedit').click();
-		await page.keyboard.press('Escape');
-		check('(M3) switched off again', await until(() => setting('online_open_edit') !== 'yes', 5000));
 
 		// ---- m5: a pasted picture gets a name of its own ----
 		await page.locator(`#list .row[data-note="${I.B}"] button.go`).click();
-		await page.locator('#edit-note').click();
-		await page.locator('#n4a-pm').waitFor({ timeout: 15000 });
+		await page.locator('#n4a-pm').waitFor({ timeout: 15000 }); // updated on purpose (B16): before, a click on "Bearbeiten"
 		await page.locator('#n4a-pm').click();
 		const att = page.waitForRequest(r => /\/api\/note\/[0-9a-f]{32}\/attach\?/.test(r.url()), { timeout: 10000 }).catch(() => null);
 		await page.evaluate(() => {
@@ -269,7 +271,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(m5) the upload went through', !/nicht eingefügt/.test(upText), upText.slice(0, 200));
 		if (await up.count()) await up.locator('button', { hasText: 'Fertig' }).click().catch(() => {});
 		await sleep(2500); // autosave
-		await page.locator('#edit-done').click().catch(() => {});
+		await menuItem('Leseansicht').catch(() => {}); // updated on purpose (B16): before, "Fertig" (gone)
 		await page.locator('#reader iframe').waitFor({ timeout: 15000 }).catch(() => {});
 
 		// ---- m8: "Aus der Notiz entfernen" behind "⋯" ----
@@ -309,8 +311,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		// ---- a note address pasted in the Markdown field: a link, and Ctrl+Z takes it back ----
 		occ('user:setting', USER, 'note4all', 'online_editor', 'markdown');
 		await page.goto(ONLINE + '#note=' + I.L);
-		await page.reload(); // the editor mode is read when the page loads
-		await page.locator('#edit-note').click();
+		await page.reload(); // the editor mode is read when the page loads (B16, updated on purpose: no "Bearbeiten" click)
 		const ta = page.locator('#edit-body');
 		await ta.waitFor({ timeout: 15000 });
 		await ta.evaluate(t => { t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
@@ -320,7 +321,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(M1) a note address pasted in the Markdown field becomes [title](:/id)', (await ta.inputValue()).includes(`[Kickoff Nordlicht](:/${I.K})`), await ta.inputValue());
 		await page.keyboard.press('Control+z');
 		check('(M1) Ctrl+Z takes the pasted link back', await until(async () => await ta.inputValue() === before2, 3000), await ta.inputValue());
-		await page.locator('#edit-done, #edit-cancel').first().click().catch(() => {});
+		await menuItem('Leseansicht').catch(() => {}); // updated on purpose (B16): before, "Fertig"/"Abbrechen" (gone)
 		occ('user:setting', '--delete', USER, 'note4all', 'online_editor');
 		check('no script error, no CSP violation (desktop)', errors.length === 0, errors.slice(0, 3).join(' | '));
 
@@ -329,29 +330,33 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		const pp = await phone.newPage();
 		const perr = [];
 		pp.on('pageerror', e => perr.push(String(e)));
-		await pp.goto(ONLINE + '#note=' + I.K);
-		await pp.locator('#reader iframe').waitFor({ timeout: 30000 });
+		// updated on purpose (B16): before, the note's reading view with the message; a note now opens in the editor, which
+		// the message never covers: first the page without a note
+		await pp.goto(ONLINE);
+		await pp.locator('#tree button.go').first().waitFor({ timeout: 30000 });
 		const hint = pp.locator('#pwa-hint');
 		await hint.waitFor({ timeout: 8000 }).catch(() => {});
 		const hb = await hint.boundingBox().catch(() => null);
 		check('(M4) the home screen message is small (at most 96 px high) with a ✕', !!hb && hb.height <= 96 && await hint.locator('button.x').count() === 1, JSON.stringify(hb));
 		await pp.screenshot({ path: path.join(OUT, 'ux-phone-hint.png') }).catch(() => {});
+		await pp.goto(ONLINE + '#note=' + I.K);
+		await pp.locator('#n4a-pm').waitFor({ timeout: 30000 });
+		// updated on purpose (B16): before, "gone when editing starts" (after "Bearbeiten"); now when the note opens in the editor
+		check('(M4) the message never covers the editor: gone when the note opens in the editor', await pp.locator('#pwa-hint').count() === 0);
 		const row = await pp.$$eval('#reader .btns > *', es => es.filter(e => e.getClientRects().length).map(e => e.id || e.querySelector('[id]')?.id || e.className));
-		check('(M4) phone: only "Bearbeiten" and "⋯" in the note row', row.length <= 3 && row.some(x => /edit-note/.test(x)) && row.some(x => /more-btn|hlp/.test(x))
+		// updated on purpose (B16): before, only "Bearbeiten" and "⋯"; "Bearbeiten" is gone
+		check('(M4) phone: only "⋯" in the note row (above the editor)', row.length <= 2 && row.some(x => /more-btn|hlp/.test(x)) && !row.some(x => /edit-note/.test(x))
 			&& !(await pp.locator('#open-joplin').isVisible()) && !(await pp.locator('#history-btn').isVisible()), JSON.stringify(row));
 		await pp.locator('#more-btn').click();
 		const mt = (await pp.locator('.cmenu button').allInnerTexts()).join(' | ');
 		check('(M4) phone: "⋯" has open in Joplin, copy link, view, history, attachment', /In Joplin öffnen/.test(mt) && /Link kopieren/.test(mt) && /Ansicht/.test(mt) && /Seitenverlauf/.test(mt) && /Anhang/.test(mt), mt);
 		await pp.keyboard.press('Escape');
-		await pp.locator('#edit-note').click();
-		await pp.locator('#n4a-pm').waitFor({ timeout: 20000 });
-		check('(M4) the message never covers the editor: gone when editing starts', await pp.locator('#pwa-hint').count() === 0);
 		const tb = await pp.evaluate(() => { const t = document.querySelector('.n4a-tb'), r = t.getBoundingClientRect(); return { h: Math.round(r.height), sw: t.scrollWidth, cw: t.clientWidth, page: document.documentElement.scrollWidth > innerWidth + 1 }; });
 		check('(M4) phone: the toolbar is one row that scrolls sideways (the page does not)', tb.h <= 60 && tb.sw > tb.cw && !tb.page, JSON.stringify(tb));
 		await pp.screenshot({ path: path.join(OUT, 'ux-phone-edit.png') }).catch(() => {});
-		await pp.locator('#edit-done').click().catch(() => {});
+		// updated on purpose (B16): before, "Fertig" and the reading view after the reload; now the editor again
 		await pp.reload();
-		await pp.locator('#reader iframe').waitFor({ timeout: 30000 });
+		await pp.locator('#n4a-pm').waitFor({ timeout: 30000 });
 		await sleep(800);
 		check('(M4) the message comes once: not again after a reload', await pp.locator('#pwa-hint').count() === 0);
 		check('no script error (phone)', perr.length === 0, perr.slice(0, 2).join(' | '));

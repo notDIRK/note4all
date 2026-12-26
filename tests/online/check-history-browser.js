@@ -37,15 +37,33 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 	await page.fill('#user', U1.user);
 	await page.fill('#password', U1.pass);
 	await Promise.all([page.waitForURL(x => !x.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
-	const openNote = async id => {
-		await page.goto(ONLINE + '#note=' + id);
-		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 });
+	// B16: "⋯ › Leseansicht" (from the editor) and "⋯ › Im Editor öffnen" (back)
+	const menuItem = async label => {
+		await page.locator('#more-btn').click();
+		const it = page.locator('.cmenu [role=menuitem]', { hasText: label });
+		const has = await it.count() > 0;
+		if (has) await it.first().click(); else await page.keyboard.press('Escape');
+		return has;
+	};
+	// updated on purpose (B16): a note opens straight in the editor (before: the reading view). want 'read': then
+	// "⋯ › Leseansicht" (the note's frame with "Verlinkt von" is the reading view's). The same note again (same address,
+	// no navigation): back into the editor by "⋯ › Im Editor öffnen".
+	const openNote = async (id, want = 'edit') => {
+		if (!(await page.evaluate(i => location.hash === '#note=' + i, id))) {
+			await page.evaluate(() => document.querySelector('#reader .edit')?.setAttribute('data-was', '1')).catch(() => {});
+			await page.goto(ONLINE + '#note=' + id);
+		} else if (!(await page.locator('#reader .edit #edit-title').count())) await menuItem('Im Editor öffnen');
+		await page.waitForFunction(i => location.hash === '#note=' + i && !!document.querySelector('#reader .edit:not([data-was]) #edit-title'), id, { timeout: 30000 });
+		if (want === 'read') {
+			await menuItem('Leseansicht');
+			await page.waitForFunction(i => (document.querySelector('#rmain > iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 });
+		}
 	};
 	const frame = () => page.frameLocator('#reader .rmain > iframe, #reader > iframe').first();
 	const shot = async name => page.screenshot({ path: path.join(OUT, name) }).catch(() => {});
 
 	// ---- B2: "Verlinkt von" below the note, a link opens the note ----
-	await openNote(I.A);
+	await openNote(I.A, 'read');
 	const bl = frame().locator('#n4a-backlinks');
 	await bl.waitFor({ timeout: 15000 });
 	const blText = await bl.innerText();
@@ -53,8 +71,9 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 	check('(bl) the search hint', /Suche: link:"Kickoff Nordlicht"/.test(blText), blText);
 	await shot('history-bl-note.png');
 	await frame().locator('#n4a-backlinks a', { hasText: 'Besprechung' }).click();
-	await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), I.B, { timeout: 15000 }).catch(() => {});
-	check('(bl) a link in "Verlinkt von" opens that note in the online view', (await page.locator('#reader h2').innerText()).includes('Besprechung') && page.url().endsWith('#note=' + I.B), page.url());
+	// updated on purpose (B16): before, the note's reading view (its h2); now it opens in the editor (its title field)
+	await page.waitForFunction(i => location.hash === '#note=' + i && !!document.querySelector('#reader .edit #edit-title'), I.B, { timeout: 15000 }).catch(() => {});
+	check('(bl) a link in "Verlinkt von" opens that note in the online view (in the editor)', (await page.locator('#edit-title').inputValue().catch(() => '')).includes('Besprechung') && page.url().endsWith('#note=' + I.B), page.url());
 	// sidebar: section "Verweise" with "Verlinkt mit …" (the open note) and "Ohne Verweise"
 	await openNote(I.A);
 	const sec = page.locator('#tree .sec', { hasText: 'Verweise' });
@@ -122,8 +141,10 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		|| JSON.stringify(lines) === JSON.stringify([['s', 'Zeile eins'], ['d', 'neu'], ['a', 'Zeile zwei']]), JSON.stringify(lines));
 	const signs = await page.evaluate(() => ['a', 'd'].map(c => getComputedStyle(document.querySelector('#hist-diff .' + c), '::before').content));
 	check('(vh2) changes marked by a sign, not only by colour', signs[0].startsWith('"+ "') && signs[1].startsWith('"− "'), JSON.stringify(signs));
-	check('(vh2) the note frame and "Bearbeiten" are hidden while comparing', !(await page.locator('#rmain > iframe').isVisible()) && !(await page.locator('#edit-note').isVisible()));
-	check('(vh2) its (i) is hidden with it (no help button left on its own)', !(await page.locator('#reader .hlp[data-help="edit"]').isVisible()));
+	// updated on purpose (B16): before, the frame and "Bearbeiten" (with its (i), a check of its own) were hidden while
+	// comparing; "Bearbeiten" is gone: the frame is hidden and no editor is open beside the comparison
+	check('(vh2) the note frame is hidden while comparing, no editor beside it', !(await page.locator('#rmain > iframe').isVisible()) && await page.locator('#reader .edit').count() === 0
+		&& await page.locator('#edit-note').count() === 0);
 	check('(vh2) screen readers hear which version is shown', /Fassung vom .* angezeigt/.test(await page.locator('#hist-live').innerText()));
 	await shot('history-vh2.png');
 	await page.locator('#hist-whole').click();
@@ -232,7 +253,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 	await page.setViewportSize({ width: 1400, height: 850 });
 
 	// ---- A6: escaped "<" before a link, an image first in a list item ----
-	await openNote(I.A6);
+	await openNote(I.A6, 'read');
 	const a6 = frame();
 	await a6.locator('li img').first().waitFor({ timeout: 15000 });
 	await page.waitForTimeout(300);

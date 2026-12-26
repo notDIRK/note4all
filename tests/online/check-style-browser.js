@@ -80,8 +80,19 @@ const CONTRAST = () => {
 		await page.fill('#password', process.env['PASS_' + '1']);
 		await Promise.all([page.waitForURL(x => !x.toString().includes('/login'), { timeout: 30000 }), page.locator('button[type=submit]').first().click()]);
 		foreign.length = 0;
+		// B16: "⋯ › Leseansicht" / "⋯ › Im Editor öffnen"
+		const menuItem = async label => {
+			await page.locator('#more-btn').click();
+			const it = page.locator('.cmenu [role=menuitem]', { hasText: label });
+			const has = await it.count() > 0;
+			if (has) await it.first().click(); else await page.keyboard.press('Escape');
+			return has;
+		};
 		await page.goto(ONLINE + '#note=' + I.K);
-		await page.locator('#reader h2').waitFor({ timeout: 60000 });
+		// updated on purpose (B16): the note opens in the editor; the reading view (checked below) by "⋯ › Leseansicht"
+		await page.locator('#reader .edit #edit-title').waitFor({ timeout: 60000 });
+		await menuItem('Leseansicht');
+		await page.locator('#reader h2').waitFor({ timeout: 20000 });
 		await search('Nordlicht');
 		await page.locator('#reader iframe').waitFor();
 		await page.evaluate(() => document.fonts.ready);
@@ -92,7 +103,9 @@ const CONTRAST = () => {
 			&& (await page.locator('header h1.brand').boundingBox()).x < 40, JSON.stringify(hdr));
 		const pri = await S('#open-joplin');
 		check(`${scheme}: main button cyan with dark text, Montserrat`, pri?.bg === 'rgb(0, 242, 255)' && pri.fg === 'rgb(26, 26, 26)' && /Montserrat/.test(pri.font), JSON.stringify(pri));
-		const meta = await S('#reader .head .m');
+		// updated on purpose (B22): before, the note's head line ".head .m" (gone; the new head line #note-meta is in the
+		// quiet system font of the mockup); the dates of the list are still in Roboto Mono
+		const meta = await S('#list .row .m');
 		check(`${scheme}: dates in Roboto Mono, body text in the system font`, /Roboto Mono/.test(meta?.font) && !/Montserrat|Roboto Mono/.test((await S('body')).font), JSON.stringify(meta));
 		check(`${scheme}: both fonts loaded from the app`, fonts.size === 2 && await page.evaluate(() => document.fonts.check('700 16px Montserrat') && document.fonts.check('12px "Roboto Mono"')), [...fonts].join(','));
 		const fr = page.frameLocator('#reader iframe');
@@ -110,25 +123,33 @@ const CONTRAST = () => {
 
 		// ---- help next to the note's functions ----
 		const keys = await page.locator('#reader .btns .hlp').evaluateAll(b => b.map(x => x.dataset.help));
-		check(`${scheme}: help next to edit, history, view and "More"`, ['edit', 'hist', 'view', 'menu'].every(k => keys.includes(k)), keys.join(','));
+		// updated on purpose (B16): before, also next to "Bearbeiten" (gone)
+		check(`${scheme}: help next to history, view and "More", none for the removed "Bearbeiten"`, ['hist', 'view', 'menu'].every(k => keys.includes(k)) && !keys.includes('edit'), keys.join(','));
+		check(`${scheme}: the help of "Ansicht" no longer names the removed switch "Notizen direkt im Editor öffnen"`, await (async () => {
+			await page.locator('#reader .hlp[data-help="view"]').click();
+			const tx = await page.locator('#help-pop').innerText({ timeout: 5000 }).catch(() => 'no popover');
+			await page.keyboard.press('Escape');
+			return tx !== 'no popover' && !/direkt im Editor/.test(tx);
+		})());
 		check(`${scheme}: help next to the links of the note in the tree`, await page.locator('#linked-with .hlp[data-help="linked"]').count() === 1);
-		const hb = page.locator('#reader .hlp[data-help="edit"]');
+		// updated on purpose (B16): before, the (i) of "Bearbeiten" (gone); now the (i) of "Seitenverlauf" (its title and guide section)
+		const hb = page.locator('#reader .hlp[data-help="hist"]');
 		check(`${scheme}: (i) has a name, aria-haspopup and aria-expanded=false`, /^Hilfe: /.test(await hb.getAttribute('aria-label')) && await hb.getAttribute('aria-haspopup') === 'dialog'
 			&& await hb.getAttribute('aria-expanded') === 'false', await hb.getAttribute('aria-label'));
 		await hb.click();
 		const pop = page.locator('#help-pop');
 		await pop.waitFor({ timeout: 5000 });
 		const more = pop.locator('#help-more');
-		check(`${scheme}: popover: dialog with title, text, focus inside, expanded`, await pop.getAttribute('role') === 'dialog' && await pop.locator('#help-t').innerText() === 'Bearbeiten'
+		check(`${scheme}: popover: dialog with title, text, focus inside, expanded`, await pop.getAttribute('role') === 'dialog' && await pop.locator('#help-t').innerText() === 'Seitenverlauf'
 			&& (await pop.locator('#help-b').innerText()).length > 60 && await page.evaluate(() => document.activeElement?.id) === 'help-pop' && await hb.getAttribute('aria-expanded') === 'true');
 		check(`${scheme}: link "Mehr in der Anleitung" to the German guide, new tab without opener and referrer`, (await more.innerText()).startsWith('Mehr in der Anleitung')
-			&& await more.getAttribute('href') === GUIDE + 'editor' && await more.getAttribute('target') === '_blank' && await more.getAttribute('rel') === 'noopener noreferrer', await more.getAttribute('href'));
+			&& await more.getAttribute('href') === GUIDE + 'history' && await more.getAttribute('target') === '_blank' && await more.getAttribute('rel') === 'noopener noreferrer', await more.getAttribute('href'));
 		const cp = await page.evaluate(CONTRAST);
 		check(`${scheme}: contrast inside the popover`, !cp.bad.some(b => /help/.test(b)), cp.bad.filter(b => /help/.test(b)).join(' | '));
 		await shot(page, `6-hilfe-${scheme}`);
 		await page.keyboard.press('Escape');
 		check(`${scheme}: Escape closes the help, focus back on (i)`, await pop.count() === 0 && await hb.getAttribute('aria-expanded') === 'false'
-			&& await page.evaluate(() => document.activeElement?.dataset.help) === 'edit');
+			&& await page.evaluate(() => document.activeElement?.dataset.help) === 'hist');
 		await page.keyboard.press('Enter');
 		await pop.waitFor({ timeout: 5000 });
 		await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
@@ -190,11 +211,10 @@ const CONTRAST = () => {
 		await md.waitFor({ timeout: 5000 }).catch(() => {});
 		check(`${scheme}: map links: help in the map service dialog`, await md.locator('.hlp[data-help="maps"]').count() === 1);
 		await page.keyboard.press('Escape');
-		await page.goto(ONLINE + '#note=' + I.K);
-		await page.locator('#edit-note').waitFor();
+		// updated on purpose (B16): before, "Bearbeiten"; now back from the reading view by "⋯ › Im Editor öffnen"
+		if (!(await menuItem('Im Editor öffnen'))) await page.goto(ONLINE + '?editor=1#note=' + I.K);
 
 		// ---- editor: autosave help, style of the editor ----
-		await page.locator('#edit-note').click();
 		await page.locator('#edit-auto').waitFor({ timeout: 20000 });
 		await page.locator('.n4a-pm, textarea.md').first().waitFor({ timeout: 20000 });
 		await sleep(500);
@@ -204,7 +224,7 @@ const CONTRAST = () => {
 		const ce = await page.evaluate(CONTRAST);
 		check(`${scheme}: WCAG AA contrast in the editor (${ce.count})`, !ce.bad.length, ce.bad.slice(0, 6).join(' | '));
 		await shot(page, `2-editor-${scheme}`);
-		await page.locator('#edit-done, #edit-close, .edit .acts button').first().click().catch(() => {});
+		await menuItem('Leseansicht').catch(() => {}); // updated on purpose (B16): before, "Fertig" (gone)
 		await sleep(800);
 
 		// ---- phone 390 px ----
@@ -217,10 +237,15 @@ const CONTRAST = () => {
 		if (await hint.count()) await hint.click(); // the home screen hint ("not again") would cover the screenshots
 		await shot(page, `5-handy-liste-${scheme}`);
 		await page.locator('#list .row[data-note="' + I.K + '"] button.go').first().click();
+		// updated on purpose (B16): the note opens in the editor; the help row below is the reading view's ("⋯ › Leseansicht")
+		await page.locator('#reader .edit #edit-title').waitFor({ timeout: 20000 });
+		await sleep(600);
+		await shot(page, `5-handy-editor-${scheme}`);
+		await menuItem('Leseansicht');
 		await page.locator('#reader iframe').waitFor();
 		await sleep(600);
 		await shot(page, `5-handy-notiz-${scheme}`);
-		const ph = page.locator('#reader .hlp[data-help="edit"]');
+		const ph = page.locator('#reader .hlp[data-help="menu"]'); // updated on purpose (B16): before, the (i) of "Bearbeiten"
 		const box = await ph.boundingBox();
 		check(`${scheme}: phone: (i) is a 44 px target`, box && box.width >= 44 && box.height >= 44, JSON.stringify(box));
 		await ph.click();
@@ -238,14 +263,15 @@ const CONTRAST = () => {
 			const [a, i] = [w.firstElementChild.getBoundingClientRect(), w.querySelector('.hlp').getBoundingClientRect()];
 			return Math.abs((a.top + a.bottom) / 2 - (i.top + i.bottom) / 2) > 4 || i.left < a.right - 1 ? w.querySelector('.hlp').dataset.help : null;
 		}).filter(Boolean));
-		check(`${scheme}: phone: every (i) next to its button (${await page.locator('#reader .btns .hw').count()} pairs)`, !apart.length && await page.locator('#reader .btns .hw').count() >= 4, apart.join(','));
+		// updated on purpose (B16): before, at least 4 pairs (with "Bearbeiten", gone): now history, view, "⋯"
+		check(`${scheme}: phone: every (i) next to its button (${await page.locator('#reader .btns .hw').count()} pairs)`, !apart.length && await page.locator('#reader .btns .hw').count() >= 3, apart.join(','));
 		check(`${scheme}: no request went anywhere but this Nextcloud`, !foreign.length, foreign.slice(0, 5).join(' '));
 
 		// ---- the page of a shared link (created through the dialog once, then opened without login) ----
 		if (!shareUrl) {
 			await page.setViewportSize({ width: 1366, height: 820 });
 			await page.goto(ONLINE + '#note=' + I.K);
-			await page.locator('#reader h2').waitFor({ timeout: 20000 });
+			await page.locator('#reader .head').waitFor({ timeout: 20000 }); // updated on purpose (B16): the editor has no h2
 			await search('Nordlicht');
 			await page.locator('#list .row[data-note="' + I.K + '"] button.go').click({ button: 'right' });
 			await page.locator('.cmenu button', { hasText: 'Teilen …' }).first().click();

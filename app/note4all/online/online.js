@@ -2038,7 +2038,8 @@
 		const c = $('edit-title')?.value ?? cur.n.title;
 		if (r.status === 200 && r.j.ok === true) { // written, read back and checked by the server: show it from the server
 			closeEditor();
-			openNote({ ...cur.n, title: c.replace(/[\r\n]+/g, ' '), updated: Date.now() }, message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT));
+			// B16: the reading view with the message; 'read' so that "⋯ › Im Editor öffnen" leads back (no other way there)
+			openNote({ ...cur.n, title: c.replace(/[\r\n]+/g, ' '), updated: Date.now() }, message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT), 'read');
 			showList(5);
 			return;
 		}
@@ -2046,7 +2047,7 @@
 			closeEditor();
 			if (ID.test(r.j.copyId || '')) fresh.add(r.j.copyId);
 			const copy = ID.test(r.j.copyId || '') ? el('a', { href: '#note=' + r.j.copyId, text: fmt(L.eQuote, String(r.j.copyTitle || '')) }) : null;
-			openNote({ ...cur.n, updated: Date.now() }, message('warn', 'warn', bold(L.eConfB), ' ', L.eConfCopy, ' ', copy, '.', el('br'), L.eConfT));
+			openNote({ ...cur.n, updated: Date.now() }, message('warn', 'warn', bold(L.eConfB), ' ', L.eConfCopy, ' ', copy, '.', el('br'), L.eConfT), 'read');
 			showList(5);
 			loadTree().catch(() => {}); // the copy is one more note: counts in the tree (A5)
 			return;

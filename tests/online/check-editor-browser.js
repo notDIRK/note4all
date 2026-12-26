@@ -1,6 +1,6 @@
 // Browser test of the formatted editor (0.5, W) in the online view, headless Chromium via playwright-core. Run by
 // tests/online/check-edit.sh after check-edit-browser.js (same users; notes wys* and the PNG attachment of
-// check-edit.py --gen; synthetic data only). Checks: loaded only on "Bearbeiten"; unedited = nothing written; checkbox,
+// check-edit.py --gen; synthetic data only). Checks: loaded only when a note opens (in the editor, B16); unedited = nothing written; checkbox,
 // toolbar, shortcuts, link dialog, image resize, Markdown switch (kept for the account), protected block "Quelle
 // bearbeiten", pasted HTML, view settings (read + edit, never in the note), phone width, roles/labels, keyboard only,
 // a note too large for it, no CSP violation. Every check of a saved note compares the file on disk with the original:
@@ -49,15 +49,26 @@ async function login(ctx) {
 	page.on('request', r => requests.push(r.method() + ' ' + r.url()));
 	page.on('dialog', d => { dialogs.push(d.message()); d.dismiss().catch(() => {}); });
 	const pm = page.locator('#n4a-pm');
+	// B16: "⋯ › Leseansicht" (from the editor) and "⋯ › Im Editor öffnen" (back)
+	const menuItem = async (label, p = page) => {
+		await p.locator('#more-btn').click();
+		const it = p.locator('.cmenu [role=menuitem]', { hasText: label });
+		const has = await it.count() > 0;
+		if (has) await it.first().click(); else await p.keyboard.press('Escape');
+		return has;
+	};
+	// updated on purpose (B16): a note opens straight in the editor (before: the reading view, then "Bearbeiten"); this
+	// waits for a new editor of this note (not the one of the note before)
 	const openNote = async id => {
-		await page.goto(ONLINE + '#note=' + id);
-		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').endsWith('note/' + i), id, { timeout: 30000 })
+		await page.evaluate(() => document.querySelector('#reader .edit')?.setAttribute('data-was', '1')).catch(() => {});
+		// the same note in the reading view (after leave()): the same address changes nothing, back by "⋯ › Im Editor öffnen"
+		if (await page.evaluate(i => location.hash === '#note=' + i && !document.querySelector('#reader .edit'), id)) await menuItem('Im Editor öffnen');
+		else await page.goto(ONLINE + '#note=' + id);
+		await page.waitForFunction(i => location.hash === '#note=' + i && !!document.querySelector('#reader .edit:not([data-was]) #edit-title'), id, { timeout: 30000 })
 			.catch(e => { console.log('page errors:', errors.concat(msgs).slice(0, 5).join(' | ')); throw e; });
 	};
 	const edit = async id => {
-		await openNote(id);
-		await page.locator('#edit-note').click();
-		await page.locator('#edit-title').waitFor({ timeout: 15000 });
+		await openNote(id); // updated on purpose (B16): before, a click on "Bearbeiten" after opening
 		await page.waitForFunction(() => !document.getElementById('edit-body')?.readOnly, null, { timeout: 20000 });
 	};
 	const posts = id => requests.filter(r => r.startsWith('POST ') && r.endsWith('/api/note/' + id));
@@ -72,16 +83,20 @@ async function login(ctx) {
 		}
 	};
 	const toEnd = async () => { await pm.click({ position: { x: 5, y: 5 } }); await page.keyboard.press('Control+End'); };
-	const leave = async () => { const d = page.locator('#edit-done'); if (await d.count()) { await d.click(); await page.waitForTimeout(800); } };
+	// updated on purpose (B16): before, "Fertig" (gone); now "⋯ › Leseansicht" (autosave writes first)
+	const leave = async () => { if (await page.locator('#reader .edit').count() && await menuItem('Leseansicht')) { await page.locator('#rmain > iframe').waitFor({ timeout: 15000 }).catch(() => {}); await page.waitForTimeout(300); } };
 
 	// ---- A: loading, unedited, display ----
 	check('setup: the rich note is on disk as generated', bodyOf(disk(M.wys)) === RICH, JSON.stringify(bodyOf(disk(M.wys)).slice(0, 80)));
-	await openNote(M.wys);
+	// updated on purpose (B16): before, "not loaded before Bearbeiten" / "Bearbeiten loads them"; now not loaded before a
+	// note is opened, loaded once each when it opens in the editor
+	await page.goto(ONLINE);
+	await page.locator('#tree button.go').first().waitFor({ timeout: 60000 });
 	await page.waitForTimeout(500);
-	check('editor.js and editor.css are not loaded before "Bearbeiten"', !requests.some(r => /\/online\/editor\.(js|css)$/.test(r)));
-	await page.locator('#edit-note').click();
+	check('editor.js and editor.css are not loaded before a note is opened', !requests.some(r => /\/online\/editor\.(js|css)$/.test(r)));
+	await openNote(M.wys);
 	await pm.waitFor({ timeout: 20000 });
-	check('"Bearbeiten" loads editor.js and editor.css once each', requests.filter(r => r.endsWith('/online/editor.js')).length === 1 && requests.filter(r => r.endsWith('/online/editor.css')).length === 1);
+	check('opening a note loads editor.js and editor.css once each', requests.filter(r => r.endsWith('/online/editor.js')).length === 1 && requests.filter(r => r.endsWith('/online/editor.css')).length === 1);
 	check('formatted mode is the default ("Formatiert" pressed, Markdown field hidden)', await page.locator('#edit-mode-wys').getAttribute('aria-pressed') === 'true'
 		&& !(await page.locator('#edit-body').isVisible()) && await pm.isVisible());
 	await page.waitForTimeout(1000);
@@ -362,6 +377,8 @@ async function login(ctx) {
 
 	// ---- I: view settings (read and edit; never in the note) ----
 	await openNote(M.wysview);
+	await menuItem('Leseansicht'); // updated on purpose (B16): the reading view first (before: it came by itself)
+	await page.locator('#rmain > iframe').waitFor({ timeout: 15000 });
 	await page.locator('#view-btn').click();
 	await page.locator('#view-dlg').waitFor({ timeout: 5000 });
 	// The first save is held back 2 s (a slow request): it must not land after the later ones and undo them.
@@ -384,7 +401,7 @@ async function login(ctx) {
 	await page.unroute('**/api/prefs');
 	check('view settings: applied to the read view (font size, line spacing, serif, narrow)', rv[0] === '20px' && rv[1] === '37px' && /Georgia|serif/.test(rv[2]) && rv[3] !== 'none', JSON.stringify(rv));
 	check('view settings: kept for the account', JSON.stringify(JSON.parse(stored)) === JSON.stringify({ lh: 'l', fs: 'xl', ff: 'serif', w: 'narrow' }), stored);
-	await page.locator('#edit-note').click();
+	await menuItem('Im Editor öffnen'); // updated on purpose (B16): before, "Bearbeiten"
 	await pm.waitFor({ timeout: 15000 });
 	const ev = await page.evaluate(() => { const s = getComputedStyle(document.getElementById('n4a-pm')); return [s.fontSize, s.lineHeight, s.fontFamily]; });
 	check('view settings: applied to the editor', ev[0] === '20px' && ev[1] === '37px' && /Georgia|serif/.test(ev[2]), JSON.stringify(ev));
@@ -406,23 +423,23 @@ async function login(ctx) {
 	const perr = [];
 	pp.on('console', m => { if (/Content.Security.Policy|Refused/i.test(m.text())) perr.push(m.text()); });
 	await pp.goto(ONLINE + '#note=' + M.wysphone);
-	await pp.locator('#edit-note').waitFor({ timeout: 30000 });
-	await pp.locator('#edit-note').click();
-	await pp.locator('#n4a-pm').waitFor({ timeout: 20000 });
+	await pp.locator('#n4a-pm').waitFor({ timeout: 30000 }); // updated on purpose (B16): before, a tap on "Bearbeiten" first
 	await pp.waitForTimeout(500);
 	const ph = await pp.evaluate(() => {
 		const tb = document.querySelector('.n4a-tb'), bs = [...tb.querySelectorAll('button')].filter(b => b.offsetParent);
 		const r = tb.getBoundingClientRect(), hid = bs.filter(b => { const q = b.getBoundingClientRect(); return q.left < r.left - 1 || q.right > r.right + 1; }).map(b => b.dataset.cmd);
 		const box = document.querySelector('#n4a-pm input.milkdown-task-checkbox').getBoundingClientRect();
 		const over = (a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return x.width && y.width && x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom; };
-		const st = document.getElementById('edit-dirty'), done = document.getElementById('edit-done');
+		// updated on purpose (B16): before, "Fertig" must not cover the status; "Fertig" is gone: no button of the bar may
+		const st = document.getElementById('edit-dirty'), bar = [...document.querySelectorAll('#reader .edit .bar button')].filter(b => b.offsetParent);
 		return { pageOverflow: document.documentElement.scrollWidth > innerWidth + 1, hidden: hid, rows: Math.round(r.height),
 			minH: Math.min(...bs.map(b => b.getBoundingClientRect().height)), minW: Math.min(...bs.map(b => b.getBoundingClientRect().width)),
-			box: Math.round(Math.min(box.width, box.height)), doneOverStatus: !!(st && done && over(st, done)) };
+			box: Math.round(Math.min(box.width, box.height)), statusShown: !!st && st.getBoundingClientRect().width > 0 && st.getBoundingClientRect().right <= innerWidth + 1,
+			barOverStatus: bar.filter(b => over(st, b)).map(b => b.id || b.className) };
 	});
 	// 0.5 M4: one row that scrolls sideways inside the toolbar (the page itself never scrolls sideways)
 	check('phone: no sideways scrolling of the page; the toolbar one row that scrolls; buttons at least 44 px', !ph.pageOverflow && ph.rows <= 60 && ph.minH >= 44 && ph.minW >= 44, JSON.stringify(ph));
-	check('phone: task checkboxes at least 24 px; "Fertig" does not cover the save status', ph.box >= 24 && !ph.doneOverStatus, JSON.stringify(ph));
+	check('phone: task checkboxes at least 24 px; no button of the bar covers the save status', ph.box >= 24 && ph.statusShown && ph.barOverStatus.length === 0, JSON.stringify(ph));
 	await pp.locator('#n4a-pm input.milkdown-task-checkbox').nth(2).tap();
 	const pbody = await (async () => { const t0 = Date.now(); for (;;) { const b = bodyOf(disk(M.wysphone)); if (b !== RICH || Date.now() - t0 > 20000) return b; await pp.waitForTimeout(400); } })();
 	check('phone: tapping a checkbox saves exactly that one character', diffChars(pbody, RICH) === 1 && pbody.includes('* [x] Termin'));

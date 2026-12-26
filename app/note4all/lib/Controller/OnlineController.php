@@ -910,7 +910,7 @@ class OnlineController extends Controller {
 			'share' => $h($this->l->t('Share by link'), $this->l->t('A read-only link for people without a Nextcloud account: to a note, a notebook or a tag. You choose how long it is valid and whether it needs a password. Revoked links stop working at once.'), 'share'),
 			'menu' => $h($this->l->t('More'), $this->l->t('Move, tags, attachments, page history and trash of this note.') . ($test ? ' ' . $this->l->t('“Export” (test feature): the note as a ZIP download in Markdown; nothing changes in your notes.') : ''), 'more-menu'),
 			'rename' => $h($this->l->t('Rename notebook'), $this->l->t('Gives the notebook a new name; its notes and sub-notebooks stay as they are. Right after, the message offers to undo it. Your Joplin apps show the new name after their next sync.'), 'rename'),
-			'view' => $h($this->l->t('View'), $this->l->t('Line spacing, font size, font and width for reading and editing. Only the display changes, never the note. A setting of your account, the same on every device.') . ' ' . $this->l->t('With editing allowed, the switch “Open notes straight in the editor” starts every note you open in the editor.'), 'view-settings'),
+			'view' => $h($this->l->t('View'), $this->l->t('Line spacing, font size, font and width for reading and editing. Only the display changes, never the note. A setting of your account, the same on every device.'), 'view-settings'), // B16: the switch "Open notes straight in the editor" is gone (always on)
 			'keys' => $h($this->l->t('Keyboard shortcuts'), $this->l->t('Press ? to see all shortcuts, / or Ctrl+E to search, Ctrl+Alt+N for a new note. They work when no text field has the focus.'), 'shortcuts'),
 		];
 	}
