@@ -58,12 +58,8 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		// ---- M6: page shortcuts, the overview "?", arrow keys ----
 		await ready();
 		// B29 (0.5.1, Dirk 26.12.): the browser tab shows the Note4ALL icon
-		const fav = await page.evaluate(async () => {
-			const l = document.querySelector('link[rel~="icon"]');
-			if (!l) return 'no link';
-			const r = await fetch(l.href, { credentials: 'same-origin' });
-			return r.status + ' ' + r.headers.get('content-type');
-		});
+		const favHref = await page.evaluate(() => document.querySelector('link[rel~="icon"]')?.href || '');
+		const fav = favHref ? await page.request.get(favHref).then(r => r.status() + ' ' + r.headers()['content-type'], e => 'ERR ' + e.message) : 'no link';
 		check('(B29) the tab has the Note4ALL icon (link rel=icon, a PNG that loads)', /^200 image\/png/.test(fav), fav);
 		await page.locator('body').click({ position: { x: 700, y: 5 } }).catch(() => {});
 		await page.evaluate(() => document.activeElement?.blur());
