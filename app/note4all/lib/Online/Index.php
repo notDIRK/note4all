@@ -434,7 +434,13 @@ class Index {
 			return null;
 		}
 		$h = $file->fopen('r');
-		return $h === false ? null : [$h, (int)$file->getSize()];
+		return $h === false ? null : [$h, (int)$file->getSize(), (int)$file->getId(), (string)$file->getEtag()];
+	}
+
+	/** The size of an attachment's data (`.resource/<id>`), without opening it; null if it is not there. */
+	public function resourceSize(string $uid, string $id): ?int {
+		$file = $this->syncFile($uid, '.resource/' . $id, $id);
+		return $file === null ? null : (int)$file->getSize();
 	}
 
 	/** A file of the sync folder by a checked id, or null. */

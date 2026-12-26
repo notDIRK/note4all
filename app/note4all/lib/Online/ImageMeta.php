@@ -42,6 +42,8 @@ final class ImageMeta {
 	public const MAX_CLEAN = 20 * 1024 * 1024;
 	/** Bytes classify() needs. */
 	public const HEAD = 64;
+	/** Version of strip(): part of the key of cached cleaned copies (ShareCache). Raise it with every change of strip(). */
+	public const CLEANER = '1';
 
 	/** Declared image types without location data that are passed on as they are (BMP has none, SVG/ICO are no photos). */
 	private const PLAIN_IMAGE_TYPES = ['image/bmp', 'image/x-ms-bmp', 'image/svg+xml', 'image/x-icon', 'image/vnd.microsoft.icon'];

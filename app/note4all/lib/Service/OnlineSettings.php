@@ -204,6 +204,54 @@ class OnlineSettings {
 	}
 
 	/**
+	 * Notebook trash runs of the online view (critic 0.5 E3 M1): each run is recorded before its first write (its
+	 * deleted_time, the sync folder's file id, the notebook) and the record removed when the run is done. A record left
+	 * means that run stopped midway: only then does the next trash of that notebook take the items of that time along
+	 * (NoteWriter::trashFolder) and the trash list call them a notebook trash that stopped. Items of one time without a
+	 * record (e.g. notes Joplin deleted together: Note::batchDelete gives them one time) are never re-stamped.
+	 * At most TRASH_RUNS_MAX records (the oldest go first); only here, never in Joplin's data.
+	 */
+	public const TRASH_RUNS_KEY = 'trash_runs';
+	public const TRASH_RUNS_MAX = 50;
+
+	/** @return list<array{t: string, root: string, folder: string}> */
+	public function trashRuns(string $uid): array {
+		return self::normalizeRuns($this->config->getUserValue($uid, self::APP, self::TRASH_RUNS_KEY, ''));
+	}
+
+	public function addTrashRun(string $uid, string $root, string $folder, string $t): void {
+		$runs = $this->trashRuns($uid);
+		$runs[] = ['t' => $t, 'root' => $root, 'folder' => $folder];
+		$this->config->setUserValue($uid, self::APP, self::TRASH_RUNS_KEY, (string)json_encode(array_slice(self::normalizeRuns((string)json_encode($runs)), -self::TRASH_RUNS_MAX)));
+	}
+
+	/** @param list<string> $times */
+	public function removeTrashRuns(string $uid, array $times): void {
+		$runs = array_values(array_filter($this->trashRuns($uid), fn (array $r) => !in_array($r['t'], $times, true)));
+		if ($runs === []) {
+			$this->config->deleteUserValue($uid, self::APP, self::TRASH_RUNS_KEY);
+		} else {
+			$this->config->setUserValue($uid, self::APP, self::TRASH_RUNS_KEY, (string)json_encode($runs));
+		}
+	}
+
+	/** @return list<array{t: string, root: string, folder: string}> the valid records of a stored value */
+	public static function normalizeRuns(string $stored): array {
+		$in = json_decode($stored, true);
+		if (!is_array($in) || !array_is_list($in)) {
+			return [];
+		}
+		$out = [];
+		foreach ($in as $r) {
+			if (is_array($r) && is_string($r['t'] ?? null) && preg_match('/^[1-9][0-9]{0,15}\z/', $r['t']) && is_string($r['root'] ?? null)
+				&& preg_match('/^[0-9]{1,20}\z/', $r['root']) && is_string($r['folder'] ?? null) && preg_match('/^[0-9a-f]{32}\z/', $r['folder'])) {
+				$out[] = ['t' => $r['t'], 'root' => $r['root'], 'folder' => $r['folder']];
+			}
+		}
+		return array_slice($out, -self::TRASH_RUNS_MAX);
+	}
+
+	/**
 	 * Test features: unfinished functions, only where the admin allows them (app config test_features = yes,
 	 * off by default) AND the user opted in (user setting test_features = on). Off, their server routes answer 404
 	 * (TestGate), not just a hidden button.

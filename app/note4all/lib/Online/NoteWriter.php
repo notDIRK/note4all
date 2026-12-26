@@ -49,6 +49,8 @@ use Psr\Log\LoggerInterface;
  */
 class NoteWriter {
 	private const INFO_MAX = 65536;
+	/** ms around a notebook's deleted_time within which what is below it went into the trash with it (restoreFolder). */
+	private const WINDOW = 2000;
 	private const LOCKS_MAX = 1000;
 	/** Key of the own lock this request holds (released in finally, or at shutdown if the request is killed). */
 	private ?string $held = null;
@@ -901,11 +903,22 @@ class NoteWriter {
 			if (count($folders) + count($notes) > self::MAX_TREE) {
 				return ['code' => 'refused', 'reason' => 'toomany', 'max' => self::MAX_TREE];
 			}
-			// an earlier run that stopped midway (0.5 E): its items get this run's time too, so that restoring the notebook
-			// brings everything back in one step. Never the earlier (older) time for the rest: Joplin deletes items for
-			// good by their deleted_time (after the period set there), an older one would bring that day closer.
-			$old = self::interrupted($items, array_merge($folders, $notes));
+			// an earlier run of the online view that stopped midway (0.5 E): its items get this run's time too, so that
+			// restoring the notebook brings everything back in one step. Never the earlier (older) time for the rest:
+			// Joplin deletes items for good by their deleted_time (after the period set there), an older one would bring
+			// that day closer. Only a recorded run of this notebook (or one below it) in this sync folder counts, never
+			// items that merely share a time (critic 0.5 E3 M1: Joplin's multi-select delete gives notes one time).
+			$rootId = (string)$root->getId();
+			$mine = array_flip(array_merge([$id], $folders));
+			$runTimes = [];
+			foreach ($this->settings->trashRuns($uid) as $run) {
+				if ($run['root'] === $rootId && isset($mine[$run['folder']])) {
+					$runTimes[$run['t']] = true;
+				}
+			}
+			$old = self::interrupted($items, array_merge($folders, $notes), $runTimes);
 			$t = (string)self::now();
+			$this->settings->addTrashRun($uid, $rootId, $id, $t); // before the first write: a stop leaves the record
 			$count = ['notes' => 0, 'folders' => 0];
 			$steps = array_merge(array_map(fn ($n) => [$n, SyncItem::NOTE], $notes), array_map(fn ($f) => [$f, SyncItem::FOLDER], array_reverse($folders)));
 			foreach ($steps as [$cid, $type]) {
@@ -920,7 +933,12 @@ class NoteWriter {
 			// the notebook itself under the operation's own lock (taken in op())
 			$r = $this->change($root, $id, SyncItem::FOLDER, fn (array $item, string $bytes) => $item['deleted'] ? false
 				: JoplinFormat::setProps($bytes, SyncItem::FOLDER, ['deleted_time' => $t], self::now()));
-			return $r['code'] === 'ok' ? ['code' => 'ok'] + $count : $r + $count;
+			if ($r['code'] !== 'ok') {
+				return $r + $count;
+			}
+			// done: the whole notebook is in the trash now, no record of it (or of one below it) is needed any more
+			$this->settings->removeTrashRuns($uid, array_merge([$t], array_map('strval', array_keys($runTimes))));
+			return ['code' => 'ok'] + $count;
 		}, true);
 	}
 
@@ -964,12 +982,27 @@ class NoteWriter {
 		}
 		[$folders, $notes] = self::below($items, $id);
 		$count = ['notes' => 0, 'folders' => 0];
+		// what went into the trash with it: Joplin's own notebook trash (Folder.batchDelete) gives the notes, the
+		// notebooks below and the notebook times some milliseconds apart, so within WINDOW ms of the notebook's time
+		// (also Note4ALL's own: one time). Only below a notebook that is back (or was never in the trash): what is inside
+		// a sub-notebook that stays in the trash stays with it. Deleted on their own outside the window: stay.
+		$back = [$id => true];
 		$steps = array_merge(array_map(fn ($f) => [$f, SyncItem::FOLDER], $folders), array_map(fn ($n) => [$n, SyncItem::NOTE], $notes));
 		foreach ($steps as [$cid, $type]) {
-			$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => !$item['deleted'] || ($item['props']['deleted_time'] ?? '') !== $t ? false
-				: JoplinFormat::setProps($bytes, $type, ['deleted_time' => '0'], self::now()), self::MAX_ITEM, true);
+			$r = $this->change($root, $cid, $type, function (array $item, string $bytes) use ($t, $type, $items, &$back) {
+				$p = $item['parent_id'];
+				$under = isset($back[$p]) || (isset($items[$p]) && !($items[$p]['f'] & 1));
+				$dt = (string)($item['props']['deleted_time'] ?? '');
+				if (!$item['deleted'] || !$under || !preg_match('/^[1-9][0-9]{0,15}\z/', $dt) || abs((int)$dt - (int)$t) > self::WINDOW) {
+					return false;
+				}
+				return JoplinFormat::setProps($bytes, $type, ['deleted_time' => '0'], self::now());
+			}, self::MAX_ITEM, true);
 			if ($r['code'] === 'ok' && empty($r['same'])) {
 				$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
+				if ($type === SyncItem::FOLDER) {
+					$back[$cid] = true;
+				}
 			} elseif ($r['code'] !== 'ok' && $r['code'] !== 'notfound') {
 				return $r + $count + ['top' => $toTop];
 			}
@@ -1051,11 +1084,11 @@ class NoteWriter {
 	}
 
 	/** The time of an interrupted trash of the notebook with these items below it (two or more of them in the trash, all
-	 * not inside another notebook of the trash, at one time), or null. */
-	private static function interrupted(array $items, array $below): ?string {
+	 * not inside another notebook of the trash, at one time that is a recorded run of it: $runs), or null. */
+	private static function interrupted(array $items, array $below, array $runs): ?string {
 		$times = [];
 		foreach (TrashGroups::byTime($items) as $t => $ids) {
-			if (array_intersect($ids, $below) !== []) {
+			if (isset($runs[(string)$t]) && array_intersect($ids, $below) !== []) {
 				$times[] = (string)$t;
 			}
 		}

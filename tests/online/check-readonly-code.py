@@ -50,6 +50,8 @@ APP_FILE = re.compile(r"file_get_contents\(\s*__DIR__\s*\.\s*'/\.\./\.\./(online
 STORE_CALL = re.compile(r'\$this->store->\w+\s*\(')
 # Calls on the share service (its table only; checked below that it cannot reach users' files).
 SHARES_CALL = re.compile(r'\$this->shares->\w+\s*\(')
+# Calls on the cache of cleaned pictures of shared links (app data only; checked below as the IndexStore).
+CACHE_CALL = re.compile(r'\$this->cache->\w+\s*\(')
 for rel in READERS:
     f = os.path.join(A, rel)
     if not os.path.isfile(f):
@@ -59,6 +61,8 @@ for rel in READERS:
         c = STORE_CALL.sub('STORECALL(', c)
     if re.search(r'\bShares\s+\$shares\b', c):  # the share table only (Shares reaches no files: checked below)
         c = SHARES_CALL.sub('SHARESCALL(', c)
+    if re.search(r'\bShareCache\s+\$cache\b', c):  # app data only (ShareCache reaches no users' files: checked below)
+        c = CACHE_CALL.sub('CACHECALL(', c)
     c_funcs = APP_FILE.sub('APPFILE', c)
     for rx, what, src in ((WRITE, 'write call', c), (FUNCS, 'PHP file function', c_funcs)):
         for m in rx.finditer(src):
@@ -74,12 +78,24 @@ for rx in (r'getStorage\s*\(', r'getCache\s*\(', r'getInternalPath\s*\(', r'\\OC
 if 'getUserFolder' not in idx:
     fail.append('Index does not use the user folder')
 store = code(os.path.join(A, 'lib/Online/IndexStore.php'))
-if re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserFolder|IUserSession|IStorage|Filesystem|\bView\b|IUserMountCache|\\OC\\', store):
+if re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserFolder|IUserSession|IStorage|Filesystem|\bView\b|IUserMountCache|\\OC\\|\bServer\s*::|\\OCP\\Server\b', store) \
+        or re.search(r'^use\s+OCA\\Note4All\\(?!Service\\OnlineSettings;)', store, re.M):
     fail.append("IndexStore can reach users' files")
 # Its only storage: this app's own app data.
 if re.findall(r"IAppDataFactory\s*->\s*get\(|->get\(\s*'[^']*'\s*\)", store) != ["->get('note4all')"] \
         or re.search(r'\buse\s+OCP\\Files\\(?!AppData\\IAppDataFactory|IAppData|NotFoundException|NotPermittedException|GenericFileException|SimpleFS\\ISimpleFolder)', store):
     fail.append("IndexStore uses more than this app's app data")
+# The cleaned copies of shared links' pictures (critic 0.5 E3 L2): the same limits as the IndexStore.
+# Exactly these imports, no service locator, no other class of the app (critic 0.5 E3b L7), one ->get (the app data).
+cache = code(os.path.join(A, 'lib/Service/ShareCache.php'))
+CACHE_USES = ['OCA\\Note4All\\Online\\ImageMeta', 'OCP\\Files\\AppData\\IAppDataFactory', 'OCP\\Files\\IAppData', 'OCP\\Files\\NotFoundException',
+              'OCP\\Files\\SimpleFS\\ISimpleFolder', 'OCP\\IAppConfig', 'Psr\\Log\\LoggerInterface']
+if re.findall(r'^use\s+([^;]+);', cache, re.M) != CACHE_USES \
+        or re.search(r'IRootFolder|ILazyRootFolder|IMountManager|IMountProvider|getUserFolder|IUserSession|IStorage|Filesystem|\bView\b|IUserMountCache|\\OC\\|\bServer\s*::|\\OCP\\|\\OCA\\|\bnew\s+(?!\w*Exception\b)\w', cache) \
+        or re.findall(r'->\s*get\s*\(', cache) != ['->get('] or "->get('note4all')" not in cache \
+        or re.search(r'(?<!ImageMeta)::\s*\w+\s*\(', cache) \
+        or [m.group(0) for m in FUNCS.finditer(cache)]:
+    fail.append("ShareCache can reach more than this app's app data")
 # Shared links (0.3): the public controller never uses the Nextcloud session; the share service and its settings
 # reach no files (they write only the app's table).
 share = code(os.path.join(A, 'lib/Controller/ShareController.php'))
@@ -199,12 +215,14 @@ else:
 tc = code(os.path.join(A, 'lib/Controller/TestController.php'))
 if re.search(r'IRootFolder|getUserFolder|IStorage|Filesystem|\\OC\\|\bView\b|NoteWriter|OCP\\Files', tc):
     fail.append('TestController reaches files other than through Index')
-# 0.5 E: its one lock is the per-user export lock on the lock provider (one export at a time), no file lock
-tc_locks = re.findall(r'(\S{0,20})->\s*(acquireLock|releaseLock)\s*\(\s*(\$\w+)', tc)
-if sorted(tc_locks) != [('$this->locks', 'acquireLock', '$key')] \
-        or not re.search(r"\$key = 'n4a-export/' \. substr\(hash\('sha256', \$uid\), 0, 40\);", tc):
-    fail.append(f'TestController locks other than its per-user n4a-export/ lock: {tc_locks}')
-for m in WRITE.finditer(re.sub(r'\$this->locks->acquireLock\(\$key,', 'EXPORTLOCK(', tc)):
+# 0.5 E: its locks are the per-user export lock on the lock provider (one export at a time) and the slot locks of the
+# server (n4a-export-slot/<n>: a few exports at once of all users), no file lock
+tc_locks = re.findall(r'(\S{0,20})->\s*(acquireLock|releaseLock)\s*\(\s*(\$\w+|[^$\s][^,]*)', tc)
+if sorted(tc_locks) != [('$this->locks', 'acquireLock', '$key'), ('$this->locks', 'acquireLock', '$slotKey')] \
+        or not re.search(r"\$key = 'n4a-export/' \. substr\(hash\('sha256', \$uid\), 0, 40\);", tc) \
+        or not re.search(r"\$slotKey = 'n4a-export-slot/' \. \$i;", tc):
+    fail.append(f'TestController locks other than its per-user n4a-export/ lock and the n4a-export-slot/ locks: {tc_locks}')
+for m in WRITE.finditer(re.sub(r'\$this->locks->acquireLock\(\$(key|slotKey),', 'EXPORTLOCK(', tc)):
     fail.append(f'write call in TestController: {m.group(0)}')
 if [m.group(0) for m in FUNCS.finditer(tc)] != ['fopen('] or "fopen('php://temp', 'w+b')" not in tc:
     fail.append(f'TestController PHP file functions other than its php://temp stream: {[m.group(0) for m in FUNCS.finditer(tc)]}')

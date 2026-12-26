@@ -224,6 +224,13 @@ namespace {
 		public int $copies = 0;
 		public function copyAllowed(string $uid): bool { return $this->copies < self::COPIES_PER_HOUR; }
 		public function countCopy(string $uid): void { $this->copies++; }
+		/** @var array<string, list<array{t: string, root: string, folder: string}>> the recorded notebook trash runs */
+		public array $runs = [];
+		public function trashRuns(string $uid): array { return $this->runs[$uid] ?? []; }
+		public function addTrashRun(string $uid, string $root, string $folder, string $t): void { $this->runs[$uid][] = ['t' => $t, 'root' => $root, 'folder' => $folder]; }
+		public function removeTrashRuns(string $uid, array $times): void {
+			$this->runs[$uid] = array_values(array_filter($this->runs[$uid] ?? [], fn ($r) => !in_array($r['t'], $times, true)));
+		}
 	}
 	class MemLocks implements \OCP\Lock\ILockingProvider {
 		public array $held = [];
@@ -728,7 +735,8 @@ namespace {
 		}
 		$locks = new MemLocks();
 		$GLOBALS['events'] = new FakeEvents();
-		return [$f, $locks, new NoteWriter($fi, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events'])];
+		$GLOBALS['groupSettings'] = $settings = new FakeSettings();
+		return [$f, $locks, new NoteWriter($fi, $settings, $locks, new NullLogger(), $GLOBALS['events'])];
 	};
 	$dtOf = fn (MemFolder $f, string $nid) => SyncItem::parse($f->files[$nid . '.md'][0])['props']['deleted_time'] ?? null;
 	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['555', '100']]); // b: trashed again (the index is behind)
@@ -748,12 +756,56 @@ namespace {
 	$new = $dtOf($f, $nn('e'));
 	check('two earlier groups: the rest and the notebook get the new time, the groups keep theirs', $r['code'] === 'ok' && $new !== '0' && $new !== null
 		&& $dtOf($f, $P) === $new && [$dtOf($f, $nn('a')), $dtOf($f, $nn('b')), $dtOf($f, $nn('c')), $dtOf($f, $nn('d'))] === ['100', '100', '200', '200'], json_encode($r));
-	// one earlier group: its items get the new time too (never the older one), all one time
+	// one earlier group that is a recorded Note4ALL run of this notebook (it stopped midway): its items get the new
+	// time too (never the older one), all one time; the records of both runs are gone afterwards (done)
+	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100'], $nn('e') => ['0', '0']]);
+	$GLOBALS['groupSettings']->runs['u'] = [['t' => '100', 'root' => (string)$f->fid, 'folder' => $P]];
+	$r = $w->trashFolder('u', $P);
+	$new = $dtOf($f, $nn('e'));
+	check('one earlier group, a recorded run of this notebook: re-stamped to the new time, one time for all', $r['code'] === 'ok' && (int)$new > 100
+		&& [$dtOf($f, $nn('a')), $dtOf($f, $nn('b')), $dtOf($f, $P)] === [$new, $new, $new], json_encode($r));
+	eq('a run that is done: no record left (neither the earlier one nor its own)', [], $GLOBALS['groupSettings']->runs['u'] ?? []);
+	// critic 0.5 E3 M1: notes Joplin trashed together (multi-select delete: one deleted_time) are no interrupted run:
+	// trashing their notebook leaves their time, so restoring the notebook does not bring them back
 	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100'], $nn('e') => ['0', '0']]);
 	$r = $w->trashFolder('u', $P);
 	$new = $dtOf($f, $nn('e'));
-	check('one earlier group: re-stamped to the new time, one time for all', $r['code'] === 'ok' && (int)$new > 100
-		&& [$dtOf($f, $nn('a')), $dtOf($f, $nn('b')), $dtOf($f, $P)] === [$new, $new, $new], json_encode($r));
+	check('a Joplin multi-delete below the notebook (no record): not re-stamped', $r['code'] === 'ok' && (int)$new > 100
+		&& $dtOf($f, $P) === $new && [$dtOf($f, $nn('a')), $dtOf($f, $nn('b'))] === ['100', '100'], json_encode($r));
+	$fi2 = new FakeIndex($f);
+	$fi2->items = [$P => $row(2, '', 1, $new), $nn('a') => $row(1, $P, 1, '100'), $nn('b') => $row(1, $P, 1, '100'), $nn('e') => $row(1, $P, 1, $new)];
+	$r = (new NoteWriter($fi2, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']))->untrashFolder('u', $P);
+	check('restoring that notebook: the notes deleted on their own before stay in the trash', $r['code'] === 'ok' && $dtOf($f, $P) === '0'
+		&& $dtOf($f, $nn('e')) === '0' && [$dtOf($f, $nn('a')), $dtOf($f, $nn('b'))] === ['100', '100'], json_encode($r));
+	// two stopped runs of this notebook (two records, one of them without items left): done = no record left of either
+	[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100'], $nn('e') => ['0', '0']]);
+	$GLOBALS['groupSettings']->runs['u'] = [['t' => '90', 'root' => (string)$f->fid, 'folder' => $P], ['t' => '100', 'root' => (string)$f->fid, 'folder' => $P],
+		['t' => '95', 'root' => (string)$f->fid, 'folder' => $Q]];
+	$r = $w->trashFolder('u', $P);
+	eq('two stopped runs of this notebook, then one that is done: only the record of the other notebook stays', ['95'],
+		array_column($GLOBALS['groupSettings']->runs['u'] ?? [], 't'));
+	// a record of another notebook or of another sync folder with the same time: not this notebook's run
+	foreach (['another notebook' => [(string)7, $Q], 'another sync folder' => ['8', $P]] as $what => [$rootId, $fid]) {
+		[$f, $locks, $w] = $groupSetup([$nn('a') => ['100', '100'], $nn('b') => ['100', '100'], $nn('e') => ['0', '0']]);
+		$GLOBALS['groupSettings']->runs['u'] = [['t' => '100', 'root' => $rootId, 'folder' => $fid]];
+		$r = $w->trashFolder('u', $P);
+		check("a recorded run of $what with that time: not re-stamped", $r['code'] === 'ok' && [$dtOf($f, $nn('a')), $dtOf($f, $nn('b'))] === ['100', '100'], json_encode($r));
+	}
+	// a run that stops midway keeps its record (that is what makes the next run take its items along)
+	[$f, $locks, $w] = $groupSetup([$nn('a') => ['0', '0'], $nn('b') => ['0', '0'], $nn('e') => ['0', '0']]);
+	$writes = 0;
+	$GLOBALS['onWrite'] = function () use ($f, &$writes) {
+		if (++$writes === 2) {
+			$f->writeLocked = true;
+		}
+	};
+	$r = $w->trashFolder('u', $P);
+	unset($GLOBALS['onWrite']);
+	$f->writeLocked = false;
+	$runs = $GLOBALS['groupSettings']->runs['u'] ?? [];
+	$stamped = array_values(array_filter([$dtOf($f, $nn('a')), $dtOf($f, $nn('b')), $dtOf($f, $nn('e'))], fn ($x) => $x !== '0'));
+	check('a run that stopped midway: its record stays (time, sync folder, notebook)', $r['code'] !== 'ok' && count($stamped) === 2
+		&& count($runs) === 1 && $runs[0]['t'] === $stamped[0] && $runs[0]['folder'] === $P && $runs[0]['root'] === (string)$f->fid && $dtOf($f, $P) === '0', json_encode([$r, $runs, $stamped]));
 	// a notebook of the group restored elsewhere meanwhile: not counted as restored (critic E2 L4)
 	[$f, $locks, $w] = $groupSetup([]);
 	foreach ([$nn('5') => '100', $nn('6') => '0'] as $fid => $diskDt) {
@@ -765,6 +817,46 @@ namespace {
 	$w = new NoteWriter($fi, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
 	$r = $w->untrashGroup('u', '100');
 	check('group restore: a notebook restored elsewhere meanwhile is not counted', $r['code'] === 'ok' && ($r['folders'] ?? -1) === 1 && $dtOf($f, $nn('5')) === '0', json_encode($r));
+	// restoring a notebook trashed in Joplin (Folder.batchDelete: notes, sub-notebooks and the notebook get times some
+	// milliseconds apart): everything below it within 2 s of the notebook's time comes back; a note deleted on its own
+	// 10 s before stays, and so does what is inside a sub-notebook that stays in the trash
+	$winSetup = function (array $folders, array $notes) use ($info, $row) {
+		global $log;
+		$log = [];
+		$f = new MemFolder();
+		$f->files = ['info.json' => [$info, time(), 'e0']];
+		$fi = new FakeIndex($f);
+		foreach ($folders as $fid => [$parent, $dt]) {
+			$c = (string)JoplinFormat::newNotebook($fid, $parent, 'F ' . $fid[0], 1735700000000);
+			$f->files[$fid . '.md'] = [$dt === '0' ? $c : str_replace("deleted_time: 0\n", "deleted_time: $dt\n", $c), time(), 'f' . $fid[0]];
+			$fi->items[$fid] = $row(2, $parent, $dt === '0' ? 0 : 1, $dt === '0' ? null : $dt);
+		}
+		foreach ($notes as $nid => [$parent, $dt]) {
+			$c = (string)JoplinFormat::newNote($nid, $parent, 'N ' . $nid[0], 'x', 1735700000000);
+			$f->files[$nid . '.md'] = [$dt === '0' ? $c : str_replace("deleted_time: 0\n", "deleted_time: $dt\n", $c), time(), 'n' . $nid[0]];
+			$fi->items[$nid] = $row(1, $parent, $dt === '0' ? 0 : 1, $dt === '0' ? null : $dt);
+		}
+		$locks = new MemLocks();
+		$GLOBALS['events'] = new FakeEvents();
+		return [$f, new NoteWriter($fi, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events'])];
+	};
+	$B = $nn('4'); $S1 = $nn('5'); $S2 = $nn('6');
+	$T = 1798262394364;
+	[$f, $w] = $winSetup([$B => ['', (string)$T], $S1 => [$B, (string)($T - 21)], $S2 => [$B, (string)($T - 30000)]], [
+		$nn('a') => [$B, (string)($T - 79)], $nn('b') => [$S1, (string)($T - 79)],   // Joplin's own notebook trash: 79 ms apart
+		$nn('c') => [$B, (string)($T - 10000)],                                         // deleted on its own 10 s before
+		$nn('d') => [$B, (string)($T - 2000)], $nn('e') => [$B, (string)($T + 2000)], // the edges of the window
+		$nn('7') => [$B, (string)($T - 2001)],                                          // just outside
+		$nn('8') => [$S2, (string)($T - 50)],                                           // in the window, but its sub-notebook stays
+	]);
+	$r = $w->untrashFolder('u', $B);
+	$back = fn (string $id) => $dtOf($f, $id) === '0';
+	check('restore a notebook trashed in Joplin: it, the sub-notebook and the notes within 2 s back', $r['code'] === 'ok'
+		&& $back($B) && $back($S1) && $back($nn('a')) && $back($nn('b')) && $back($nn('d')) && $back($nn('e')), json_encode($r));
+	check('… a note deleted 10 s (or 2.001 s) before stays in the trash', !$back($nn('c')) && !$back($nn('7')), json_encode($r));
+	check('… a sub-notebook deleted on its own stays, and what is inside it too', !$back($S2) && !$back($nn('8')), json_encode($r));
+	eq('… counted: 4 notes, 1 notebook below', [4, 1], [$r['notes'] ?? -1, $r['folders'] ?? -1]);
+
 	echo "$n checks, $fail failed\n";
 	exit($fail === 0 ? 0 : 1);
 }

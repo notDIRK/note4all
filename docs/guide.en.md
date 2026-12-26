@@ -110,6 +110,16 @@ Use your Nextcloud user name and password (or an app password). Changes then tra
 Joplin shows up in Note4ALL, and the other way round. Everything you change in the online view reaches your Joplin
 apps at their next sync.
 
+Limits to know:
+
+- **Joplin before 2.15** has no trash and ignores its field (`deleted_time`): a note or notebook you move to the trash
+  in the online view stays visible there as usual, and a change made there can bring it out of the trash again. Use
+  Joplin 2.15 or newer on all devices.
+- **Saving writes the note file in place**, as Nextcloud does for apps (not into a temporary file that then replaces
+  it). If the server stops in exactly that moment (power cut, process killed), the file can be left incomplete; the
+  page then does not confirm the save, and Nextcloud's *Versions* keep the state before. Notes are small, so the
+  moment is a few milliseconds.
+
 <a id="online-view"></a>
 ## The online view
 
@@ -557,9 +567,17 @@ too. Right after, the message offers **Undo**.
 
 - **Restore** puts it back where it was. If its notebook is gone or in the trash itself, you choose where the note
   goes; a notebook whose parent is gone goes to the top level.
+- Restoring a **notebook** brings back what went into the trash with it: the notes and notebooks below it whose trash
+  time is within 2 seconds of the notebook's (Joplin trashes them a few milliseconds apart). Something you deleted on
+  its own before (more than 2 seconds earlier) stays in the trash, and so does what is inside a sub-notebook that
+  stays there. Joplin's own *Restore* brings back everything below the notebook.
 - **Went into the trash together: …** is one row for items that went into the trash at the same moment without their
-  notebook — for example when moving a notebook to the trash stopped midway. **Restore** puts all of them back where
-  they were; you can also restore each of them alone.
+  notebook. Opened, it says why: *Moving a notebook to the trash stopped midway* only when Note4ALL itself recorded
+  that its own notebook trash stopped; otherwise *at the same moment*, e.g. notes you deleted together in Joplin.
+  **Restore** puts all of them back where they were; you can also restore each of them alone.
+- When you move a notebook to the trash again after such a stop, the items of the stopped run get the new time too, so
+  that restoring the notebook brings everything back. Notes you had deleted on their own before (also several at
+  once in Joplin) keep their own time: restoring the notebook leaves them in the trash.
 
 **Only Joplin deletes for good:** when you empty the trash there, or automatically after the period set in Joplin
 (default 90 days). Note4ALL never deletes for good.
@@ -649,7 +667,9 @@ leave these data out by default:
   cannot be cleaned (HEIC, TIFF, AVIF, over 20 MB) and **videos** are not shown at all, because phones write the place
   into them too.
 - **On:** pictures and videos are delivered as stored, with their location data.
-- **PDFs and other files** are always delivered as they are, with their own metadata. Signed PDFs stay intact.
+- **Only pictures are cleaned.** PDFs, Office documents, ZIP archives and all other files are always delivered exactly
+  as stored, with everything embedded in them (author, comments, earlier edits, photos inside them with their place).
+  Signed PDFs stay intact. Check such files before you share them.
 
 The switch is set per link, in the share dialog and under **Edit** in *Shared*; it takes effect with **Save** or
 **Create link**. Links made before Note4ALL 0.5.0 have it **off** after the update.
@@ -728,7 +748,8 @@ Once the online view is on the home screen of an Android phone (installed from C
   opens a **new note** filled with the shared title, text or address.
 - **New note** as a shortcut: press and hold the Note4ALL icon on the home screen and choose **New note**.
 
-The new note goes into the notebook of the note you changed last. **Text shared from another app is never saved
+The new note goes into the notebook of the note you changed last. A line above the title says that the text comes
+from a shared link or another app and is not saved yet: check it before you save. **Text shared from another app is never saved
 automatically**, even with *Save automatically* on: click **Save**. If you leave it, Note4ALL asks *Save* / *Discard*
 / *Cancel*. A note opened with the shortcut *New note* follows the switch as usual. A new note needs a notebook: if
 you have none yet, create one first. (Android only: Safari on the iPhone does not offer sharing into web apps.)
@@ -748,7 +769,8 @@ go away in the next version.
 **Export** (the first test feature): **More → Export …** downloads the open note as a ZIP file in Markdown (with front
 matter and its attachments). Nothing changes in your notes. Encrypted notes cannot be exported. Only one export per
 user runs at a time; if you start a second one meanwhile, the page asks you to wait until the first download has
-finished.
+finished. The server runs at most two exports at once (of all users) and keeps free space on its temporary disk; if
+it is busy or short of space, the page says so and nothing is exported — try again later.
 
 <a id="privacy"></a>
 ## What stays where (privacy)
@@ -762,7 +784,7 @@ finished.
   by the device lock and disk encryption.
 - **Photos you upload:** keep their place and time unless you switch off *Keep photo data*.
 - **Shared links:** anyone who has the link (and the password, if there is one) can read what you shared and
-  download its attachments, until it expires or you revoke it. Photo location data only if you switched it on.
+  download its attachments, until it expires or you revoke it. Photo location data only if you switched it on. The cleaned copies of its pictures are kept in the app's data on the server (not in your files) until the link is revoked, deactivated or ends, at most 7 days.
 - **Map links:** the coordinates of a photo go to the map service only when you click the link.
 - **Your notes stay on your server.** The online view draws them on your Nextcloud server; nothing is sent elsewhere.
 

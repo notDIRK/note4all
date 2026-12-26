@@ -16,6 +16,7 @@ use OCA\Note4All\Online\ShareScope;
 use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Service\OnlineSettings;
 use OCA\Note4All\Service\Origins;
+use OCA\Note4All\Service\ShareCache;
 use OCA\Note4All\Service\Shares;
 use OCA\Note4All\Service\ShareSettings;
 use OCP\AppFramework\Controller;
@@ -91,6 +92,7 @@ class ShareController extends Controller {
 		private IJobList $jobs,
 		private ITimeFactory $time,
 		private IL10N $l,
+		private ShareCache $cache,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -159,11 +161,22 @@ class ShareController extends Controller {
 		}
 		$clean = null;
 		if ($kind === ImageMeta::CLEAN && $size <= ImageMeta::MAX_CLEAN) {
-			$rest = stream_get_contents($h, ImageMeta::MAX_CLEAN + 1 - strlen($head));
-			$all = $head . ($rest === false ? '' : $rest);
-			unset($rest); // one copy less in memory while cleaning
-			$clean = strlen($all) === $size ? ImageMeta::strip($all) : null;
-			unset($all);
+			// made once per file version and link (critic 0.5 E3 L2: not up to 20 MiB of cleaning on every request)
+			$key = ShareCache::key((int)$data[2], (string)$data[3]);
+			$clean = $this->cache->get((int)$row['id'], $key);
+			if ($clean === null) {
+				$rest = stream_get_contents($h, ImageMeta::MAX_CLEAN + 1 - strlen($head));
+				$all = $head . ($rest === false ? '' : $rest);
+				unset($rest); // one copy less in memory while cleaning
+				$complete = strlen($all) === $size;
+				$clean = $complete ? ImageMeta::strip($all) : null;
+				unset($all);
+				if ($data[3] !== '' && $complete) { // a short read (storage hiccup) is not remembered as "cannot be cleaned"
+					$this->cache->put((int)$row['id'], $key, $clean ?? '');
+				}
+			} elseif ($clean === '') {
+				$clean = null; // known: cannot be cleaned
+			}
 		}
 		fclose($h);
 		if ($clean === null) {

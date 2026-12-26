@@ -15,6 +15,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\Response;
+use OCP\IAppConfig;
 use OCP\IL10N;
 use OCP\IRequest;
 use OCP\Lock\ILockingProvider;
@@ -33,6 +34,7 @@ class TestController extends Controller {
 		private Index $index,
 		private IL10N $l,
 		private ILockingProvider $locks,
+		private IAppConfig $appConfig,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -54,6 +56,11 @@ class TestController extends Controller {
 	private const MAX_ZIP = 1073741824;
 	/** Largest note read for the export (bytes). */
 	private const MAX_NOTE = 16777216;
+	/** Exports at once on the whole server (all users; each up to MAX_ZIP on the temp disk; critic 0.5 E3 L3). */
+	private const PARALLEL = 2;
+	/** Free bytes the temp disk keeps after an export at least (app config export_temp_reserve; default 256 MiB). */
+	public const RESERVE_KEY = 'export_temp_reserve';
+	private const RESERVE = 268435456;
 
 	/**
 	 * D1 (0.5; mockup ex): notes as Markdown files, read only. scope note (id), folder (id, sub=1 with the
@@ -86,6 +93,22 @@ class TestController extends Controller {
 			$this->locks->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL export');
 		} catch (LockedException $e) {
 			$r = OnlineResponse::json(['reason' => 'running']);
+			$r->setStatus(Http::STATUS_TOO_MANY_REQUESTS);
+			return $r;
+		}
+		// and at most PARALLEL exports on the whole server: one of PARALLEL slot locks, else 429 {reason: server}
+		// (held until the request ends, as the user's lock above)
+		$slot = false;
+		for ($i = 0; $i < self::PARALLEL && !$slot; $i++) {
+			try {
+				$slotKey = 'n4a-export-slot/' . $i;
+				$this->locks->acquireLock($slotKey, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL export');
+				$slot = true;
+			} catch (LockedException $e) {
+			}
+		}
+		if (!$slot) {
+			$r = OnlineResponse::json(['reason' => 'server']);
 			$r->setStatus(Http::STATUS_TOO_MANY_REQUESTS);
 			return $r;
 		}
@@ -212,6 +235,22 @@ class TestController extends Controller {
 			$ext = $dot === false ? self::ext((string)($items[$rid]['mime'] ?? '')) : substr($title, $dot);
 			$stem = $dot === false ? $title : substr($title, 0, $dot);
 			$paths[$rid] = '_resources/' . Export::unique($used, '_resources/', $stem, $ext);
+		}
+		// the temp disk keeps its reserve: what the export holds at most (the sizes of its notes and attachments, at most
+		// MAX_ZIP) must fit into the free space above it, else 507 {reason: space} before anything is written
+		$need = 0;
+		foreach (array_keys($plan) as $nid) {
+			$need += (int)($items[$nid]['s'] ?? 0);
+		}
+		foreach (array_keys($resources) as $rid) {
+			$need += $this->index->resourceSize($uid, $rid) ?? 0; // the data, not its item file (critic 0.5 E3b M1)
+		}
+		$free = @disk_free_space(sys_get_temp_dir());
+		$reserve = max(0, (int)$this->appConfig->getValueString('note4all', self::RESERVE_KEY, (string)self::RESERVE));
+		if ($free !== false && $free < min($need, self::MAX_ZIP) + $reserve) {
+			$r = OnlineResponse::json(['reason' => 'space', 'need' => $need]);
+			$r->setStatus(Http::STATUS_INSUFFICIENT_STORAGE);
+			return $r;
 		}
 		$out = fopen('php://temp', 'w+b');
 		if ($out === false) {

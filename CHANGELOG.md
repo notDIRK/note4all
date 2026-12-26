@@ -46,8 +46,8 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
   overwritten.
 - **Tags:** add, create and remove tags of a note (*＋ Tag*); an existing tag of the same name is reused.
 - **Joplin's trash:** move a note or a notebook with everything in it to the trash, a *Trash* view, restore (a note
-  whose notebook is gone goes where you choose); items that went into the trash together, e.g. an interrupted
-  notebook trash, are one entry and are restored together. Nothing is ever deleted for good; only Joplin does that.
+  whose notebook is gone goes where you choose); items that went into the trash at the same moment without their
+  notebook are one entry and are restored together (or one by one). Nothing is ever deleted for good; only Joplin does that.
 - **Attachments:** upload one or several files, paste a screenshot (Ctrl+V) or drop files into the editor, take a
   photo or pick one from the library on phones; at most 20 MiB per file, the type is read from the bytes, HTML and SVG
   are refused (tip: save as PDF). Switch *Keep photo data* (on by default, remembered): off removes Exif/GPS/XMP from
@@ -113,9 +113,17 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
   *Discard* / *Cancel*); before, the typed text vanished.
 - Ctrl+Z on the editor's buttons no longer undoes a move or a trash.
 - A notebook trash or restore that stopped midway is one entry in the trash and is restored as a whole; trashing the
-  notebook again gives all its items the same time.
+  notebook again gives the items of the stopped run the same time. Only a run Note4ALL itself recorded counts: notes
+  deleted together in Joplin (one time) are never re-stamped and stay in the trash when their notebook is restored,
+  and the trash calls them "at the same moment", not a stopped notebook trash.
+- Restoring a notebook that was trashed in Joplin brings back its notes and sub-notebooks: Joplin gives them trash
+  times some milliseconds apart, so everything below the notebook within 2 s of its time counts as trashed with it
+  (before, only items of exactly its time came back). Deleted on its own earlier (over 2 s), or inside a sub-notebook
+  that stays in the trash: stays.
 - An attachment whose item could not be written no longer leaves its bytes behind in the sync folder.
-- Export: one export per user at a time; a second one gets a clear message.
+- Export: one export per user at a time, at most two on the whole server, and only with enough free temporary space;
+  otherwise a clear message (429 / 507), nothing exported.
+- Text shared into Note4ALL from another app or link is marked as such above the title until it is saved.
 - Read view: a backslash before punctuation is an escape as in Joplin (`\<` from OneNote imports); an image first in a
   list item stands on its own line; U+FFFC in a tag stays a space also inside quoted attribute values.
 - Formatted editor: empty lines at the end of a new or changed text are dropped instead of being saved as `<br />`
@@ -136,7 +144,11 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
   only to http(s), mailto and notes. The editor's code is loaded only from the app's own address allowed by the
   page's policy.
 - Test features: while switched off, every test route answers 404 (also without login and on the notes address).
-- Share links do not leak location data by default (see above); videos are withheld.
+- Share links do not leak location data by default (see above); videos are withheld. The share dialog says plainly
+  that only pictures are cleaned: PDFs, Office documents and ZIP archives keep what is embedded in them.
+- Cleaned pictures of share links are made once per file version and link and kept in the app data (per link, at most
+  64 MiB per link and 512 MiB in all; removed with the link, for deactivated or ended links and after 7 days by the
+  daily purge), not cleaned again on every request.
 
 ### For admins
 - *Allow test features* (off by default) on the admin page; each user still opts in.
@@ -155,6 +167,16 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
 - Moving by drag and drop works only with a mouse, not on phones.
 - Android's *Share → Note4ALL* needs the online view installed from Chrome; Safari on the iPhone does not offer it.
 - The Spanish texts are a machine translation.
+- Joplin before 2.15 has no trash and ignores `deleted_time`: what the online view moves to the trash stays visible
+  there, and a change there can bring it back out of the trash.
+- Export (test feature): the two server-wide slots are held until a download has finished; very slow downloads can
+  keep others waiting (429), at most until Nextcloud's lock time-out after a killed process.
+- Items left in the trash by a restore that stopped midway keep their trash time: restoring their notebook does not
+  bring them back, they stay one entry in the trash (restore them there).
+- Cleaned copies of shared pictures stay in the app data until the link is revoked, deactivated or ends, at most
+  7 days (also when the picture was deleted meanwhile; nothing is served for it).
+- A save writes the note file in place (Nextcloud's file API has no atomic replace that keeps the file id, versions
+  and locks): a server stop in that moment can leave the file incomplete; Nextcloud's versions keep the state before.
 
 ## [0.4.0] - 2026-12-25
 

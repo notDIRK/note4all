@@ -458,8 +458,10 @@ context menu key) and choose *Share …*; the dialog shows how many notes become
 - **[Location data](docs/guide.en.md#share-location):** per link, *Share location data* is off by default (also for links made before 0.5). Then photos
   (JPEG, PNG, WebP, GIF) are delivered without EXIF/GPS/XMP data (a cleaned copy; the original never changes);
   images that cannot be cleaned safely (TIFF, HEIC, AVIF, …) and **videos** (MP4, MOV, 3GP, M4A, WebM, AVI) are not
-  delivered at all, because phones write the place into them. On: everything as stored. PDFs and other files are
-  always delivered as stored.
+  delivered at all, because phones write the place into them. On: everything as stored. Only pictures are cleaned:
+  PDFs, Office documents, ZIP archives and all other files are always delivered as stored, with everything embedded
+  in them. A cleaned copy is made once per file version and link (app data, at most 64 MiB per link, 512 MiB in all,
+  removed with the link, at the latest after 7 days).
 - **Links between notes:** *Linked from* below a shared note lists only notes inside the same link; no title of a
   note outside it is shown.
 - **Never shared:** tags and Notebook Multitool marks of the notes, notes and notebooks you hid in the online view
@@ -709,7 +711,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     php tests/online/unit-locks.php              # every lock key fits oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 260: editing: Joplin format (golden files of the Joplin CLI), time rule, input,
                                                  # lock files, E2EE/format of info.json, conflict copy
-    php tests/online/unit-writer.php             # 108: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites,
+    php tests/online/unit-writer.php             # 119: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites,
                                                  # no orphan attachment bytes, trash groups (0.5)
     php tests/online/unit-struct.php             # 118: new items, move, tags, attachments, trash, notebook rename (0.5)
     php tests/online/unit-export.php             # 18: the export (test feature): Joplin's Markdown + Front Matter layout
@@ -751,10 +753,10 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     tests/check-editor-build.sh      # editor bundle: exact versions, lockfile integrity, no install scripts, rebuilt byte
                                      # for byte, licence list (also in run.sh and CI)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 234 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
-                                     # rename, tags, attachments, trash, an interrupted notebook trash, export and its lock)
+                                     # 243 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
+                                     # rename, tags, attachments, trash, an interrupted notebook trash vs. a Joplin multi-delete, export and its limits)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
-                                     # 144 (MOCK: 122): stage C in the browser (new, move, rename, tags, attachments, trash, share target)
+                                     # 146 (MOCK: 124): stage C in the browser (new, move, rename, tags, attachments, trash, share target)
                                      # and with the formatted editor: toolbar attach, paste, drop, photo-data switch, move and
                                      # trash while editing, a change elsewhere before a move; view settings in every note view
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<dir>] tests/online/check-ux-browser.sh
@@ -763,7 +765,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # Delete asks, picture names and menu, fresh lists and counts, phone (message, "⋯", toolbar),
                                      # a new note opens at once while the index is busy
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
-                                     # 110, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
+                                     # 116, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
                                      # against the edit routes in its own throwaway container: takes the edit, Joplin's own
                                      # conflict note, conflict copy as a normal note, second client, an edit with the
                                      # formatted editor read byte for byte outside it, E2EE refused

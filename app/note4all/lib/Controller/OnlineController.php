@@ -414,7 +414,7 @@ class OnlineController extends Controller {
 			'shGeoOff' => $this->l->t("Photos are shown without place, time taken and camera data; videos are not shown. Note4ALL removes the data from a copy while sending; your originals stay unchanged."),
 			'shGeoOnL' => $this->l->t("On:"),
 			'shGeoOn' => $this->l->t("Anyone with the link can read from the photos and videos where and when they were taken – often that is your home address."),
-			'shGeoScope' => $this->l->t('Applies to pictures and videos. While the switch is off, pictures are cleaned (JPEG, PNG, WebP, GIF); pictures that cannot be cleaned (HEIC, TIFF, AVIF, over 20 MB) and videos (MP4, MOV and others – phones write the place into them) are not shown. PDFs and other files stay as they are, with their metadata. Takes effect with “Save” or “Create link”.'),
+			'shGeoScope' => $this->l->t('Applies to pictures and videos. While the switch is off, pictures are cleaned (JPEG, PNG, WebP, GIF); pictures that cannot be cleaned (HEIC, TIFF, AVIF, over 20 MB) and videos (MP4, MOV and others – phones write the place into them) are not shown. Only pictures are cleaned: PDFs, Office documents, ZIP archives and all other files go out exactly as stored, with everything embedded in them (author, comments, earlier edits, photos inside them with their place). Takes effect with “Save” or “Create link”.'),
 			'shLink' => $this->l->t('Link'),
 			'shCopy' => $this->l->t('Copy'),
 			'shHits0' => $this->l->t('No views yet (no IP addresses stored)'),
@@ -765,6 +765,8 @@ class OnlineController extends Controller {
 			'trRestoredTop' => $this->l->t('“%s” restored at the top level because its former notebook is gone', ['%s']),
 			'exNone' => $this->l->t('Nothing to export.'),
 			'exBusy' => $this->l->t('An export is already running for your account. Try again when its download has finished.'),
+			'exServer' => $this->l->t('Too many exports are running on this server right now. Try again in a few minutes.'),
+			'exSpace' => $this->l->t('The server has too little free temporary space for this export right now. Export less at once, or try again later.'),
 			'exSkipped' => $this->l->t('%s encrypted or unreadable notes were left out.', ['%s']),
 			'wTooMany' => $this->l->t('Too many items at once for the online view (at most %s): please do this in Joplin.', ['%s']),
 			'nbActions' => $this->l->t('Notebook actions'),
@@ -778,10 +780,12 @@ class OnlineController extends Controller {
 			'rnHint' => $this->l->t('Your Joplin apps show the new name after their next sync.'),
 			'rnDone' => $this->l->t('“%1$s” renamed to “%2$s”', ['%1$s', '%2$s']),
 			'tgRow' => $this->l->t('Went into the trash together: %s', ['%s']),
-			'tgInfo' => $this->l->t('These went into the trash together, without their notebook – for example when moving a notebook to the trash stopped midway. “Restore” puts all of them back where they were.'),
+			'tgInfo' => $this->l->t('Moving a notebook to the trash stopped midway: these went in, their notebook did not. “Restore” puts all of them back where they were.'),
+			'tgInfoSame' => $this->l->t('These went into the trash at the same moment, without their notebook – for example notes deleted together in Joplin, or the rest of a restore that stopped midway. “Restore” puts all of them back where they were; the list below restores single ones.'),
 			'tgDone' => $this->l->t('Restored: %s', ['%s']),
 			'tgLeft' => $this->l->t('Restored. %s notes stay in the trash because their notebook is gone: restore them one by one.', ['%s']),
 			'stNoNb' => $this->l->t('Create a notebook first – the shared text was not saved.'),
+			'stHint' => $this->l->t('Taken from a shared link or another app – not saved yet. Check the text before you save.'),
 			'newNoNb' => $this->l->t('Create a notebook first: a new note needs one.'),
 			'upKeptS' => $this->l->t('photo data kept'),
 			'topLevel' => $this->l->t('Top level'),
@@ -1803,6 +1807,17 @@ class OnlineController extends Controller {
 				$at = (string)(end($common) ?: '');
 				unset($g['parents']);
 				$groups[$t] = $g + ['folder' => $at, 'folderTitle' => $at !== '' && !($items[$at]['f'] & 1) ? $title($at) : ''];
+			}
+			// critic 0.5 E3 M1: "a notebook trash that stopped midway" only for a recorded run of the online view (in this
+			// sync folder); items Joplin deleted together (one time) are just "went into the trash at the same time"
+			$runs = [];
+			foreach ($this->settings->trashRuns($user->getUID()) as $run) {
+				if ($run['root'] === (string)($idx['folder'] ?? '')) {
+					$runs[$run['t']] = true;
+				}
+			}
+			foreach ($groups as $t => $g) {
+				$groups[$t]['run'] = isset($runs[(string)$t]);
 			}
 		}
 		$by = fn ($a, $b) => $b['deleted'] <=> $a['deleted'];

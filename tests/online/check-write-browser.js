@@ -37,7 +37,7 @@ async function mock(ctx) {
 		if (p === 'create/folder') return json(route, 200, { id: NEWNB, title: b.title });
 		if (p === 'trash') return json(route, 200, { notes: [{ id: I.B, title: 'Besprechung', updated: Date.now(), folder: I.P, folderTitle: 'Projekt', folderGone: true }],
 			folders: [{ id: 'a9'.repeat(16), title: 'Reisen', updated: Date.now(), parent: '', parentTitle: '', notes: 2, folders: 1 }],
-			groups: [{ time: '1766224800000', updated: Date.now() - 1000, notes: 2, folders: 0, folder: I.P, folderTitle: 'Projekt',
+			groups: [{ time: '1766224800000', run: true, updated: Date.now() - 1000, notes: 2, folders: 0, folder: I.P, folderTitle: 'Projekt',
 				items: [{ id: I.C, kind: 'note', title: 'Einkauf' }, { id: I.D, kind: 'note', title: 'Tief' }] }] });
 		if (p === 'trash/restore') return json(route, 200, { ok: true, notes: 2, folders: 0, left: 0 });
 		const [kind, id, what] = p.split('/');
@@ -695,7 +695,11 @@ async function mock(ctx) {
 			await page.locator('#list').innerText() + ' | disk ' + [I.C, I.D].map(id => field(disk(id), 'deleted_time')).join(',') + ' | ' + await page.evaluate(() => fetch('api/trash', { headers: { 'X-Note4ALL': '1' } }).then(r => r.text())));
 		if (!MOCK) check('(tg) its notes are not listed alone', await page.locator(`#list .row[data-trash="${I.C}"], #list .row[data-trash="${I.D}"]`).count() === 0);
 		await grow.locator('button.go').click();
-		check('(tg) opened: what it is, its notes, "Wiederherstellen"', await until(async () => /ohne ihr Notizbuch/.test(await page.locator('#reader').innerText().catch(() => '')))
+		// critic 0.5 E3 M1: "stopped midway" only for a recorded run of the online view (MOCK: run true); made on the disk
+		// (as Joplin's multi-select delete: one time, no run) it says "at the same moment"
+		const tgText = MOCK ? /brach mittendrin ab: Diese Einträge kamen hinein/ : /im selben Moment in den Papierkorb, ohne ihr Notizbuch/;
+		check('(tg) opened: what it is (run or not), its notes, "Wiederherstellen"', await until(async () => tgText.test(await page.locator('#reader').innerText().catch(() => '')))
+			&& (MOCK || !/mittendrin ab:/.test(await page.locator('#reader').innerText()))
 			&& (await page.locator('#tg-items li').allInnerTexts()).length === 2 && await page.locator('#untrash').count() === 1, await page.locator('#reader').innerText().catch(() => ''));
 		check('(tg) each of them can also be restored alone', await page.locator('#tg-items button[data-restore]').count() === 2
 			&& (await page.locator('#tg-items button[data-restore]').allInnerTexts()).every(t => t === 'Wiederherstellen'));
@@ -730,12 +734,16 @@ async function mock(ctx) {
 		await page.goto(ONLINE + '#new');
 		check('(8) #new opens a new note, title focused', await page.locator('#edit-title').waitFor({ timeout: 15000 }).then(() => true, () => false)
 			&& await until(async () => await page.evaluate(() => document.activeElement?.id) === 'edit-title'));
+		check('(8) #new: no "shared" hint (nothing came from outside)', await page.locator('#st-hint').count() === 0);
 		await page.goto('about:blank');
 		await page.goto(ONLINE + '?st_title=Linsensuppe&st_text=Lecker&st_url=' + encodeURIComponent('https://example.org/suppe'));
 		await page.locator('#edit-title').waitFor({ timeout: 15000 }).catch(() => {});
 		const stTitle = await page.locator('#edit-title').inputValue().catch(() => '');
 		const stBody = await page.locator('#edit-body').inputValue().catch(() => '');
 		check('(8) share target: a new note prefilled with title, text and link', stTitle === 'Linsensuppe' && /Lecker/.test(stBody) && /https:\/\/example\.org\/suppe/.test(stBody), stTitle + ' | ' + stBody);
+		check('(8) share target: a hint says where the text comes from (a shared link or app), not saved yet', await until(async () =>
+			/^Aus einem geteilten Link oder einer anderen App übernommen – noch nicht gespeichert\. Prüf(e|en Sie) den Text, bevor (du|Sie) speicher(st|n)\.$/.test(await page.locator('#st-hint').innerText().catch(() => ''))),
+			await page.locator('#st-hint').innerText().catch(() => '(no #st-hint)'));
 		await sleep(3000);
 		check('(8) share target: nothing created automatically', postsTo(/^create\/note$/).length === c0);
 		const saveBtn = page.locator('#edit-save');
