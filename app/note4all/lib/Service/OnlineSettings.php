@@ -124,6 +124,46 @@ class OnlineSettings {
 		}
 	}
 
+	/**
+	 * Light or dark (B24 0.6): 'auto' (the default: Nextcloud's own theme of the user if it is light or dark, else the
+	 * system), 'light' or 'dark'; kept for the account. Display only.
+	 */
+	public const THEME_KEY = 'online_theme';
+	public const THEMES = ['auto', 'light', 'dark'];
+
+	public function theme(string $uid): string {
+		$v = $this->config->getUserValue($uid, self::APP, self::THEME_KEY, '');
+		return in_array($v, ['light', 'dark'], true) ? $v : 'auto';
+	}
+
+	public function setTheme(string $uid, string $theme): void {
+		if (in_array($theme, ['light', 'dark'], true)) {
+			$this->config->setUserValue($uid, self::APP, self::THEME_KEY, $theme);
+		} else {
+			$this->config->deleteUserValue($uid, self::APP, self::THEME_KEY);
+		}
+	}
+
+	/** "Automatic": Nextcloud's theme chosen by the user (Settings › Appearance), 'light' | 'dark', or '' (the system). */
+	public function ncTheme(string $uid): string {
+		$on = json_decode($this->config->getUserValue($uid, 'theming', 'enabled-themes', '[]'), true);
+		foreach (is_array($on) ? $on : [] as $t) {
+			if (is_string($t) && str_starts_with($t, 'dark')) {
+				return 'dark';
+			}
+			if (is_string($t) && str_starts_with($t, 'light')) {
+				return 'light';
+			}
+		}
+		return '';
+	}
+
+	/** The value of data-theme for the user's pages: 'light', 'dark' or '' (no attribute: the system decides). */
+	public function themeAttr(string $uid): string {
+		$t = $this->theme($uid);
+		return $t === 'auto' ? $this->ncTheme($uid) : $t;
+	}
+
 	/** Editor of the online view (0.5, W): 'wysiwyg' (formatted, the default) or 'markdown'; kept for the account. */
 	public const EDITOR_KEY = 'online_editor';
 	public const EDITOR_MODES = ['wysiwyg', 'markdown'];
@@ -499,7 +539,7 @@ class OnlineSettings {
 	public function all(string $uid): array {
 		$out = ['layout' => $this->layout($uid), 'pwaHint' => $this->pwaHint($uid), 'autosave' => $this->autosave($uid),
 			'keepMeta' => $this->keepMeta($uid), 'maps' => $this->maps($uid),
-			'editor' => $this->editorMode($uid), 'view' => $this->view($uid), 'openEdit' => $this->openEdit($uid)];
+			'editor' => $this->editorMode($uid), 'view' => $this->view($uid), 'openEdit' => $this->openEdit($uid), 'theme' => $this->theme($uid)];
 		foreach (self::HIDDEN_PARAMS as $key => $kind) {
 			$out[$key] = $this->hidden($uid, $kind);
 		}

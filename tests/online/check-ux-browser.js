@@ -25,7 +25,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if (await fn()) return true; await sleep(200); } return false; };
 
 (async () => {
-	for (const k of ['online_editor', 'online_view', 'online_open_edit', 'online_pwa_hint']) occ('user:setting', '--delete', USER, 'note4all', k);
+	for (const k of ['online_editor', 'online_view', 'online_open_edit', 'online_pwa_hint', 'online_theme']) occ('user:setting', '--delete', USER, 'note4all', k);
 	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
 	const ctx = await browser.newContext({ locale: 'de-DE', timezoneId: 'Europe/Berlin', viewport: { width: 1400, height: 850 } });
 	const page = await ctx.newPage();
@@ -370,6 +370,71 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(M1) Ctrl+Z takes the pasted link back', await until(async () => await ta.inputValue() === before2, 3000), await ta.inputValue());
 		await page.locator('#edit-done, #edit-cancel').first().click().catch(() => {});
 		occ('user:setting', '--delete', USER, 'note4all', 'online_editor');
+		// ---- B23 (0.6): a visible way back to Nextcloud in the page head (also in the installed web app) ----
+		await page.goto(ONLINE + '#note=' + I.K);
+		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+		const back = page.locator('header a#nc-back');
+		const backHref = await back.getAttribute('href').catch(() => null);
+		check('(B23) the head has a link "Nextcloud" back to Nextcloud\'s start page (from the server)', await back.isVisible().catch(() => false)
+			&& /Nextcloud/.test(await back.innerText().catch(() => '')) && !!backHref && !/apps\/note4all/.test(backHref), backHref || '');
+		check('(B23) its accessible name says where it goes', /Nextcloud/.test(await back.getAttribute('aria-label').catch(() => '') || '') && /Zurück/.test(await back.getAttribute('aria-label').catch(() => '') || ''),
+			await back.getAttribute('aria-label').catch(() => ''));
+		await page.reload(); // a fresh page: Tab starts at its beginning
+		await page.locator('#tree button.go').first().waitFor({ timeout: 30000 });
+		await page.keyboard.press('Tab');
+		check('(B23) the first stop of the keyboard (Tab)', await focusId() === 'nc-back', await focusId());
+		await Promise.all([page.waitForURL(u => !u.toString().includes('/apps/note4all/'), { timeout: 20000 }).catch(() => {}), page.keyboard.press('Enter')]);
+		check('(B23) Enter on it opens Nextcloud', !page.url().includes('/apps/note4all/') && page.url().startsWith(NC), page.url());
+
+		// ---- B24 (0.6, mockup scene 18): Automatic / Light / Dark in the head, kept for the account, set by the server ----
+		const bgOf = async (loc = page) => loc.evaluate ? loc.evaluate(() => getComputedStyle(document.body).backgroundColor) : '';
+		const frameBg = () => page.frameLocator('#reader iframe').locator('body').evaluate(b => [b.ownerDocument.documentElement.dataset.theme || '', getComputedStyle(b).backgroundColor].join(' '), null, { timeout: 5000 }).catch(e => 'ERR ' + e.message.split('\n')[0]);
+		const DARKBG = 'rgb(26, 26, 26)', LIGHTBG = 'rgb(255, 255, 255)';
+		await page.emulateMedia({ colorScheme: 'light' });
+		await page.goto(ONLINE + '#note=' + I.K);
+		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+		const thb = page.locator('header #theme-btn');
+		check('(B24) the head has the button "Darstellung" (a menu)', await thb.isVisible().catch(() => false) && await thb.getAttribute('aria-haspopup').catch(() => '') === 'menu'
+			&& /Darstellung/.test(await thb.getAttribute('aria-label').catch(() => '') || ''), await thb.getAttribute('aria-label').catch(() => ''));
+		await thb.click().catch(() => {});
+		const radios = page.locator('.cmenu [role=menuitemradio]');
+		check('(B24) its menu: Automatisch, Hell, Dunkel; Automatisch checked', JSON.stringify((await radios.allInnerTexts().catch(() => [])).map(t => t.trim().split(/\s*\(/)[0]))
+			=== JSON.stringify(['Automatisch', 'Hell', 'Dunkel']) && await radios.nth(0).getAttribute('aria-checked').catch(() => '') === 'true',
+			JSON.stringify(await radios.allInnerTexts().catch(() => [])));
+		await radios.nth(2).click().catch(() => {});
+		check('(B24) "Dunkel": the page is dark at once, although the system is light', await until(async () => await page.evaluate(() => document.documentElement.dataset.theme) === 'dark' && await bgOf() === DARKBG, 3000),
+			await page.evaluate(() => document.documentElement.dataset.theme) + ' ' + await bgOf());
+		check('(B24) and the note\'s frame at once', await until(async () => await frameBg() === 'dark ' + DARKBG, 3000), await frameBg());
+		check('(B24) kept in the account', await until(() => setting('online_theme') === 'dark', 5000), setting('online_theme'));
+		const raw = await page.request.get(ONLINE).then(r => r.text()).catch(() => '');
+		check('(B24) the server sets data-theme="dark" in the page\'s HTML (no flicker while loading)', /^<!DOCTYPE html><html [^>]*data-theme="dark"/.test(raw), raw.slice(0, 160));
+		const rawNote = await page.request.get(ONLINE + 'note/' + I.K).then(r => r.text()).catch(() => '');
+		check('(B24) and in the note\'s document', /^<!DOCTYPE html><html [^>]*data-theme="dark"/.test(rawNote), rawNote.slice(0, 160));
+		await page.reload();
+		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
+		check('(B24) after a reload still dark (page and note)', await bgOf() === DARKBG && await until(async () => await frameBg() === 'dark ' + DARKBG, 5000), await bgOf() + ' | ' + await frameBg());
+		await shot('ux-b24-dark.png');
+		await page.locator('#edit-note').click();
+		await page.locator('#n4a-pm').waitFor({ timeout: 20000 }).catch(() => {});
+		const edCol = await page.locator('#n4a-pm').evaluate(e => { const s = getComputedStyle(e); return s.color; }).catch(() => '');
+		check('(B24) the editor is dark as well (light text)', edCol === 'rgb(237, 237, 237)', edCol);
+		await page.locator('#edit-done').click().catch(() => {});
+		await page.locator('#reader iframe').waitFor({ timeout: 15000 }).catch(() => {});
+		// the other way round: "Hell" with a dark system
+		await page.emulateMedia({ colorScheme: 'dark' });
+		await thb.click().catch(() => {});
+		await radios.nth(1).click().catch(() => {});
+		check('(B24) "Hell" with a dark system: page and note light', await until(async () => await bgOf() === LIGHTBG && await frameBg() === 'light ' + LIGHTBG, 5000), await bgOf() + ' | ' + await frameBg());
+		check('(B24) "Hell" kept', await until(() => setting('online_theme') === 'light', 5000), setting('online_theme'));
+		await thb.click().catch(() => {});
+		check('(B24) the menu shows the choice', await radios.nth(1).getAttribute('aria-checked').catch(() => '') === 'true' && await radios.nth(0).getAttribute('aria-checked').catch(() => '') === 'false');
+		await radios.nth(0).click().catch(() => {});
+		check('(B24) "Automatisch" follows the system again (dark here), nothing stored', await until(async () => await bgOf() === DARKBG && await frameBg() === ' ' + DARKBG, 5000)
+			&& await until(() => setting('online_theme') === '', 5000), await bgOf() + ' | ' + await frameBg() + ' | ' + setting('online_theme'));
+		const rawAuto = await page.request.get(ONLINE).then(r => r.text()).catch(() => '');
+		check('(B24) "Automatisch": no data-theme in the HTML', /^<!DOCTYPE html><html /.test(rawAuto) && !/^<!DOCTYPE html><html [^>]*data-theme=/.test(rawAuto), rawAuto.slice(0, 120));
+		await page.emulateMedia({ colorScheme: 'light' });
+
 		check('no script error, no CSP violation (desktop)', errors.length === 0, errors.slice(0, 3).join(' | '));
 
 		// ---- M4: phone ----
@@ -379,6 +444,8 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		pp.on('pageerror', e => perr.push(String(e)));
 		await pp.goto(ONLINE + '#note=' + I.K);
 		await pp.locator('#reader iframe').waitFor({ timeout: 30000 });
+		const pb = await pp.locator('header a#nc-back').boundingBox().catch(() => null);
+		check('(B23) phone: the way back to Nextcloud is there (the logo, at least 40 px to tap)', !!pb && pb.width >= 40 && pb.height >= 40 && pb.x < 60, JSON.stringify(pb));
 		const hint = pp.locator('#pwa-hint');
 		await hint.waitFor({ timeout: 8000 }).catch(() => {});
 		const hb = await hint.boundingBox().catch(() => null);

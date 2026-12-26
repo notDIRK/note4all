@@ -96,7 +96,7 @@
 	.n4a-ed{padding:8px 10px}
 	.n4a-pm{font-size:16px}
 }
-@media (prefers-color-scheme:dark){.n4a-rh{border-color:var(--bg,#1a1a1a)}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .n4a-rh{border-color:var(--bg,#1a1a1a)}}:root[data-theme=dark] .n4a-rh{border-color:var(--bg,#1a1a1a)}
 /* page parts around the editor: mode switch row, notices, view settings panel */
 .edit [hidden]{display:none!important}
 .edit .modes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px;position:relative}

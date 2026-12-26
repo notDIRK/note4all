@@ -709,7 +709,14 @@
         "Undo a move or trash (while its message is shown)": "Verschieben oder Papierkorb rückgängig (solange die Meldung steht)",
         "With editing allowed, the switch “Open notes straight in the editor” starts every note you open in the editor.": "Ist Bearbeiten erlaubt, startet mit dem Schalter „Notizen direkt im Editor öffnen“ jede Notiz, die Sie öffnen, im Editor.",
         "⋯ %s unchanged parts": "⋯ %s unveränderte Abschnitte",
-        "⋯ 1 unchanged part": "⋯ 1 unveränderter Abschnitt"
+        "⋯ 1 unchanged part": "⋯ 1 unveränderter Abschnitt",
+        "Back to Nextcloud": "Zurück zu Nextcloud",
+        "Appearance": "Darstellung",
+        "Appearance: automatic, light or dark": "Darstellung: automatisch, hell oder dunkel",
+        "Automatic (as the system)": "Automatisch (wie das System)",
+        "Automatic (as Nextcloud)": "Automatisch (wie Nextcloud)",
+        "Light": "Hell",
+        "Dark": "Dunkel"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

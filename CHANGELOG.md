@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Online view: search results and the lists of several notebooks (All notes, recent, tags, links) show the full path
   of each note's notebook ("Notebook › Sub-notebook › …"), cut at the front when long, the whole path as a tooltip;
   a click on a part opens that notebook.
+- Online view: a way back to Nextcloud first in the page head ("Nextcloud" with the app grid; only the grid on a
+  phone), also in the installed web app; it opens Nextcloud's start page (B23).
+- Online view: light or dark chosen in the page head (Automatic / Light / Dark), kept for the account. "Automatic"
+  follows the theme chosen in Nextcloud, else the system. The server sets it in the page and the note documents, so
+  nothing flickers; it applies to the note, the editor, the page history and the dialogs (B24).
 
 ### Changed
 

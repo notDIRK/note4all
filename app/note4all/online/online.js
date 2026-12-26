@@ -1016,13 +1016,13 @@
 	function menu(e, items, opener) {
 		closeMenu();
 		const back = opener || document.activeElement;
-		const m = el('div', { cls: 'cmenu', role: 'menu', 'aria-label': opener?.textContent || null });
+		const m = el('div', { cls: 'cmenu', role: 'menu', 'aria-label': opener?.getAttribute('aria-label') || opener?.textContent || null });
 		let sep = false;
 		for (const it of items) {
 			if (!it) continue;
 			if (it === '-') { sep = m.childNodes.length > 0; continue; }
 			if (sep) { m.append(el('div', { cls: 'sep', role: 'separator' })); sep = false; }
-			const b = el('button', { type: 'button', role: 'menuitem', cls: it.cls, disabled: it.disabled ? 'disabled' : null },
+			const b = el('button', { type: 'button', role: it.checked === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.checked === undefined ? null : String(!!it.checked), cls: it.cls, disabled: it.disabled ? 'disabled' : null },
 				it.icon ? icon(it.icon) : null, it.hint ? el('span', { text: it.label }) : it.label, it.hint ? el('span', { cls: 'k', text: it.hint }) : null);
 			b.addEventListener('click', () => { closeMenu(); back?.focus?.(); it.run(); });
 			m.append(b);
@@ -1741,6 +1741,7 @@
 	function viewNote(fr) {
 		const d = fr?.contentDocument, b = d?.body;
 		if (!b || d.URL === 'about:blank') return; // not the empty start document of a frame that is still loading
+		themeOf(d);
 		b.style.lineHeight = VIEW_CSS.lh[vset.lh] || ''; b.style.fontSize = VIEW_CSS.fs[vset.fs] || ''; b.style.fontFamily = VIEW_CSS.ff[vset.ff] || '';
 		const w = VIEW_CSS.w[vset.w] || '';
 		b.style.maxWidth = w; b.style.marginLeft = w ? 'auto' : ''; b.style.marginRight = w ? 'auto' : '';
@@ -3313,6 +3314,35 @@
 			$('tree').querySelector(`button.go[data-folder="${id}"]`)?.focus();
 		});
 	}
+	// ---- Light or dark (B24 0.6, mockup scene 18): Automatic / Light / Dark, a setting of the account. The server
+	// sets data-theme in the HTML of the page and of every note document (no flicker); a change applies at once to the
+	// page (dialogs, editor, page history) and to the note frames open now. ----
+	const themeAttr = () => (prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : prefs.ncTheme === 'light' || prefs.ncTheme === 'dark' ? prefs.ncTheme : '');
+	function themeOf(d) {
+		const t = themeAttr();
+		if (t) d.documentElement.dataset.theme = t; else delete d.documentElement.dataset.theme;
+	}
+	function setTheme(t) {
+		prefs.theme = t;
+		themeOf(document);
+		for (const fr of document.querySelectorAll('iframe')) { try { const d = fr.contentDocument; if (d && d.URL !== 'about:blank') themeOf(d); } catch { /* not ours */ } }
+		$('theme-btn')?.querySelector('use')?.setAttribute('href', '#i-' + ({ light: 'sun', dark: 'moon' }[t] || 'auto'));
+		save({ theme: t }).catch(() => {}); // a setting of the account (all devices)
+	}
+	(() => {
+		const b = $('theme-btn');
+		if (!b) return;
+		const cur = () => (prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : 'auto');
+		const open = () => menu({}, [
+			{ label: prefs.ncTheme ? L.thAutoNc : L.thAuto, icon: cur() === 'auto' ? 'ok' : 'auto', checked: cur() === 'auto', run: () => setTheme('auto') },
+			{ label: L.thLight, icon: cur() === 'light' ? 'ok' : 'sun', checked: cur() === 'light', run: () => setTheme('light') },
+			{ label: L.thDark, icon: cur() === 'dark' ? 'ok' : 'moon', checked: cur() === 'dark', run: () => setTheme('dark') },
+		], b);
+		let wasOpen = false; // a click on the button while its menu is open closes it (the pointerdown closed it already)
+		b.addEventListener('pointerdown', () => { wasOpen = menuBtn === b; });
+		b.addEventListener('click', () => { if (wasOpen) { wasOpen = false; return; } open(); });
+		b.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); open(); } });
+	})();
 	(() => { // the overview also from the page's head (next to the search) and from every help
 		const b = el('button', { type: 'button', cls: 'keysb', id: 'keys-btn', title: (L.keys?.title || '') + ' (?)', 'aria-label': (L.keys?.title || '') + ' (?)', 'aria-keyshortcuts': '?' },
 			el('span', { 'aria-hidden': 'true', text: '⌨' }));

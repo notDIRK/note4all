@@ -179,6 +179,13 @@ class OnlineController extends Controller {
 		. '#pwa-hint .x{all:unset;cursor:pointer;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none}#pwa-hint .how{flex-basis:100%;padding:0 6px 4px 0}#pwa-hint .how p{margin:0 0 4px}#pwa-hint ol{margin:0;padding-left:18px}'
 		// 0.5: on a phone only "Edit" and "⋯" in the row of the note (the rest is in "⋯"), the keyboard overview
 		. '.btns .narrow{display:none!important}@media (max-width:760px){.btns .wide{display:none!important}.btns .narrow{display:inline-flex!important}}'
+		// B23: the way back to Nextcloud (first in the head); B24: the button "Appearance"; #hacts: the head's buttons on the right
+		. 'header .ncback{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 10px 0 8px;border-radius:8px;color:var(--hdrmuted);font-size:13px;text-decoration:none;white-space:nowrap;flex:none}'
+		. 'header .ncback:hover{background:var(--hdrin);color:var(--hdrfg)}header .ncback:focus-visible,header .hbtn:focus-visible{outline:2px solid var(--hdracc);outline-offset:1px}header .ncback .ic{width:18px;height:18px}'
+		. 'header .vsep{width:1px;height:24px;background:var(--hdrline);flex:none}'
+		. 'header .hacts{display:flex;align-items:center;gap:6px;flex:none}header .ro~.hacts{margin-left:0}'
+		. 'header .hbtn{all:unset;cursor:pointer;box-sizing:border-box;min-width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;color:var(--hdrmuted)}header .hbtn:hover{background:var(--hdrin);color:var(--hdrfg)}header .hbtn .ic{width:20px;height:20px}'
+		. '@media (max-width:760px){header .ncback span,header .vsep{display:none}header .ncback{min-width:40px;min-height:40px;justify-content:center;padding:0}header .hacts{margin-left:auto}}'
 		. 'header .keysb{all:unset;cursor:pointer;color:var(--hdrfg);font-size:18px;line-height:1;padding:4px 8px;border-radius:6px;border:1px solid var(--hdrline)}header .keysb:focus-visible{outline:2px solid var(--hdracc);outline-offset:1px}'
 		. '#keys-dlg{width:min(640px,96vw)}#keys-dlg .bd{grid-template-columns:1fr 1fr;align-items:start}#keys-dlg .bd>.hint{grid-column:1/-1}#keys-dlg h3{margin:0 0 6px;font:700 13px var(--fh)}'
 		. '#keys-dlg dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:12.5px}#keys-dlg dt{white-space:nowrap}#keys-dlg dd{margin:0;color:var(--fg)}'
@@ -273,6 +280,11 @@ class OnlineController extends Controller {
 		. '<symbol id="i-img" viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="11" rx="1.75"/><circle cx="7.5" cy="8.25" r="1.25"/><path d="M3.75 14l4-4 3 3 2-2 3.5 3.5"/></symbol>'
 		. '<symbol id="i-cam" viewBox="0 0 20 20"><path d="M3.5 7.25A1.75 1.75 0 0 1 5.25 5.5h1.5l1.25-1.75h4l1.25 1.75h1.5a1.75 1.75 0 0 1 1.75 1.75v7a1.75 1.75 0 0 1-1.75 1.75h-9.5a1.75 1.75 0 0 1-1.75-1.75z"/><circle cx="10" cy="10.5" r="2.75"/></symbol>'
 		. '<symbol id="i-export" viewBox="0 0 20 20"><path d="M10 3.5v9M6.75 9.25L10 12.5l3.25-3.25"/><path d="M4 13.5v1.25A1.75 1.75 0 0 0 5.75 16.5h8.5A1.75 1.75 0 0 0 16 14.75V13.5"/></symbol>'
+		// B23/B24 (0.6): the app grid of Nextcloud (the way back), sun, moon, automatic (half filled)
+		. '<symbol id="i-apps" viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="5" height="5" rx="1"/><rect x="11.5" y="3.5" width="5" height="5" rx="1"/><rect x="3.5" y="11.5" width="5" height="5" rx="1"/><rect x="11.5" y="11.5" width="5" height="5" rx="1"/></symbol>'
+		. '<symbol id="i-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.25"/><path d="M10 2.5v1.5M10 16v1.5M4.7 4.7l1.06 1.06M14.24 14.24l1.06 1.06M2.5 10H4M16 10h1.5M4.7 15.3l1.06-1.06M14.24 5.76l1.06-1.06"/></symbol>'
+		. '<symbol id="i-moon" viewBox="0 0 20 20"><path d="M16.5 12.1A6.75 6.75 0 0 1 7.9 3.5a6.75 6.75 0 1 0 8.6 8.6z"/></symbol>'
+		. '<symbol id="i-auto" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.75"/><path d="M10 3.25a6.75 6.75 0 0 1 0 13.5z" fill="currentColor"/></symbol>'
 		. '</svg>';
 
 	/** Notes in the list "recently edited" (C, 0.5). */
@@ -799,6 +811,12 @@ class OnlineController extends Controller {
 			'shotName' => $this->l->t('Screenshot'),
 			'openEdit' => $this->l->t('Open notes straight in the editor'),
 			'openEditHint' => $this->l->t('A note you open from the list or a link starts in the editor. A setting of your account.'),
+			// 0.6 B24: light or dark
+			'thAuto' => $this->l->t('Automatic (as the system)'),
+			'thAutoNc' => $this->l->t('Automatic (as Nextcloud)'),
+			'thLight' => $this->l->t('Light'),
+			'thDark' => $this->l->t('Dark'),
+			'thMenu' => $this->l->t('Appearance'),
 			'kCtrl' => $this->l->t('Ctrl'), 'kAlt' => $this->l->t('Alt'), 'kDel' => $this->l->t('Delete'),
 			'keys' => [
 				'title' => $this->l->t('Keyboard shortcuts'),
@@ -819,7 +837,8 @@ class OnlineController extends Controller {
 		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID()),
 			'autosave' => $this->settings->autosave($user->getUID()), 'keepMeta' => $this->settings->keepMeta($user->getUID()),
 			'maps' => $this->settings->maps($user->getUID()), 'ncMaps' => $this->ncMaps($user),
-			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID())];
+			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID()),
+			'theme' => $this->settings->theme($user->getUID()), 'ncTheme' => $this->settings->ncTheme($user->getUID())];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
@@ -827,8 +846,8 @@ class OnlineController extends Controller {
 		$text['help'] = $this->helpTexts($this->settings->testFeatures($user->getUID()));
 		$editor = EditorAssetController::policy($this->origins);
 		$fonts = $this->origins->app('font/');
-		$css = Theme::css($fonts) . self::PAGE_CSS;
-		$html = '<!DOCTYPE html><html lang="' . $e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
+		$css = Theme::modes(Theme::css($fonts) . self::PAGE_CSS);
+		$html = '<!DOCTYPE html><html lang="' . $e(str_replace('_', '-', $this->l->getLanguageCode())) . '"' . $this->themeAttr($user->getUID()) . '><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
 			. '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $e($title) . '</title>'
 			// Home screen web app (PWA stage 1): manifest and icons only, no service worker, nothing offline.
 			. '<link rel="manifest" href="' . $e($manifest) . '"><meta name="theme-color" content="' . self::THEME . '">'
@@ -842,9 +861,14 @@ class OnlineController extends Controller {
 			. ' data-versions="' . ($this->appManager->isEnabledForUser('files_versions', $user) ? '1' : '0') . '"'
 			. ' data-prefs="' . $e((string)json_encode($prefs)) . '"'
 			. ' data-l10n="' . $e((string)json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '">'
-			. '<header>' . Theme::brand('Online') . '<input id="q" type="search" placeholder="' . $e($this->l->t('Search title, text, tags (#tag) and links (link:)'))
+			. '<header><a class="ncback" id="nc-back" href="' . $e($this->urlGenerator->linkToDefaultPageUrl()) . '" aria-label="' . $e($this->l->t('Back to Nextcloud')) . '" title="' . $e($this->l->t('Back to Nextcloud')) . '">'
+			. '<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-apps"/></svg><span>Nextcloud</span></a><span class="vsep" aria-hidden="true"></span>'
+			. Theme::brand('Online') . '<input id="q" type="search" placeholder="' . $e($this->l->t('Search title, text, tags (#tag) and links (link:)'))
 			. '" aria-label="' . $e($this->l->t('Search title, text, tags (#tag) and links (link:)')) . '" autocomplete="off">'
-			. '<span class="ro">' . $e($this->l->t('No copy in the browser')) . '</span></header><main>'
+			. '<span class="ro">' . $e($this->l->t('No copy in the browser')) . '</span>'
+			// the buttons on the right of the head (B24 "Appearance"; the page script adds its own here)
+			. '<span class="hacts" id="hacts"><button type="button" class="hbtn" id="theme-btn" aria-haspopup="menu" aria-expanded="false" aria-label="' . $e($this->l->t('Appearance')) . '" title="' . $e($this->l->t('Appearance: automatic, light or dark')) . '">'
+			. '<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-' . ['auto' => 'auto', 'light' => 'sun', 'dark' => 'moon'][$this->settings->theme($user->getUID())] . '"/></svg></button></span></header><main>'
 			. '<section class="pane" id="p1" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="ptitle"><span>' . $e($this->l->t('Notebooks'))
 			// B40 (0.6): read notebooks, list and settings again without reloading the page (also: pull down on the phone)
 			. '</span><button type="button" class="refresh" id="refresh-btn" title="' . $e($this->l->t('Refresh')) . '" aria-label="' . $e($this->l->t('Refresh')) . '">⟳</button>'
@@ -870,6 +894,12 @@ class OnlineController extends Controller {
 		$r = new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 		$r->addHeader('Cross-Origin-Opener-Policy', 'same-origin');
 		return $r;
+	}
+
+	/** data-theme of the user's pages (B24): ' data-theme="dark"' etc., or '' (the system decides). */
+	private function themeAttr(string $uid): string {
+		$t = $this->settings->themeAttr($uid);
+		return $t === '' ? '' : ' data-theme="' . $t . '"';
 	}
 
 	/** The user guide on GitHub in the user's language (German, Spanish, else English); the help popovers link to its sections. */
@@ -1315,8 +1345,8 @@ class OnlineController extends Controller {
 			$body .= $this->backlinks($uid, $idx['items'], $id);
 		}
 		$fonts = $this->origins->app('font/');
-		$css = Theme::css($fonts) . self::NOTE_CSS;
-		$html = '<!DOCTYPE html><html lang="' . Sanitizer::e(str_replace('_', '-', $this->l->getLanguageCode())) . '"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
+		$css = Theme::modes(Theme::css($fonts) . self::NOTE_CSS);
+		$html = '<!DOCTYPE html><html lang="' . Sanitizer::e(str_replace('_', '-', $this->l->getLanguageCode())) . '"' . $this->themeAttr($uid) . '><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
 			. '<style>' . $css . '</style></head><body><article>' . $body . '</article></body></html>';
 		$res = $this->origins->app('online/res/');
 		$csp = "default-src 'none'; img-src " . $res . " data:; style-src 'sha256-" . base64_encode(hash('sha256', $css, true)) . "'; font-src " . $fonts . '; '
@@ -1591,10 +1621,12 @@ class OnlineController extends Controller {
 		if ($changes === false) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
-		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null)
+		$theme = array_key_exists('theme', $params) ? $params['theme'] : null;          // 0.6 B24: 'auto' | 'light' | 'dark'
+		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $theme === null)
 			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
 			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
+			|| ($theme !== null && !in_array($theme, OnlineSettings::THEMES, true))
 			|| ($view !== null && OnlineSettings::normalizeView($view) === null)
 			|| ($layout !== [] && OnlineSettings::normalizeLayout($layout) === null)) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
@@ -1633,6 +1665,9 @@ class OnlineController extends Controller {
 		}
 		if ($openEdit !== null) {
 			$this->settings->setOpenEdit($uid, $openEdit);
+		}
+		if ($theme !== null) {
+			$this->settings->setTheme($uid, $theme);
 		}
 		return OnlineResponse::json($this->settings->all($uid));
 	}

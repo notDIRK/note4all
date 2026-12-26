@@ -57,6 +57,27 @@ final class Theme {
 			. '.brand b{color:var(--hdracc);font-weight:800}.brand i{font-style:normal;font-weight:500;color:var(--hdrmuted);font-size:14px}.brand .logo{flex:none}';
 	}
 
+	/**
+	 * Light or dark chosen by the user (B24 0.6): the pages of the account carry data-theme="light" | "dark" on <html>
+	 * (none: the system decides). Every "@media (prefers-color-scheme:dark){…}" block of $css is turned into one that
+	 * applies only without data-theme="light", plus the same rules for data-theme="dark" whatever the system says.
+	 * Only flat blocks (selector{declarations}), as this app writes them.
+	 */
+	public static function modes(string $css): string {
+		$auto = ':root:not([data-theme=light])';
+		$dark = ':root[data-theme=dark]';
+		$scope = fn (string $rules, string $p) => preg_replace_callback('/([^{}]+)\{([^{}]*)\}/', function (array $m) use ($p): string {
+			$sels = array_map(function (string $x) use ($p): string {
+				$x = trim($x);
+				return str_starts_with($x, ':root') ? $p . substr($x, 5) : $p . ' ' . $x;
+			}, explode(',', $m[1]));
+			return implode(',', $sels) . '{' . $m[2] . '}';
+		}, $rules);
+		$out = preg_replace_callback('/@media \(prefers-color-scheme:dark\)\{((?:[^{}]+\{[^{}]*\})*)\}/', fn (array $m) =>
+			'@media (prefers-color-scheme:dark){' . $scope($m[1], $auto) . '}' . $scope($m[1], $dark), $css);
+		return $out . ':root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}';
+	}
+
 	/** The brand for the dark header: logo, "Note4ALL" and an optional second word (e.g. "Online"), escaped. */
 	public static function brand(string $sub = ''): string {
 		return '<h1 class="brand">' . self::LOGO . '<span>Note4<b>ALL</b></span>' . ($sub !== '' ? ' <i>' . Sanitizer::e($sub) . '</i>' : '') . '</h1>';
