@@ -77,5 +77,7 @@ if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/prefs} tests/online/check-prefs-browser.sh; fi
 # Slow, hanging and failing answers (B25 "frozen columns"): time limits, "Wiederholen" in the column, one tree poll.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/robust} tests/online/check-robust-browser.sh; fi
+# Quick note and the default notebook (B11 0.6): the head's button, Alt+N, the server's check of the setting.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/quick} tests/online/check-quick-browser.sh; fi
 tests/check-static.sh
 if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi
