@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Online view: a line break made with Shift+Enter in the editor (a backslash at the end of the line) showed a
   visible "\" before the break; it is now a plain line break, as in Joplin. Code blocks are unchanged.
+- Online view: "Show in notebook" on a note (for example in the search results) opened the notebook but did not select
+  the note; the note is now selected, scrolled into view and focused.
 
 ## [0.5.0] - 2026-12-26
 

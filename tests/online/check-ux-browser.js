@@ -177,6 +177,18 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(m7) opened by its address: the list shows its notebook with it selected', await until(async () =>
 			(await page.locator(`#list .row.sel[data-note="${I.K}"]`).count()) === 1, 10000), (await listIds()).join(','));
 
+		// ---- B13 (0.5.1, Dirk 26.12.): "Im Notizbuch zeigen" on a search result: the notebook with that note selected ----
+		await goFolder(I.Q);
+		await page.fill('#q', 'Beta');
+		await page.locator(`#list .row[data-note="${I.B}"]`).waitFor({ timeout: 10000 });
+		await page.locator(`#list .row[data-note="${I.B}"]`).click({ button: 'right' });
+		await page.locator('.cmenu button', { hasText: 'Im Notizbuch zeigen' }).click();
+		check('(B13) "Im Notizbuch zeigen": the list shows the notebook with that note selected', await until(async () =>
+			(await page.locator('#crumb').innerText().catch(() => '')).includes('Projekte')
+			&& (await page.locator(`#list .row.sel[data-note="${I.B}"]`).count()) === 1, 10000), (await listIds()).join(',') + ' sel=' + await page.$$eval('#list .row.sel', rs => rs.map(r => r.dataset.note).join(',')));
+		check('(B13) the note has the focus (Enter opens it, arrow keys go on from it)', await until(() => page.evaluate(id => document.activeElement?.closest('.row')?.dataset.note === id, I.B), 5000));
+		check('(B13) the search is left', await page.locator('#q').inputValue() === '');
+
 		// ---- M3: "Notizen direkt im Editor öffnen" ----
 		await page.locator('#view-btn').click();
 		const sw = page.locator('#view-openedit');

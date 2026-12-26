@@ -63,6 +63,7 @@
 	let filter = { inc: [], exc: [], mode: 'all' };
 	let query = '';
 	let selected = null; // note id
+	let listNext = null; // offset of the list's next page, null when it is complete
 	let listToken = 0;
 	let showHidden = false;
 	// Hidden by the user (Nextcloud user settings): notebooks (with sub-notebooks), notes, tags.
@@ -343,13 +344,33 @@
 	const setHidden = ids => saveHidden('hidden', ids);
 
 	// ---- Navigation ----
-	function goFolder(id) {
+	/** note: a note of this notebook to select in its list ("Im Notizbuch zeigen", B13 0.5.1): marked, in view, focused. */
+	function goFolder(id, note = null) {
 		leaveShared();
 		view = { kind: 'folder', id };
 		query = ''; $('q').value = '';
 		// open the notebooks above it (a parent loop in broken data ends: each notebook once, at most 100 levels)
 		for (let p = F.get(id)?.parent, seen = new Set([id]); p && !seen.has(p) && seen.size < 100; p = F.get(p)?.parent) { seen.add(p); open.add(p); }
-		renderTree(); showList(); level(2);
+		renderTree();
+		const shown = showList();
+		level(2);
+		if (note && ID.test(note)) shown.then(() => revealNote(id, note)).catch(fail);
+	}
+	// the note's row in the list of notebook `folder`: further pages loaded while it is not there yet (at most 20)
+	async function revealNote(folder, note) {
+		const box = $('list');
+		let row = null;
+		for (let i = 0; i < 20; i++) {
+			if (view.kind !== 'folder' || view.id !== folder) return; // the user went on meanwhile
+			row = box.querySelector(`.row[data-note="${note}"]:not(.ghost)`);
+			if (row || listNext === null) break;
+			await list(listNext);
+		}
+		if (!row) return;
+		box.querySelectorAll('.row.sel').forEach(b => b.classList.remove('sel'));
+		row.classList.add('sel');
+		row.scrollIntoView({ block: 'nearest' });
+		row.querySelector('button.go')?.focus({ preventScroll: true });
 	}
 	function goView(v) { leaveShared(); view = { kind: 'view', view: v }; query = ''; $('q').value = ''; renderTree(); showList(); level(2); }
 	function addTag(id) {
@@ -464,6 +485,7 @@
 			if (r.updating && retries > 0) setTimeout(() => { if (my === listToken) list(0, retries - 1).catch(fail); }, 1000);
 		}
 		box.querySelector('.more')?.remove();
+		listNext = r.offset + r.notes.length < r.total ? r.offset + r.notes.length : null;
 		const showFolder = !!(query || filtering || view.kind === 'view' || view.kind === 'link');
 		// Subpages (Multitool): children right below their parent, indented (at most 20 steps). Parent loops in broken
 		// data (own parent, A <-> B; the server breaks them too): their members at the top level. Every note once.
@@ -936,7 +958,7 @@
 			{ label: L.open, run: () => { location.href = joplinUrl(n.id); } },
 			n.enc ? null : { label: L.copy, run: () => { selected = n.id; copyLink(); } },
 			'-',
-			{ label: L.mShowIn, disabled: !F.has(n.folder), run: () => { goFolder(n.folder); } },
+			{ label: L.mShowIn, disabled: !F.has(n.folder), run: () => { goFolder(n.folder, n.id); } },
 			{ label: L.mByTags, disabled: !n.tags?.length, run: () => setFilter({ inc: [...n.tags], exc: [], mode: 'all' }) },
 			'-',
 			{ label: L.mPrint, run: () => printNote(n) },
