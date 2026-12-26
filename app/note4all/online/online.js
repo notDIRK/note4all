@@ -27,10 +27,34 @@
 		for (const c of kids) if (c !== null && c !== undefined && c !== false) e.append(c);
 		return e;
 	};
-	const api = async (path, params = {}) => {
+	// Every request of the page has a time limit (B25 "frozen columns"): an answer that does not come (a server busy
+	// reading a sync, a lost connection) is said in its column with "Wiederholen" instead of leaving the column as it
+	// was. o.ms: another limit (longer only for a download); o.col: the column of the request: a newer request of the
+	// same column aborts the older one (its answer would not be shown anyway) and frees the browser's connection.
+	const LIMIT = 20000;
+	const netFetch = window.fetch.bind(window);
+	const cols = new Map();
+	const superseded = e => e?.name === 'Superseded';
+	const fetch = (url, o = {}) => {
+		const { ms = LIMIT, col, ...opt } = o;
+		const c = new AbortController();
+		if (col) {
+			const e = new Error('superseded'); e.name = 'Superseded';
+			cols.get(col)?.abort(e);
+			cols.set(col, c);
+		}
+		const why = e => (c.signal.aborted && c.signal.reason instanceof Error ? c.signal.reason : e);
+		const t = setTimeout(() => c.abort(new Error(L.timeout)), ms); // runs on while the body is read
+		const done = () => { clearTimeout(t); if (cols.get(col) === c) cols.delete(col); };
+		return netFetch(url, { ...opt, signal: c.signal }).then(r => {
+			for (const k of ['json', 'text', 'blob', 'arrayBuffer']) { const f = r[k].bind(r); r[k] = () => f().catch(e => { throw why(e); }).finally(done); }
+			return r;
+		}, e => { done(); throw why(e); });
+	};
+	const api = async (path, params = {}, o = {}) => {
 		const u = new URL(base + 'api/' + path);
 		for (const [k, v] of Object.entries(params)) if (v !== '' && v !== undefined) u.searchParams.set(k, v);
-		const r = await fetch(u, { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
+		const r = await fetch(u, { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin', col: o.col });
 		if (!r.ok) throw new Error(path + ': HTTP ' + r.status);
 		return r.json();
 	};
@@ -142,8 +166,7 @@
 	document.querySelector('.showall').addEventListener('click', () => { layout.c1 = false; layout.c2 = false; applyLayout(); saveLayout(); });
 	document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => {
 		if (b.closest('#p3') && ed) { // leaving the note while editing (phone): save or ask, then back to the view
-			const was = ed;
-			leaveEdit().then(ok => { if (!ok) return; if (ed === was) closeEditor(); openNote(was.n); level(Number(b.dataset.to)); });
+			leaveThen(was => { openNote(was.n); level(Number(b.dataset.to)); });
 			return;
 		}
 		level(Number(b.dataset.to));
@@ -180,13 +203,33 @@
 		nav.append(el('div', { id: 'progress', role: 'status' }, el('div', { text: fmt(text, p.done, p.total) }), bar));
 	}
 
+	// The tree is asked again while the server reads (first index, changes of a sync): one timer at a time, however
+	// many callers load the tree meanwhile (B25: no loops that multiply).
+	let treeTimer = null, syncing = false;
+	const pollTree = ms => { clearTimeout(treeTimer); treeTimer = setTimeout(() => { treeTimer = null; loadTree().catch(fail); }, ms); };
+	// While the server says building/updating, columns 2 and 3 say that they are updated after the sync; when it is
+	// done, the list is drawn again (new notes, titles, counts).
+	function syncMarks() {
+		for (const [box, id] of [[$('list'), 'list-sync'], [$('rmain') || $('reader'), 'note-sync']]) {
+			const had = $(id);
+			if (!syncing || !box) { had?.remove(); continue; }
+			if (!had) box.prepend(el('div', { cls: 'empty sync', id, role: 'status', text: L.syncWait }));
+		}
+	}
+	function setSync(on) {
+		const was = syncing;
+		syncing = on;
+		syncMarks();
+		if (was && !on && listToken && !sharedOpen && !ed) showList();
+	}
 	async function loadTree() {
-		const t = await api('tree');
+		const t = await api('tree', {}, { col: 'tree' });
 		const nav = $('tree');
 		if (t.missing) { nav.textContent = ''; nav.append(el('div', { cls: 'empty', text: L.missing })); return; }
 		if (t.building) { // first index: the server reads on, the page asks again
 			progress(nav, L.building, t.building);
-			setTimeout(() => loadTree().catch(fail), 1000);
+			setSync(true);
+			pollTree(1000);
 			return;
 		}
 		T = t;
@@ -203,9 +246,11 @@
 		if (t.noText) nav.append(el('div', { cls: 'empty', id: 'no-text', text: fmt(L.noText, t.noText) }));
 		if (t.updating) { // changes since the last visit are still being read
 			nav.append(el('div', { cls: 'empty', role: 'status', text: fmt(L.updating, t.updating.done, t.updating.total) }));
-			setTimeout(() => loadTree().catch(fail), 2000);
+			pollTree(2000);
 		}
-		if (!listToken) showList();
+		const first = !listToken;
+		setSync(!!t.updating);
+		if (first) showList();
 		fromHash();
 		startup();
 	}
@@ -366,7 +411,7 @@
 		const r = await save({ [op]: { [key]: ids } }).catch(fail);
 		if (!r) return;
 		takeHidden(r);
-		await loadTree();
+		await loadTree().catch(fail);
 		showList();
 	}
 	function takeHidden(r) { hiddenIds = r.hidden || []; hiddenNoteIds = r.hiddenNotes || []; hiddenTagIds = r.hiddenTags || []; }
@@ -472,6 +517,7 @@
 	}
 	// A list that could not be loaded (network, server): said, with "Wiederholen"
 	function listFail(e) {
+		if (superseded(e)) return; // a newer list was asked for
 		const box = $('list');
 		box.textContent = '';
 		const again = el('button', { type: 'button', cls: 'btn retry', text: L.retry, on: () => showList() });
@@ -487,8 +533,9 @@
 		const params = query || filtering
 			? { q: query, inc: filter.inc.join(','), exc: filter.exc.join(','), mode: filter.mode, offset }
 			: view.kind === 'folder' ? { folder: view.id, offset } : view.kind === 'link' ? { link: view.id, offset } : { view: view.view, offset };
-		const r = await api('notes', params);
+		const r = await api('notes', params, { col: 'list' });
 		if (my !== listToken) return; // a newer list was asked for
+		if (r.updating && !syncing) { syncing = true; pollTree(2000); } // the tree says when the index is read
 		// a list entry that has the focus keeps it when the list is drawn again (e.g. refreshed after a save)
 		const had = box.contains(document.activeElement) ? document.activeElement.getAttribute('data-id') : null;
 		if (!offset) {
@@ -512,7 +559,8 @@
 			}
 			box.append(el('div', { cls: 'sec', id: 'notes-count', text: fmt(L.notes, r.total) }));
 			if (!r.total) box.append(el('div', { cls: 'empty', text: L.noNotes }));
-			if (r.updating && retries > 0) setTimeout(() => { if (my === listToken) list(0, retries - 1).catch(fail); }, 1000);
+			if (r.updating && retries > 0) setTimeout(() => { if (my === listToken) list(0, retries - 1).catch(listFail); }, 1000);
+			syncMarks();
 		}
 		box.querySelector('.more')?.remove();
 		listNext = r.offset + r.notes.length < r.total ? r.offset + r.notes.length : null;
@@ -539,7 +587,7 @@
 		}
 		if (had && ID.test(had) && (!document.activeElement || document.activeElement === document.body)) box.querySelector(`button.go[data-id="${had}"]`)?.focus();
 		if (r.offset + r.notes.length < r.total) {
-			box.append(el('button', { type: 'button', cls: 'more', text: fmt(L.more, r.total - r.offset - r.notes.length), on: () => list(r.offset + r.notes.length).catch(fail) }));
+			box.append(el('button', { type: 'button', cls: 'more', text: fmt(L.more, r.total - r.offset - r.notes.length), on: () => list(r.offset + r.notes.length).catch(listFail) }));
 		}
 		if (!offset && r.hiddenTotal) { // hidden by the user: a line at the end, greyed out when shown
 			const box2 = el('div', { id: 'hidden-notes' });
@@ -593,12 +641,7 @@
 		if (!ID.test(n.id || '')) { if (n.isNew && !ed) newGone(); return; } // a new note closed before it was saved
 		closePop(false);
 		if (ed) { // another note (list, link, hash) while editing: autosave writes first, else ask if changed
-			const was = ed;
-			leaveEdit().then(ok => {
-				if (!ok) { history.replaceState(null, '', '#note=' + was.n.id); return; }
-				if (ed === was) closeEditor();
-				openNote(n, msg, how);
-			});
+			leaveThen(() => openNote(n, msg, how), was => history.replaceState(null, '', '#note=' + was.n.id));
 			return;
 		}
 		leaveShared();
@@ -637,12 +680,29 @@
 			// with the login (the document's own CSP forbids scripts as well); allow-modals only for printing.
 			el('iframe', { title: L.note, referrerpolicy: 'no-referrer', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-modals', src: base + 'note/' + n.id }),
 		);
+		watchFrame(rmain.querySelector('iframe'), () => openNote(n));
+		syncMarks();
 		shareBar();
 		updateLinked();
 		applyView();
 		if (location.hash !== '#note=' + n.id) history.replaceState(null, '', '#note=' + n.id);
 		level(3);
 		if (how === 'user' && EDIT && prefs.openEdit && !n.enc && !msg) startEdit(n);
+	}
+	// A note's document that does not come within the time limit (B25): its request stopped, the error in column 3
+	// with "Wiederholen". A document that is there but still loads its pictures is left alone.
+	function watchFrame(frame, again) {
+		if (!frame) return;
+		const doc = () => { try { return frame.contentDocument; } catch { return null; } };
+		const t = setTimeout(() => {
+			if (!frame.isConnected) return;
+			const d = doc();
+			if (!d || (d.URL !== 'about:blank' && d.readyState !== 'loading')) return;
+			frame.src = 'about:blank';
+			frame.replaceWith(el('div', { cls: 'empty', role: 'alert', id: 'note-fail' }, fmt(L.error, L.timeout), ' ',
+				el('button', { type: 'button', cls: 'btn retry', text: L.retry, on: again })));
+		}, LIMIT);
+		frame.addEventListener('load', () => { const d = doc(); if (!d || d.URL !== 'about:blank') clearTimeout(t); });
 	}
 	// ---- Page history (0.5 B1; mockup vh1-vh4): Nextcloud's earlier versions of the note's file ----
 	// The list on the right; an earlier version in place of the note: its changes against now (line diff, + and −
@@ -903,8 +963,8 @@
 		if (!m || m[1] === selected) return;
 		const id = m[1];
 		// A5: the note's list entry first (title, notebook, encrypted …); without it (not in the index yet) only the id
-		api('notes', { note: id }).catch(() => ({})).then(r => {
-			if (location.hash !== '#note=' + id || selected === id) return;
+		api('notes', { note: id }, { col: 'note' }).catch(e => (superseded(e) ? null : {})).then(r => {
+			if (!r || location.hash !== '#note=' + id || selected === id) return; // !r: a newer lookup answers
 			const n = (r.notes || []).concat(r.hidden || []).find(x => x.id === id) || { id, title: '', updated: 0 };
 			openNote(n, null, 'user');
 			if (changed) listFor(n);
@@ -925,6 +985,7 @@
 		renderTree(); showList();
 	}
 	function fail(e) {
+		if (superseded(e)) return; // a newer tree was asked for
 		const t = $('tree');
 		t.textContent = '';
 		const again = el('button', { type: 'button', cls: 'btn retry', text: L.retry, on: () => { t.textContent = ''; loadTree().catch(fail); } });
@@ -1787,6 +1848,25 @@
 			if (typeof r.autosave === 'boolean' && !ed) autosave = r.autosave;
 		} catch { /* offline or logged out: the page stays as it is */ } finally { prefsLoading = false; }
 	}
+	/**
+	 * Leaving the editor, then go(was) (B25): one leave at a time, the last click wins and is never lost silently: may
+	 * not leave -> no(was); a failure -> said (the editor and its text stay, nothing is written or discarded).
+	 */
+	let leaving = false, leaveTo = null;
+	function leaveThen(go, no) {
+		leaveTo = go;
+		if (leaving) return;
+		leaving = true;
+		const was = ed;
+		leaveEdit().then(ok => ({ ok }), e => ({ e })).then(({ ok, e }) => {
+			const next = leaveTo;
+			leaving = false; leaveTo = null;
+			if (e) { toast(fmt(L.error, e?.message || L.eNet)); return; }
+			if (!ok) { no?.(was); return; }
+			if (ed === was) closeEditor();
+			next(was);
+		});
+	}
 	/** Leaving the editor (other note, back, overview, "Abbrechen"): true = may leave (saved, discarded or unchanged). */
 	async function leaveEdit() {
 		if (!ed) return true;
@@ -2624,7 +2704,7 @@
 	}
 	async function exportNote(n) { // test feature: the note as a ZIP download (nothing changes in the sync folder)
 		try {
-			const r = await fetch(base + 'api/test/export?' + new URLSearchParams({ scope: 'note', id: n.id, format: 'zip', fm: '1' }), { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
+			const r = await fetch(base + 'api/test/export?' + new URLSearchParams({ scope: 'note', id: n.id, format: 'zip', fm: '1' }), { ms: 300000, headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
 			if (!r.ok) { const why = r.status === 429 || r.status === 507 ? (await r.json().catch(() => ({}))).reason : ''; toast(r.status === 404 ? L.exNone : why === 'server' ? L.exServer : why === 'space' ? L.exSpace : r.status === 429 ? L.exBusy : fmt(L.error, 'HTTP ' + r.status)); return; }
 			const name = /filename="?([^";]+)"?/.exec(r.headers.get('Content-Disposition') || '')?.[1] || 'note.zip';
 			const url = URL.createObjectURL(await r.blob());
@@ -2972,7 +3052,7 @@
 	}
 	const getTrash = async () => {
 		try {
-			const r = await fetch(base + 'api/trash', { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
+			const r = await fetch(base + 'api/trash', { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin', col: 'list' });
 			if (!r.ok) throw new Error('trash: HTTP ' + r.status);
 			return await r.json();
 		} catch (e) { throw e instanceof Error ? e : new Error(L.eNet); }
@@ -3003,7 +3083,7 @@
 	const trashFrom = it => it.kind === 'group' ? (it.folderTitle || '') : it.kind === 'note' ? (it.folderTitle ? (it.folderGone ? fmt(L.trGone, it.folderTitle) : it.folderTitle) : '') : (it.parentTitle || '');
 	const trashMeta = it => [fmt(L.trWhen, date(it.deleted || it.updated)), trashFrom(it) ? fmt(L.trFrom, trashFrom(it)) : ''].filter(Boolean).join(' · ');
 	function openTrashed(it) {
-		if (ed) { const was = ed; leaveEdit().then(ok => { if (ok) { if (ed === was) closeEditor(); openTrashed(it); } }); return; }
+		if (ed) { leaveThen(() => openTrashed(it)); return; }
 		closePop(false);
 		selected = it.id; current = null;
 		document.querySelectorAll('#list .row.sel').forEach(b => b.classList.remove('sel'));

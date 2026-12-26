@@ -410,6 +410,8 @@
         "Recently edited": "Zuletzt bearbeitet",
         "Trash": "Papierkorb",
         "Try again": "Wiederholen",
+        "Will be updated after the sync …": "Wird nach dem Sync aktualisiert …",
+        "the server did not answer in time": "der Server hat nicht rechtzeitig geantwortet",
         "1 note": "1 Notiz",
         "1 sub-notebook": "1 Unter-Notizbuch",
         "%s sub-notebooks": "%s Unter-Notizbücher",

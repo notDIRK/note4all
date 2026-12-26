@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Online view: the browser tab shows the Note4ALL icon again.
+- Online view: the notes list and the note could stay frozen while the notebooks still reacted (B25, for example
+  during a big Joplin sync). Every request of the page now has a time limit; a list or note that does not come says so
+  in its own column with "Try again", a newer click aborts the older request of that column, the columns say "Will be
+  updated after the sync …" while the server reads changes, the tree is asked again by one timer only, and a click
+  while a save hangs or fails is no longer lost (the page asks; the text in the editor is kept).
 - Editor on Windows: Ctrl + left Alt + 2 / 3 typed "²" / "³" instead of making a heading (Windows reports both these
   keys and the AltGr key as AltGr); the Alt key held now tells them apart, AltGr still types its characters.
 - Online view: a line break made with Shift+Enter in the editor (a backslash at the end of the line) showed a

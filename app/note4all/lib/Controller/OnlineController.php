@@ -637,6 +637,8 @@ class OnlineController extends Controller {
 			'recent' => $this->l->t('Recently edited'),
 			'trash' => $this->l->t('Trash'),
 			'retry' => $this->l->t('Try again'),
+			'syncWait' => $this->l->t('Will be updated after the sync …'),
+			'timeout' => $this->l->t('the server did not answer in time'),
 			'entry1' => $this->l->t('1 note'),
 			'sub1' => $this->l->t('1 sub-notebook'),
 			'subs' => $this->l->t('%s sub-notebooks', ['%s']),
