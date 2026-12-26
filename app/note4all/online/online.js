@@ -1493,6 +1493,10 @@
 		const e = document.querySelector('#reader .edit');
 		if (e) e.className = 'edit n4a-view ' + Object.entries(vset).map(([k, v]) => k + '-' + v).join(' ');
 	}
+	/** Stores all four settings, one request after the other, each with the settings current when it is sent: quick
+	 * changes cannot undo each other, also when a request is slow (parallel requests can arrive in any order). */
+	let viewSaving = Promise.resolve();
+	function saveView() { viewSaving = viewSaving.then(() => save({ view: vset })).catch(() => {}); }
 	function viewButton() {
 		const b = el('button', { type: 'button', cls: 'btn', id: 'view-btn', 'aria-expanded': 'false', 'aria-haspopup': 'dialog', title: W.viewT }, el('span', { text: 'Aa', 'aria-hidden': 'true' }), el('span', { text: ' ' + W.view }));
 		b.addEventListener('click', () => viewPanel(b));
@@ -1506,7 +1510,7 @@
 			...Object.entries(VIEW).map(([k, vals]) => el('fieldset', {}, el('legend', { text: W[k] }),
 				...vals.map(v => { const r = el('input', { type: 'radio', name: 'view-' + k, id: 'view-' + k + '-' + v, value: v });
 					r.checked = vset[k] === v;
-					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); save({ view: vset }).catch(() => {}); /* all four: two quick changes must not undo each other */ });
+					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); saveView(); });
 					return el('label', { for: 'view-' + k + '-' + v }, r, ' ' + W[k + '_' + v]); }))),
 			el('p', { cls: 'hint', text: W.viewHint }), close);
 		const outside = e => { if (!box.contains(e.target) && !b.contains(e.target)) { box.remove(); b.setAttribute('aria-expanded', 'false'); off(); } };

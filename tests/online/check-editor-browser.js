@@ -348,13 +348,24 @@ async function login(ctx) {
 	await openNote(M.wysview);
 	await page.locator('#view-btn').click();
 	await page.locator('#view-dlg').waitFor({ timeout: 5000 });
+	// The first save is held back 2 s (a slow request): it must not land after the later ones and undo them.
+	let held = false;
+	await page.route('**/api/prefs', async r => {
+		if (!held && /"view"/.test(r.request().postData() || '')) { held = true; await new Promise(res => setTimeout(res, 2000)); }
+		await r.continue();
+	});
 	await page.locator('#view-fs-xl').check(); await page.locator('#view-lh-l').check(); await page.locator('#view-ff-serif').check(); await page.locator('#view-w-narrow').check();
 	await page.waitForTimeout(600);
 	await page.screenshot({ path: path.join(OUT, 'wys-6-view-settings.png') });
 	const rv = await page.evaluate(() => { const b = document.querySelector('#reader iframe').contentDocument.body, s = getComputedStyle(b); return [s.fontSize, s.lineHeight, s.fontFamily, s.maxWidth]; });
 	await page.keyboard.press('Escape');
 	let stored = '';
-	for (let t = 0; t < 20; t++) { stored = occ('user:setting', U.user, 'note4all', 'online_view').trim(); if (/narrow/.test(stored)) break; await page.waitForTimeout(250); }
+	// (Until all four changes are stored, at most 15 s; then 3 s more: a late save would show up there.)
+	const viewStored = () => { try { return occ('user:setting', U.user, 'note4all', 'online_view').trim(); } catch { return ''; } }; // (none yet: occ fails)
+	for (let t = 0; t < 60; t++) { stored = viewStored(); if (/narrow/.test(stored) && /serif/.test(stored)) break; await page.waitForTimeout(250); }
+	await page.waitForTimeout(3000);
+	stored = viewStored();
+	await page.unroute('**/api/prefs');
 	check('view settings: applied to the read view (font size, line spacing, serif, narrow)', rv[0] === '20px' && rv[1] === '37px' && /Georgia|serif/.test(rv[2]) && rv[3] !== 'none', JSON.stringify(rv));
 	check('view settings: kept for the account', JSON.stringify(JSON.parse(stored)) === JSON.stringify({ lh: 'l', fs: 'xl', ff: 'serif', w: 'narrow' }), stored);
 	await page.locator('#edit-note').click();
