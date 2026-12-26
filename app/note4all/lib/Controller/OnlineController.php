@@ -828,6 +828,8 @@ class OnlineController extends Controller {
 			// Home screen web app (PWA stage 1): manifest and icons only, no service worker, nothing offline.
 			. '<link rel="manifest" href="' . $e($manifest) . '"><meta name="theme-color" content="' . self::THEME . '">'
 			. '<link rel="apple-touch-icon" href="' . $e($this->origins->app('online/icon/apple-180.png')) . '">'
+			// the browser tab's icon (B29 0.5.1): the page is not a Nextcloud template, so it brings its own
+			. '<link rel="icon" type="image/png" sizes="192x192" href="' . $e($this->origins->app('online/icon/192.png')) . '">'
 			. '<style>' . $css . '</style></head><body>' . self::ICONS . '<div id="n4o" data-level="1" data-locale="' . $e(str_replace('_', '-', $this->l->getLocaleCode())) . '" data-base="' . $e($this->origins->app('online/')) . '"'
 			. ' data-token="' . $e((string)\OCP\Util::callRegister()) . '"'
 			. ' data-edit="' . ($this->settings->editEnabled() ? '1' : '0') . '"'
