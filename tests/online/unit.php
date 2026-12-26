@@ -667,6 +667,21 @@ check('A6 md backslash stays in code', substr_count($html, '\\&lt;') === 2, $htm
 $html = $r->body('C:\\Users\\x und \\a', 1);
 check('A6 md backslash before a letter stays (CommonMark)', str_contains($html, 'C:\\Users\\x und \\a'), $html);
 
+// B1 (0.5.1, Dirk 26.12.): a backslash at the end of a line is a hard line break (CommonMark, markdown-it as in Joplin);
+// the editor writes Shift+Enter that way. The view showed it as a visible "\" before the break.
+$html = $r->body("\\*\\*\\*\\*\\*\\*\\*\\*\\*\\\nDas ist ein Test", 1);
+check('B1 md backslash at line end: a break, no backslash', $html === "<p>*********<br>\nDas ist ein Test</p>", $html);
+$html = $r->body("eins\\\nzwei\\\ndrei", 1);
+check('B1 md two hard breaks, one <br> each', substr_count($html, '<br>') === 2 && !str_contains($html, '\\'), $html);
+$html = $r->body("- Punkt\\\n  weiter", 1);
+check('B1 md hard break in a list item', str_contains($html, 'Punkt<br>') && !str_contains($html, '\\'), $html);
+$html = $r->body("ende\\", 1);
+check('B1 md backslash at the end of the paragraph stays (CommonMark)', str_contains($html, 'ende\\'), $html);
+$html = $r->body("a\\\\\nb", 1);
+check('B1 md escaped backslash before the line end: one "\" shown', str_contains($html, 'a\\<br>') && substr_count($html, '\\') === 1, $html);
+$html = $r->body("```\ncode\\\nmehr\n```\n\n`x\\`", 1);
+check('B1 md backslash at line end stays in code', substr_count($html, '\\') === 2 && !str_contains($html, '<br>'), $html);
+
 // ---- U+FFFC (object replacement character, shown as "OBJ" where an import lost line breaks) is a line break ----
 $obj = "\u{FFFC}";
 $html = $r->body("Zeile1{$obj}Zeile2", 1);

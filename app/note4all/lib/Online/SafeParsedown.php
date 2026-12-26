@@ -106,10 +106,15 @@ class SafeParsedown extends Parsedown {
 	 * Joplin; A6, 0.5): Parsedown 1.7.4 knows only some of them, so `\<` stayed visible as "\<" (OneNote imports write
 	 * `\<[url](url)\>`). The character is escaped: an escaped "<" never opens a tag. Not in code (Parsedown does not
 	 * call this there); a backslash before anything else stays as it is.
+	 * A backslash before the line end is a hard line break (CommonMark; the editor writes Shift+Enter that way, B1 0.5.1):
+	 * the line end itself still follows, so the break is the one breaksEnabled gives it, without the backslash.
 	 */
 	protected function inlineEscapeSequence($Excerpt) {
 		$this->brake();
 		$c = $Excerpt['text'][1] ?? '';
+		if ($c === "\n") {
+			return ['markup' => '', 'extent' => 1];
+		}
 		if ($c !== '' && strpbrk($c, '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~') !== false) {
 			return ['markup' => htmlspecialchars($c, ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'extent' => 2];
 		}

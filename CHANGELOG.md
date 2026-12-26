@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Online view: a line break made with Shift+Enter in the editor (a backslash at the end of the line) showed a
+  visible "\" before the break; it is now a plain line break, as in Joplin. Code blocks are unchanged.
+
 ## [0.5.0] - 2026-12-26
 
 **For admins:** after the update, existing share links do **not** share location data: photos in them are delivered
