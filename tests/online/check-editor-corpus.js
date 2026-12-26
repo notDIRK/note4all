@@ -91,6 +91,106 @@ const check = (name, ok, detail = '') => { n++; console.log((ok ? 'PASS ' : 'FAI
 			return out;
 		});
 	});
+	// Empty lines at the end (Enter pressed a few times) and between blocks: never saved as `<br />` (which opens as a
+	// protected HTML block next time); trailing ones are dropped, so an unedited note stays byte for byte (0.5 m2).
+	const EMPTY = await page.evaluate(corpus => {
+		const host = document.createElement('div'); document.body.append(host);
+		return Note4ALLEditor.mount(host, { body: '', L: {}, resUrl: id => '/res/' + id, onChange: () => {} }).then(api => {
+			const v = api.core.view, s = v.state.schema, P = () => s.nodes.paragraph.create();
+			const tail = md => { api.open(md); v.dispatch(v.state.tr.insert(v.state.doc.content.size, [P(), P(), P()])); return api.getBody(); };
+			const out = { corpus: 0, corpusOk: 0, bad: [] };
+			for (const c of corpus) {
+				if (api.open(c.md).markdownOnly) continue;
+				out.corpus++;
+				const b = tail(c.md);
+				if (b === c.md) out.corpusOk++; else if (out.bad.length < 5) out.bad.push(c.cat + ' ' + JSON.stringify(b.slice(-40)));
+			}
+			// a new note: text, then Enter Enter Enter
+			api.open('');
+			v.dispatch(v.state.tr.insertText('Hallo', 1));
+			v.dispatch(v.state.tr.insert(v.state.doc.content.size, [P(), P()]));
+			out.fresh = api.getBody();
+			out.freshRaw = api.open(out.fresh).raw;
+			// only empty lines in a new note: nothing
+			api.open(''); v.dispatch(v.state.tr.insert(v.state.doc.content.size, [P(), P()])); out.blank = api.getBody();
+			// an empty paragraph between two unedited blocks, and one between two new ones
+			api.open('Eins\n\nZwei\n'); v.dispatch(v.state.tr.insert(v.state.doc.child(0).nodeSize, P())); out.mid = api.getBody();
+			api.open(''); v.dispatch(v.state.tr.insertText('A', 1)); v.dispatch(v.state.tr.insert(v.state.doc.content.size, [P(), s.nodes.paragraph.create(null, s.text('B'))]));
+			out.mid2 = api.getBody();
+			return out;
+		});
+	}, corpus);
+	check(`empty lines: trailing empty paragraphs leave every note byte for byte (${EMPTY.corpusOk}/${EMPTY.corpus})`, EMPTY.corpus > 400 && EMPTY.corpusOk === EMPTY.corpus, EMPTY.bad.join(' | '));
+	check('empty lines: a new note "Hallo" + Enter Enter is saved as "Hallo" (no <br />, opens without a protected block)',
+		EMPTY.fresh === 'Hallo' && EMPTY.freshRaw === 0, JSON.stringify(EMPTY.fresh) + ' raw ' + EMPTY.freshRaw);
+	check('empty lines: a new note of empty lines only stays empty', EMPTY.blank === '', JSON.stringify(EMPTY.blank));
+	check('empty lines: an empty line between blocks is never <br />', EMPTY.mid === 'Eins\n\nZwei\n' && EMPTY.mid2 === 'A\n\nB',
+		JSON.stringify(EMPTY.mid) + ' ' + JSON.stringify(EMPTY.mid2));
+
+	// Typing (real key events): "[ ] " and "[x] " at the start of a line make a checklist item (0.5 m4); a link to
+	// another note: "[[" opens the note search, the link dialog searches notes, an address of the online view pasted
+	// or typed becomes Joplin's own note link (:/id) (0.5 M1).
+	const NOTES = [{ id: 'a1'.repeat(16), title: 'Kickoff Nordlicht', path: 'Projekte' }, { id: 'b2'.repeat(16), title: 'Einkaufsliste', path: 'Privat' }];
+	await page.evaluate(NOTES => {
+		const host = document.createElement('div'); host.id = 'host2'; document.body.append(host);
+		window.findCalls = 0;
+		return Note4ALLEditor.mount(host, { body: '', L: { linkNotes: 'Notiz', noteSearch: 'Notiz suchen' }, resUrl: id => '/res/' + id, onChange: () => {},
+			findNotes: async q => { window.findCalls++; return NOTES.filter(n => n.title.toLowerCase().includes(q.toLowerCase())); },
+			noteTitle: async id => (NOTES.find(n => n.id === id) || {}).title || null,
+		}).then(api => { window.api2 = api; });
+	}, NOTES);
+	const typed = async (md, keys) => {
+		await page.evaluate(md => { api2.open(md); api2.focus(); const v = api2.core.view; v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.atEnd(v.state.doc))); }, md);
+		for (const k of keys) { if (k.startsWith('#')) await page.keyboard.press(k.slice(1)); else await page.keyboard.type(k, { delay: 5 }); await page.waitForTimeout(60); }
+		await page.waitForTimeout(200);
+		return page.evaluate(() => api2.getBody());
+	};
+	let b;
+	check('typing "[ ] Aufgabe" at the start of a line makes an open checklist item', await typed('', ['[ ] Aufgabe']) === '- [ ] Aufgabe');
+	check('typing "[x] Erledigt" makes a done checklist item', await typed('', ['[x] Erledigt']) === '- [x] Erledigt');
+	check('typing "[ ] " in an existing note: the new line is a checklist item, the rest stays', await typed('Kopf\n', ['#Enter', '[ ] Neu']) === 'Kopf\n\n- [ ] Neu\n');
+	b = await typed('', ['Wort [ ] mehr']);
+	check('"[ ]" in the middle of a line stays text', b.replace(/\\\[/g, '[') === 'Wort [ ] mehr', JSON.stringify(b));
+	const dlgOpen = () => page.evaluate(() => !!document.querySelector('#host2 .n4a-dlg'));
+	b = await typed('', ['Siehe [[']);
+	check('"[[" opens the note search (the dialog, focus in the search field)', await dlgOpen() && await page.evaluate(() => document.activeElement?.id === 'n4a-link-q'), b);
+	await page.keyboard.type('kick', { delay: 5 }); await page.waitForTimeout(400);
+	const opts = await page.$$eval('#host2 [role=option]', os => os.map(o => o.textContent));
+	check('note search lists the matching notes with their notebook', opts.length === 1 && /Kickoff Nordlicht/.test(opts[0]) && /Projekte/.test(opts[0]), JSON.stringify(opts));
+	await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+	b = await page.evaluate(() => api2.getBody());
+	check('Enter inserts Joplin\'s note link [title](:/id) in place of "[["', b === `Siehe [Kickoff Nordlicht](:/${NOTES[0].id})` && !await dlgOpen(), JSON.stringify(b));
+	b = await typed('', ['Text [[', '#Escape']);
+	check('"[[" then Escape: the two brackets stay as typed', b.replace(/\\\[/g, '[') === 'Text [[' && !await dlgOpen(), JSON.stringify(b));
+	// Ctrl+K on a selected word: link it to a note found by the search
+	await page.evaluate(() => { api2.open('Der Einkauf heute'); api2.focus(); const v = api2.core.view; v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc, 5, 12))); });
+	await page.keyboard.press('Control+k'); await page.waitForTimeout(200);
+	const hasQ = await page.evaluate(() => !!document.querySelector('#host2 #n4a-link-q'));
+	await page.locator('#host2 #n4a-link-q').fill('einkauf'); await page.waitForTimeout(400);
+	await page.locator('#host2 [role=option]').first().click(); await page.waitForTimeout(200);
+	b = await page.evaluate(() => api2.getBody());
+	check('Ctrl+K has a note search; choosing a note links the selected words to it', hasQ && b === `Der [Einkauf](:/${NOTES[1].id}) heute`, JSON.stringify(b));
+	// an address of the online view typed into the address field: a note link, not a web link
+	const onlineUrl = id => base + '/index.php/apps/note4all/online/#note=' + id;
+	await typed('', ['Mehr: ']);
+	await page.keyboard.press('Control+k'); await page.waitForTimeout(200);
+	await page.locator('#host2 #n4a-link-url').fill(onlineUrl(NOTES[0].id)); await page.locator('#host2 #n4a-link-text').fill('Kickoff');
+	await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+	b = await page.evaluate(() => api2.getBody());
+	check('an online-view address in the link dialog becomes the note link :/id', b === `Mehr: [Kickoff](:/${NOTES[0].id})`, JSON.stringify(b));
+	// pasted as text
+	const paste = async text => {
+		await page.evaluate(text => { const dt = new DataTransfer(); dt.setData('text/plain', text); api2.core.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, text);
+		await page.waitForTimeout(400);
+		return page.evaluate(() => api2.getBody());
+	};
+	await typed('', ['Siehe ']);
+	b = await paste(onlineUrl(NOTES[1].id));
+	check('a pasted online-view address becomes [title](:/id)', b === `Siehe [Einkaufsliste](:/${NOTES[1].id})`, JSON.stringify(b));
+	await typed('', ['Web ']);
+	b = await paste('https://example.com/#note=' + NOTES[1].id);
+	check('an address of another site stays as pasted', !b.includes(':/' + NOTES[1].id), JSON.stringify(b));
+
 	const csp = await page.evaluate(() => window.CSPV);
 	await browser.close();
 	server.close();
