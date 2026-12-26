@@ -711,7 +711,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     php tests/online/unit-locks.php              # every lock key fits oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 260: editing: Joplin format (golden files of the Joplin CLI), time rule, input,
                                                  # lock files, E2EE/format of info.json, conflict copy
-    php tests/online/unit-writer.php             # 115: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites,
+    php tests/online/unit-writer.php             # 119: NoteWriter with stand-ins: own lock, file lock, read-back, copy never overwrites,
                                                  # no orphan attachment bytes, trash groups (0.5)
     php tests/online/unit-struct.php             # 118: new items, move, tags, attachments, trash, notebook rename (0.5)
     php tests/online/unit-export.php             # 18: the export (test feature): Joplin's Markdown + Front Matter layout
@@ -751,14 +751,14 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     tests/check-editor-build.sh      # editor bundle: exact versions, lockfile integrity, no install scripts, rebuilt byte
                                      # for byte, licence list (also in run.sh and CI)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 242 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
+                                     # 243 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
                                      # rename, tags, attachments, trash, an interrupted notebook trash vs. a Joplin multi-delete, export and its limits)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
                                      # 146 (MOCK: 124): stage C in the browser (new, move, rename, tags, attachments, trash, share target)
                                      # and with the formatted editor: toolbar attach, paste, drop, photo-data switch, move and
                                      # trash while editing, a change elsewhere before a move; view settings in every note view
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
-                                     # 114, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
+                                     # 116, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
                                      # against the edit routes in its own throwaway container: takes the edit, Joplin's own
                                      # conflict note, conflict copy as a normal note, second client, an edit with the
                                      # formatted editor read byte for byte outside it, E2EE refused

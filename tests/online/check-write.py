@@ -571,6 +571,23 @@ st, j = s.post(f'note/{G1}/untrash', {})
 st2, j2 = s.post(f'note/{G1}/untrash', {'folder': PF})
 s.post(f'note/{G2}/untrash', {'folder': PF})
 check('such a note: 409 parent, then restored into a notebook picked', st == 409 and st2 == 200 and joplin_read(text(u1, G1))['props']['parent_id'] == PF, f'{st} {j} {st2} {j2}')
+# a notebook trashed in Joplin (times some ms apart: notes, sub-notebook, notebook), a note deleted on its own 10 s
+# before: restoring the notebook brings back what is within 2 s, not that note
+JB = s.post('create/folder', {'parent': '', 'title': 'Joplin Weg'})[1].get('id', '')
+JS = s.post('create/folder', {'parent': JB, 'title': 'Jw Unter'})[1].get('id', '')
+J1 = s.post('create/note', {'folder': JB, 'title': 'Jw eins', 'body': '1'})[1].get('id', '')
+J2 = s.post('create/note', {'folder': JS, 'title': 'Jw zwei', 'body': '2'})[1].get('id', '')
+J0 = s.post('create/note', {'folder': JB, 'title': 'Jw frueh', 'body': '0'})[1].get('id', '')
+TJ = 1766224833364
+for jid, dtj in ((J1, TJ - 79), (J2, TJ - 79), (JS, TJ - 21), (JB, TJ), (J0, TJ - 10000)):
+    dexec('sh', '-c', f'cat > {root(u1)}/{jid}.md', input_=text(u1, jid).replace('\ndeleted_time: 0\n', f'\ndeleted_time: {dtj}\n').encode())
+    occ('files:scan', '--path', f'/{u1}/files/Joplin/{jid}.md')
+for _ in range(3):
+    s.json('tree')
+st, j = s.post(f'folder/{JB}/untrash', {})
+dts = {k: joplin_read(text(u1, i))['props']['deleted_time'] for k, i in (('JB', JB), ('JS', JS), ('J1', J1), ('J2', J2), ('J0', J0))}
+check('restore a notebook trashed in Joplin (79 ms spread): all within 2 s back, the note deleted 10 s before stays', st == 200
+      and [dts[k] for k in ('JB', 'JS', 'J1', 'J2')] == ['0'] * 4 and dts['J0'] == str(TJ - 10000) and j.get('notes') == 2 and j.get('folders') == 1, f'{st} {j} {dts}')
 for bad in ({'time': 'x'}, {'time': '0'}, {}, {'time': 5}):
     st, _ = s.post('trash/restore', bad)
     check(f'restore group: bad input 400 ({bad})', st == 400, st)

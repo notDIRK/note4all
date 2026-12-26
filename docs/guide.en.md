@@ -557,6 +557,10 @@ too. Right after, the message offers **Undo**.
 
 - **Restore** puts it back where it was. If its notebook is gone or in the trash itself, you choose where the note
   goes; a notebook whose parent is gone goes to the top level.
+- Restoring a **notebook** brings back what went into the trash with it: the notes and notebooks below it whose trash
+  time is within 2 seconds of the notebook's (Joplin trashes them a few milliseconds apart). Something you deleted on
+  its own before (more than 2 seconds earlier) stays in the trash, and so does what is inside a sub-notebook that
+  stays there. Joplin's own *Restore* brings back everything below the notebook.
 - **Went into the trash together: …** is one row for items that went into the trash at the same moment without their
   notebook. Opened, it says why: *Moving a notebook to the trash stopped midway* only when Note4ALL itself recorded
   that its own notebook trash stopped; otherwise *at the same moment*, e.g. notes you deleted together in Joplin.

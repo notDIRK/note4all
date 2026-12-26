@@ -762,7 +762,7 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
     php tests/online/unit-locks.php              # jeder Sperrschlüssel passt in oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 260: Bearbeiten: Joplin-Format (Golden Files der Joplin-CLI), Zeitregel, Eingabe,
                                                  # Sperrdateien, E2EE/Format der info.json, Konfliktkopie
-    php tests/online/unit-writer.php             # 115: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie,
+    php tests/online/unit-writer.php             # 119: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie,
                                                  # keine verwaisten Anhangsbytes, Papierkorb-Gruppen (0.5)
     php tests/online/unit-struct.php             # 118: Neues, Verschieben, Tags, Anhänge, Papierkorb, Notizbuch umbenennen (0.5)
     php tests/online/unit-export.php             # 18: Export (Testfunktion): Joplins Aufbau Markdown + Front Matter
@@ -797,14 +797,14 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
                                      # als eigene Notiz, Ablehnungen), Verweise (Verlinkt von, link:, Ohne Verweise, große
                                      # Notizen, Index aus 0.4, geteilte Links zeigen keinen fremden Titel), A6
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 242 (+3 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
+                                     # 243 (+3 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
                                      # Notizbuch umbenennen, Tags, Anhänge, Papierkorb, unterbrochener Notizbuch-Papierkorb vs. Mehrfachlöschen in Joplin,
                                      # Export und seine Grenzen)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
                                      # 146 (MOCK: 124): Stufe C im Browser (Neu, Verschieben, Umbenennen, Tags, Anhänge,
                                      # Papierkorb, Teilen-Ziel)
     JOPLIN=<Joplin-Terminal-App>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
-                                     # 114, langsam, nur auf Wunsch (run.sh: JOPLIN_SYNC=1): ein echter Joplin-Client
+                                     # 116, langsam, nur auf Wunsch (run.sh: JOPLIN_SYNC=1): ein echter Joplin-Client
                                      # (Ziel Nextcloud) gegen die Schreibrouten in einem eigenen Wegwerf-Container
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
                                                  # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert;

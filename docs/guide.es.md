@@ -593,6 +593,10 @@ también está en la papelera de tus aplicaciones de Joplin. Justo después, el 
 
 - **Restaurar** la devuelve a donde estaba. Si su libreta ya no existe o está ella misma en la papelera, eliges adónde
   va la nota; una libreta cuya libreta superior ya no existe va al nivel superior.
+- Restaurar una **libreta** devuelve lo que fue a la papelera con ella: las notas y libretas que contiene cuya hora de
+  papelera está a 2 segundos como máximo de la de la libreta (Joplin las mueve con pocos milisegundos de diferencia).
+  Lo que borraste antes por separado (más de 2 segundos antes) se queda en la papelera, igual que el contenido de una
+  sublibreta que se queda allí. *Restaurar* de Joplin devuelve todo lo que hay en la libreta.
 - **Fueron juntos a la papelera: …** es una fila para elementos que fueron a la papelera en el mismo momento sin su
   libreta. Al abrirla dice por qué: *Mover una libreta a la papelera se interrumpió a medias* solo cuando Note4ALL
   registró que su propio traslado se interrumpió; si no, *en el mismo momento*, por ejemplo notas que borraste juntas

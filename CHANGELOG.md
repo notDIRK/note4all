@@ -100,6 +100,10 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
   notebook again gives the items of the stopped run the same time. Only a run Note4ALL itself recorded counts: notes
   deleted together in Joplin (one time) are never re-stamped and stay in the trash when their notebook is restored,
   and the trash calls them "at the same moment", not a stopped notebook trash.
+- Restoring a notebook that was trashed in Joplin brings back its notes and sub-notebooks: Joplin gives them trash
+  times some milliseconds apart, so everything below the notebook within 2 s of its time counts as trashed with it
+  (before, only items of exactly its time came back). Deleted on its own earlier (over 2 s), or inside a sub-notebook
+  that stays in the trash: stays.
 - An attachment whose item could not be written no longer leaves its bytes behind in the sync folder.
 - Export: one export per user at a time, at most two on the whole server, and only with enough free temporary space;
   otherwise a clear message (429 / 507), nothing exported.

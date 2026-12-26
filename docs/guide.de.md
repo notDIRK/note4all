@@ -595,6 +595,11 @@ es auch im Papierkorb deiner Joplin-Apps. Direkt danach bietet die Meldung **Rü
 - **Wiederherstellen** legt es dorthin zurück, wo es war. Gibt es das Notizbuch einer Notiz nicht mehr oder liegt es
   selbst im Papierkorb, wählst du, wohin die Notiz kommt; ein Notizbuch, dessen übergeordnetes Notizbuch fehlt, kommt
   auf die oberste Ebene.
+- Das Wiederherstellen eines **Notizbuchs** holt zurück, was mit ihm in den Papierkorb kam: die Notizen und
+  Notizbücher darunter, deren Papierkorb-Zeit höchstens 2 Sekunden von der des Notizbuchs abweicht (Joplin legt sie
+  wenige Millisekunden nacheinander hinein). Was du vorher einzeln gelöscht hast (mehr als 2 Sekunden früher), bleibt
+  im Papierkorb, ebenso der Inhalt eines Unter-Notizbuchs, das dort bleibt. Joplins eigenes *Wiederherstellen* holt
+  alles unter dem Notizbuch zurück.
 - **Zusammen in den Papierkorb gegangen: …** ist eine Zeile für Einträge, die im selben Moment ohne ihr Notizbuch in
   den Papierkorb gegangen sind. Geöffnet steht dort, warum: *Das Verschieben eines Notizbuchs in den Papierkorb brach
   mittendrin ab* nur, wenn Note4ALL selbst festgehalten hat, dass sein eigenes Verschieben abbrach; sonst *im selben

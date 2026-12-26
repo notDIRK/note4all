@@ -49,6 +49,8 @@ use Psr\Log\LoggerInterface;
  */
 class NoteWriter {
 	private const INFO_MAX = 65536;
+	/** ms around a notebook's deleted_time within which what is below it went into the trash with it (restoreFolder). */
+	private const WINDOW = 2000;
 	private const LOCKS_MAX = 1000;
 	/** Key of the own lock this request holds (released in finally, or at shutdown if the request is killed). */
 	private ?string $held = null;
@@ -980,12 +982,27 @@ class NoteWriter {
 		}
 		[$folders, $notes] = self::below($items, $id);
 		$count = ['notes' => 0, 'folders' => 0];
+		// what went into the trash with it: Joplin's own notebook trash (Folder.batchDelete) gives the notes, the
+		// notebooks below and the notebook times some milliseconds apart, so within WINDOW ms of the notebook's time
+		// (also Note4ALL's own: one time). Only below a notebook that is back (or was never in the trash): what is inside
+		// a sub-notebook that stays in the trash stays with it. Deleted on their own outside the window: stay.
+		$back = [$id => true];
 		$steps = array_merge(array_map(fn ($f) => [$f, SyncItem::FOLDER], $folders), array_map(fn ($n) => [$n, SyncItem::NOTE], $notes));
 		foreach ($steps as [$cid, $type]) {
-			$r = $this->change($root, $cid, $type, fn (array $item, string $bytes) => !$item['deleted'] || ($item['props']['deleted_time'] ?? '') !== $t ? false
-				: JoplinFormat::setProps($bytes, $type, ['deleted_time' => '0'], self::now()), self::MAX_ITEM, true);
+			$r = $this->change($root, $cid, $type, function (array $item, string $bytes) use ($t, $type, $items, &$back) {
+				$p = $item['parent_id'];
+				$under = isset($back[$p]) || (isset($items[$p]) && !($items[$p]['f'] & 1));
+				$dt = (string)($item['props']['deleted_time'] ?? '');
+				if (!$item['deleted'] || !$under || !preg_match('/^[1-9][0-9]{0,15}\z/', $dt) || abs((int)$dt - (int)$t) > self::WINDOW) {
+					return false;
+				}
+				return JoplinFormat::setProps($bytes, $type, ['deleted_time' => '0'], self::now());
+			}, self::MAX_ITEM, true);
 			if ($r['code'] === 'ok' && empty($r['same'])) {
 				$count[$type === SyncItem::NOTE ? 'notes' : 'folders']++;
+				if ($type === SyncItem::FOLDER) {
+					$back[$cid] = true;
+				}
 			} elseif ($r['code'] !== 'ok' && $r['code'] !== 'notfound') {
 				return $r + $count + ['top' => $toTop];
 			}

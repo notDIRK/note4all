@@ -817,6 +817,46 @@ namespace {
 	$w = new NoteWriter($fi, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events']);
 	$r = $w->untrashGroup('u', '100');
 	check('group restore: a notebook restored elsewhere meanwhile is not counted', $r['code'] === 'ok' && ($r['folders'] ?? -1) === 1 && $dtOf($f, $nn('5')) === '0', json_encode($r));
+	// restoring a notebook trashed in Joplin (Folder.batchDelete: notes, sub-notebooks and the notebook get times some
+	// milliseconds apart): everything below it within 2 s of the notebook's time comes back; a note deleted on its own
+	// 10 s before stays, and so does what is inside a sub-notebook that stays in the trash
+	$winSetup = function (array $folders, array $notes) use ($info, $row) {
+		global $log;
+		$log = [];
+		$f = new MemFolder();
+		$f->files = ['info.json' => [$info, time(), 'e0']];
+		$fi = new FakeIndex($f);
+		foreach ($folders as $fid => [$parent, $dt]) {
+			$c = (string)JoplinFormat::newNotebook($fid, $parent, 'F ' . $fid[0], 1735700000000);
+			$f->files[$fid . '.md'] = [$dt === '0' ? $c : str_replace("deleted_time: 0\n", "deleted_time: $dt\n", $c), time(), 'f' . $fid[0]];
+			$fi->items[$fid] = $row(2, $parent, $dt === '0' ? 0 : 1, $dt === '0' ? null : $dt);
+		}
+		foreach ($notes as $nid => [$parent, $dt]) {
+			$c = (string)JoplinFormat::newNote($nid, $parent, 'N ' . $nid[0], 'x', 1735700000000);
+			$f->files[$nid . '.md'] = [$dt === '0' ? $c : str_replace("deleted_time: 0\n", "deleted_time: $dt\n", $c), time(), 'n' . $nid[0]];
+			$fi->items[$nid] = $row(1, $parent, $dt === '0' ? 0 : 1, $dt === '0' ? null : $dt);
+		}
+		$locks = new MemLocks();
+		$GLOBALS['events'] = new FakeEvents();
+		return [$f, new NoteWriter($fi, new FakeSettings(), $locks, new NullLogger(), $GLOBALS['events'])];
+	};
+	$B = $nn('4'); $S1 = $nn('5'); $S2 = $nn('6');
+	$T = 1798262394364;
+	[$f, $w] = $winSetup([$B => ['', (string)$T], $S1 => [$B, (string)($T - 21)], $S2 => [$B, (string)($T - 30000)]], [
+		$nn('a') => [$B, (string)($T - 79)], $nn('b') => [$S1, (string)($T - 79)],   // Joplin's own notebook trash: 79 ms apart
+		$nn('c') => [$B, (string)($T - 10000)],                                         // deleted on its own 10 s before
+		$nn('d') => [$B, (string)($T - 2000)], $nn('e') => [$B, (string)($T + 2000)], // the edges of the window
+		$nn('7') => [$B, (string)($T - 2001)],                                          // just outside
+		$nn('8') => [$S2, (string)($T - 50)],                                           // in the window, but its sub-notebook stays
+	]);
+	$r = $w->untrashFolder('u', $B);
+	$back = fn (string $id) => $dtOf($f, $id) === '0';
+	check('restore a notebook trashed in Joplin: it, the sub-notebook and the notes within 2 s back', $r['code'] === 'ok'
+		&& $back($B) && $back($S1) && $back($nn('a')) && $back($nn('b')) && $back($nn('d')) && $back($nn('e')), json_encode($r));
+	check('… a note deleted 10 s (or 2.001 s) before stays in the trash', !$back($nn('c')) && !$back($nn('7')), json_encode($r));
+	check('… a sub-notebook deleted on its own stays, and what is inside it too', !$back($S2) && !$back($nn('8')), json_encode($r));
+	eq('… counted: 4 notes, 1 notebook below', [4, 1], [$r['notes'] ?? -1, $r['folders'] ?? -1]);
+
 	echo "$n checks, $fail failed\n";
 	exit($fail === 0 ? 0 : 1);
 }

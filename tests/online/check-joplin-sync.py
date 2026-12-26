@@ -632,6 +632,29 @@ an = {n['id']: n for n in A.notes()}
 check('6e notebook restored online: A has it and the third note back, the two deleted in Joplin stay in the trash', st == 200
       and an[MN[2]]['deleted_time'] == 0 and [an[n]['deleted_time'] for n in MN[:2]] == dts[:2]
       and {f['id']: f for f in A.db('SELECT id, deleted_time FROM folders')}.get(MB, {}).get('deleted_time') == 0 and not uploads(rep), f'{st} {j} {rep}')
+# a notebook trashed in Joplin itself (Folder.batchDelete: notes, sub-notebook and notebook some ms apart), one of its
+# notes deleted on its own 10 s before: the online restore brings back everything within 2 s, not that note
+A.batch(['mkbook "Joplin Weg"', 'use "Joplin Weg"', 'mknote "Jw eins"', 'mknote "Jw frueh"', 'mkbook -p "Joplin Weg" "Jw Unter"', 'use "Jw Unter"', 'mknote "Jw zwei"'])
+jf = {f['title']: f['id'] for f in A.db('SELECT id, title FROM folders')}
+jn = {n['title']: n['id'] for n in A.notes()}
+A.batch(['use "Joplin Weg"', 'rmnote -f "Jw frueh"'])
+time.sleep(10)
+A.run('rmbook', '-f', 'Joplin Weg')
+jt = {n: A.note(jn[n])['deleted_time'] for n in ('Jw eins', 'Jw zwei', 'Jw frueh')}
+jft = {f['title']: f['deleted_time'] for f in A.db('SELECT title, deleted_time FROM folders')}
+check('6e Joplin trashes a notebook: times some ms apart (not one), the early note 10 s before',
+      len({jt['Jw eins'], jt['Jw zwei'], jft['Joplin Weg'], jft['Jw Unter']}) > 1 and abs(jft['Joplin Weg'] - jt['Jw eins']) <= 2000
+      and jft['Joplin Weg'] - jt['Jw frueh'] >= 10000, f'{jt} {jft}')
+A.sync()
+s.json('tree')
+pause()
+st, j = s.post(f'folder/{jf["Joplin Weg"]}/untrash', {})
+rep = A.sync()
+an = {n['id']: n for n in A.notes()}
+fa = {f['id']: f for f in A.db('SELECT id, deleted_time FROM folders')}
+check('6e online restore of that notebook: it, its sub-notebook and both notes back in A, the early note stays in the trash', st == 200
+      and fa[jf['Joplin Weg']]['deleted_time'] == 0 and fa[jf['Jw Unter']]['deleted_time'] == 0 and an[jn['Jw eins']]['deleted_time'] == 0
+      and an[jn['Jw zwei']]['deleted_time'] == 0 and an[jn['Jw frueh']]['deleted_time'] > 0 and not uploads(rep), f'{st} {j} {rep}')
 rep = A.sync()
 check('6c next sync: nothing', not rep, str(rep))
 C2 = Client('C')
