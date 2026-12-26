@@ -614,7 +614,6 @@
 		const f = F.get(n.folder);
 		const meta = el('div', { cls: 'm' }, date(n.updated),
 			overdue ? ' · ' : null, overdue ? el('span', { cls: 'due', text: fmt(L.due, day(n.due)) }) : null);
-		if (showFolder && f) meta.append(' · ', folderMark(f), ' ', folderTitle(f));
 		const go = el('button', { type: 'button', cls: 'go', 'data-id': n.id },
 			n.todo ? el('span', { cls: 'chk' + (n.done ? ' on' : ''), role: 'img', 'aria-label': n.done ? '☑' : '☐', text: n.done ? '✓' : '' }) : el('span', { cls: 'ico', text: '📄' }),
 			el('div', {}, el('div', { cls: 't' + (n.enc ? ' enc' : '') }, title, shareMark(shareFor('note', n.id)),
@@ -625,6 +624,7 @@
 		const tags = n.tags?.length ? el('div', { cls: 'tags' }, ...n.tags.map(id => tagChip(id)).filter(Boolean)) : null;
 		const row = el('div', { cls: 'row' + (n.done ? ' done' : '') + (n.id === selected ? ' sel' : '') + (fresh.has(n.id) ? ' fresh' : ''), 'data-note': n.id, vars: { '--ind': (12 + depth * 18) + 'px' } }, go);
 		if (tags) go.lastChild.append(tags);
+		if (showFolder && f) row.append(pathEl(n.folder)); // beside the button: its parts are buttons of their own
 		row.addEventListener('contextmenu', e => { e.preventDefault(); noteMenu(n, e); });
 		go.addEventListener('keydown', e => {
 			if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); noteMenu(n, e); }
@@ -632,6 +632,23 @@
 		});
 		dragSource(row, { kind: 'note', id: n.id, title: n.enc ? L.encrypted : (n.title || L.untitled), folder: n.folder });
 		return row;
+	}
+
+	/**
+	 * The path of a notebook (B12 0.6, mockup scene 12): "Notebook › Sub-notebook › …", every part a button that opens
+	 * its notebook; one line, a long path cut at the front ("…" at the start, the last parts stay visible), the whole
+	 * path as the tooltip.
+	 */
+	function pathEl(id) {
+		const parts = [];
+		for (let x = id, k = 0; x && F.has(x) && k < 60; x = F.get(x).parent, k++) parts.unshift(F.get(x));
+		const inner = el('span', { cls: 'pin' });
+		parts.forEach((f, i) => {
+			if (i) inner.append(el('span', { cls: 'psep', 'aria-hidden': 'true', text: ' › ' }));
+			inner.append(el('button', { type: 'button', text: folderTitle(f), on: e => { e.stopPropagation(); goFolder(f.id); } }));
+		});
+		const full = parts.map(folderTitle).join(' › ');
+		return el('div', { cls: 'npath', title: full, role: 'group', 'aria-label': fmt(L.inNotebook, full) }, inner);
 	}
 
 	// ---- Column 3: the note ----

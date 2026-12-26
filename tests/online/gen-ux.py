@@ -7,6 +7,7 @@ import json, os, sys
 
 P, S, Q = 'a1' * 16, 'a2' * 16, 'a3' * 16
 K, A, B, E, L, T = 'b1' * 16, 'b2' * 16, 'b3' * 16, 'b4' * 16, 'b5' * 16, 'b6' * 16
+D1, D2, N = 'a4' * 16, 'a5' * 16, 'b7' * 16
 
 
 def iso(day, hour):
@@ -45,6 +46,10 @@ def gen(out, manifest):
     w(P, folder(P, 'Projekte'))
     w(S, folder(S, 'Archiv', P))
     w(Q, folder(Q, 'Privat'))
+    # B12: a deep path (front-truncated in the lists): Projekte › Archiv › D1 › D2
+    w(D1, folder(D1, 'Abgeschlossene Kundenprojekte des Jahres 2025', S))
+    w(D2, folder(D2, 'Viertes Quartal mit einem sehr langen Namen', D1))
+    w(N, note(N, 'Tiefe Notiz Angebot', 'Ganz unten im Baum.', D2, iso(1, 9)))
     # in Projekte, newest first: Kickoff (15th), Alpha (12th), Beta (5th)
     w(K, note(K, 'Kickoff Nordlicht', 'Der Auftakt.', P, iso(15, 9)))
     w(A, note(A, 'Alpha', 'Erste Notiz.', P, iso(12, 9)))
@@ -53,7 +58,7 @@ def gen(out, manifest):
     w(L, note(L, 'Lose Notiz', 'Ohne Verweise.', Q, iso(3, 9)))
     w(T, note(T, 'Alter Entwurf', 'Weg damit.', Q, iso(2, 9), str(DELETED_MS)))
     open(f'{out}/info.json', 'w').write('{"version":3,"e2ee":{"value":false,"updatedTime":0}}')  # a sync target Note4ALL writes to
-    json.dump({'P': P, 'S': S, 'Q': Q, 'K': K, 'A': A, 'B': B, 'E': E, 'L': L, 'T': T, 'deleted': DELETED_MS}, open(manifest, 'w'))
+    json.dump({'P': P, 'S': S, 'Q': Q, 'K': K, 'A': A, 'B': B, 'E': E, 'L': L, 'T': T, 'D1': D1, 'D2': D2, 'N': N, 'deleted': DELETED_MS}, open(manifest, 'w'))
 
 
 if __name__ == '__main__':

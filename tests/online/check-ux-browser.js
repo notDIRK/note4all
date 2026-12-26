@@ -244,6 +244,34 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(B13) the note has the focus (Enter opens it, arrow keys go on from it)', await until(() => page.evaluate(id => document.activeElement?.closest('.row')?.dataset.note === id, I.B), 5000));
 		check('(B13) the search is left', await page.locator('#q').inputValue() === '');
 
+		// ---- B12 (0.6, mockup scene 12): search results and lists of several notebooks show the notebook's full path,
+		// cut at the front when long, the whole path as a tooltip, each part opens its notebook ----
+		const pathOf = async id => page.locator(`#list .row[data-note="${id}"] .npath`).first();
+		const FULL = 'Projekte › Archiv › Abgeschlossene Kundenprojekte des Jahres 2025 › Viertes Quartal mit einem sehr langen Namen';
+		await page.fill('#q', 'Tiefe');
+		await page.locator(`#list .row[data-note="${I.N}"]`).waitFor({ timeout: 10000 }).catch(() => {});
+		let np = await pathOf(I.N);
+		check('(B12) a search result shows the full path of its notebook, one button per part', await np.count() === 1
+			&& JSON.stringify(await np.locator('button').allInnerTexts()) === JSON.stringify(FULL.split(' › ')), JSON.stringify(await np.locator('button').allInnerTexts().catch(() => [])));
+		check('(B12) the whole path as a tooltip', await np.getAttribute('title').catch(() => '') === FULL, await np.getAttribute('title').catch(() => ''));
+		const cut = await np.evaluate(e => { const r = e.getBoundingClientRect(), b = [...e.querySelectorAll('button')], f = b[0].getBoundingClientRect(), l = b[b.length - 1].getBoundingClientRect();
+			return { over: e.scrollWidth > e.clientWidth + 1, firstCut: f.left < r.left - 1, lastIn: l.right <= r.right + 1, ell: getComputedStyle(e).textOverflow, h: r.height }; }).catch(e => ({ err: String(e) }));
+		check('(B12) a long path is cut at the front (the last parts stay visible, "…" at the start, one line)', cut.over && cut.firstCut && cut.lastIn && cut.ell === 'ellipsis' && cut.h < 30, JSON.stringify(cut));
+		check('(B12) a short path is not cut', await page.fill('#q', 'Beta').then(() => page.locator(`#list .row[data-note="${I.B}"] .npath`).waitFor({ timeout: 10000 })).then(async () =>
+			(await (await pathOf(I.B)).evaluate(e => e.scrollWidth <= e.clientWidth + 1)) && (await (await pathOf(I.B)).innerText()).replace(/\s+/g, ' ').trim() === 'Projekte', () => false));
+		await shot('ux-b12-path.png');
+		await page.fill('#q', 'Tiefe');
+		await page.locator(`#list .row[data-note="${I.N}"] .npath`).waitFor({ timeout: 10000 }).catch(() => {});
+		np = await pathOf(I.N);
+		await np.locator('button', { hasText: 'Abgeschlossene' }).click({ force: true }).catch(() => {});
+		check('(B12) a click on a part opens that notebook (the search is left)', await until(async () => (await page.locator('#crumb').innerText().catch(() => '')).replace(/\s+/g, ' ').includes('Archiv › Abgeschlossene Kundenprojekte des Jahres 2025')
+			&& await page.locator('#q').inputValue() === '', 8000), await page.locator('#crumb').innerText().catch(() => ''));
+		await page.locator('#tree button.go[data-view="all"]').click();
+		await page.locator(`#list .row[data-note="${I.N}"] .npath`).waitFor({ timeout: 10000 }).catch(() => {});
+		check('(B12) "Alle Notizen" shows the path as well', await (await pathOf(I.N)).getAttribute('title').catch(() => '') === FULL);
+		await goFolder(I.P);
+		check('(B12) a notebook\'s own list has no path (the column head says it)', await page.locator('#list .npath').count() === 0);
+
 		// ---- M3: "Notizen direkt im Editor öffnen" ----
 		await page.locator('#view-btn').click();
 		const sw = page.locator('#view-openedit');

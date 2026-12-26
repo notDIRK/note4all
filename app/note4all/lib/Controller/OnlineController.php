@@ -96,6 +96,9 @@ class OnlineController extends Controller {
 		. '.sec{padding:10px 12px 4px;font:700 12px var(--fh);color:var(--muted)}'
 		. '.row{display:flex;gap:10px;align-items:flex-start;padding:8px 12px 8px var(--ind,12px);border-bottom:1px solid var(--line)}.row:hover{background:var(--hov)}.row.sel{background:var(--sel);box-shadow:inset 4px 0 0 var(--selbar)}.row.fresh{box-shadow:inset 4px 0 0 var(--mag);background:var(--fresh)}.row.fresh.sel{background:var(--sel)}'
 		. '.row>button.go{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start}.row>button.go:focus-visible{outline:2px solid var(--ring)}'
+		// B12: the path of the note's notebook below the entry, cut at the front (rtl box, the parts ltr inside)
+		. '.row:has(>.npath){flex-wrap:wrap;row-gap:2px}.npath{flex:1 0 100%;min-width:0;padding-left:26px;box-sizing:border-box;direction:rtl;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--link)}'
+		. '.npath .pin{direction:ltr;unicode-bidi:isolate}.npath button{all:unset;cursor:pointer;color:var(--link)}.npath button:hover{text-decoration:underline}.npath button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}.npath .psep{color:var(--muted)}'
 		. '.row .t{font-weight:500;overflow-wrap:anywhere}.m{font:12px/1.45 var(--fm);color:var(--muted)}.row.done .t{text-decoration:line-through;color:var(--muted)}'
 		. '.chk{width:15px;height:15px;border:1.5px solid var(--field);border-radius:3px;flex:none;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:11px}'
 		. '.chk.on{background:#1f7a3f;border-color:#1f7a3f;color:#fff}.due{color:var(--due)}.enc{color:#b45309}'
