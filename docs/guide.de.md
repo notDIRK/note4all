@@ -113,6 +113,16 @@ Nimm deinen Nextcloud-Benutzernamen und dein Passwort (oder ein App-Passwort). �
 Richtungen: Was du in Joplin schreibst, erscheint in Note4ALL, und umgekehrt. Alles, was du in der Online-Ansicht
 änderst, erreicht deine Joplin-Apps beim nächsten Sync.
 
+Grenzen, die du kennen solltest:
+
+- **Joplin vor 2.15** hat keinen Papierkorb und übergeht sein Feld (`deleted_time`): Eine Notiz oder ein Notizbuch, das
+  du in der Online-Ansicht in den Papierkorb verschiebst, bleibt dort ganz normal sichtbar, und eine Änderung dort kann
+  es wieder aus dem Papierkorb holen. Nutze auf allen Geräten Joplin 2.15 oder neuer.
+- **Speichern schreibt die Notizdatei an Ort und Stelle**, wie Nextcloud es für Apps tut (nicht in eine temporäre
+  Datei, die sie dann ersetzt). Hält der Server genau in diesem Moment an (Stromausfall, Prozess beendet), kann die
+  Datei unvollständig bleiben; die Seite bestätigt das Speichern dann nicht, und Nextclouds *Versionen* behalten den
+  Stand davor. Notizen sind klein, der Moment dauert wenige Millisekunden.
+
 <a id="online-view"></a>
 ## Die Online-Ansicht
 
@@ -586,9 +596,14 @@ es auch im Papierkorb deiner Joplin-Apps. Direkt danach bietet die Meldung **Rü
   selbst im Papierkorb, wählst du, wohin die Notiz kommt; ein Notizbuch, dessen übergeordnetes Notizbuch fehlt, kommt
   auf die oberste Ebene.
 - **Zusammen in den Papierkorb gegangen: …** ist eine Zeile für Einträge, die im selben Moment ohne ihr Notizbuch in
-  den Papierkorb gegangen sind – zum Beispiel, wenn das Verschieben eines Notizbuchs in den Papierkorb mittendrin
-  abbrach. **Wiederherstellen** legt alle zurück, wo sie waren; du kannst auch jeden Eintrag einzeln
-  wiederherstellen.
+  den Papierkorb gegangen sind. Geöffnet steht dort, warum: *Das Verschieben eines Notizbuchs in den Papierkorb brach
+  mittendrin ab* nur, wenn Note4ALL selbst festgehalten hat, dass sein eigenes Verschieben abbrach; sonst *im selben
+  Moment*, z. B. Notizen, die du in Joplin zusammen gelöscht hast. **Wiederherstellen** legt alle zurück, wo sie
+  waren; du kannst auch jeden Eintrag einzeln wiederherstellen.
+- Verschiebst du ein Notizbuch nach so einem Abbruch noch einmal in den Papierkorb, bekommen die Einträge des
+  abgebrochenen Laufs die neue Zeit mit, damit das Wiederherstellen des Notizbuchs alles zurückholt. Notizen, die du
+  vorher einzeln gelöscht hattest (auch mehrere auf einmal in Joplin), behalten ihre eigene Zeit: Beim Wiederherstellen
+  des Notizbuchs bleiben sie im Papierkorb.
 
 **Endgültig löscht nur Joplin:** wenn du dort den Papierkorb leerst, oder automatisch nach der in Joplin eingestellten
 Frist (Standard 90 Tage). Note4ALL löscht nie endgültig.
@@ -672,8 +687,9 @@ geteilte Seiten diese Daten standardmäßig weg:
   die sich nicht bereinigen lassen (HEIC, TIFF, AVIF, über 20 MB), und **Videos** werden gar nicht gezeigt, weil
   Handys den Ort auch in sie schreiben.
 - **An:** Bilder und Videos werden so ausgeliefert, wie sie gespeichert sind, mit ihren Standortdaten.
-- **PDFs und andere Dateien** werden immer unverändert ausgeliefert, mit ihren eigenen Metadaten. Signierte PDFs
-  bleiben intakt.
+- **Bereinigt werden nur Bilder.** PDFs, Office-Dokumente, ZIP-Archive und alle anderen Dateien werden immer genau so
+  ausgeliefert, wie sie gespeichert sind, mit allem, was in ihnen steckt (Autor, Kommentare, frühere Bearbeitungen,
+  eingebettete Fotos samt Ort). Signierte PDFs bleiben intakt. Prüfe solche Dateien, bevor du sie teilst.
 
 Der Schalter gilt je Link, im Teilen-Dialog und unter **Ändern** in *Geteilt*; er wirkt mit **Speichern** oder **Link
 erstellen**. Links, die vor Note4ALL 0.5.0 erstellt wurden, haben ihn nach dem Update **aus**.
@@ -756,7 +772,8 @@ Liegt die Online-Ansicht auf dem Startbildschirm eines Android-Handys (aus Chrom
 - **Neue Notiz** als Verknüpfung: Drück lange auf das Note4ALL-Symbol auf dem Startbildschirm und wähle **New note**
   (*Neue Notiz*).
 
-Die neue Notiz kommt in das Notizbuch der zuletzt geänderten Notiz. **Aus einer anderen App geteilter Text wird nie
+Die neue Notiz kommt in das Notizbuch der zuletzt geänderten Notiz. Eine Zeile über dem Titel sagt, dass der Text aus
+einem geteilten Link oder einer anderen App kommt und noch nicht gespeichert ist: Prüfe ihn, bevor du speicherst. **Aus einer anderen App geteilter Text wird nie
 automatisch gespeichert**, auch nicht bei eingeschaltetem *Automatisch speichern*: Klicke auf **Speichern**. Verlässt
 du die Notiz, fragt Note4ALL nach *Speichern* / *Verwerfen* / *Abbrechen*. Eine über die Verknüpfung *New note*
 geöffnete Notiz folgt wie gewohnt dem Schalter. Eine neue Notiz braucht ein Notizbuch: Hast du noch keines, lege
@@ -778,7 +795,9 @@ in der nächsten Version ändern oder wegfallen.
 **Exportieren** (die erste Testfunktion): **Mehr → Exportieren …** lädt die offene Notiz als ZIP-Datei in Markdown
 herunter (mit Kopfdaten und ihren Anhängen). An deinen Notizen ändert sich nichts. Verschlüsselte Notizen lassen sich
 nicht exportieren. Es läuft immer nur ein Export je Benutzer; startest du währenddessen einen zweiten, bittet dich die
-Seite zu warten, bis der erste Download fertig ist.
+Seite zu warten, bis der erste Download fertig ist. Der Server führt höchstens zwei Exporte gleichzeitig aus (aller
+Benutzer) und hält auf seinem temporären Speicher Platz frei; ist er ausgelastet oder der Platz knapp, sagt die Seite
+das und es wird nichts exportiert – versuch es später noch einmal.
 
 <a id="privacy"></a>
 ## Was wo bleibt (Datenschutz)
@@ -793,7 +812,7 @@ Seite zu warten, bis der erste Download fertig ist.
 - **Fotos, die du hochlädst:** behalten Ort und Aufnahmezeit, außer du schaltest *Bilddaten behalten* aus.
 - **Geteilte Links:** Wer den Link (und gegebenenfalls das Passwort) hat, kann lesen, was du geteilt hast, und die
   Anhänge herunterladen – bis der Link abläuft oder du ihn widerrufst. Standortdaten von Fotos nur, wenn du sie
-  eingeschaltet hast.
+  eingeschaltet hast. Die bereinigten Kopien seiner Bilder liegen in den App-Daten auf dem Server (nicht in deinen Dateien), bis der Link widerrufen, deaktiviert oder abgelaufen ist, höchstens 7 Tage.
 - **Kartenlinks:** Die Koordinaten eines Fotos gehen erst beim Klick auf den Link an den Kartendienst.
 - **Deine Notizen bleiben auf deinem Server.** Die Online-Ansicht stellt sie auf deinem Nextcloud-Server dar; nichts
   wird anderswohin geschickt.

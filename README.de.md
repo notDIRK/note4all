@@ -493,8 +493,10 @@ Notizen sichtbar werden.
 - **[Standortdaten](docs/guide.de.md#share-location):** Je Link ist *Standortdaten mitteilen* zunächst aus (auch für Links von vor 0.5). Dann werden
   Fotos (JPEG, PNG, WebP, GIF) ohne EXIF-/GPS-/XMP-Daten ausgeliefert (eine bereinigte Kopie; das Original bleibt
   unverändert); Bilder, die sich nicht sicher bereinigen lassen (TIFF, HEIC, AVIF, …), und **Videos** (MP4, MOV, 3GP,
-  M4A, WebM, AVI) werden gar nicht ausgeliefert, weil Handys den Ort hineinschreiben. An: alles wie gespeichert. PDFs
-  und andere Dateien werden immer wie gespeichert ausgeliefert.
+  M4A, WebM, AVI) werden gar nicht ausgeliefert, weil Handys den Ort hineinschreiben. An: alles wie gespeichert.
+  Bereinigt werden nur Bilder: PDFs, Office-Dokumente, ZIP-Archive und alle anderen Dateien werden immer wie
+  gespeichert ausgeliefert, mit allem, was in ihnen steckt. Eine bereinigte Kopie entsteht einmal je Dateiversion und
+  Link (App-Daten, höchstens 64 MiB je Link, 512 MiB insgesamt, gelöscht mit dem Link, spätestens nach 7 Tagen).
 - **Verweise zwischen Notizen:** *Verlinkt von* unter einer geteilten Notiz nennt nur Notizen aus demselben Link;
   kein Titel einer Notiz außerhalb wird gezeigt.
 - **Nie geteilt:** Tags und Notebook-Multitool-Marken der Notizen, Notizen und Notizbücher, die du in der
@@ -760,7 +762,7 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
     php tests/online/unit-locks.php              # jeder Sperrschlüssel passt in oc_file_locks.key (varchar(64))
     php tests/online/unit-edit.php               # 260: Bearbeiten: Joplin-Format (Golden Files der Joplin-CLI), Zeitregel, Eingabe,
                                                  # Sperrdateien, E2EE/Format der info.json, Konfliktkopie
-    php tests/online/unit-writer.php             # 108: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie,
+    php tests/online/unit-writer.php             # 115: NoteWriter mit Attrappen: eigene Sperre, Dateisperre, Zurücklesen, Kopie überschreibt nie,
                                                  # keine verwaisten Anhangsbytes, Papierkorb-Gruppen (0.5)
     php tests/online/unit-struct.php             # 118: Neues, Verschieben, Tags, Anhänge, Papierkorb, Notizbuch umbenennen (0.5)
     php tests/online/unit-export.php             # 18: Export (Testfunktion): Joplins Aufbau Markdown + Front Matter
@@ -795,14 +797,14 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
                                      # als eigene Notiz, Ablehnungen), Verweise (Verlinkt von, link:, Ohne Verweise, große
                                      # Notizen, Index aus 0.4, geteilte Links zeigen keinen fremden Titel), A6
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 232 (+3 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
-                                     # Notizbuch umbenennen, Tags, Anhänge, Papierkorb, unterbrochener Notizbuch-Papierkorb,
-                                     # Export und seine Sperre)
+                                     # 242 (+3 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
+                                     # Notizbuch umbenennen, Tags, Anhänge, Papierkorb, unterbrochener Notizbuch-Papierkorb vs. Mehrfachlöschen in Joplin,
+                                     # Export und seine Grenzen)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
-                                     # 144 (MOCK: 122): Stufe C im Browser (Neu, Verschieben, Umbenennen, Tags, Anhänge,
+                                     # 146 (MOCK: 124): Stufe C im Browser (Neu, Verschieben, Umbenennen, Tags, Anhänge,
                                      # Papierkorb, Teilen-Ziel)
     JOPLIN=<Joplin-Terminal-App>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
-                                     # 110, langsam, nur auf Wunsch (run.sh: JOPLIN_SYNC=1): ein echter Joplin-Client
+                                     # 114, langsam, nur auf Wunsch (run.sh: JOPLIN_SYNC=1): ein echter Joplin-Client
                                      # (Ziel Nextcloud) gegen die Schreibrouten in einem eigenen Wegwerf-Container
     CONTAINER=nc-v$v tests/online/check-lock.sh  # 27: Index-Sperre nach Fatal Error und nach SIGKILL (Übernahme veralteter Sperre),
                                                  # Wettläufe von 8 Anfragen (normal und nach SIGKILL): ein Gewinner; Herzschlag erneuert;

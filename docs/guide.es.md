@@ -120,6 +120,16 @@ Usa tu usuario y contraseña de Nextcloud (o una contraseña de aplicación). Lo
 que escribes en Joplin aparece en Note4ALL, y al revés. Todo lo que cambias en la vista en línea llega a tus
 aplicaciones de Joplin en su próxima sincronización.
 
+Límites que conviene conocer:
+
+- **Joplin anterior a 2.15** no tiene papelera e ignora su campo (`deleted_time`): una nota o libreta que mueves a la
+  papelera en la vista en línea sigue viéndose allí con normalidad, y un cambio hecho allí puede sacarla de nuevo de la
+  papelera. Usa Joplin 2.15 o posterior en todos los dispositivos.
+- **Guardar escribe el archivo de la nota en su sitio**, como hace Nextcloud para las apps (no en un archivo temporal
+  que luego lo sustituye). Si el servidor se detiene justo en ese momento (corte de luz, proceso terminado), el archivo
+  puede quedar incompleto; la página entonces no confirma el guardado, y las *Versiones* de Nextcloud conservan el
+  estado anterior. Las notas son pequeñas: el momento dura unos milisegundos.
+
 <a id="online-view"></a>
 ## La vista en línea
 
@@ -584,8 +594,13 @@ también está en la papelera de tus aplicaciones de Joplin. Justo después, el 
 - **Restaurar** la devuelve a donde estaba. Si su libreta ya no existe o está ella misma en la papelera, eliges adónde
   va la nota; una libreta cuya libreta superior ya no existe va al nivel superior.
 - **Fueron juntos a la papelera: …** es una fila para elementos que fueron a la papelera en el mismo momento sin su
-  libreta, por ejemplo cuando mover una libreta a la papelera se interrumpió a medias. **Restaurar** los devuelve todos
-  a su sitio; también puedes restaurar cada uno por separado.
+  libreta. Al abrirla dice por qué: *Mover una libreta a la papelera se interrumpió a medias* solo cuando Note4ALL
+  registró que su propio traslado se interrumpió; si no, *en el mismo momento*, por ejemplo notas que borraste juntas
+  en Joplin. **Restaurar** los devuelve todos a su sitio; también puedes restaurar cada uno por separado.
+- Si vuelves a mover una libreta a la papelera tras una interrupción así, los elementos del traslado interrumpido
+  reciben también la nueva hora, para que al restaurar la libreta vuelva todo. Las notas que habías borrado antes por
+  separado (también varias a la vez en Joplin) conservan su propia hora: al restaurar la libreta se quedan en la
+  papelera.
 
 **Solo Joplin borra definitivamente:** cuando vacías allí la papelera, o automáticamente tras el plazo fijado en Joplin
 (90 días de forma predeterminada). Note4ALL nunca borra definitivamente.
@@ -670,8 +685,9 @@ compartidas omiten estos datos de forma predeterminada:
   cambian. Las imágenes que no se pueden limpiar (HEIC, TIFF, AVIF, de más de 20 MB) y los **vídeos** no se muestran,
   porque los móviles también escriben el lugar en ellos.
 - **Activado:** las imágenes y los vídeos se entregan tal como están guardados, con sus datos de ubicación.
-- **Los PDF y otros archivos** se entregan siempre tal cual, con sus propios metadatos. Los PDF firmados quedan
-  intactos.
+- **Solo se limpian las imágenes.** Los PDF, documentos de Office, archivos ZIP y todos los demás archivos se entregan
+  siempre tal como están guardados, con todo lo que llevan dentro (autor, comentarios, ediciones anteriores, fotos
+  incrustadas con su lugar). Los PDF firmados quedan intactos. Revisa esos archivos antes de compartirlos.
 
 El interruptor se ajusta para cada enlace, en el diálogo de compartir y en **Editar** dentro de *Compartido*; se aplica
 con **Guardar** o **Crear enlace**. Los enlaces creados antes de Note4ALL 0.5.0 lo tienen **desactivado** tras la
@@ -753,7 +769,8 @@ Cuando la vista en línea está en la pantalla de inicio de un móvil Android (i
 - **New note** (*nota nueva*) como acceso directo: mantén pulsado el icono de Note4ALL en la pantalla de inicio y elige
   **New note**.
 
-La nota nueva va a la libreta de la nota que cambiaste por última vez. **El texto compartido desde otra aplicación
+La nota nueva va a la libreta de la nota que cambiaste por última vez. Una línea sobre el título indica que el texto
+viene de un enlace compartido o de otra app y aún no se ha guardado: revísalo antes de guardar. **El texto compartido desde otra aplicación
 nunca se guarda automáticamente**, aunque *Guardar automáticamente* esté activado: haz clic en **Guardar**. Si sales,
 Note4ALL pregunta *Guardar* / *Descartar* / *Cancelar*. Una nota abierta con el acceso directo *New note* sigue el
 interruptor como siempre. Una nota nueva necesita una libreta: si aún no tienes ninguna, crea una primero. (Solo Android: Safari en el iPhone no ofrece compartir con aplicaciones web.)
@@ -773,7 +790,9 @@ cambiar o desaparecer en la próxima versión.
 **Exportar** (la primera función de prueba): **Más → Exportar …** descarga la nota abierta como archivo ZIP en
 Markdown (con front matter y sus adjuntos). No cambia nada en tus notas. Las notas cifradas no se pueden exportar.
 Solo se ejecuta una exportación por usuario a la vez; si inicias una segunda mientras tanto, la página te pide que
-esperes hasta que termine la primera descarga.
+esperes hasta que termine la primera descarga. El servidor ejecuta como máximo dos exportaciones a la vez (de todos
+los usuarios) y mantiene espacio libre en su disco temporal; si está ocupado o le falta espacio, la página lo dice y
+no se exporta nada: inténtalo más tarde.
 
 <a id="privacy"></a>
 ## Qué se guarda y dónde (privacidad)
@@ -788,7 +807,7 @@ esperes hasta que termine la primera descarga.
 - **Fotos que subes:** conservan el lugar y la fecha de captura, salvo que desactives *Conservar los datos de la
   foto*.
 - **Enlaces compartidos:** quien tenga el enlace (y la contraseña, si la hay) puede leer lo que compartiste y
-  descargar sus adjuntos, hasta que caduque o lo revoques. Los datos de ubicación de las fotos, solo si los activaste.
+  descargar sus adjuntos, hasta que caduque o lo revoques. Los datos de ubicación de las fotos, solo si los activaste. Las copias limpias de sus imágenes se guardan en los datos de la app en el servidor (no en tus archivos) hasta que el enlace se revoca, se desactiva o caduca, como máximo 7 días.
 - **Enlaces de mapa:** las coordenadas de una foto van al servicio de mapas solo cuando haces clic en el enlace.
 - **Tus notas se quedan en tu servidor.** La vista en línea las presenta en tu servidor Nextcloud; no se envía nada a
   otro sitio.
