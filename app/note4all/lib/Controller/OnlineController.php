@@ -90,9 +90,9 @@ class OnlineController extends Controller {
 		. '#graph-svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}#graph-svg.panning{cursor:grabbing}'
 		. '#graph-svg text{font:12.5px var(--fb);fill:var(--fg);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}'
 		. '.gn{cursor:pointer;outline:none}.gn circle{stroke:var(--bg);stroke-width:1.5}.gn.me circle{stroke:var(--fg);stroke-width:3}.gn.me text{font-weight:700}#graph-svg .gn text{pointer-events:none}'
-		. '.gn:focus-visible circle{stroke:var(--ring);stroke-width:4}.gn.dim{opacity:.25}'
+		. '.gn:focus-visible circle{stroke:var(--ring);stroke-width:4}#graph-svg.hl .gn:not(.nb){opacity:.25}'
 		. '#graph-svg.many .gn text{display:none}#graph-svg.many .gn.lbl text,#graph-svg.many .gn.me text,#graph-svg.many.zoomed .gn text,#graph-svg.many.hl .gn.nb text,#graph-svg .gn:focus text{display:inline}'
-		. '.ge{stroke:var(--muted);stroke-opacity:.5;stroke-width:1.2}.ge.hl{stroke:var(--fg);stroke-opacity:1;stroke-width:2}.ge.dim{stroke-opacity:.1}.arh{fill:var(--muted)}'
+		. '.ge{stroke:var(--muted);stroke-opacity:.5;stroke-width:1.2}#graph-svg.hl .ge{stroke-opacity:.1}#graph-svg.hl .ge.hl{stroke:var(--fg);stroke-opacity:1;stroke-width:2}.arh{fill:var(--muted)}'
 		. '.mn{cursor:pointer;outline:none}.mn .box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}#graph-svg .mn text{font-size:13px;stroke-width:0}'
 		. '.mn.root .box{fill:var(--fg);stroke:var(--fg)}#graph-svg .mn.root text{fill:var(--bg);font-weight:700}'
 		. '.mn:focus-visible .box,.mn:focus-visible circle{stroke:var(--ring);stroke-width:3}.mn:focus-visible text{text-decoration:underline}.lk{fill:none;stroke-width:1.8}'
@@ -883,6 +883,7 @@ class OnlineController extends Controller {
 			'netLabel' => $this->l->t('Network of notes: arrow keys move between notes, Enter opens one'),
 			'mindLabel' => $this->l->t('Mind map: arrow keys move, right and left open or close a notebook, Enter opens a note'),
 			'node' => $this->l->t('%1$s – %2$s, links: %3$s', ['%1$s', '%2$s', '%3$s']),
+			'links' => $this->l->t('links: %s', ['%s']),
 			'noFolder' => $this->l->t('no notebook'),
 			'listT' => $this->l->t('Notes of the network'),
 		];

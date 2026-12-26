@@ -565,7 +565,7 @@
 	function openNote(n, msg = null, how = '') {
 		if (!ID.test(n.id || '')) { if (n.isNew && !ed) newGone(); return; } // a new note closed before it was saved
 		closePop(false);
-		closeGraphView();
+		closeGraphView(); graphSeq++; // a network view still loading does not open over this note
 		if (ed) { // another note (list, link, hash) while editing: autosave writes first, else ask if changed
 			const was = ed;
 			leaveEdit().then(ok => {
@@ -947,7 +947,7 @@
 			{ label: L.unhideAll, disabled: !hiddenIds.length, run: () => setHidden([]) },
 			'-',
 			shareItem('folder', f.id, folderTitle(f), { enc: f.enc, hidden: f.isHidden }),
-			f.enc || f.isHidden ? null : { label: G.mindMenu, run: () => { selected = null; current = null; openGraph(null, { folder: f.id, mode: 'mind' }); } },
+			f.enc || f.isHidden ? null : { label: G.mindMenu, run: () => openGraph(null, { folder: f.id, mode: 'mind' }) },
 			EDIT ? '-' : null,
 			EDIT ? { label: L.wNewSubDots, run: () => newFolderDialog(f.id) } : null,
 			EDIT ? { label: L.mvMenu, run: () => moveDialog('folder', f.id, folderTitle(f), f.parent || '') } : null,
@@ -1492,7 +1492,7 @@
 	}
 	// ---- The network view (0.6 B36): graph.js, loaded only when the view is opened (the page's policy allows this URL) ----
 	const G = L.graph || {};
-	let graphLoad = null, graphView = null;
+	let graphLoad = null, graphView = null, graphSeq = 0;
 	function loadGraph() {
 		if (window.Note4ALLGraph) return Promise.resolve(window.Note4ALLGraph);
 		if (!graphLoad) {
@@ -1509,9 +1509,15 @@
 	function closeGraphView() { graphView?.dispose(); graphView = null; }
 	/** In column 3 instead of the note: the graph around note n (or of notebook o.folder), or the mind map (o.mode). Reads only. */
 	async function openGraph(n, o = {}) {
-		if (ed) { const ok = await leaveEdit(); if (!ok) return; if (ed) closeEditor(); }
+		const my = ++graphSeq, from = document.activeElement;
+		if (ed) { const ok = await leaveEdit(); if (!ok || my !== graphSeq) return; if (ed) closeEditor(); }
 		closePop(false);
 		closeGraphView();
+		if (!n) { // a notebook's mind map: no note open meanwhile
+			selected = null; current = null;
+			document.querySelectorAll('#list .row.sel').forEach(b => b.classList.remove('sel'));
+			if (/^#note=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+		}
 		const back = n ? n : null, opener = n ? 'graph-btn' : null;
 		const reader = $('reader');
 		reader.textContent = '';
@@ -1523,7 +1529,7 @@
 			reader.append(el('div', { cls: 'empty', role: 'alert', text: fmt(L.error, e.message) }));
 			return;
 		}
-		if (n && selected !== n.id) return; // another note opened meanwhile
+		if (my !== graphSeq || (n ? selected !== n.id : selected !== null)) return; // another note or view meanwhile
 		reader.textContent = '';
 		graphView = lib.mount({
 			host: reader, L: G, untitled: L.untitled, encrypted: L.encrypted, error: m => fmt(L.error, m), fmt, loc,
@@ -1537,7 +1543,10 @@
 			close: () => {
 				closeGraphView();
 				if (back && selected === back.id) { openNote(back); $(opener)?.focus(); }
-				else { const r = $('reader'); r.textContent = ''; r.append(el('div', { cls: 'empty', text: L.select || '' })); level(2); }
+				else {
+					const r = $('reader'); r.textContent = ''; r.append(el('div', { cls: 'empty', text: L.select || '' })); level(2);
+					if (from?.isConnected) from.focus(); else document.querySelector('#tree [aria-current], #tree button.go')?.focus();
+				}
 			},
 		});
 		(reader.querySelector('#graph [aria-pressed="true"]') || reader.querySelector('#graph button'))?.focus();

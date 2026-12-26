@@ -734,7 +734,8 @@
         "Mind map: arrow keys move, right and left open or close a notebook, Enter opens a note": "Mapa mental: las flechas mueven, derecha e izquierda abren o cierran una libreta, Intro abre una nota",
         "%1$s – %2$s, links: %3$s": "%1$s – %2$s, enlaces: %3$s",
         "no notebook": "sin libreta",
-        "Notes of the network": "Notas de la red"
+        "Notes of the network": "Notas de la red",
+        "links: %s": "enlaces: %s"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -127,9 +127,9 @@
 			closed: null, // mind map: collapsed notebook ids
 			kf: '', // keyboard node id
 		};
-		let data = null, req = 0, timer = 0, disposed = false;
+		let data = null, req = 0, timer = 0, disposed = false, waits = 0;
 		let view = { k: 1, tx: 0, ty: 0 };
-		let nodes = [], byId = new Map(), adj = new Map(), nodeEls = new Map(), edgeEls = [];
+		let nodes = [], byId = new Map(), adj = new Map(), nodeEls = new Map(), edgeEls = [], edgesOf = new Map();
 		const folderInfo = id => { const s = data?.folderMap.get(id), p = o.folderOf(id); return s || p ? { title: s?.title ?? p?.title ?? '', parent: (p ? p.parent : s?.parent) || '', hex: s?.hex || (p?.color && o.colors[p.color]) || '', enc: !!(s?.enc ?? p?.enc) } : null; };
 		const folderName = id => { const f = folderInfo(id); return !f ? L.noFolder : f.enc ? o.encrypted : (f.title || o.untitled); };
 		/** The colour of a notebook: its own Multitool colour or the nearest above it; else one from the top notebook's id. */
@@ -208,7 +208,7 @@
 			let j;
 			try { j = await o.api('graph', params()); } catch (e) { if (my === req && !disposed) message(o.error(e.message)); return; }
 			if (my !== req || disposed) return;
-			if (j.building) { message(fmt(L.building, num(j.building.done), num(j.building.total))); timer = setTimeout(reload, 1500); return; }
+			if (j.building) { message(fmt(L.building, num(j.building.done), num(j.building.total))); timer = setTimeout(reload, Math.min(15000, 1500 * 2 ** Math.min(4, waits++))); return; }
 			if (j.missing || !Array.isArray(j.nodes)) { message(L.empty); return; }
 			j.folderMap = new Map((j.folders || []).map(f => [f.id, f]));
 			data = j;
@@ -274,11 +274,13 @@
 			const rad = n => n.r = (pin >= 0 && nodes[pin] === n ? 12 : big ? 2.5 : 5) + Math.min(big ? 8 : 14, Math.sqrt(n.deg) * (big ? 1.2 : 2.6));
 			nodes.forEach(rad);
 			const arrows = edges.length <= 3000;
+			edgesOf = new Map();
 			edgeEls = edges.map(([i, j]) => {
 				const a = nodes[i], b = nodes[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, r = b.r + 2;
 				const l = svgEl('line', { class: 'ge', x1: a.x.toFixed(1), y1: a.y.toFixed(1), x2: (b.x - dx / d * r).toFixed(1), y2: (b.y - dy / d * r).toFixed(1), 'marker-end': arrows ? 'url(#graph-ar)' : null });
 				l.dataset.a = a.id; l.dataset.b = b.id;
 				ge.append(l);
+				for (const id of [a.id, b.id]) { if (!edgesOf.has(id)) edgesOf.set(id, []); edgesOf.get(id).push(l); }
 				return l;
 			});
 			// the main titles of a large graph: the most linked ones and the centre
@@ -303,11 +305,16 @@
 			fit();
 			svg.setAttribute('data-ready', '1');
 		}
+		// Highlight: the svg's class "hl" dims every node and edge by CSS; only the neighbourhood gets classes (no pass over all)
+		let lit = [];
 		function highlight(id) {
+			for (const e of lit) e.classList.remove('nb', 'hl');
+			lit = [];
 			const nb = id ? adj.get(id) : null;
 			svg?.classList.toggle('hl', !!nb);
-			for (const [k, g] of nodeEls) { g.classList.toggle('dim', !!nb && k !== id && !nb.has(k)); g.classList.toggle('nb', !!nb && (k === id || nb.has(k))); }
-			for (const l of edgeEls) { const on = !!nb && (l.dataset.a === id || l.dataset.b === id); l.classList.toggle('hl', on); l.classList.toggle('dim', !!nb && !on); }
+			if (!nb) return;
+			for (const k of [id, ...nb]) { const g = nodeEls.get(k); if (g) { g.classList.add('nb'); lit.push(g); } }
+			for (const l of edgesOf.get(id) || []) { l.classList.add('hl'); lit.push(l); }
 		}
 		const nodeOf = t => t instanceof Element ? t.closest('g.gn, g.mn') : null;
 		function wireNet() {
@@ -320,7 +327,7 @@
 			svg.addEventListener('keydown', e => {
 				const g = nodeOf(e.target);
 				if (!g) return;
-				if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); o.open(g.dataset.id); return; }
+				if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) o.open(g.dataset.id); return; }
 				const dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
 				if (e.key === 'Home') { e.preventDefault(); const c = svg.querySelector('g.gn.me') || svg.querySelector('g.gn'); c?.focus(); return; }
 				if (!dir) return;
@@ -386,7 +393,7 @@
 			let last = null, pinch = 0;
 			s.addEventListener('pointerdown', e => {
 				moved = false;
-				if (nodeOf(e.target) && e.pointerType === 'mouse') return; // a click on a node
+				if (nodeOf(e.target)) return; // a click or tap on a node (no capture: the click must reach the node)
 				pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
 				s.setPointerCapture?.(e.pointerId);
 				last = { x: e.clientX, y: e.clientY };
@@ -420,7 +427,7 @@
 				const b = hEl('button', { type: 'button', 'data-id': n.id },
 					hEl('span', { cls: 'dot', 'aria-hidden': 'true', vars: { '--c': colorOf(n.folder) } }),
 					hEl('span', { cls: 't', text: titleOf(n) }),
-					hEl('span', { cls: 'm', text: folderName(n.folder) + ' · ' + fmt(L.node, '', '', num(n.deg)).replace(/^\s*–\s*,\s*/, '') }));
+					hEl('span', { cls: 'm', text: folderName(n.folder) + ' · ' + fmt(L.links, num(n.deg)) }));
 				if (n.id === o.note?.id) b.setAttribute('aria-current', 'true');
 				b.addEventListener('click', () => o.open(n.id));
 				ul.append(hEl('li', {}, b));

@@ -734,7 +734,8 @@
         "Mind map: arrow keys move, right and left open or close a notebook, Enter opens a note": "Mindmap: Pfeiltasten bewegen, rechts und links klappen ein Notizbuch auf oder zu, Eingabe öffnet eine Notiz",
         "%1$s – %2$s, links: %3$s": "%1$s – %2$s, Verweise: %3$s",
         "no notebook": "kein Notizbuch",
-        "Notes of the network": "Notizen des Netzes"
+        "Notes of the network": "Notizen des Netzes",
+        "links: %s": "Verweise: %s"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -85,12 +85,12 @@ const lum = rgb => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); return
 		// hover highlights neighbours
 		await page.locator(`#graph-svg g.gn[data-id="${I.n4}"] circle`).hover();
 		await sleep(100);
-		const dim = await page.$$eval('#graph-svg g.gn.dim', gs => gs.map(g => g.dataset.id));
+		const dim = await page.$$eval('#graph-svg.hl g.gn:not(.nb)', gs => gs.map(g => g.dataset.id)); // dimmed by CSS
 		check('hover: the note and its neighbours stay, the others are dimmed', !dim.includes(I.n4) && !dim.includes(I.p1) && !dim.includes(I.k) && dim.includes(I.n2), JSON.stringify(dim.length));
 		check('hover: its edges are highlighted', await page.locator('#graph-svg line.ge.hl').count() === 2, String(await page.locator('#graph-svg line.ge.hl').count()));
 		await page.mouse.move(5, 890);
 		await sleep(100);
-		check('leaving: nothing dimmed', await page.locator('#graph-svg g.gn.dim').count() === 0);
+		check('leaving: nothing dimmed', await page.locator('#graph-svg.hl').count() === 0 && Number(await page.$eval('#graph-svg g.gn', g => getComputedStyle(g).opacity)) === 1);
 
 		// zoom
 		const tf = () => page.locator('#graph-svg g.vp').getAttribute('transform');
@@ -114,7 +114,7 @@ const lum = rgb => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); return
 		await page.keyboard.press('ArrowRight');
 		const fid = await page.evaluate(() => document.activeElement?.closest?.('g.gn')?.dataset.id || '');
 		check('arrow keys move the focus between nodes', !!fid && fid !== I.k, fid);
-		check('focus highlights the neighbours as hover does', await page.locator('#graph-svg g.gn.dim').count() > 0);
+		check('focus highlights the neighbours as hover does', await page.locator('#graph-svg.hl g.gn:not(.nb)').count() > 0 && await page.$eval('#graph-svg.hl g.gn:not(.nb)', g => Number(getComputedStyle(g).opacity) < 0.5));
 		check('a focused node has a name for screen readers', /\S/.test(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') || '')));
 
 		// list fallback
