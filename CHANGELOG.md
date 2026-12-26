@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-25
+## [0.5.0] - 2026-12-26
 
 **For admins:** after the update, existing share links do **not** share location data: photos in them are delivered
 without location, time and camera data, videos not at all (the owner can switch *Share location data* on per link).
