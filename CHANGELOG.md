@@ -26,6 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   visible "\" before the break; it is now a plain line break, as in Joplin. Code blocks are unchanged.
 - Online view: "Show in notebook" on a note (for example in the search results) opened the notebook but did not select
   the note; the note is now selected, scrolled into view and focused.
+- Online view: notebooks, notes and tags hidden on one device could show up again: a page opened earlier on another
+  device (or in another tab) sent its own, older list when something was hidden or shown there, and so undid the
+  other device's change or removed the whole list. The page now sends only what changed and the server applies it to
+  the stored list; an open page takes over other devices' changes when it is shown again, and "All notes" says how
+  many notebooks are hidden. View settings (line spacing, font size …) are kept the same way, one by one.
+- Online view: a reload went to another place (for example a note left before) and the login page lost where the page
+  was. The address now says where the page is (notebook, view, note; on the phone also the column) and a reload and
+  the way through the login come back there.
+- Online view: on the iPhone, pulling down did not refresh the page. A refresh button above the notebooks reads
+  notebooks, list and settings again, and on touch screens pulling down at the top of a column does the same.
 
 ## [0.5.0] - 2026-12-26
 

@@ -76,7 +76,22 @@
 	let showHiddenNotes = false;
 	let showHiddenTags = false;
 	let layout = { ...prefs.layout };
-	const level = n => { root.dataset.level = String(n); };
+	const level = n => { root.dataset.level = String(n); placeToHash(n); };
+	// B39 (0.6): the address names where the page is, so that a reload (and the way through the login page) stays
+	// there: #folder=<id> or #view=<view> for a list, #note=<id> for a note (written by openNote), nothing for a search
+	// or filter, and on the phone for the column of notebooks. Written only after the address of
+	// the page's start was read (fromHash), never over a link of a note (#maps, #unlink=) or the shortcut #new.
+	let hashRead = false;
+	const VIEWS = ['all', 'recent', 'trash', 'orphans', 'conflicts', 'unlinked'];
+	function placeToHash(n) {
+		if (n >= 3 || !hashRead) return;
+		const h = location.hash;
+		if (h === '#new' || h === '#maps' || h.startsWith('#unlink=')) return;
+		const plain = sharedOpen || query || filter.inc.length || filter.exc.length;
+		const want = (n === 1 && NARROW()) || plain ? '' : view.kind === 'folder' && ID.test(view.id || '') ? '#folder=' + view.id
+			: view.kind === 'view' && VIEWS.includes(view.view) ? '#view=' + view.view : '';
+		if (want !== h) history.replaceState(null, '', want || location.pathname + location.search);
+	}
 	// Share by link (0.3): the owner's links and the admin's settings (GET api/shares), the overview "Shared" open?
 	let SH = { allowed: false, blocked: '', settings: {}, shares: [] };
 	let sharedOpen = false;
@@ -214,7 +229,7 @@
 		if (!list.length) return null;
 		const b = el('button', { type: 'button', cls: 'hline', 'aria-label': fmt(L.hiddenHere, list.length), title: fmt(L.hiddenHere, list.length), vars: { '--ind': (8 + depth * 14) + 'px' } },
 			el('span', { text: fmt(L.hiddenHere, list.length) }));
-		b.addEventListener('click', () => setHidden(hiddenIds.filter(id => !list.some(f => f.id === id))));
+		b.addEventListener('click', () => unhideFolders(list.map(f => f.id)));
 		return el('li', {}, b);
 	}
 
@@ -227,7 +242,10 @@
 			ul.append(el('li', {}, node([icon('people'), el('span', { cls: 'name', text: L.shared }), el('span', { cls: 'cnt', text: String(activeShares()) })],
 				{ view: 'shared', sel: sharedOpen, go: showShared })));
 		}
-		ul.append(el('li', {}, node([el('span', { cls: 'ico', text: '🗂️' }), el('span', { cls: 'name', text: L.all }), el('span', { cls: 'cnt', text: String(T.all) })],
+		// B37 (0.6): the count leaves the hidden notebooks out, and says so ("887 (2 notebooks hidden)")
+		const nHidden = (T.hidden || []).filter(f => f.root).length;
+		ul.append(el('li', {}, node([el('span', { cls: 'ico', text: '🗂️' }), el('span', { cls: 'name', text: L.all }), el('span', { cls: 'cnt', text: String(T.all) }),
+			nHidden ? el('span', { cls: 'hcnt', id: 'all-hidden', text: nHidden === 1 ? L.allHidden1 : fmt(L.allHidden, nHidden) }) : null],
 			{ view: 'all', sel: isSel('view', 'all'), go: () => goView('all') })));
 		ul.append(el('li', {}, node([icon('clock'), el('span', { cls: 'name', text: L.recent })], { view: 'recent', sel: isSel('view', 'recent'), go: () => goView('recent') })));
 		const branch = (pid, depth) => {
@@ -244,7 +262,7 @@
 					rename: EDIT && !f.enc ? () => renameDialog(f) : null,
 				}));
 				const hide = el('button', { type: 'button', cls: 'hide', title: L.hideTitle, 'aria-label': L.hideTitle + ': ' + folderTitle(f), text: '🙈' });
-				hide.addEventListener('click', () => setHidden([...hiddenIds, f.id]));
+				hide.addEventListener('click', () => hideFolders([f.id]));
 				li.firstChild.append(hide);
 				dragSource(li.firstChild, { kind: 'folder', id: f.id, title: folderTitle(f) });
 				if (has && op && depth < 50) li.append(branch(f.id, depth + 1));
@@ -286,7 +304,7 @@
 				for (const g of htags) {
 					const name = g.enc ? L.encrypted : g.title;
 					const un = el('button', { type: 'button', cls: 'hide', title: L.mUnhideTag, 'aria-label': L.mUnhideTag + ': #' + name, text: '👁' });
-					un.addEventListener('click', () => saveHidden('hiddenTags', hiddenTagIds.filter(id => id !== g.id)));
+					un.addEventListener('click', () => changeHidden('unhide', 'hiddenTags', [g.id]));
 					const n = node([el('span', { cls: 'dot', vars: { '--c': tagColor(name) }, 'aria-hidden': 'true' }), el('span', { cls: 'name', text: '#' + name }), el('span', { cls: 'cnt', text: String(g.count) })],
 						{ tag: g.id, go: () => addTag(g.id), menu: e => tagMenu(g.id, e) });
 					n.classList.add('ghost');
@@ -306,7 +324,7 @@
 				const hl = el('ul');
 				for (const f of roots) {
 					const un = el('button', { type: 'button', cls: 'hide', title: L.unhide, 'aria-label': L.unhide + ': ' + folderTitle(f), text: '👁' });
-					un.addEventListener('click', () => setHidden(hiddenIds.filter(id => id !== f.id)));
+					un.addEventListener('click', () => unhideFolders([f.id]));
 					const n = node([folderMark(f), el('span', { cls: 'name', text: folderTitle(f) }), el('span', { cls: 'cnt', text: String(f.total) })],
 						{ folder: f.id, go: () => goFolder(f.id), menu: e => folderMenu(f, e) });
 					n.classList.add('ghost');
@@ -337,14 +355,22 @@
 		leaveShared(); view = { kind: 'link', id: n.id, title: n.title || '' }; query = ''; $('q').value = ''; renderTree(); showList(); level(2);
 	}
 
-	async function saveHidden(key, ids) {
-		const r = await save({ [key]: [...new Set(ids)] }).catch(fail);
+	/** Hides (op 'hide') or shows again ('unhide') some notebooks (key 'hidden'), notes ('hiddenNotes') or tags
+	 * ('hiddenTags'): only this change goes to the server, which applies it to the stored list (B38 0.6: sending the
+	 * page's whole list undid what another device, or another tab, had hidden or shown since this page was loaded).
+	 * The page then takes the server's lists. */
+	async function changeHidden(op, key, ids) {
+		ids = [...new Set(ids)];
+		if (!ids.length) return;
+		const r = await save({ [op]: { [key]: ids } }).catch(fail);
 		if (!r) return;
-		hiddenIds = r.hidden; hiddenNoteIds = r.hiddenNotes; hiddenTagIds = r.hiddenTags;
+		takeHidden(r);
 		await loadTree();
 		showList();
 	}
-	const setHidden = ids => saveHidden('hidden', ids);
+	function takeHidden(r) { hiddenIds = r.hidden || []; hiddenNoteIds = r.hiddenNotes || []; hiddenTagIds = r.hiddenTags || []; }
+	const hideFolders = ids => changeHidden('hide', 'hidden', ids);
+	const unhideFolders = ids => changeHidden('unhide', 'hidden', ids);
 
 	// ---- Navigation ----
 	/** note: a note of this notebook to select in its list ("Im Notizbuch zeigen", B13 0.5.1): marked, in view, focused. */
@@ -524,7 +550,7 @@
 					const row = noteRow(n, 0, showFolder);
 					row.classList.add('ghost');
 					const un = el('button', { type: 'button', cls: 'hide', title: L.mUnhideNote, 'aria-label': L.mUnhideNote + ': ' + (n.title || L.untitled), text: '👁' });
-					un.addEventListener('click', () => saveHidden('hiddenNotes', hiddenNoteIds.filter(id => id !== n.id)));
+					un.addEventListener('click', () => changeHidden('unhide', 'hiddenNotes', [n.id]));
 					row.append(un);
 					box2.append(row);
 				}
@@ -865,6 +891,11 @@
 	}
 	/** changed: the address changed while the page is open (a link in a note, the address bar). */
 	function fromHash(changed = false) {
+		const first = !hashRead;
+		hashRead = true;
+		const fm = /^#folder=([0-9a-f]{32})$/.exec(location.hash), vm = /^#view=([a-z]+)$/.exec(location.hash);
+		if (fm) { if ((first || view.kind !== 'folder' || view.id !== fm[1]) && F.has(fm[1])) goFolder(fm[1]); return; }
+		if (vm) { if (VIEWS.includes(vm[1]) && (first || view.kind !== 'view' || view.view !== vm[1])) goView(vm[1]); return; }
 		const m = /^#note=([0-9a-f]{32})$/.exec(location.hash);
 		if (!m || m[1] === selected) return;
 		const id = m[1];
@@ -874,6 +905,11 @@
 			const n = (r.notes || []).concat(r.hidden || []).find(x => x.id === id) || { id, title: '', updated: 0 };
 			openNote(n, null, 'user');
 			if (changed) listFor(n);
+			else if (first && F.has(n.folder) && view.kind === 'view' && view.view === 'all') { // B39: a reload shows the note's notebook
+				view = { kind: 'folder', id: n.folder };
+				for (let p = F.get(n.folder)?.parent, seen = new Set([n.folder]); p && !seen.has(p) && seen.size < 100; p = F.get(p)?.parent) { seen.add(p); open.add(p); }
+				renderTree(); showList();
+			}
 		});
 	}
 	// A note opened by its address (0.5 m7): column 2 is drawn again (new notes, titles, counts); if the note is not
@@ -940,9 +976,9 @@
 		menu(e, [
 			EDIT && !f.enc ? { label: L.rnMenu, hint: 'F2', run: () => renameDialog(f) } : null,
 			EDIT && !f.enc ? '-' : null,
-			f.isHidden ? { label: L.unhide, run: () => setHidden(hiddenIds.filter(id => id !== f.id)) } : { label: L.hide, run: () => setHidden([...hiddenIds, f.id]) },
-			{ label: L.unhideSub, disabled: !below.length, run: () => setHidden(hiddenIds.filter(id => !below.some(h => h.id === id))) },
-			{ label: L.unhideAll, disabled: !hiddenIds.length, run: () => setHidden([]) },
+			f.isHidden ? { label: L.unhide, run: () => unhideFolders([f.id]) } : { label: L.hide, run: () => hideFolders([f.id]) },
+			{ label: L.unhideSub, disabled: !below.length, run: () => unhideFolders(below.map(h => h.id)) },
+			{ label: L.unhideAll, disabled: !hiddenIds.length, run: () => unhideFolders(hiddenIds) },
 			'-',
 			shareItem('folder', f.id, folderTitle(f), { enc: f.enc, hidden: f.isHidden }),
 			EDIT ? '-' : null,
@@ -966,8 +1002,8 @@
 			'-',
 			{ label: L.mPrint, run: () => printNote(n) },
 			hiddenNoteIds.includes(n.id)
-				? { label: L.mUnhideNote, run: () => saveHidden('hiddenNotes', hiddenNoteIds.filter(id => id !== n.id)) }
-				: { label: L.mHideNote, run: () => saveHidden('hiddenNotes', [...hiddenNoteIds, n.id]) },
+				? { label: L.mUnhideNote, run: () => changeHidden('unhide', 'hiddenNotes', [n.id]) }
+				: { label: L.mHideNote, run: () => changeHidden('hide', 'hiddenNotes', [n.id]) },
 			EDIT ? { label: L.mvMenu, run: () => moveDialog('note', n.id, n.enc ? L.encrypted : (n.title || L.untitled), n.folder) } : null,
 			shareItem('note', n.id, n.title || L.untitled, { enc: n.enc, note: true, hidden: hiddenNoteIds.includes(n.id) }),
 			EDIT ? '-' : null,
@@ -982,8 +1018,8 @@
 			'-',
 			{ label: L.clear, disabled: !filter.inc.length && !filter.exc.length, run: () => setFilter({ inc: [], exc: [], mode: 'all' }) },
 			hiddenTagIds.includes(id)
-				? { label: L.mUnhideTag, run: () => saveHidden('hiddenTags', hiddenTagIds.filter(x => x !== id)) }
-				: { label: L.mHideTag, run: () => saveHidden('hiddenTags', [...hiddenTagIds, id]) },
+				? { label: L.mUnhideTag, run: () => changeHidden('unhide', 'hiddenTags', [id]) }
+				: { label: L.mHideTag, run: () => changeHidden('hide', 'hiddenTags', [id]) },
 			shareItem('tag', id, tagsById.get(id)?.title || '', { enc: tagsById.get(id)?.enc, hidden: hiddenTagIds.includes(id) }),
 		]);
 	}
@@ -1643,7 +1679,8 @@
 	/** Stores all four settings, one request after the other, each with the settings current when it is sent: quick
 	 * changes cannot undo each other, also when a request is slow (parallel requests can arrive in any order). */
 	let viewSaving = Promise.resolve();
-	function saveView() { viewSaving = viewSaving.then(() => save({ view: vset })).catch(() => {}); }
+	// Only the setting changed (B38 0.6): the server keeps the others, also ones another device changed meanwhile.
+	function saveView(k, v) { viewSaving = viewSaving.then(() => save({ view: { [k]: v } })).catch(() => {}); }
 	function viewButton() {
 		const b = el('button', { type: 'button', cls: 'btn', id: 'view-btn', 'aria-expanded': 'false', 'aria-haspopup': 'dialog', title: W.viewT }, el('span', { text: 'Aa', 'aria-hidden': 'true' }), el('span', { text: ' ' + W.view }));
 		b.addEventListener('click', () => viewPanel(b));
@@ -1666,7 +1703,7 @@
 			...Object.entries(VIEW).map(([k, vals]) => el('fieldset', {}, el('legend', { text: W[k] }),
 				...vals.map(v => { const r = el('input', { type: 'radio', name: 'view-' + k, id: 'view-' + k + '-' + v, value: v });
 					r.checked = vset[k] === v;
-					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); saveView(); });
+					r.addEventListener('change', () => { vset = { ...vset, [k]: v }; applyView(); saveView(k, v); });
 					return el('label', { for: 'view-' + k + '-' + v }, r, ' ' + W[k + '_' + v]); }))),
 			EDIT ? openEditSwitch() : null,
 			el('p', { cls: 'hint', text: W.viewHint }), close);
@@ -1697,7 +1734,56 @@
 	});
 	document.addEventListener('visibilitychange', () => {
 		if (document.visibilityState === 'hidden' && ed && autosave && !ed.saver.stopped && ed.saver.dirty()) ed.saver.write(false, true).catch(() => {});
+		if (document.visibilityState === 'visible') refreshPrefs();
 	});
+	// B40 (0.6): refresh without reloading the page (Safari on the iPhone has no pull-to-refresh here: the page itself
+	// does not scroll, its columns do): the button above the notebooks, and on a touch screen pulling down at the top
+	// of a column (only when that column is scrolled to its top and the move is mostly downwards; scrolling stays native).
+	let refreshing = false;
+	async function refreshAll() {
+		if (refreshing) return;
+		refreshing = true;
+		const b = $('refresh-btn');
+		b?.setAttribute('aria-busy', 'true');
+		try {
+			await refreshPrefs(true);
+			await loadTree();
+			showList();
+			toast(L.refreshed);
+		} catch (e) { fail(e); } finally { refreshing = false; b?.removeAttribute('aria-busy'); }
+	}
+	$('refresh-btn')?.addEventListener('click', () => refreshAll());
+	for (const pane of [$('p1'), $('p2')]) {
+		let y0 = null, x0 = 0, pulled = false;
+		pane.addEventListener('touchstart', e => { y0 = pane.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; x0 = e.touches[0]?.clientX || 0; pulled = false; }, { passive: true });
+		pane.addEventListener('touchmove', e => {
+			if (y0 === null) return;
+			const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
+			if (pane.scrollTop > 0 || dy < 0 || dx > dy) { y0 = null; return; }
+			if (!pulled && dy > 90) { pulled = true; toast(L.pullRefresh); }
+		}, { passive: true });
+		pane.addEventListener('touchend', () => { if (y0 !== null && pulled) refreshAll(); y0 = null; pulled = false; }, { passive: true });
+		pane.addEventListener('touchcancel', () => { y0 = null; pulled = false; }, { passive: true });
+	}
+	/** B37 (0.6): back in the tab (another device or tab may have changed the account's settings meanwhile): the page
+	 * takes over what is hidden (tree and list again if that changed) and the view settings, without a reload. The
+	 * column widths stay as they are on this device until the next load. At most one request at a time. */
+	let prefsLoading = false;
+	async function refreshPrefs(tree = false) {
+		if (prefsLoading) return;
+		prefsLoading = true;
+		try {
+			const r = await api('prefs');
+			const same = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
+			if (!same(r.hidden, hiddenIds) || !same(r.hiddenNotes, hiddenNoteIds) || !same(r.hiddenTags, hiddenTagIds)) {
+				takeHidden(r);
+				if (!tree) { await loadTree(); showList(); } // refreshAll reads the tree itself
+			}
+			if (r.view && JSON.stringify(r.view) !== JSON.stringify(vset)) { vset = { ...vset, ...r.view }; applyView(); }
+			for (const k of ['openEdit', 'keepMeta', 'maps', 'editor', 'pwaHint']) if (k in r) prefs[k] = r[k];
+			if (typeof r.autosave === 'boolean' && !ed) autosave = r.autosave;
+		} catch { /* offline or logged out: the page stays as it is */ } finally { prefsLoading = false; }
+	}
 	/** Leaving the editor (other note, back, overview, "Abbrechen"): true = may leave (saved, discarded or unchanged). */
 	async function leaveEdit() {
 		if (!ed) return true;

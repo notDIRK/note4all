@@ -151,8 +151,14 @@ check('snapshot has the sync folders', before[0].count('\n') > M['items'] and be
 
 # --- Login and the notes-address rule ---
 anon = S()
-st, h, _ = anon.get(APP)
-check('page without login goes to the login', st == 303 and '/login' in h.get('Location', ''), f'{st} {h.get("Location")}')
+st, h, body = anon.get(APP)
+# B39 (0.6): a tiny page sends to the login with the place of the address (#…) in redirect_url; its one script by hash
+lp = body.decode(errors='replace')
+lcsp = h.get('Content-Security-Policy', '')
+lscript = re.search(r'<script>([^<]*)</script>', lp)
+check('page without login goes to the login (B39: keeping the address\'s #place)', st == 200 and re.search(r'data-login="(/index\.php)?/login\?redirect_url="', lp)
+      and re.search(r'data-back="(/index\.php)?/apps/note4all/online/"', lp) and lscript is not None and "'sha256-" + base64.b64encode(hashlib.sha256(lscript.group(1).encode()).digest()).decode() + "'" in lcsp
+      and "default-src 'none'" in lcsp and "'unsafe" not in lcsp and 'no-store' in h.get('Cache-Control', '') and lp.count('<script') == 1, f'{st} {lcsp} {lp[:300]}')
 for path in ('api/tree', 'api/notes?view=all'):
     st, _, _ = anon.get(APP + path, headers={'X-Note4ALL': '1'})
     check(f'{path} without login: 401', st == 401, str(st))
@@ -598,6 +604,38 @@ check('hidden tag: out of the tag list, listed apart, notes stay', [t['title'] f
 check('hidden tag: no chip at notes, no search hit on its name', all(xid not in n['tags'] for n in lst['notes']) and titles(q='onerror') == [])
 st, _, body = prefs({'hidden': [], 'hiddenNotes': [], 'hiddenTags': []})
 check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'keepMeta': True, 'maps': 'osm', 'editor': 'wysiwyg', 'view': {'lh': 'm', 'fs': 'm', 'ff': 'sans', 'w': 'full'}, 'openEdit': False, 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
+# B38 (0.6): hide/unhide as changes applied on the server, so a page loaded earlier (another device) cannot undo what
+# another one hid; GET api/prefs gives the stored settings (B37: a page takes over other devices' changes)
+fd = fb.get('Marken Drei', {}).get('id', '')
+ob = o.get('id', '')
+st, _, body = prefs({'hide': {'hidden': [ob]}})
+st2, _, body2 = prefs({'hide': {'hidden': [fd]}})   # a second device that never saw the first change
+check('prefs (B38): hide adds to the stored list (two devices)', st == 200 and st2 == 200 and sorted(json.loads(body2).get('hidden', [])) == sorted([ob, fd]), body2[:200])
+st, _, body = prefs({'unhide': {'hidden': [ob]}})
+check('prefs (B38): unhide removes only that id', st == 200 and json.loads(body).get('hidden') == [fd], body[:200])
+st, _, body = prefs({'hide': {'hiddenNotes': [nb['Aufgabe offen']['id']], 'hiddenTags': [xid]}, 'unhide': {'hidden': [fd, ob]}})
+b38 = json.loads(body) if st == 200 else {}
+check('prefs (B38): hide and unhide of several lists in one request', st == 200 and b38.get('hidden') == [] and b38.get('hiddenNotes') == [nb['Aufgabe offen']['id']] and b38.get('hiddenTags') == [xid], body[:200])
+st, _, body = prefs({'w1': 340})   # another setting: the lists stay
+check('prefs (B38): another setting keeps the hidden lists', st == 200 and json.loads(body).get('hiddenTags') == [xid], body[:200])
+st, h, body = u2.api('prefs')
+g = json.loads(body) if st == 200 else {}
+check('prefs (B37): GET api/prefs answers the stored settings, no-store', st == 200 and g.get('hiddenTags') == [xid] and g.get('hiddenNotes') == [nb['Aufgabe offen']['id']] and g.get('layout', {}).get('w1') == 340
+      and 'no-store' in h.get('Cache-Control', ''), f'{st} {body[:200]}')
+st, _, _ = u2.get(APP + 'api/prefs')
+check('prefs (B37): GET without X-Note4ALL refused', st == 412, str(st))
+st, _, _ = S().get(APP + 'api/prefs', headers={'X-Note4ALL': '1'})
+check('prefs (B37): GET without login refused', st in (401, 403, 412), str(st))
+for bad in ({'hide': []}, {'hide': {}}, {'hide': {'other': [ob]}}, {'hide': {'hidden': ['x']}}, {'unhide': {'hidden': ob}}, {'hide': 'x'},
+            {'hide': {'hidden': [ob]}, 'hidden': []}, {'hide': {'hidden': ['e' * 32]}, 'unhide': {'hidden': ['e' * 32]}}):
+    st, _, _ = prefs(bad)
+    check(f'prefs (B38) refuse {str(bad)[:80]}', st == 400, str(st))
+st0, _, _ = prefs({'hide': {'hidden': [ob]}})
+st, _, body = prefs({'hide': {'hidden': [f'{i:032x}' for i in range(1, 1001)]}})   # 1 stored + 1000 = 1001
+check('prefs (B38): more than 1000 hidden ids refused, list unchanged', st0 == 200 and st == 400 and json.loads(u2.api('prefs')[2]).get('hidden') == [ob], str(st))
+st, _, body = prefs({'unhide': {'hidden': [ob]}})
+st, _, body = prefs({'unhide': {'hiddenNotes': [nb['Aufgabe offen']['id']], 'hiddenTags': [xid]}})
+check('prefs (B38): all shown again (empty lists removed)', st == 200 and json.loads(body).get('hiddenNotes') == [] and json.loads(body).get('hiddenTags') == [], body[:200])
 st, loc = u2.set_folder('Joplin')
 
 # --- Incremental: unchanged etag = no parse; folder untouched by the view ---
@@ -649,12 +687,12 @@ try:
     st, _, _ = S().req(APP + 'api/prefs', data=b'{"w1":300}', headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method='POST')
     check('settings endpoint refused on the notes address (no session there: CSRF 412 or 404)', st in (404, 412), str(st))
     other = NC.replace('127.0.0.1', 'localhost')
-    st, h, _ = S().get(other + '/index.php/apps/note4all/online/')
-    check('online view still served on the Nextcloud address (login redirect)', st == 303 and '/login' in h.get('Location', ''), f'{st} {h.get("Location")}')
+    st, h, ob = S().get(other + '/index.php/apps/note4all/online/')
+    check('online view still served on the Nextcloud address (login page)', st == 200 and 'redirect_url=' in ob.decode(errors='replace'), f'{st}')
 finally:
     occ('config:app:delete', 'note4all', 'notes_origin')
     occ('config:app:delete', 'note4all', 'test_insecure')
-    settle(303)
+    settle(200)
 
 # --- App disabled (also the first step of removing it): the online view's app data (indexes, note texts) is removed ---
 online_dir = lambda: dexec('sh', '-c', f'ls {DATA}/appdata_*/note4all/online/ 2>/dev/null || true').split()

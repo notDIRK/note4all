@@ -26,7 +26,6 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
-use OCP\AppFramework\Http\RedirectResponse;
 use OCP\AppFramework\Http\Response;
 use OCP\BackgroundJob\IJobList;
 use OCP\IL10N;
@@ -93,7 +92,7 @@ class OnlineController extends Controller {
 		. '.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
 		. '.tw{all:unset;cursor:pointer;width:14px;color:var(--muted);font-size:10px;text-align:center;flex:none}.tw:focus-visible{outline:2px solid var(--ring)}'
 		. '.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c)}.ico{width:16px;text-align:center;flex:none}.ico img{width:16px;height:16px;vertical-align:middle}'
-		. '.cnt{margin-left:auto;color:var(--muted);font:12px var(--fm)}.fav{color:#8a6100;font-size:11px}.st{color:var(--link);font-weight:700;width:12px;text-align:center}'
+		. '.cnt{margin-left:auto;color:var(--muted);font:12px var(--fm)}.ptitle .refresh{margin-left:auto;font-size:15px}.ptitle .refresh[aria-busy=true]{opacity:.5}.hcnt{margin-left:4px;color:var(--muted);font:11px var(--fm);white-space:nowrap}.fav{color:#8a6100;font-size:11px}.st{color:var(--link);font-weight:700;width:12px;text-align:center}'
 		. '.sec{padding:10px 12px 4px;font:700 12px var(--fh);color:var(--muted)}'
 		. '.row{display:flex;gap:10px;align-items:flex-start;padding:8px 12px 8px var(--ind,12px);border-bottom:1px solid var(--line)}.row:hover{background:var(--hov)}.row.sel{background:var(--sel);box-shadow:inset 4px 0 0 var(--selbar)}.row.fresh{box-shadow:inset 4px 0 0 var(--mag);background:var(--fresh)}.row.fresh.sel{background:var(--sel)}'
 		. '.row>button.go{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start}.row>button.go:focus-visible{outline:2px solid var(--ring)}'
@@ -228,7 +227,7 @@ class OnlineController extends Controller {
 		. '@media (prefers-color-scheme:dark){.files .bad{color:#ff8a8a}.files .good{color:#8fd6a8}}'
 		. '.crumb .fmore{display:inline-flex;align-items:center;padding:2px 6px;margin-left:4px;border-radius:6px;color:var(--muted);vertical-align:middle}.crumb .fmore:hover{color:var(--link)}.crumb .fmore:focus-visible{outline:2px solid var(--ring)}'
 		. '@media (max-width:760px){.cmenu button,.pop li,.pick label,.opt{min-height:44px}.addtag,.tagx .rm{min-height:44px;display:inline-flex;align-items:center}.tagx .rm{padding:0 10px}.addtag{padding:0 12px}'
-		. '.pop{left:10px!important;right:10px;width:auto}.btns .btn,.ptitle .newb,.retry{min-height:44px}.crumb .fmore{min-width:44px;min-height:44px;justify-content:center}.dlg .bd .btn{min-height:44px}#toast{bottom:10px;white-space:normal}#toast button{padding:10px 4px}}'
+		. '.pop{left:10px!important;right:10px;width:auto}.ptitle .refresh{min-width:44px;min-height:44px}.btns .btn,.ptitle .newb,.retry{min-height:44px}.crumb .fmore{min-width:44px;min-height:44px;justify-content:center}.dlg .bd .btn{min-height:44px}#toast{bottom:10px;white-space:normal}#toast button{padding:10px 4px}}'
 		// Help (0.5, E1): the (i) buttons and their popover
 		. '.hlp{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border-radius:50%;vertical-align:middle}'
 		. '.hlp span{box-sizing:border-box;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font:italic 700 11px/15px Georgia,serif;text-align:center}'
@@ -370,6 +369,7 @@ class OnlineController extends Controller {
 			'unhideSub' => $this->l->t('Show hidden sub-notebooks'),
 			'unhideAll' => $this->l->t('Show all'),
 			'hiddenCount' => $this->l->t('%s notebooks hidden', ['%s']),
+			'allHidden' => $this->l->t('(%s notebooks hidden)', ['%s']), 'refreshed' => $this->l->t('Updated'), 'pullRefresh' => $this->l->t('Release to refresh'), 'allHidden1' => $this->l->t('(1 notebook hidden)'),
 			'hiddenManage' => $this->l->t('show / manage'),
 			'hiddenHere' => $this->l->t('%s hidden · show', ['%s']),
 			'menu' => $this->l->t('Notebook menu'),
@@ -841,7 +841,9 @@ class OnlineController extends Controller {
 			. '" aria-label="' . $e($this->l->t('Search title, text, tags (#tag) and links (link:)')) . '" autocomplete="off">'
 			. '<span class="ro">' . $e($this->l->t('No copy in the browser')) . '</span></header><main>'
 			. '<section class="pane" id="p1" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="ptitle"><span>' . $e($this->l->t('Notebooks'))
-			. '</span><button type="button" class="collapse" data-col="1" title="' . $collapse . '" aria-label="' . $collapse . '">«</button></div>'
+			// B40 (0.6): read notebooks, list and settings again without reloading the page (also: pull down on the phone)
+			. '</span><button type="button" class="refresh" id="refresh-btn" title="' . $e($this->l->t('Refresh')) . '" aria-label="' . $e($this->l->t('Refresh')) . '">⟳</button>'
+			. '<button type="button" class="collapse" data-col="1" title="' . $collapse . '" aria-label="' . $collapse . '">«</button></div>'
 			. '<nav id="tree" aria-label="' . $e($this->l->t('Notebooks')) . '"><div class="empty">' . $e($this->l->t('Loading …')) . '</div></nav></section>'
 			. '<div class="split" id="s1" tabindex="0" role="separator" aria-orientation="vertical" aria-label="' . $e($this->l->t('Width of column %s', ['1'])) . '"></div>'
 			. '<section class="pane" id="p2" aria-label="' . $e($this->l->t('Content')) . '"><div class="ptitle"><span><button type="button" class="back" data-to="1">‹ ' . $back . '</button> '
@@ -1556,7 +1558,9 @@ class OnlineController extends Controller {
 	/**
 	 * Stores the page's settings as Nextcloud user settings (nothing is kept in the browser, nothing in Joplin's data):
 	 * column widths and collapsed columns (w1, w2, c1, c2) and what is hidden (hidden: notebooks, hiddenNotes,
-	 * hiddenTags: lists of ids). Logged-in
+	 * hiddenTags: whole lists of ids, as before 0.6; or B38: hide / unhide = {hidden?, hiddenNotes?, hiddenTags?: ids}
+	 * added to / removed from the stored lists on the server, under a lock of the user, so that a page loaded earlier
+	 * on another device cannot undo what was hidden or shown there). Logged-in
 	 * users only, with Nextcloud's CSRF token (header requesttoken) and the X-Note4ALL header; JSON body with some of
 	 * these keys. Changes no file. Answers the stored settings.
 	 */
@@ -1578,7 +1582,11 @@ class OnlineController extends Controller {
 		$editor = array_key_exists('editor', $params) ? $params['editor'] : null; // 0.5: 'wysiwyg' | 'markdown'
 		$view = array_key_exists('view', $params) ? $params['view'] : null;       // 0.5: view settings (display only)
 		$openEdit = array_key_exists('openEdit', $params) ? $params['openEdit'] : null; // 0.5: notes open in the editor
-		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null)
+		$changes = self::hiddenChanges($params, $lists); // B38 (0.6): hide / unhide; false = not valid
+		if ($changes === false) {
+			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
+		}
+		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null)
 			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
 			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
@@ -1591,11 +1599,14 @@ class OnlineController extends Controller {
 				return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 			}
 		}
+		if ($lists !== [] || $changes !== []) {
+			$done = $this->settings->changeHidden($uid, $lists, $changes);
+			if ($done !== true) { // nothing else stored either
+				return OnlineResponse::text($done === 'busy' ? Http::STATUS_SERVICE_UNAVAILABLE : Http::STATUS_BAD_REQUEST, $done === 'busy' ? 'Busy, please try again' : 'Bad request');
+			}
+		}
 		if ($layout !== []) {
 			$this->settings->setLayout($uid, $layout);
-		}
-		foreach ($lists as $key => $v) {
-			$this->settings->setHidden($uid, $v, OnlineSettings::HIDDEN_PARAMS[$key]);
 		}
 		if ($pwa !== null) {
 			$this->settings->setPwaHint($uid, $pwa);
@@ -1618,14 +1629,58 @@ class OnlineController extends Controller {
 		if ($openEdit !== null) {
 			$this->settings->setOpenEdit($uid, $openEdit);
 		}
-		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid),
-			'keepMeta' => $this->settings->keepMeta($uid), 'maps' => $this->settings->maps($uid),
-			'editor' => $this->settings->editorMode($uid), 'view' => $this->settings->view($uid), 'openEdit' => $this->settings->openEdit($uid)];
-		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
-			$out[$key] = $this->settings->hidden($uid, $kind);
-		}
-		return OnlineResponse::json($out);
+		return OnlineResponse::json($this->settings->all($uid));
 	}
+
+	/**
+	 * B37 (0.6): the stored settings of the page (as savePrefs answers them), so that an open page takes over what
+	 * another device changed when it is shown again. Logged-in users only, X-Note4ALL header; reads nothing else.
+	 */
+	#[PublicPage] // login checked here (apiUser), so that the notes address answers 404
+	#[NoCSRFRequired]
+	public function prefs(): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		return OnlineResponse::json($this->settings->all($user->getUID()));
+	}
+
+
+	/**
+	 * The hide / unhide changes of a savePrefs request (B38): [list key => ['add' => ids, 'remove' => ids]]; [] if
+	 * none; false if not valid: not an object of list keys with id lists, a list also sent whole, or one id both
+	 * hidden and shown.
+	 * @param array<string, mixed> $lists the whole lists of the request
+	 * @return array<string, array{add: list<string>, remove: list<string>}>|false
+	 */
+	private static function hiddenChanges(array $params, array $lists): array|false {
+		$out = [];
+		foreach (['hide' => 'add', 'unhide' => 'remove'] as $param => $op) {
+			if (!array_key_exists($param, $params)) {
+				continue;
+			}
+			$in = $params[$param];
+			if (!is_array($in) || $in === [] || array_is_list($in) || array_diff_key($in, OnlineSettings::HIDDEN_PARAMS) !== []) {
+				return false;
+			}
+			foreach ($in as $key => $v) {
+				$ids = OnlineSettings::normalizeHidden($v);
+				if ($ids === null || array_key_exists($key, $lists)) {
+					return false;
+				}
+				$out[$key] ??= ['add' => [], 'remove' => []];
+				$out[$key][$op] = $ids;
+			}
+		}
+		foreach ($out as $c) {
+			if (array_intersect($c['add'], $c['remove']) !== []) {
+				return false;
+			}
+		}
+		return $out;
+	}
+
 
 	/**
 	 * C4 (0.5; mockup img): below each attachment picture of the note (the sanitized HTML's img elements of
@@ -1869,10 +1924,30 @@ class OnlineController extends Controller {
 			return $user;
 		}
 		if ($page) {
-			return new RedirectResponse($this->urlGenerator->linkToRoute('core.login.showLoginForm',
-				['redirect_url' => $this->urlGenerator->linkToRoute('note4all.online.page')]));
+			return $this->toLogin();
 		}
 		return OnlineResponse::text(Http::STATUS_UNAUTHORIZED, 'Not logged in');
+	}
+
+	/**
+	 * B39 (0.6): not logged in, the page sends to Nextcloud's login and back to the place in its address (#folder=,
+	 * #view=, #note=, #new): the server never sees that part, and a plain redirect loses it after the login form. A
+	 * tiny page whose only script (allowed by its hash, nothing else) adds that part (only these forms) to
+	 * redirect_url; without script a link to the login. No user data in it.
+	 */
+	private function toLogin(): Response {
+		$back = $this->urlGenerator->linkToRoute('note4all.online.page');
+		$login = $this->urlGenerator->linkToRoute('core.login.showLoginForm') . '?redirect_url=';
+		$js = '(function(){var d=document.documentElement.dataset,h=location.hash;'
+			. 'if(!/^#((note|folder)=[0-9a-f]{32}|view=[a-z]{1,12}|new)$/.test(h))h="";'
+			. 'location.replace(d.login+encodeURIComponent(d.back+h));})();';
+		$e = fn (string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		$html = '<!DOCTYPE html><html data-login="' . $e($login) . '" data-back="' . $e($back) . '"><head><meta charset="utf-8">'
+			. '<meta name="referrer" content="no-referrer"><title>Note4ALL</title></head><body>'
+			. '<p><a href="' . $e($login . rawurlencode($back)) . '">' . $e($this->l->t('Log in')) . '</a></p>'
+			. '<script>' . $js . '</script></body></html>';
+		$csp = "default-src 'none'; script-src 'sha256-" . base64_encode(hash('sha256', $js, true)) . "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+		return new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
 	}
 
 	private function crossSite(): bool {

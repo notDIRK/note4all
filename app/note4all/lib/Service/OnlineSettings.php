@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace OCA\Note4All\Service;
 
+use OCP\Config\IUserConfig;
 use OCP\IAppConfig;
 use OCP\IConfig;
+use OCP\Lock\ILockingProvider;
+use OCP\Lock\LockedException;
 
 /**
  * Settings of the online view (read-only notes view on the Nextcloud address).
@@ -39,6 +42,8 @@ class OnlineSettings {
 	public function __construct(
 		private IConfig $config,
 		private IAppConfig $appConfig,
+		private ?ILockingProvider $locks = null,
+		private ?IUserConfig $userConfig = null,
 	) {
 	}
 
@@ -410,6 +415,23 @@ class OnlineSettings {
 	}
 
 	/**
+	 * A stored list changed by hiding ($add) and showing ($remove) some ids (B38, 0.6): the page sends only what the
+	 * user changed, so that a page loaded earlier (another device, another tab) cannot undo what another one hid or
+	 * showed meanwhile. The stored ids keep their order, new ones go at the end. Null if more than 1000 would be hidden.
+	 * @param list<string> $stored @param list<string> $add @param list<string> $remove (all checked by normalizeHidden)
+	 */
+	public static function changeHiddenList(array $stored, array $add, array $remove): ?array {
+		$out = array_flip($stored);
+		foreach ($add as $id) {
+			$out[$id] = true;
+		}
+		foreach ($remove as $id) {
+			unset($out[$id]);
+		}
+		return count($out) > self::MAX_HIDDEN ? null : array_map('strval', array_keys($out));
+	}
+
+	/**
 	 * What the user hid in the online view: 'folders' (notebooks, with their sub-notebooks), 'notes', 'tags' (ids as
 	 * stored; unknown or deleted ones are ignored when used). Only Nextcloud user settings, never Joplin's data.
 	 */
@@ -429,6 +451,67 @@ class OnlineSettings {
 			$this->config->setUserValue($uid, self::APP, self::HIDDEN_KEYS[$kind], (string)json_encode($ids));
 		}
 		return true;
+	}
+
+	/**
+	 * Stores whole hidden lists and applies hide / unhide changes under an exclusive lock of the user, read fresh
+	 * from the database (not the request's cache of user settings), so that two devices saving at the same moment
+	 * both keep their change. $lists: whole lists by request key (hidden, hiddenNotes, hiddenTags); $changes: by request
+	 * key ['add' => ids, 'remove' => ids], ids checked by normalizeHidden. True when stored; 'busy' (lock held for
+	 * 2 s) or 'too-many' (more than 1000 ids) and nothing stored.
+	 */
+	public function changeHidden(string $uid, array $lists, array $changes): bool|string {
+		$key = 'n4a-prefs/' . substr(hash('sha256', $uid), 0, 48);
+		for ($try = 0; ; $try++) {
+			try {
+				$this->locks()->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE, 'Note4ALL hidden items');
+				break;
+			} catch (LockedException $e) {
+				if ($try >= 40) {
+					return 'busy';
+				}
+				usleep(50000);
+			}
+		}
+		try {
+			$this->userConfig()->clearCache($uid); // what another request stored meanwhile
+			$next = [];
+			foreach ($lists as $k => $v) {
+				$next[$k] = $v;
+			}
+			foreach ($changes as $k => $c) {
+				$ids = self::changeHiddenList($this->hidden($uid, self::HIDDEN_PARAMS[$k]), $c['add'], $c['remove']);
+				if ($ids === null) {
+					return 'too-many';
+				}
+				$next[$k] = $ids;
+			}
+			foreach ($next as $k => $ids) {
+				$this->setHidden($uid, $ids, self::HIDDEN_PARAMS[$k]);
+			}
+			return true;
+		} finally {
+			$this->locks()->releaseLock($key, ILockingProvider::LOCK_EXCLUSIVE);
+		}
+	}
+
+	/** The settings of the online page (its data-prefs, the answer of api/prefs). */
+	public function all(string $uid): array {
+		$out = ['layout' => $this->layout($uid), 'pwaHint' => $this->pwaHint($uid), 'autosave' => $this->autosave($uid),
+			'keepMeta' => $this->keepMeta($uid), 'maps' => $this->maps($uid),
+			'editor' => $this->editorMode($uid), 'view' => $this->view($uid), 'openEdit' => $this->openEdit($uid)];
+		foreach (self::HIDDEN_PARAMS as $key => $kind) {
+			$out[$key] = $this->hidden($uid, $kind);
+		}
+		return $out;
+	}
+
+	private function locks(): ILockingProvider {
+		return $this->locks ??= \OCP\Server::get(ILockingProvider::class);
+	}
+
+	private function userConfig(): IUserConfig {
+		return $this->userConfig ??= \OCP\Server::get(IUserConfig::class);
 	}
 
 	/**

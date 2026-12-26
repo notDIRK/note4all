@@ -515,6 +515,13 @@ eq('hidden ids: refused if not a list of ids', null, OnlineSettings::normalizeHi
 eq('hidden ids: refused if not a list', null, OnlineSettings::normalizeHidden('x'));
 eq('hidden ids: empty list ok', [], OnlineSettings::normalizeHidden([]));
 eq('hidden ids: at most 1000', null, OnlineSettings::normalizeHidden(array_map(fn ($i) => sprintf('%032x', $i), range(1, 1001))));
+// B38 (0.6): hide/unhide as changes of the stored list (a page loaded earlier cannot undo another device's change)
+eq('hidden change: adds, keeps the stored ones and their order', [$h1, $h2, $h3], OnlineSettings::changeHiddenList([$h1, $h2], [$h3, $h1], []));
+eq('hidden change: removes only the given ids', [$h1, $h3], OnlineSettings::changeHiddenList([$h1, $h2, $h3], [], [$h2, $h4]));
+eq('hidden change: add and remove together', [$h2, $h4], OnlineSettings::changeHiddenList([$h1, $h2], [$h4], [$h1]));
+eq('hidden change: everything removed gives an empty list', [], OnlineSettings::changeHiddenList([$h1], [], [$h1]));
+eq('hidden change: more than 1000 refused', null, OnlineSettings::changeHiddenList(array_map(fn ($i) => sprintf('%032x', $i), range(1, 1000)), [$h1], []));
+eq('hidden change: 1000 after removing one is fine', 1000, count(OnlineSettings::changeHiddenList(array_map(fn ($i) => sprintf('%032x', $i), range(1, 1000)), [$h1], [sprintf('%032x', 1)]) ?? []));
 // parents: h2 in h1, h3 in h2, h4 top, h5 in an unknown folder; loop h4<->? none
 $parentsOf = [$h1 => '', $h2 => $h1, $h3 => $h2, $h4 => '', $h5 => str_repeat('9', 32)];
 $hs = Marks::hiddenFolders($parentsOf, [$h2, str_repeat('e', 32)]);

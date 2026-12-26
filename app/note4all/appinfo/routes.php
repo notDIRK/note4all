@@ -40,6 +40,7 @@ $routes = [
 		['name' => 'online#versions', 'url' => '/online/api/note/{id}/versions', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'online#version', 'url' => '/online/api/note/{id}/versions/{rev}', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}', 'rev' => '[A-Za-z0-9._-]{1,128}']],
 		['name' => 'online#savePrefs', 'url' => '/online/api/prefs', 'verb' => 'POST'],
+		['name' => 'online#prefs', 'url' => '/online/api/prefs', 'verb' => 'GET'],
 		// Home screen web app (PWA stage 1): manifest and its icons, the same for everyone, no service worker.
 		['name' => 'online#manifest', 'url' => '/online/manifest.webmanifest', 'verb' => 'GET'],
 		['name' => 'online#icon', 'url' => '/online/icon/{name}', 'verb' => 'GET', 'requirements' => ['name' => '(192|512|maskable-512|apple-180)\.png']],
