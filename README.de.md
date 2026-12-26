@@ -743,7 +743,7 @@ Je Version (`v` = 33/34/35):
     NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-csp.js  # 29: kein Inline/eval, Grenzen des Frame-Dokuments, App läuft
     NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-offline.js  # 6: Notiz und Editor öffnen offline
     tests/check-static.sh              # 2: nginx liefert keine Datei der App als Seite aus (braucht docker)
-    NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-attachment.js  # 4: Notiz-Bild sichtbar
+    CONTAINER=.. NC=.. PW=.. CHROME=.. PROFILE=<leer> node tests/check-attachment.js  # 4: Notiz-Bild sichtbar (eigenes Konto)
     node tests/check-bridge.js         # 74: Regeln der Brücke (nur Sync-Ordner, Methoden, Durchgang), ohne Netz
     tests/test-release.sh              # Release-Werkzeuge, ohne Netz: Hash-Prüfung, Paket, Signaturen, Quellangebot, Workflows
     tests/check-webapp-build.sh        # nach ./fetch-webapp.sh: festgelegter Quell-Build mit Quellangebot

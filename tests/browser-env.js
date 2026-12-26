@@ -28,8 +28,26 @@ const raw = (url, method = 'GET', headers = {}) => new Promise((resolve, reject)
 		let body = ''; r.setEncoding('utf8'); r.on('data', d => { body += d; }); r.on('end', () => resolve({ status: r.statusCode, headers: r.headers, body }));
 	}).on('error', reject).end();
 });
+/**
+ * A throwaway account of the check's own in the test container (occ): a sync folder with nothing of earlier runs,
+ * so what the web app shows does not depend on leftovers. Language de_DE (the checks match German strings), random
+ * password (never printed); accounts with the same prefix left by an interrupted run go first; deleted on exit.
+ * Sets NC_USER / NC_PASS of this process. Returns the user name.
+ */
+const ownAccount = (container, prefix) => {
+	const { execFileSync } = require('child_process');
+	const occ = (a, env = []) => execFileSync('docker', ['exec', '-u', 'www-data', ...env.flatMap(e => ['-e', e]), container, 'php', 'occ', ...a], { stdio: 'pipe' }).toString();
+	for (const u of Object.keys(JSON.parse(occ(['user:list', '--output=json'])))) if (u.startsWith(prefix)) occ(['user:delete', u]);
+	const user = `${prefix}${Date.now().toString(36)}`;
+	process.env.NC_USER = user;
+	process.env.NC_PASS = 'N4a-' + require('crypto').randomBytes(18).toString('base64url');
+	occ(['user:add', '--password-from-env', user], ['OC_PASS=' + process.env.NC_PASS]);
+	occ(['user:setting', user, 'core', 'lang', 'de_DE']);
+	process.on('exit', () => { try { occ(['user:delete', user]); } catch (e) { /* best effort */ } });
+	return user;
+};
 module.exports = {
-	NC, NOTES, APP, args, raw, sibling,
+	NC, NOTES, APP, args, raw, sibling, ownAccount,
 	/** The web app's address (where the app's pages and its service worker live). */
 	WEB: `${APP}/index.php/apps/note4all/web/`,
 	/** Entry from the Nextcloud navigation (hands over to the notes address, if there is one). */

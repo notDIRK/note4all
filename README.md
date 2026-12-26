@@ -692,7 +692,7 @@ Per version (`v` = 33/34/35):
     NC=.. PW=.. CHROME=.. PROFILE=<empty dir> NC_USER=.. NC_PASS=.. node tests/check-csp.js  # 29: no inline/eval, frame document's limits, app still works
     NC=.. PW=.. CHROME=.. PROFILE=<empty dir> NC_USER=.. NC_PASS=.. node tests/check-offline.js  # 6: note and editor open offline
     tests/check-static.sh              # 2: nginx serves no file of the app as a page (needs docker)
-    NC=.. PW=.. CHROME=.. PROFILE=<empty dir> NC_USER=.. NC_PASS=.. node tests/check-attachment.js  # 4: note image shown
+    CONTAINER=.. NC=.. PW=.. CHROME=.. PROFILE=<empty dir> node tests/check-attachment.js  # 4: note image shown (own account)
     node tests/check-bridge.js         # 74: bridge rules (sync folder only, methods, passthrough), no network
     tests/test-release.sh              # release tooling, offline: hash check, packaging, signatures, source notice, workflows
     tests/check-webapp-build.sh        # after ./fetch-webapp.sh: pinned source build with the source offer

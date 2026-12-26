@@ -1,15 +1,17 @@
 // Attachment check: a note with an image, synced from another client (written straight into the sync folder),
 // shows the image in the web app. Positive control for the image rules of the app's policy (img-src without
 // the rest of Nextcloud): images of notes come from the app's own database, not from Nextcloud URLs.
-// Usage: PW=<path to playwright-core> CHROME=<chrome binary> NC=http://127.0.0.1:8183 NC_USER=.. NC_PASS=.. \
+// Usage: PW=<path to playwright-core> CHROME=<chrome binary> CONTAINER=nc-v33 NC=http://127.0.0.1:8183 \
 //        PROFILE=<fresh dir> node tests/check-attachment.js
-// The password comes from the environment and is never printed. The test items are deleted at the end.
+// It runs as its own throwaway account (tests/browser-env.js ownAccount; deleted at the end): with the shared test
+// account and thousands of items left by earlier runs, the note did not show up within 5 minutes.
 const { chromium } = require(process.env.PW);
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { NC, WEB, args } = require('./browser-env'); // NOTES set: the web app runs at the notes address
-const USER = process.env.NC_USER;
+const { NC, WEB, args, ownAccount } = require('./browser-env'); // NOTES set: the web app runs at the notes address
+if (!process.env.CONTAINER) { console.error('CONTAINER is needed (the check creates its own account)'); process.exit(2); }
+const USER = ownAccount(process.env.CONTAINER, 'n4a-att-');
 const results = [];
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' — ' + info : ''}`); };
 const auth = { Authorization: 'Basic ' + Buffer.from(`${USER}:${process.env.NC_PASS}`).toString('base64') };
@@ -31,6 +33,8 @@ const items = {
 
 (async () => {
 	const st = [];
+	// The sync folder of the new account, as another Joplin client set it up.
+	for (const p of ['', '.resource/']) await fetch(D + p, { method: 'MKCOL', headers: auth });
 	for (const [p, b] of Object.entries(items)) st.push(await put(p, b));
 	check('test note with image written to the sync folder', st.every(s => s === 201), st.join(','));
 	const ctx = await chromium.launchPersistentContext(process.env.PROFILE, {

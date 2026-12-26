@@ -7,19 +7,10 @@
 // expect, deleted at the end) and creates its own notebook first, so the start is the same on every run: with the
 // shared test account the web app opened on "Alle Notizen" (no add button there) when earlier runs had left many
 // notebooks, and an empty sync folder has none (the web app adds no welcome notebook). The random password is never printed.
-const { execFileSync } = require('child_process');
 const { chromium } = require(process.env.PW);
-const { NC, WEB, args } = require('./browser-env'); // NOTES set: the web app runs at the notes address
-const C = process.env.CONTAINER;
-if (!C) { console.error('CONTAINER is needed (the check creates its own account)'); process.exit(2); }
-const occ = (a, env = []) => execFileSync('docker', ['exec', '-u', 'www-data', ...env.flatMap(e => ['-e', e]), C, 'php', 'occ', ...a], { stdio: 'pipe' }).toString();
-// Accounts of interrupted runs first.
-for (const u of Object.keys(JSON.parse(occ(['user:list', '--output=json'])))) if (u.startsWith('n4a-sw-')) occ(['user:delete', u]);
-const USER = `n4a-sw-${Date.now().toString(36)}`;
-process.env.NC_PASS = 'N4a-' + require('crypto').randomBytes(18).toString('base64url');
-occ(['user:add', '--password-from-env', USER], ['OC_PASS=' + process.env.NC_PASS]);
-occ(['user:setting', USER, 'core', 'lang', 'de_DE']);
-process.on('exit', () => { try { occ(['user:delete', USER]); } catch (e) { /* best effort */ } });
+const { NC, WEB, args, ownAccount } = require('./browser-env'); // NOTES set: the web app runs at the notes address
+if (!process.env.CONTAINER) { console.error('CONTAINER is needed (the check creates its own account)'); process.exit(2); }
+const USER = ownAccount(process.env.CONTAINER, 'n4a-sw-');
 const results = [];
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' — ' + info : ''}`); };
 const auth = { Authorization: 'Basic ' + Buffer.from(`${USER}:${process.env.NC_PASS}`).toString('base64') };
