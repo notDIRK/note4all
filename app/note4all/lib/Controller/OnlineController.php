@@ -648,6 +648,8 @@ class OnlineController extends Controller {
 			'linkedWith' => $this->l->t('Links to “%s”', ['%s']),
 			'unlinked' => $this->l->t('Without links'),
 			// 0.6 P1: the navigation (nav.js)
+			'nvUp' => $this->l->t('Move up'),
+			'nvDown' => $this->l->t('Move down'),
 			'nvSortCustom' => $this->l->t('Custom order'),
 			'nvSortAz' => $this->l->t('Name A–Z'),
 			'nvSortZa' => $this->l->t('Name Z–A'),

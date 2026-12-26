@@ -716,7 +716,8 @@ check('6p bulk move of 2 notes: 200, done 2', st == 200 and j.get('ok') is True 
 others_same(before, {MK[0] + '.md', MK[1] + '.md'}, '6p bulk move')
 rep = A.sync()
 check('6p A: both notes in "Synctest", nothing uploaded', all((A.note(n) or {}).get('parent_id') == BOOK for n in MK) and rep.get('Updated local items') == 2 and not uploads(rep), str(rep))
-check('6p A: the moved note kept its marks', json.loads((A.note(MK[0]) or {}).get('user_data') or '{}').get(MP, {}).get('m', {}).get('v') == {'v': 3, 'f': True, 'p': True})
+_ud = json.loads((A.note(MK[0]) or {}).get('user_data') or '{}').get(MP, {})
+check('6p A: the moved note kept its marks', _ud.get('m', {}).get('v') == {'v': 1, 'f': True} and _ud.get('pin', {}).get('v') == 1, str(_ud))
 
 # 6w. The formatted editor (0.5, W): a note in Joplin's Markdown, edited in one paragraph and one checkbox with the
 # editor's safe mode (the built bundle, tests/online/editor-edit.js); A reads the note byte for byte outside the two

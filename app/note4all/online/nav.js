@@ -128,6 +128,7 @@ globalThis.N4NAV = x => {
 			{ label: L.nvColor, hint: '›', run: () => colorPicker(f) },
 			f.favorite ? { label: L.nvUnfav, run: () => mark('folder', f.id, { favourite: false }) } : { label: L.nvFav, run: () => mark('folder', f.id, { favourite: true }) },
 			f.pinned ? { label: L.nvUnpin, run: () => mark('folder', f.id, { pin: false }) } : { label: L.nvPin, run: () => mark('folder', f.id, { pin: true }) },
+			'-', { label: L.nvUp, hint: 'Alt+↑', run: () => step(f, -1) }, { label: L.nvDown, hint: 'Alt+↓', run: () => step(f, 1) },
 			'-', ...expandItems(f), '-', ...sortItems(L.nvSortSub),
 		];
 	}
@@ -241,11 +242,11 @@ globalThis.N4NAV = x => {
 	}
 	function clearSel() { if (!sel.size) return; sel.clear(); anchor = null; paint(); }
 	function paint() {
-		for (const r of document.querySelectorAll('.msel')) r.classList.remove('msel');
+		for (const r of document.querySelectorAll('.msel')) { r.classList.remove('msel'); r.querySelector(':scope > button.go')?.removeAttribute('aria-pressed'); }
 		for (const it of sel.values()) {
 			const r = it.kind === 'note' ? document.querySelector(`#list .row[data-note="${it.id}"]`) : document.querySelector(`#tree .node:has(> button.go[data-folder="${it.id}"])`);
 			r?.classList.add('msel');
-			r?.querySelector(':scope > button.go')?.setAttribute('aria-selected', 'true');
+			r?.querySelector(':scope > button.go')?.setAttribute('aria-pressed', 'true');
 		}
 		for (const id of landed) document.querySelector(`#list .row[data-note="${id}"], #tree .node:has(> button.go[data-folder="${id}"])`)?.classList.add('landed');
 		let bar = $('selbar');
@@ -261,6 +262,23 @@ globalThis.N4NAV = x => {
 		cl.addEventListener('click', clearSel);
 		bar.append(n, mv, tr, cl);
 	}
+	/** Ctrl+A selects all of the column, Shift+↑/↓ extends the selection; true if the key was used. */
+	function selectKeys(e, b) {
+		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !e.altKey && !e.shiftKey) {
+			e.preventDefault();
+			for (const y of scopeButtons(b)) { const t = itemOf(y); if (t) sel.set(keyOf(t.kind, t.id), t); }
+			anchor = b; paint(); return true;
+		}
+		if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.altKey) {
+			e.preventDefault(); e.stopPropagation();
+			const bs = scopeButtons(b), j = bs.indexOf(b) + (e.key === 'ArrowDown' ? 1 : -1);
+			if (!bs[j]) return true;
+			if (!sel.size) { const t = itemOf(b); if (t) sel.set(keyOf(t.kind, t.id), t); anchor = b; }
+			const t = itemOf(bs[j]); if (t) sel.set(keyOf(t.kind, t.id), t);
+			bs[j].focus(); paint(); return true;
+		}
+		return false;
+	}
 	function installSelection() {
 		for (const id of ['tree', 'list']) {
 			$(id).addEventListener('click', e => {
@@ -274,25 +292,12 @@ globalThis.N4NAV = x => {
 				} else if (sel.size) clearSel();
 			}, true);
 		}
-		$('list').addEventListener('keydown', e => {
-			const b = e.target.closest?.('.row[data-note] > button.go');
-			if (!b) return;
-			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !e.altKey && !e.shiftKey) {
-				e.preventDefault();
-				for (const y of scopeButtons(b)) { const t = itemOf(y); if (t) sel.set(keyOf(t.kind, t.id), t); }
-				anchor = b; paint();
-			} else if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.altKey) {
-				e.preventDefault(); e.stopPropagation();
-				const bs = scopeButtons(b), j = bs.indexOf(b) + (e.key === 'ArrowDown' ? 1 : -1);
-				if (!bs[j]) return;
-				if (!sel.size) { const t = itemOf(b); if (t) sel.set(keyOf(t.kind, t.id), t); anchor = b; }
-				const t = itemOf(bs[j]); if (t) sel.set(keyOf(t.kind, t.id), t);
-				bs[j].focus(); paint();
-			}
-		}, true);
+		$('list').addEventListener('keydown', e => { const b = e.target.closest?.('.row[data-note] > button.go'); if (b) selectKeys(e, b); }, true);
 		document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel.size && !x.dialogOpen() && !pop && !typing(e.target)) clearSel(); });
 	}
-	const selItems = () => [...sel.values()];
+	// what is inside a selected notebook goes with it: not sent again (a nested structure stays as it is)
+	const selItems = () => { const all = [...sel.values()]; const fs = all.filter(i => i.kind === 'folder').map(i => i.id);
+		return all.filter(i => !fs.some(id => id !== i.id && (i.kind === 'note' ? i.from === id || x.isBelow(i.from, id) : x.isBelow(i.id, id)))); };
 
 	// ---- bulk move / trash, with undo ----
 	async function bulk(action, items, target) {
@@ -513,25 +518,58 @@ globalThis.N4NAV = x => {
 	async function reorder(items, t, pos) {
 		const p = x.F.get(t)?.parent || '';
 		const moving = items.filter(i => (x.F.get(i.id)?.parent || '') !== p);
-		if (moving.length) { const r = await moveMany(moving, p); if (r.status !== 200) return; }
-		const ids = new Set(items.map(i => i.id));
-		const sib = (x.kids.get(p) || []).filter(f => !ids.has(f.id)); // the server's (custom) order
-		let at = sib.findIndex(f => f.id === t) + (pos === 'after' ? 1 : 0);
-		if (at < 0) at = sib.length;
-		const list = [...sib.slice(0, at), ...items.map(i => x.F.get(i.id) || { id: i.id }), ...sib.slice(at)];
-		const want = new Map();
-		const prev = list[at - 1]?.order, next = list[at + items.length]?.order;
-		if (items.length === 1 && sib.every(f => typeof f.order === 'number') && (prev === undefined || next === undefined || next - prev > 1e-6)) {
-			want.set(items[0].id, prev === undefined ? (next ?? 1000) - 1000 : next === undefined ? prev + 1000 : (prev + next) / 2);
-		} else list.forEach((f, i) => { if (f.order !== (i + 1) * 1000) want.set(f.id, (i + 1) * 1000); });
-		const old = new Map([...want.keys()].map(id => [id, x.F.get(id)?.order ?? null]));
+		if (moving.length) { // into the new parent first (no message of its own: one undo for the whole change)
+			const { r, done } = await bulk('move', moving, p);
+			if (done.length < moving.length) { if (done.length) await undoMove(done); x.toast(x.writeError(firstBad(r))); await x.loadTree().catch(x.fail); return; }
+			await x.loadTree().catch(x.fail);
+		}
+		const want = orders(p, items.map(i => i.id), t, pos);
+		const written = [];
+		const write = async (id, o) => { const r = await x.postJson('folder/' + id + '/marks', { order: o }); return r.status === 200 && r.j.ok === true ? null : r; };
 		let bad = null;
-		for (const [id, o] of want) { const r = await x.postJson('folder/' + id + '/marks', { order: o }); if (r.status !== 200 || r.j.ok !== true) { bad = r; break; } }
-		if (bad) x.toast(x.writeError(bad));
-		else x.toast(L.nvOrdered, { label: L.undo, undo: true, run: async () => { for (const [id, o] of old) await x.postJson('folder/' + id + '/marks', { order: o }); await x.loadTree().catch(x.fail); } });
-		if (nav.sort !== 'custom') setSort('custom');
+		for (const [id, o] of want) { const old = x.F.get(id)?.order ?? null; bad = await write(id, o); if (bad) break; written.push([id, old]); }
+		const back = async () => { // the orders as they were (newest first), then the old parents
+			let err = null;
+			for (const [id, o] of [...written].reverse()) err = (await write(id, o)) || err;
+			if (moving.length) await undoMove(moving);
+			if (err) x.toast(x.writeError(err));
+			await x.loadTree().catch(x.fail);
+		};
+		if (bad) { x.toast(x.writeError(bad)); await back(); return; } // nothing half-written stays
+		x.toast(L.nvOrdered, { label: L.undo, undo: true, run: back });
 		flash(items.map(i => i.id));
 		await x.loadTree().catch(x.fail);
+	}
+	/**
+	 * The orders to write so that `ids` stand before/after `t` in level p: as few writes as possible. The server sorts
+	 * notebooks with an order first (ascending), then the rest by name; only notebooks in front of the new place that
+	 * have no order yet get one, the moved ones get values between their neighbours.
+	 */
+	function orders(p, ids, t, pos) {
+		const set = new Set(ids);
+		const sib = (x.kids.get(p) || []).filter(f => !set.has(f.id));
+		let at = sib.findIndex(f => f.id === t) + (pos === 'after' ? 1 : 0);
+		if (at < 0) at = sib.length;
+		const want = new Map();
+		let lo = null;
+		for (const f of sib.slice(0, at)) {
+			const o = typeof f.order === 'number' ? f.order : null;
+			if (o === null || (lo !== null && o <= lo)) { const v = (lo ?? 0) + 1000; want.set(f.id, v); lo = v; } else lo = o;
+		}
+		const nxt = sib[at] && typeof sib[at].order === 'number' && !want.has(sib[at].id) ? sib[at].order : null;
+		const k = ids.length;
+		if (lo === null) lo = nxt !== null ? nxt - 1000 * (k + 1) : 0;
+		ids.forEach((id, j) => want.set(id, nxt !== null && nxt > lo ? lo + (nxt - lo) * (j + 1) / (k + 1) : lo + 1000 * (j + 1)));
+		for (const [id, o] of [...want]) if (x.F.get(id)?.order === o) want.delete(id); // already so: nothing to write
+		return want;
+	}
+	// B8 by keyboard: a notebook one place up or down among its siblings (custom order; Alt+↑/↓ or the menu)
+	function step(f, dir) {
+		const list = x.kids.get(f.parent || '') || [];
+		const i = list.findIndex(y => y.id === f.id), j = i + dir;
+		if (i < 0 || j < 0 || j >= list.length) return;
+		if (nav.sort !== 'custom') { nav.sort = 'custom'; saveNav(); }
+		reorder([{ kind: 'folder', id: f.id, title: titleOf(f), from: f.parent || '' }], list[j].id, dir < 0 ? 'before' : 'after').then(() => x.focusLater(`#tree button.go[data-folder="${f.id}"]`));
 	}
 
 	// ---- B19: an own context menu everywhere (not in text fields or the editor; Shift+right click = the browser's) ----
@@ -571,7 +609,13 @@ globalThis.N4NAV = x => {
 		});
 		$('tree').addEventListener('keydown', e => {
 			const b = e.target.closest?.('button.go[data-folder]');
-			if (!b || e.ctrlKey || e.altKey || e.metaKey) return;
+			if (!b) return;
+			const f = x.F.get(b.dataset.folder);
+			if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && x.EDIT && f && !f.enc && !f.isHidden) {
+				e.preventDefault(); e.stopPropagation(); step(f, e.key === 'ArrowUp' ? -1 : 1); return;
+			}
+			if (b.closest('.navsec[data-sec="nb"]') && selectKeys(e, b)) return;
+			if (e.ctrlKey || e.altKey || e.metaKey) return;
 			if (e.code === 'NumpadMultiply' || e.key === '*') { e.preventDefault(); expandBelow(b.dataset.folder, true); }
 			else if (e.code === 'NumpadSubtract') { e.preventDefault(); expandBelow(b.dataset.folder, false); }
 		});

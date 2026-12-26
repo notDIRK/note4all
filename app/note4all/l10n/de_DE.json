@@ -764,7 +764,9 @@
         "No note links to “%s”. To make a link: type [[ in the editor and choose a note.": "Keine Notiz verweist auf „%s“. So entsteht ein Verweis: im Editor [[ tippen und eine Notiz wählen.",
         "Sharing by link is switched off by your admin": "Teilen per Link ist von der Administration ausgeschaltet",
         "No tags yet": "Noch keine Tags",
-        "Hidden": "Ausgeblendet"
+        "Hidden": "Ausgeblendet",
+        "Move up": "Nach oben",
+        "Move down": "Nach unten"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -415,7 +415,7 @@ class OnlineSettings {
 		}
 		if (array_key_exists('closed', $in)) {
 			$c = $in['closed'];
-			if (!is_array($c) || !array_is_list($c) || array_diff($c, self::NAV_SECTIONS) !== [] || count(array_filter($c, 'is_string')) !== count($c)) {
+			if (!is_array($c) || !array_is_list($c) || count(array_filter($c, 'is_string')) !== count($c) || array_diff($c, self::NAV_SECTIONS) !== []) {
 				return null;
 			}
 			$out['closed'] = array_values(array_unique($c));

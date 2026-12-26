@@ -764,7 +764,9 @@
         "No note links to “%s”. To make a link: type [[ in the editor and choose a note.": "Ninguna nota enlaza a «%s». Para crear un enlace: escribe [[ en el editor y elige una nota.",
         "Sharing by link is switched off by your admin": "Tu administración ha desactivado compartir por enlace",
         "No tags yet": "Aún no hay etiquetas",
-        "Hidden": "Ocultas"
+        "Hidden": "Ocultas",
+        "Move up": "Subir",
+        "Move down": "Bajar"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

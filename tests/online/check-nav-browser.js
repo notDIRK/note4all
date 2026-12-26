@@ -165,10 +165,23 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(B14) the count of favourites', await until(async () => await favCnt() === '2'), await favCnt());
 		await shot('nav-14-fav.png');
 		// ---- B8: custom order by drag (line "between") ----
+		const marks0 = posts.length;
 		const seenLine = await drag(nodeOf(I.LE), nodeOf(I.AC), { y: 0.12, inspect: async () => page.locator('#tree .node.dropline').count() });
 		check('(B8) dragging to the upper edge shows a line "between"', seenLine === 1, String(seenLine));
 		check('(B8) the new custom order', await until(async () => (await topOrder()).join() === [I.ZE, I.AR, I.LE, I.AC, I.PV].join()), (await topOrder()).join());
-		check('(B8) the order on disk (Multitool m.o)', await until(async () => ud(I.LE)[MP]?.m?.v?.o < ud(I.AC)[MP]?.m?.v?.o), JSON.stringify([ud(I.LE), ud(I.AC)]));
+		check('(B8) the order on disk (Multitool m.o): only the notebooks in front of the new place', await until(async () => ud(I.AR)[MP]?.m?.v?.o < ud(I.LE)[MP]?.m?.v?.o) && ud(I.AC)[MP]?.m?.v?.o === undefined, JSON.stringify([ud(I.AR), ud(I.LE), ud(I.AC)]));
+		const orderPosts = posts.slice(marks0).filter(x => /^folder\/.*\/marks 200 \{"order"/.test(x));
+		check('(B8) as few writes as possible (2, not the whole level)', orderPosts.length === 2, orderPosts.join(' | '));
+		await goOf(I.LE).focus();
+		await page.keyboard.press('Alt+ArrowDown');
+		check('(B8) Alt+↓ moves a notebook one place down (keyboard)', await until(async () => (await topOrder()).join() === [I.ZE, I.AR, I.AC, I.LE, I.PV].join()), (await topOrder()).join());
+		check('(B8) ... and it keeps the focus', await until(async () => await page.evaluate(id => document.activeElement?.dataset?.folder === id, I.LE)));
+		await page.keyboard.press('Alt+ArrowUp');
+		check('(B8) Alt+↑ back', await until(async () => (await topOrder()).join() === [I.ZE, I.AR, I.LE, I.AC, I.PV].join()), (await topOrder()).join());
+		await goOf(I.AR).focus();
+		await page.keyboard.press('Shift+ArrowDown');
+		check('(B4) Shift+↓ selects in the notebook column too', await page.locator('#tree .node.msel').count() === 2);
+		await page.keyboard.press('Escape');
 		check('(B8) the foreign entry still byte-identical', field(disk(I.LE), 'user_data').startsWith(I.FOREIGN.slice(0, -1) + ','));
 		// ---- B10: forbidden targets, badge, hover expands, Esc ----
 		await page.locator('#nav-expand').click();
@@ -194,7 +207,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		const seen2 = await drag(page.locator(`#list .row[data-note="${I.R}"]`), nodeOf(I.LE), { inspect: async () => page.locator('#dragbadge').innerText().catch(() => '') });
 		check('(B10) badge with the count', /2/.test(seen2), seen2);
 		check('(B4) both moved (bulk)', await until(async () => field(disk(I.R), 'parent_id') === I.LE && field(disk(I.Z), 'parent_id') === I.LE), posts.slice(-2).join(' | ') + ' errors: ' + errors.slice(-2).join(' | '));
-		check('(B10) toast with "Rückgängig"', await until(async () => /Rückgängig/.test(await toastText())), await toastText());
+		check('(B10) toast "2 Einträge nach „Lernen“ verschoben" with "Rückgängig"', await until(async () => /2 Einträge nach „Lernen“ verschoben.*Rückgängig/s.test(await toastText())), await toastText());
 		await page.locator('#toast button', { hasText: 'Rückgängig' }).click();
 		check('(B10) undo moves both back', await until(async () => field(disk(I.R), 'parent_id') === I.AR && field(disk(I.Z), 'parent_id') === I.AR));
 		// ---- B5: drop a notebook into the open notebook's note list ----
