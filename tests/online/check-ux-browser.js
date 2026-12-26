@@ -165,11 +165,29 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		// ---- B2 (0.5.1, Dirk 26.12.): a new note without a title takes it from its first line (as OneNote), until the
 		// title is typed by hand ----
 		const newNoteId = () => page.evaluate(() => (/#note=([0-9a-f]{32})/.exec(location.hash) || [])[1] || '');
-		await goFolder(I.S);
+		// The cause of a failure seen on a slow server (nc-v33): the page drew the tree again (here: after a tag change, its
+		// answer held back 3 s) while a new note was being written; the address still named the note shown before, and
+		// the tree's "open the note of the address" opened that one: the editor of the new note went away.
+		await goFolder(I.P);
+		await page.locator(`#list .row[data-note="${I.K}"] button.go`).click();
+		await page.locator('#tag-add').waitFor({ timeout: 15000 });
+		await page.route(/\/online\/api\/tree/, async r => { await sleep(3000); await r.continue().catch(() => {}); });
+		await page.locator('#tag-add').click();
+		await page.locator('#tg-q').fill('ux-b2');
+		const tagged = page.waitForResponse(r => /\/tags$/.test(r.url()), { timeout: 15000 }).catch(() => null);
+		await page.locator('#tg-q').press('Enter');
+		await tagged;
+		await page.keyboard.press('Escape');
+		const treeBack = page.waitForResponse(r => /\/online\/api\/tree/.test(r.url()), { timeout: 20000 }).catch(() => null);
 		await page.evaluate(() => document.activeElement?.blur());
 		await page.keyboard.press('Control+Alt+n');
 		await page.locator('#edit-title').waitFor({ timeout: 15000 });
 		await page.locator('#n4a-pm').waitFor({ timeout: 20000 });
+		await treeBack;
+		await sleep(800);
+		check('(B2) the new note stays in the editor when the tree is drawn again (the address named the note before)',
+			await page.locator('#edit-title').count() === 1 && !(await page.evaluate(() => location.hash)).includes(I.K), await page.evaluate(() => location.hash));
+		await page.unroute(/\/online\/api\/tree/);
 		await page.keyboard.press('Enter'); // the title left empty: on to the text
 		await page.keyboard.type('## Einkauf Samstag');
 		await page.keyboard.press('Enter');
@@ -178,7 +196,9 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 			await page.locator('#edit-title').inputValue());
 		await page.locator('#edit-done').click();
 		const autoId = await until(async () => { const id = await newNoteId(); return id && disk(id).startsWith('Einkauf Samstag\n') ? id : false; }, 15000);
-		check('(B2) saved with that title (the Joplin file\'s first line)', !!autoId, (await newNoteId()) + ' ' + disk(await newNoteId()).slice(0, 80));
+		check('(B2) saved with that title (the Joplin file\'s first line)', !!autoId, (await newNoteId()) + ' ' + disk(await newNoteId()).slice(0, 80)
+			+ ' | editor ' + await page.locator('#edit-title').count() + ' dialog ' + JSON.stringify(await page.locator('.dlg, [role=dialog], [role=alertdialog]').allInnerTexts().catch(() => []))
+			+ ' msg ' + JSON.stringify(await page.locator('#edit-msg, #edit-dirty').allInnerTexts().catch(() => [])) + ' | ' + posts.slice(-4).join(' || '));
 		await page.keyboard.press('Control+Alt+n');
 		await page.locator('#n4a-pm').waitFor({ timeout: 20000 });
 		await page.keyboard.press('Enter');
