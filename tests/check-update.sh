@@ -9,9 +9,16 @@
 #  3 snapshot of the sync folder (every item and attachment: name and SHA-256, i.e. content and updated_time);
 #  4 update to this repository's app (app/note4all, version NEW_VERSION set in a copy only) with `occ upgrade`;
 #  5 the same browser profile opens the web app again, reloads, syncs;
+#  4b the update alone (0.6: one menu entry, the web app behind an admin switch, off by default): the sync folder is
+#    byte for byte the same (SHA-256 of every file); the Nextcloud menu has exactly one Note4ALL entry, the online
+#    view; the web app is off (entry page: a notice with the way to the online view, no web app files, the sync
+#    passthrough refuses); an admin sees the hint how to switch it on once (closed, it does not come back; a user who is
+#    no admin never sees it); the admin switches it on in the admin settings (tests/check-update-admin.js): the menu
+#    gets the web app entry and the entry page opens the web app again;
 #  6 checks: the same items with the same content on the server (nothing deleted, nothing new, so no new welcome
 #    items; nothing changed but the note changed locally, which now holds that change), no conflict items, the sync
-#    ends without error and deletes nothing, the app shows the same notebooks and notes and the changed note's text.
+#    ends without error and deletes nothing, the app shows the same notebooks and notes and the changed note's text;
+#  7 a new installation (no earlier version) shows no hint.
 # PROBE=delete-note (calibration): deletes a note on the server after the update; the check must then fail.
 # Usage: CONTAINER=nc-v35 NC=http://127.0.0.1:8185 [NOTES=http://notes.n4a.test:8185] PW=<playwright-core> \
 #        CHROME=<chrome binary> OLD_APP=<old app folder with webapp/> [NEW_VERSION=0.1.3] [KEEP=1] tests/check-update.sh
@@ -34,11 +41,12 @@ occ() { docker exec -u www-data "$C" php occ "$@"; }
 get_cfg() { occ config:app:get note4all "$1" 2>/dev/null; }
 set_cfg() { if [[ -n $2 ]]; then occ config:app:set note4all "$1" --value="$2" >/dev/null; else occ config:app:delete note4all "$1" >/dev/null; fi; }
 U=n4a-upd-$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n'); P="N4a-$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
-old_cfg=(); for k in notes_origin shared_origin main_origin test_insecure; do old_cfg+=("$k=$(get_cfg $k)"); done
+AU=$U-adm; AP="N4a-$(head -c 18 /dev/urandom | base64 | tr -d '/+=')" # an admin of its own (the hint is for admins)
+old_cfg=(); for k in notes_origin shared_origin main_origin test_insecure webapp_enabled webapp_notice; do old_cfg+=("$k=$(get_cfg $k)"); done
 cleanup() {
 	if [[ -z ${locked:-} ]]; then rm -rf "$tmp"; return; fi # not ours: touch nothing
 	for kv in "${old_cfg[@]}"; do set_cfg "${kv%%=*}" "${kv#*=}"; done
-	[[ ${KEEP:-} == 1 ]] || occ user:delete "$U" >/dev/null 2>&1
+	[[ ${KEEP:-} == 1 ]] || { occ user:delete "$U" >/dev/null 2>&1; occ user:delete "$AU" >/dev/null 2>&1; }
 	[[ ${KEEP:-} == 1 ]] && echo "INFO kept: account $U, profile and snapshots in $tmp" || rm -rf "$tmp"
 	docker exec "$C" rmdir "$LOCK" 2>/dev/null
 }
@@ -81,10 +89,12 @@ for sub in ('', '.resource/'):
 PY
 }
 
-# 1 Old app, account, mode.
+# 1 Old app, account, mode. An installation of 0.5 knows neither the web app switch nor the hint.
+set_cfg webapp_enabled ''; set_cfg webapp_notice ''
 install_app "$OLD_APP"
 old_v=$(installed); echo "INFO old app version installed: $old_v"
 docker exec -u www-data -e OC_PASS="$P" "$C" php occ user:add --password-from-env "$U" >/dev/null 2>&1 || { no "setup: account"; exit 1; }
+docker exec -u www-data -e OC_PASS="$AP" "$C" php occ user:add --password-from-env --group=admin "$AU" >/dev/null 2>&1 || { no "setup: admin account"; exit 1; }
 if [[ -n $NOTES ]]; then
 	set_cfg notes_origin "$NOTES"; set_cfg main_origin "$NC"; set_cfg shared_origin ''
 	[[ $NOTES == https://* ]] || set_cfg test_insecure yes
@@ -162,6 +172,60 @@ install_app "$REPO/app/note4all" "${NEW_VERSION:-}"
 new_v=$(installed)
 [[ $new_v != "$old_v" || -z ${NEW_VERSION:-} ]] && ok "update: $old_v -> $new_v (occ upgrade)" || no "update: version still $new_v"
 
+# 4b The update alone: sync folder, menu, web app off, the admin's hint once, switching it on.
+snapshot "$tmp/s1u.txt"
+cmp -s "$tmp/s1.txt" "$tmp/s1u.txt" && ok "update: sync folder byte for byte unchanged by the update ($(wc -l <"$tmp/s1u.txt") files, SHA-256)" \
+	|| no "update: sync folder changed by the update: $(diff "$tmp/s1.txt" "$tmp/s1u.txt" | head -4 | tr '\n' ' ')"
+menu() { # <user> <password>: the Note4ALL entries of the Nextcloud menu as "name|href" lines
+	curl -s -u "$1:$2" -H 'OCS-APIRequest: true' "$NC/ocs/v2.php/core/navigation/apps?format=json" | python3 -I -c '
+import json, sys
+for e in json.load(sys.stdin)["ocs"]["data"]:
+    if "/apps/note4all/" in e.get("href", "") or e.get("app") == "note4all": print(e["name"] + "|" + e["href"])'
+}
+m=$(menu "$U" "$P")
+[[ $(grep -c . <<<"$m") == 1 && $m == "Note4ALL|"*/apps/note4all/online/ ]] && ok "menu: exactly one entry Note4ALL, the online view" || no "menu: $(tr '\n' ' ' <<<"$m")"
+[[ $(get_cfg webapp_enabled) != yes ]] && ok "update: the web app switch stays off" || no "update: web app switch is on"
+e=$(curl -s -u "$U:$P" -w '\n%{http_code}' "$NC/index.php/apps/note4all/")
+grep -q 'id="n4a-notice-webapp-off"' <<<"$e" && grep -q 'href="[^"]*/apps/note4all/online/"' <<<"$e" && [[ $(tail -1 <<<"$e") == 200 ]] \
+	&& ok "web app off: the old entry page explains it and links to the online view" || no "web app off: entry page $(tail -1 <<<"$e"): $(head -c 300 <<<"$e")"
+w=$(curl -s -u "$U:$P" "$NC/index.php/apps/note4all/web/")
+! grep -q 'app.bundle.js' <<<"$w" && ok "web app off: no web app at web/" || no "web app off: web/ still serves the web app"
+s=$(curl -s -o /dev/null -w '%{http_code}' -u "$U:$P" -X PROPFIND -H 'X-Note4ALL: 1' -H 'Depth: 0' "$NC/index.php/apps/note4all/dav/")
+[[ $s == 403 ]] && ok "web app off: the sync passthrough refuses (403)" || no "web app off: sync passthrough answers $s"
+[[ $(get_cfg webapp_notice) == pending ]] && ok "update: the hint for admins is pending" || no "update: webapp_notice is '$(get_cfg webapp_notice)'"
+hintflag() { curl -s -u "$1:$2" "$NC/index.php/apps/note4all/online/" | grep -o '&quot;webAppHint&quot;:[a-z]*' | sed 's/.*://'; }
+[[ $(hintflag "$U" "$P") == false ]] && ok "hint: not for a user who is no admin" || no "hint: user gets '$(hintflag "$U" "$P")'"
+[[ $(hintflag "$AU" "$AP") == true ]] && ok "hint: for the admin (online view)" || no "hint: admin gets '$(hintflag "$AU" "$AP")'"
+PW=$PW CHROME=$CHROME NC=$NC NC_USER=$AU NC_PASS=$AP OUT=$tmp/admin.json SHOTS=$tmp ENABLE=1 node "$REPO/tests/check-update-admin.js" >"$tmp/admin.log" 2>&1 \
+	|| no "admin browser run ($(tail -c 300 "$tmp/admin.log"))"
+python3 -I - "$tmp/admin.json" <<'PY'
+import json, sys
+try:
+    r = json.load(open(sys.argv[1]))
+except Exception as e:
+    print(f'FAIL hint: browser report missing ({e})'); sys.exit(1)
+fails = 0
+def check(name, cond, info=''):
+    global fails
+    print(('PASS ' if cond else 'FAIL ') + name + (f' — {info}' if info and not cond else '')); fails |= not cond
+f = r['first']
+check('hint: the admin sees it in the online view, with the link to the admin settings', f['visible'] and f['adminLink'] > 0, json.dumps(f))
+check('hint: closed with ✕', r['closed'])
+check('hint: not shown again after reloading', not r['again']['visible'], json.dumps(r['again']))
+check('admin settings: web app switched on and saved', bool(r['enabled']) and r['enabled']['saved'] and r['enabled']['checked'], json.dumps(r['enabled']))
+check('admin browser: no page errors', not r['pageErrors'], ' || '.join(r['pageErrors'])[:300])
+sys.exit(fails)
+PY
+[[ $? == 0 ]] || fail=1
+[[ $(get_cfg webapp_enabled) == yes ]] && ok "web app on: switch stored" || no "web app on: switch is '$(get_cfg webapp_enabled)'"
+sleep 4 # Nextcloud's local cache of app config
+m=$(menu "$U" "$P")
+[[ $(grep -c . <<<"$m") == 2 && $(head -1 <<<"$m") == "Note4ALL|"*/apps/note4all/online/ ]] && grep -q '|.*/apps/note4all/$' <<<"$m" \
+	&& ok "web app on: the menu has Note4ALL (online view) and the web app" || no "web app on: menu $(tr '\n' ' ' <<<"$m")"
+w=$(curl -s -L -u "$U:$P" "$NC/index.php/apps/note4all/")
+grep -q 'app.bundle.js' <<<"$w" && ok "web app on: the entry opens the web app again" || no "web app on: entry gives $(head -c 200 <<<"$w")"
+[[ $(hintflag "$AU" "$AP") == false ]] && ok "hint: gone once the web app is on" || no "hint: still '$(hintflag "$AU" "$AP")' with the web app on"
+
 # 5 Same browser profile after the update.
 if [[ ${PROBE:-} == delete-note ]]; then
 	pf=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["probe_file"])' "$tmp/seed.json")
@@ -213,5 +277,12 @@ check('app: no page errors after the update', not b['pageErrors'], ' || '.join(b
 sys.exit(fails)
 PY
 [[ $? == 0 ]] || fail=1
+
+# 7 A new installation (no installed version before): no hint, web app off.
+set_cfg webapp_notice ''; set_cfg webapp_enabled ''
+occ app:disable note4all >/dev/null 2>&1; occ config:app:delete note4all installed_version >/dev/null 2>&1
+occ app:enable note4all >/dev/null 2>&1; sleep 4
+[[ -z $(get_cfg webapp_notice) && $(hintflag "$AU" "$AP") == false ]] && ok "new installation: no hint for the admin" \
+	|| no "new installation: webapp_notice '$(get_cfg webapp_notice)', hint '$(hintflag "$AU" "$AP")'"
 echo "$( [[ $fail == 0 ]] && echo done || echo FAILED )"
 exit $fail
