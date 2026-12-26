@@ -91,6 +91,27 @@ const check = (name, ok, detail = '') => { n++; console.log((ok ? 'PASS ' : 'FAI
 			return out;
 		});
 	});
+	// A picture added to a tight checklist keeps it tight: no blank line between its items or before it. Lists that
+	// touch with a single line break (another marker, a list right after a line of text) stay as they were.
+	const ID = 'c3'.repeat(16), PIC = `![p.png](:/${ID})`;
+	const TL = await page.evaluate(ID => {
+		const host = document.createElement('div'); document.body.append(host);
+		return Note4ALLEditor.mount(host, { body: '', L: {}, resUrl: id => '/res/' + id, onChange: () => {} }).then(api => {
+			const v = api.core.view, out = [];
+			for (const md of ['- [ ] a\n- [ ] b\n- [ ] c\n', '- [ ] a\n* [ ] b\n- [ ] c\n', 'Einkauf:\n- [ ] a\n- [ ] b\n', '- [x] a\n+ [ ] b\n']) {
+				api.open(md);
+				let pos = -1;
+				v.state.doc.descendants((n, p) => { if (pos < 0 && n.type.name === 'paragraph' && n.textContent === 'b') pos = p + 1 + n.content.size; });
+				v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.near(v.state.doc.resolve(pos))));
+				api.insertResources([{ id: ID, name: 'p.png', image: true }]);
+				out.push({ md, got: api.getBody() });
+			}
+			return out;
+		});
+	}, ID);
+	const tlOk = TL.filter(x => x.got === x.md.replace('b\n', 'b' + PIC + '\n'));
+	check(`a picture in a tight checklist adds no blank line (${tlOk.length}/${TL.length})`, tlOk.length === TL.length && TL.length === 4,
+		TL.filter(x => !tlOk.includes(x)).map(x => JSON.stringify(x.md) + ' -> ' + JSON.stringify(x.got)).join(' | '));
 	// Empty lines at the end (Enter pressed a few times) and between blocks: never saved as `<br />` (which opens as a
 	// protected HTML block next time); trailing ones are dropped, so an unedited note stays byte for byte (0.5 m2).
 	const EMPTY = await page.evaluate(corpus => {

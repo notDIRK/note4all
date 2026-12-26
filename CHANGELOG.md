@@ -128,6 +128,9 @@ restoring and the trash (*Allow editing notes in the online view*). A note is no
   list item stands on its own line; U+FFFC in a tag stays a space also inside quoted attribute values.
 - Formatted editor: empty lines at the end of a new or changed text are dropped instead of being saved as `<br />`
   (which opened as a protected part next time); untouched blocks stay byte for byte.
+- Formatted editor: a picture added to a checklist no longer puts blank lines into it where lists touch without one
+  (items with another marker, a list right below a line of text); a blank line is added only where the two would
+  otherwise run together.
 - The title of a version restored as a note of its own has the time in the browser's time zone, as in the list.
 - A note opened by its address brings its notebook into the list; the *Without links* count follows a new link.
 - A note saved a moment ago could show "refused to connect" while another request was updating the index; the note

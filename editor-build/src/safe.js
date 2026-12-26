@@ -242,7 +242,7 @@ export async function createEditor(root, o) {
 			if (q - p - 1 === e - k) for (let j = k; j < e; j++) slot[j] = p + 1 + (j - k);
 			k = e;
 		}
-		const out = []; let last = -1, top = -1, lastChanged = false;
+		const out = []; let last = -1, top = -1, lastChanged = false, lastText = '';
 		nodes.forEach((n, k) => {
 			const i = slot[k];
 			if (i > top) top = i;
@@ -254,11 +254,14 @@ export async function createEditor(root, o) {
 			if (k === 0) out.push(idx[0] === 0 || (i === 0 && P.length) ? md.slice(0, P[0].start) : '');
 			else {
 				const sep = i >= 0 && last >= 0 && i === last + 1 ? md.slice(P[last].end, P[i].start) : '\n\n';
-				// next to a changed block a single line break could join the two ("Title" + "---" = a heading): blank line
-				out.push((changed || lastChanged) && !/\n[ \t]*\n/.test(sep) ? '\n\n' : sep);
+				// next to a changed block a single line break could join the two ("Title" + "---" = a heading): blank line,
+				// unless the two read the same either way (lists of another marker or after a line of text: a picture added
+				// to a tight checklist must not put blank lines between its items)
+				const join = (changed || lastChanged) && !/\n[ \t]*\n/.test(sep) && render(lastText + sep + text) !== render(lastText + '\n\n' + text);
+				out.push(join ? '\n\n' : sep);
 			}
 			out.push(text);
-			last = i; lastChanged = changed;
+			last = i; lastChanged = changed; lastText = text;
 		});
 		// the note's end as it was (blank lines, final newline) if its last block is still there, else one newline as before
 		if (P.length && top === P.length - 1) out.push(md.slice(P[top].end)); else if (md.endsWith('\n')) out.push('\n');
