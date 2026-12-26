@@ -132,8 +132,10 @@ Limits to know:
 2. **Content** (middle): the sub-notebooks and notes of the chosen notebook. The path at the top (for example
    *Work › Projects › Project Aurora*) takes you back up; the button **⋯** next to it opens the menu of that notebook
    (*Notebook actions*). **+ New** creates notes and notebooks (see [Creating](#create)).
-3. **Note** (right): the chosen note, with its buttons above it: **Edit note**, **Open in Joplin**, **Copy link**,
-   **Page history**, **View**, **Attachment** and **More**.
+3. **Note** (right): the chosen note. Where editing is allowed, it opens straight in the [editor](#edit); otherwise
+   in the reading view with the buttons **Open in Joplin**, **Copy link**, **Page history**, **View**, **Attachment**
+   and **More**. Under the title is a grey line: when the note was last changed (for example *2 days ago*; point at it
+   with the mouse for the full date), its notebook path (a click opens the notebook) and its tags.
 
 What the marks mean:
 
@@ -158,7 +160,7 @@ Some buttons are there only if your admin allows editing in the online view (see
 
 <img src="../screenshots/64-help-en.png" alt="An open help box next to its (i) button, with a short text and the link More in the guide" width="720">
 
-Next to the main functions there is a small round **(i)**: next to *Edit note*, *Save automatically*, *Page history*,
+Next to the main functions there is a small round **(i)**: next to *Save automatically*, *Page history*,
 *View*, *More*, the entry *Links to "…"* (while a note is open), and in the dialogs for moving, renaming, tags, attachments, the map service, the
 trash and sharing.
 
@@ -220,7 +222,8 @@ In Joplin you can link one note to another. The online view shows these links in
 **Linking a note while you edit** (formatted editor): type `[[`, or press Ctrl+K (or the link button) and use
 **Or link to a note**. Type part of a title, pick the note with the arrow keys and Enter. The editor writes a Joplin
 link `[title](:/id)`, so the link works in every Joplin app and counts in *Linked from*. Pasting the address of a note
-in the online view (*Copy link*) also becomes such a link.
+in the online view (*Copy link*) also becomes such a link. Or drag a note from the list into the text (see
+[Editing a note](#edit)).
 
 Only notes you can see count: no conflict copies, nothing from the trash and nothing you have hidden.
 
@@ -252,19 +255,18 @@ The change shows at once. It changes **only the display, never the note**. It is
 the same on every device. It also applies to earlier versions in the page history and to notes in the trash.
 **Close**, Escape or a click outside closes the panel.
 
-Where editing is allowed, the panel also has the switch **Open notes straight in the editor** (off by default). With it
-on, a note you open from the list, from a link or by its address starts in the editor.
 
 <a id="open-in-joplin"></a>
 ## Open in Joplin, copy link, print
 
-Above each note:
+Above each note (in the editor under **More**):
 
 - **Open in Joplin** opens the note in the Joplin app on this device (if Joplin is installed and the note has been
   synced there). The browser may ask once whether it may open Joplin.
 - **Copy link** copies a link to this note in the online view. It works only for you (after logging in), not for
   others — to show a note to someone else, see [Sharing by link](#share).
-- **Print / save as PDF** (right-click the note in the list) prints the note or saves it as a PDF.
+- **Print / save as PDF** (in **More**, or right-click the note in the list) prints the note or saves it as a PDF.
+  From the editor, the note first switches to the reading view.
 
 <a id="attachments"></a>
 ## Pictures, attachments and large notes
@@ -307,6 +309,8 @@ The button **More** (⋯) above a note collects what you can do with it:
 - **Move …** — to another notebook (see [Moving](#move)),
 - **Edit tags** — see [Tags](#tags-edit),
 - **Insert attachment …** — see [Adding pictures and files](#attachments-upload),
+- **Reading view** — shows the note for reading instead of in the editor; **Open in the editor** brings it back,
+- **Print / save as PDF** — see [Print](#open-in-joplin),
 - **Page history** — see [Page history](#history),
 - **Export …** — only if test features are on, marked *Test* (see [Test features](#test-features)),
 - **Move to trash …** — see [The trash](#trash).
@@ -339,13 +343,19 @@ apps after their next sync.
 
 <img src="../screenshots/39-edit-en.png" alt="A note in the editor: the bar with Save automatically, the title, the switch Formatted / Markdown and the text" width="720">
 
-1. Open the note.
-2. Click **Edit note**.
-3. Change the **title** or the **text**. The text opens in the [formatted editor](#editor), as in a word processor;
+1. Open the note. Where editing is allowed, it opens straight in the editor. On a phone the keyboard appears only
+   when you tap into the text.
+2. Change the **title** or the **text**. The text opens in the [formatted editor](#editor), as in a word processor;
    or switch to **Markdown** to see the plain text with its formatting marks.
-4. With **Save automatically** on (the default), your changes are saved by themselves; click **Done** when you have
-   finished. With it off, click **Save**, or **Cancel** to throw your changes away. See
+3. With **Save automatically** on (the default), your changes are saved by themselves, also when you leave the note;
+   there is no button to close. With it off, click **Save**; if you leave the note before, Note4ALL asks. See
    [Saving automatically](#autosave).
+
+**Reading view:** in **More** (⋯), **Reading view** shows the note for reading, **Open in the editor** brings it back
+to the editor.
+
+**Linking a note by dragging** (on a computer with a mouse): drag a note from the list into the text of the note you
+are editing. Where you let go, a link `[title](:/id)` appears, also in the Markdown field.
 
 Good to know:
 
@@ -356,18 +366,17 @@ Good to know:
 - The box **What happens when you edit** explains what is protected and what is not. Nextcloud keeps older versions
   of your notes if its app *Versions* is on; you find them in the [page history](#history).
 
-**A note cannot be edited here?** Encrypted notes show **Edit note** greyed out at once. For other notes that cannot
-be edited here, the button greys out when you click it, and a short line next to it says why: an HTML note, locked or
-in the trash in Joplin, larger than 1 MB, a folder shared with you for reading only, or a sync folder with Joplin's
-end-to-end encryption. Edit such notes in Joplin. If your admin has switched editing off, there is no **Edit note**
-button at all.
+**A note opens in the reading view?** Then it cannot be edited here, and a short line under the buttons says why: an
+encrypted note, a conflict copy, an HTML note, locked or in the trash in Joplin, larger than 1 MB, a folder shared with
+you for reading only, a sync folder with Joplin's end-to-end encryption, or your admin has switched editing off. Edit
+such notes in Joplin.
 
 <a id="editor"></a>
 ## The formatted editor
 
 <img src="../screenshots/50-editor-en.png" alt="The formatted editor with its toolbar above the text" width="720">
 
-**Edit note** opens the note formatted: headings, bold text, lists, checkboxes, tables and pictures look as they do
+The editor shows the note formatted: headings, bold text, lists, checkboxes, tables and pictures look as they do
 when you read the note. The note stays a normal Joplin note in Markdown.
 
 **The switch Formatted / Markdown** above the text changes the editor at any time. *Markdown* shows the plain text with
@@ -411,8 +420,7 @@ The switch **Save automatically** sits in the bar above the text. It is **on** b
 account (the same on every device).
 
 **On:** the note is saved about 2 seconds after you stop typing, when you open another note, go *Back* or leave the
-page. The bar says *Saving …*, *Saved · 5 s ago* or *Unsaved*. Click **Done** to close the editor. Ctrl+S saves at
-once. Keep in mind: every saved state reaches all your devices at the next sync, half sentences too.
+page. The bar says *Saving …*, *Saved · 5 s ago* or *Unsaved*. Ctrl+S saves at once. Keep in mind: every saved state reaches all your devices at the next sync, half sentences too.
 
 **Paused when the note was changed elsewhere.** If the note was changed in the meantime (on another device or in
 Joplin), saving stops: *Paused – not saved*. Nothing is overwritten and no copy is made until you choose:
@@ -424,7 +432,7 @@ Joplin), saving stops: *Paused – not saved*. Nothing is overwritten and no cop
 *Much text deleted – saving automatically waits.*, and the bar shows *Not saved – please confirm*. Click **Save
 anyway** if you meant it.
 
-**Off:** nothing is written until you click **Save**; **Cancel** throws your changes away. If you leave with unsaved
+**Off:** nothing is written until you click **Save**. If you leave with unsaved
 changes, Note4ALL asks: **Save** (writes the note, then you go on), **Discard** (your changes are lost) or **Cancel**
 (back to the text).
 
@@ -452,7 +460,9 @@ changes, Note4ALL asks: **Save** (writes the note, then you go on), **Discard** 
 <img src="../screenshots/54-history-en.png" alt="The page history: a list of earlier versions and the changes of one version against now" width="720">
 
 Nextcloud keeps earlier versions of your note files (its app *Versions*): one each time a note is changed, by a Joplin
-app or in the online view. **Page history** (above the note, or in **More**) shows them.
+app or in the online view. **Page history** (above the note, or in **More**) shows them. From the editor, the note
+first switches to the reading view (unsaved changes are saved first, or Note4ALL asks); closing the page history takes
+you back to the editor.
 
 1. Click **Page history**. The list on the right shows the versions with date and time; *current* marks the note as
    it is now.
@@ -460,13 +470,13 @@ app or in the online view. **Page history** (above the note, or in **More**) sho
    *+ added since then*, removed ones struck through (*− removed since then*), unchanged parts folded away.
    **Whole version** shows the version as a note, **Markdown** the changed lines of the text. Several versions within
    one minute are told apart by their seconds.
-3. To bring it back, click **Restore as new version** and confirm with **Restore**. Its title and text become the
-   current version; notebook, tags and attachments stay as they are now. The current text is not lost: it stays in
-   the page history.
-4. Or tick **Instead, create it as a note of its own** in that dialog: then the old version becomes a new note next
-   to it, with the date and time of the version in its title (**Create as a note**).
+3. To bring it back, click **Restore as new version**. The dialog asks where to:
+   - **Into this note** (the default): title and text from then are saved as the newest version; notebook, tags and
+     attachments stay as they are now. The current state stays in the page history. The button says **Apply**.
+   - **As a new note**: the old version becomes a new note in the same notebook, with the date and time of the
+     version in its title. The button says **Create as a note**.
 
-If the note was changed elsewhere meanwhile, nothing is overwritten: the old version then becomes a note of its own.
+If the note was changed elsewhere meanwhile, nothing is overwritten: Note4ALL creates a copy instead.
 
 Good to know: only the text is compared, attachments are not part of the history. Nextcloud thins out old versions
 over time (for example one per day after a day, one per week after 30 days) and deletes them when space runs short.

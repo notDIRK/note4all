@@ -136,8 +136,11 @@ Grenzen, die du kennen solltest:
 2. **Inhalt** (Mitte): die Unter-Notizbücher und Notizen des gewählten Notizbuchs. Der Pfad oben (zum Beispiel
    *Arbeit › Projekte › Projekt Nordlicht*) führt dich wieder nach oben; der Knopf **⋯** daneben öffnet das Menü
    dieses Notizbuchs (*Notizbuch-Aktionen*). **+ Neu** legt Notizen und Notizbücher an (siehe [Anlegen](#create)).
-3. **Notiz** (rechts): die gewählte Notiz mit ihren Knöpfen darüber: **Bearbeiten**, **In Joplin öffnen**, **Link
-   kopieren**, **Seitenverlauf**, **Ansicht**, **Anhang** und **Mehr**.
+3. **Notiz** (rechts): die gewählte Notiz. Ist Bearbeiten erlaubt, öffnet sie gleich im [Editor](#edit); sonst in
+   der Leseansicht mit den Knöpfen **In Joplin öffnen**, **Link kopieren**, **Seitenverlauf**, **Ansicht**, **Anhang**
+   und **Mehr**. Unter dem Titel steht eine graue Zeile: wann die Notiz zuletzt geändert wurde (zum Beispiel *vor 2
+   Tagen*; zeigst du mit der Maus darauf, siehst du das genaue Datum), ihr Notizbuch-Pfad (ein Klick öffnet das
+   Notizbuch) und ihre Tags.
 
 Was die Zeichen bedeuten:
 
@@ -162,7 +165,7 @@ Manche Knöpfe gibt es nur, wenn dein Admin das Bearbeiten in der Online-Ansicht
 
 <img src="../screenshots/64-help-de.png" alt="Ein geöffnetes Hilfe-Fenster neben seinem Knopf (i), mit einem kurzen Text und dem Link Mehr in der Anleitung" width="720">
 
-Neben den wichtigsten Funktionen steht ein kleines rundes **(i)**: neben *Bearbeiten*, *Automatisch speichern*,
+Neben den wichtigsten Funktionen steht ein kleines rundes **(i)**: neben *Automatisch speichern*,
 *Seitenverlauf*, *Ansicht*, *Mehr*, am Eintrag *Verweise auf „…“* (bei geöffneter Notiz) und in den Dialogen zum Verschieben, Umbenennen, für Tags,
 Anhänge, den Kartendienst, den Papierkorb und das Teilen.
 
@@ -229,7 +232,8 @@ Richtungen:
 **Eine Notiz beim Bearbeiten verlinken** (formatierter Editor): Tippe `[[`, oder drücke Strg+K (oder den Link-Knopf) und
 nutze **Oder eine Notiz verlinken**. Tippe einen Teil des Titels, wähle die Notiz mit den Pfeiltasten und Enter. Der
 Editor schreibt einen Joplin-Link `[Titel](:/id)`; er funktioniert in jeder Joplin-App und zählt bei *Verlinkt von*.
-Fügst du die Adresse einer Notiz der Online-Ansicht ein (*Link kopieren*), wird daraus ebenfalls so ein Link.
+Fügst du die Adresse einer Notiz der Online-Ansicht ein (*Link kopieren*), wird daraus ebenfalls so ein Link. Oder
+zieh eine Notiz aus der Liste in den Text (siehe [Eine Notiz bearbeiten](#edit)).
 
 Es zählen nur Notizen, die du sehen darfst: keine Konfliktkopien, nichts aus dem Papierkorb und nichts, was du
 ausgeblendet hast.
@@ -264,19 +268,18 @@ Die Änderung wirkt sofort. Sie ändert **nur die Anzeige, nie die Notiz**. Sie 
 gilt deshalb auf jedem Gerät. Sie gilt auch für frühere Fassungen im Seitenverlauf und für Notizen im Papierkorb.
 **Schließen**, Escape oder ein Klick daneben schließt das Feld.
 
-Ist Bearbeiten erlaubt, hat das Feld auch den Schalter **Notizen direkt im Editor öffnen** (anfangs aus). Ist er an,
-startet eine Notiz, die du aus der Liste, über einen Link oder ihre Adresse öffnest, im Editor.
 
 <a id="open-in-joplin"></a>
 ## In Joplin öffnen, Link kopieren, drucken
 
-Über jeder Notiz:
+Über jeder Notiz (im Editor unter **Mehr**):
 
 - **In Joplin öffnen** öffnet die Notiz in der Joplin-App auf diesem Gerät (wenn Joplin installiert ist und die
   Notiz dort schon synchronisiert wurde). Der Browser fragt eventuell einmal, ob er Joplin öffnen darf.
 - **Link kopieren** kopiert einen Link auf diese Notiz in der Online-Ansicht. Er funktioniert nur für dich (nach der
   Anmeldung), nicht für andere – um anderen eine Notiz zu zeigen, siehe [Teilen per Link](#share).
-- **Drucken / als PDF** (Rechtsklick auf die Notiz in der Liste) druckt die Notiz oder speichert sie als PDF.
+- **Drucken / als PDF** (unter **Mehr** oder per Rechtsklick auf die Notiz in der Liste) druckt die Notiz oder
+  speichert sie als PDF. Aus dem Editor wechselt die Notiz dafür zuerst in die Leseansicht.
 
 <a id="attachments"></a>
 ## Bilder, Anhänge und große Notizen
@@ -320,6 +323,8 @@ Der Knopf **Mehr** (⋯) über einer Notiz sammelt, was du mit ihr tun kannst:
 - **Verschieben …** – in ein anderes Notizbuch (siehe [Verschieben](#move)),
 - **Tags bearbeiten** – siehe [Tags](#tags-edit),
 - **Anhang einfügen …** – siehe [Bilder und Dateien hinzufügen](#attachments-upload),
+- **Leseansicht** – zeigt die Notiz zum Lesen statt im Editor; **Im Editor öffnen** bringt sie zurück,
+- **Drucken / als PDF** – siehe [Drucken](#open-in-joplin),
 - **Seitenverlauf** – siehe [Seitenverlauf](#history),
 - **Exportieren …** – nur bei eingeschalteten Testfunktionen, mit *Test* gekennzeichnet (siehe
   [Testfunktionen](#test-features)),
@@ -354,13 +359,19 @@ erscheinen in deinen Joplin-Apps nach deren nächstem Sync.
 
 <img src="../screenshots/39-edit-de.png" alt="Eine Notiz im Editor: die Leiste mit Automatisch speichern, der Titel, der Schalter Formatiert / Markdown und der Text" width="720">
 
-1. Öffne die Notiz.
-2. Klicke auf **Bearbeiten**.
-3. Ändere den **Titel** oder den **Text**. Der Text öffnet sich im [formatierten Editor](#editor), wie in einer
+1. Öffne die Notiz. Ist Bearbeiten erlaubt, öffnet sie gleich im Editor. Auf dem Handy erscheint die Tastatur erst,
+   wenn du in den Text tippst.
+2. Ändere den **Titel** oder den **Text**. Der Text öffnet sich im [formatierten Editor](#editor), wie in einer
    Textverarbeitung; oder schalte auf **Markdown** um, dann siehst du den reinen Text mit seinen Formatierungszeichen.
-4. Ist **Automatisch speichern** an (Standard), werden deine Änderungen von selbst gespeichert; klicke auf
-   **Fertig**, wenn du fertig bist. Ist es aus, klicke auf **Speichern** oder auf **Abbrechen**, um deine Änderungen
-   zu verwerfen. Siehe [Automatisch speichern](#autosave).
+3. Ist **Automatisch speichern** an (Standard), werden deine Änderungen von selbst gespeichert, auch wenn du die
+   Notiz verlässt; einen Knopf zum Schließen gibt es nicht. Ist es aus, klicke auf **Speichern**; verlässt du die
+   Notiz vorher, fragt Note4ALL nach. Siehe [Automatisch speichern](#autosave).
+
+**Leseansicht:** Unter **Mehr** (⋯) zeigt **Leseansicht** die Notiz zum Lesen, **Im Editor öffnen** bringt sie zurück
+in den Editor.
+
+**Eine Notiz verlinken durch Ziehen** (am Computer mit Maus): Zieh eine Notiz aus der Liste in den Text der Notiz, die
+du gerade bearbeitest. An der Stelle, wo du loslässt, steht dann ein Link `[Titel](:/id)`, auch im Markdown-Feld.
 
 Gut zu wissen:
 
@@ -372,18 +383,18 @@ Gut zu wissen:
 - Das Feld **Was beim Bearbeiten passiert** erklärt, was geschützt ist und was nicht. Nextcloud hebt ältere Fassungen
   deiner Notizen auf, wenn seine App *Versionen* eingeschaltet ist; du findest sie im [Seitenverlauf](#history).
 
-**Eine Notiz lässt sich hier nicht bearbeiten?** Bei verschlüsselten Notizen ist **Bearbeiten** sofort ausgegraut.
-Bei anderen Notizen, die hier nicht bearbeitet werden können, wird der Knopf beim Klicken grau, und eine kurze Zeile
-daneben sagt, warum: eine HTML-Notiz, in Joplin gesperrt oder im Papierkorb, größer als 1 MB, ein Ordner, der nur zum
-Lesen mit dir geteilt ist, oder ein Sync-Ordner mit Joplins Ende-zu-Ende-Verschlüsselung. Solche Notizen bearbeitest
-du in Joplin. Hat dein Admin das Bearbeiten abgeschaltet, gibt es den Knopf **Bearbeiten** gar nicht.
+**Eine Notiz öffnet in der Leseansicht?** Dann lässt sie sich hier nicht bearbeiten, und eine kurze Zeile unter den
+Knöpfen sagt, warum: eine verschlüsselte Notiz, eine Konfliktkopie, eine HTML-Notiz, in Joplin gesperrt oder im
+Papierkorb, größer als 1 MB, ein Ordner, der nur zum Lesen mit dir geteilt ist, ein Sync-Ordner mit Joplins
+Ende-zu-Ende-Verschlüsselung, oder dein Admin hat das Bearbeiten abgeschaltet. Solche Notizen bearbeitest du in
+Joplin.
 
 <a id="editor"></a>
 ## Der formatierte Editor
 
 <img src="../screenshots/50-editor-de.png" alt="Der formatierte Editor mit seiner Werkzeugleiste über dem Text" width="720">
 
-**Bearbeiten** öffnet die Notiz formatiert: Überschriften, fetter Text, Listen, Kästchen, Tabellen und Bilder sehen
+Der Editor zeigt die Notiz formatiert: Überschriften, fetter Text, Listen, Kästchen, Tabellen und Bilder sehen
 aus wie beim Lesen. Die Notiz bleibt eine normale Joplin-Notiz in Markdown.
 
 **Der Schalter Formatiert / Markdown** über dem Text wechselt den Editor jederzeit. *Markdown* zeigt den reinen Text
@@ -435,7 +446,7 @@ Einstellung deines Kontos (auf jedem Gerät gleich).
 
 **An:** Die Notiz wird etwa 2 Sekunden nach deiner letzten Eingabe gespeichert, außerdem wenn du eine andere Notiz
 öffnest, *Zurück* gehst oder die Seite verlässt. Die Leiste zeigt *Speichert …*, *Gespeichert · vor 5 s* oder
-*Ungespeichert*. Mit **Fertig** schließt du den Editor. Strg+S speichert sofort. Denk daran: Jeder gespeicherte
+*Ungespeichert*. Strg+S speichert sofort. Denk daran: Jeder gespeicherte
 Stand erreicht beim nächsten Sync alle deine Geräte, auch halbe Sätze.
 
 **Angehalten, wenn die Notiz woanders geändert wurde.** Wurde die Notiz inzwischen geändert (auf einem anderen Gerät
@@ -449,7 +460,7 @@ angelegt, bis du wählst:
 sie nicht von selbst gespeichert: *Viel Text gelöscht – automatisch speichern wartet.*, und die Leiste zeigt *Nicht gespeichert – bitte bestätigen*.
 Klicke auf **Trotzdem speichern**, wenn du das so wolltest.
 
-**Aus:** Geschrieben wird erst, wenn du auf **Speichern** klickst; **Abbrechen** verwirft deine Änderungen. Verlässt
+**Aus:** Geschrieben wird erst, wenn du auf **Speichern** klickst. Verlässt
 du die Notiz mit ungespeicherten Änderungen, fragt Note4ALL nach: **Speichern** (schreibt die Notiz, dann geht es
 weiter), **Verwerfen** (deine Änderungen gehen verloren) oder **Abbrechen** (zurück zum Text).
 
@@ -480,7 +491,9 @@ weiter), **Verwerfen** (deine Änderungen gehen verloren) oder **Abbrechen** (zu
 <img src="../screenshots/54-history-de.png" alt="Der Seitenverlauf: eine Liste früherer Fassungen und die Änderungen einer Fassung gegenüber jetzt" width="720">
 
 Nextcloud hebt frühere Fassungen deiner Notizdateien auf (seine App *Versionen*): eine bei jeder Änderung, ob durch
-eine Joplin-App oder in der Online-Ansicht. **Seitenverlauf** (über der Notiz oder unter **Mehr**) zeigt sie.
+eine Joplin-App oder in der Online-Ansicht. **Seitenverlauf** (über der Notiz oder unter **Mehr**) zeigt sie. Aus dem
+Editor wechselt die Notiz dafür in die Leseansicht (ungespeicherte Änderungen werden vorher gespeichert oder Note4ALL
+fragt); schließt du den Seitenverlauf, bist du wieder im Editor.
 
 1. Klicke auf **Seitenverlauf**. Die Liste rechts zeigt die Fassungen mit Datum und Uhrzeit; *aktuell* steht bei der
    Notiz, wie sie jetzt ist.
@@ -488,14 +501,14 @@ eine Joplin-App oder in der Online-Ansicht. **Seitenverlauf** (über der Notiz o
    Hinzugekommenes markiert (*+ hinzugekommen seit damals*), Entferntes durchgestrichen (*− seitdem entfernt*),
    Unverändertes zusammengefaltet. **Ganze Fassung** zeigt die Fassung als Notiz, **Markdown** die geänderten Zeilen
    des Texts. Mehrere Fassungen in einer Minute unterscheiden sich durch die Sekunden.
-3. Um sie zurückzuholen, klicke auf **Als neue Fassung wiederherstellen** und bestätige mit **Wiederherstellen**.
-   Titel und Text von damals werden die aktuelle Fassung; Notizbuch, Tags und Anhänge bleiben, wie sie jetzt sind.
-   Der aktuelle Text geht nicht verloren: Er bleibt im Seitenverlauf.
-4. Oder hake in diesem Dialog **Stattdessen als eigene Notiz anlegen** an: Dann wird die alte Fassung eine neue Notiz
-   daneben, mit Datum und Uhrzeit der Fassung im Titel (**Als Notiz anlegen**).
+3. Um sie zurückzuholen, klicke auf **Als neue Fassung wiederherstellen**. Der Dialog fragt, wohin:
+   - **In diese Notiz übernehmen** (Standard): Titel und Text von damals werden als neueste Fassung gespeichert;
+     Notizbuch, Tags und Anhänge bleiben, wie sie jetzt sind. Der jetzige Stand bleibt im Seitenverlauf. Der Knopf
+     heißt **Übernehmen**.
+   - **Als neue Notiz**: Die alte Fassung wird eine neue Notiz im selben Notizbuch, mit Datum und Uhrzeit der Fassung
+     im Titel. Der Knopf heißt **Als Notiz anlegen**.
 
-Wurde die Notiz inzwischen woanders geändert, wird nichts überschrieben: Die alte Fassung wird dann eine eigene
-Notiz.
+Wurde die Notiz inzwischen woanders geändert, wird nichts überschrieben: Note4ALL legt dann eine Kopie an.
 
 Gut zu wissen: Verglichen wird nur der Text, Anhänge sind nicht Teil des Verlaufs. Nextcloud dünnt alte Fassungen mit
 der Zeit aus (zum Beispiel eine pro Tag nach einem Tag, eine pro Woche nach 30 Tagen) und löscht sie, wenn der Platz
