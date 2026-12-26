@@ -176,7 +176,9 @@ ROUTES = [('create/note', {'folder': BOOK_TOP, 'title': 'x', 'body': ''}), ('cre
           (f'note/{NOTE_MD}/move', {'folder': BOOK_SUB}), (f'folder/{BOOK_SUB}/move', {'parent': ''}),
           (f'note/{NOTE_MD}/tags', {'create': 'x'}), (f'note/{NOTE_MD}/unlink', {'resource': TAG}),
           (f'note/{NOTE_MD}/trash', {}), (f'folder/{BOOK_SUB}/trash', {}), (f'note/{TRASHED}/untrash', {}), (f'folder/{BOOK_SUB}/untrash', {}),
-          (f'folder/{BOOK_SUB}/rename', {'title': 'x', 'from': 'Echt Unter'}), ('trash/restore', {'time': '1766224800000'})]
+          (f'folder/{BOOK_SUB}/rename', {'title': 'x', 'from': 'Echt Unter'}), ('trash/restore', {'time': '1766224800000'}),
+          (f'folder/{BOOK_SUB}/marks', {'color': 'red'}), (f'note/{NOTE_MD}/marks', {'pin': True}),
+          ('bulk', {'action': 'trash', 'items': [{'type': 'note', 'id': NOTE_MD}]})]
 before = sums(u1)
 for path, data in ROUTES:
     st, _ = s.post(path, data, header=False)
@@ -805,6 +807,97 @@ if J:
 else:
     print('(JOPLIN not set: the Joplin import of the export is not checked)')
 occ('config:app:delete', 'note4all', 'test_features')
+
+# ---- 0.6 P1: marks (icon, colour, order, favourite, pin) and bulk move/trash ----
+print('--- 0.6 P1 marks and bulk')
+MP = 'io.github.notdirk.notebook-multitool'
+it = items(u1)
+mk_book = next(i for i, x in it.items() if x['props'].get('type_') == '2' and x['props'].get('deleted_time', '0') in ('', '0'))
+
+
+def put_user_data(uid, nid, value):
+    """Sets the user_data line of an item on disk (as another app would), then lets Nextcloud see the change."""
+    new = re.sub(r'(?m)^user_data: .*$', lambda m: 'user_data: ' + value, text(uid, nid), count=1)
+    dexec('sh', '-c', f'cat > {root(uid)}/{nid}.md && chown www-data:www-data {root(uid)}/{nid}.md', input_=new.encode())
+    occ('files:scan', uid)
+
+
+for bad in [{}, {'icon': 'ab'}, {'icon': None}, {'color': 'magenta'}, {'order': 'x'}, {'order': 'NaN'},
+            {'favourite': 1}, {'pin': 'yes'}, {'foo': 1}]:
+    st, _ = s.post(f'folder/{mk_book}/marks', bad)
+    check(f'folder marks: bad input 400 {bad}', st == 400, st)
+for bad in [{}, {'icon': '📚'}, {'color': 'red'}, {'pin': 1}]:
+    st, _ = s.post(f'note/{NOTE_MD}/marks', bad)
+    check(f'note marks: bad input 400 {bad}', st == 400, st)
+before = sums(u1)
+raw0 = text(u1, mk_book)
+st, j = s.post(f'folder/{mk_book}/marks', {'icon': '📚', 'color': 'blue', 'order': 1500, 'favourite': True, 'pin': True})
+raw1 = text(u1, mk_book)
+o1 = joplin_read(raw1)
+ud = json.loads(o1['props'].get('user_data') or '{}')
+check('folder marks: written', st == 200 and j.get('same') is False, f'{st} {j}')
+check('folder marks: Joplin icon prop', json.loads(o1['props'].get('icon') or '{}') == {'type': 1, 'emoji': '📚', 'name': '', 'dataUrl': ''}, o1['props'].get('icon'))
+check('folder marks: Multitool entry m v3', ud.get(MP, {}).get('m', {}).get('v') == {'v': 3, 'o': 1500, 'f': True, 'c': 'blue', 'p': True}, ud)
+strip = lambda r: re.sub(r'(?m)^(icon|user_data|updated_time): .*$', '', r)
+check('folder marks: only icon, user_data, updated_time changed', strip(raw0) == strip(raw1), '')
+unchanged(u1, before, {f'{mk_book}.md'}, 'folder marks')
+st, j = s.post(f'folder/{mk_book}/marks', {'color': 'blue', 'pin': True})
+check('folder marks: the same again: nothing written', st == 200 and j.get('same') is True and text(u1, mk_book) == raw1, f'{st} {j}')
+# a foreign entry stays byte-identical; remove marks
+foreign = '{"other.plugin":{"k":{"v":{"x":[1,"\\u00fc"]},"t":7}},  "' + MP + '":' + json.dumps(ud.get(MP, {}), separators=(',', ':')) + '}'
+put_user_data(u1, mk_book, foreign)
+st, j = s.post(f'folder/{mk_book}/marks', {'icon': '', 'pin': False, 'favourite': False})
+o2 = joplin_read(text(u1, mk_book))
+line = o2['props'].get('user_data', '')
+check('marks removed: icon empty, pin/favourite gone', st == 200 and o2['props'].get('icon') == '' and json.loads(line or '{}').get(MP, {}).get('m', {}).get('v') == {'v': 1, 'o': 1500, 'c': 'blue'}, f'{st} {j} {line}')
+check('marks removed: foreign entry byte-identical', line.startswith('{"other.plugin":{"k":{"v":{"x":[1,"\\u00fc"]},"t":7}},  "' + MP + '":'), line)
+# a note: favourite + pin
+raw0 = text(u1, NOTE_MD)
+st, j = s.post(f'note/{NOTE_MD}/marks', {'favourite': True, 'pin': True})
+o3 = joplin_read(text(u1, NOTE_MD))
+check('note marks: written', st == 200 and json.loads(o3['props'].get('user_data') or '{}').get(MP, {}).get('m', {}).get('v') == {'v': 3, 'f': True, 'p': True} and o3['body'] == joplin_read(raw0)['body'], f'{st} {j} {o3["props"].get("user_data")}')
+# a newer Multitool version is not ours to change
+put_user_data(u1, mk_book, '{"' + MP + '":{"m":{"v":{"v":9},"t":1}}}')
+rawv = text(u1, mk_book)
+st, j = s.post(f'folder/{mk_book}/marks', {'color': 'red'})
+check('marks: newer Multitool data version refused, nothing written', st == 403 and j.get('reason') == 'userdata' and text(u1, mk_book) == rawv, f'{st} {j}')
+st, j = s.post(f'note/{TRASHED}/marks', {'pin': True})
+check('marks: a note in the trash refused', st == 403 and j.get('reason') == 'trash', f'{st} {j}')
+st, j = s.post(f'folder/{"a" * 32}/marks', {'pin': True})
+check('marks: unknown notebook 404', st == 404, st)
+# bulk
+for bad in [{'action': 'x', 'items': [{'type': 'note', 'id': NOTE_MD}]}, {'action': 'trash', 'items': []},
+            {'action': 'trash', 'items': [{'type': 'tag', 'id': NOTE_MD}]}, {'action': 'trash', 'items': [{'type': 'note', 'id': 'x'}]},
+            {'action': 'trash', 'items': [{'type': 'note', 'id': NOTE_MD}, {'type': 'note', 'id': NOTE_MD}]},
+            {'action': 'move', 'items': [{'type': 'note', 'id': NOTE_MD}], 'target': ''},
+            {'action': 'move', 'items': [{'type': 'note', 'id': NOTE_MD}], 'target': 'zz'},
+            {'action': 'trash', 'items': [{'type': 'note', 'id': NOTE_MD}] * 201}, {'action': 'trash', 'items': {'a': 1}}]:
+    st, _ = s.post('bulk', bad)
+    check(f'bulk: bad input 400 ({str(bad)[:60]})', st == 400, st)
+st, j = s.post('create/note', {'folder': BOOK_TOP, 'title': 'Bulk A', 'body': 'a'})
+na = j.get('id')
+st, j = s.post('create/note', {'folder': BOOK_TOP, 'title': 'Bulk B', 'body': 'b'})
+nb = j.get('id')
+st, j = s.post('create/folder', {'parent': BOOK_TOP, 'title': 'Bulk F'})
+fb = j.get('id')
+before = sums(u1)
+st, j = s.post('bulk', {'action': 'move', 'items': [{'type': 'note', 'id': na}, {'type': 'note', 'id': nb}], 'target': BOOK_SUB})
+it = items(u1)
+check('bulk move: both moved', st == 200 and j.get('ok') is True and j.get('done') == 2 and it[na]['props']['parent_id'] == BOOK_SUB == it[nb]['props']['parent_id'], f'{st} {j}')
+unchanged(u1, before, {f'{na}.md', f'{nb}.md'}, 'bulk move')
+# stops at the first failing item: the one after it stays untouched
+before = sums(u1)
+st, j = s.post('bulk', {'action': 'trash', 'items': [{'type': 'note', 'id': na}, {'type': 'note', 'id': 'b' * 32}, {'type': 'note', 'id': nb}]})
+it = items(u1)
+codes = [r.get('code') for r in j.get('results', [])]
+check('bulk trash: stops safely, reports each item', st == 200 and j.get('ok') is False and j.get('done') == 1 and codes == ['ok', 'notfound', 'skipped'] and j.get('stopped') == 'b' * 32
+      and it[na]['props']['deleted_time'] not in ('', '0') and it[nb]['props']['deleted_time'] == '0', f'{st} {j}')
+unchanged(u1, before, {f'{na}.md'}, 'bulk trash with a stop')
+st, j = s.post('bulk', {'action': 'trash', 'items': [{'type': 'note', 'id': nb}, {'type': 'folder', 'id': fb}]})
+it = items(u1)
+check('bulk trash: note and notebook', st == 200 and j.get('done') == 2 and it[nb]['props']['deleted_time'] != '0' and it[fb]['props']['deleted_time'] != '0', f'{st} {j}')
+st, j = s.post('bulk', {'action': 'move', 'items': [{'type': 'note', 'id': na}], 'target': BOOK_SUB})
+check('bulk: first item fails (in the trash): its status, nothing done', st == 403 and j.get('reason') == 'trash', f'{st} {j}')
 
 # ---- every file is a valid Joplin item ----
 bad = [i for i, x in items(u1).items() if x is None or x['props'].get('id') != i or not x['props'].get('type_')]

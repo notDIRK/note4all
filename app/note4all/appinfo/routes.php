@@ -62,6 +62,10 @@ $routes = [
 		['name' => 'write#untrashNote', 'url' => '/online/api/note/{id}/untrash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'write#untrashFolder', 'url' => '/online/api/folder/{id}/untrash', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
 		['name' => 'write#restoreGroup', 'url' => '/online/api/trash/restore', 'verb' => 'POST'],
+		// 0.6 P1: marks (icon, colour, order, favourite, pin) and bulk move/trash; shapes in WriteController
+		['name' => 'write#folderMarks', 'url' => '/online/api/folder/{id}/marks', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#noteMarks', 'url' => '/online/api/note/{id}/marks', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],
+		['name' => 'write#bulk', 'url' => '/online/api/bulk', 'verb' => 'POST'],
 		// the trash (read): what is in Joplin's trash
 		['name' => 'online#trash', 'url' => '/online/api/trash', 'verb' => 'GET'],
 		// Test features: only below /online/api/test/, every one through TestGate (404 unless the admin allows

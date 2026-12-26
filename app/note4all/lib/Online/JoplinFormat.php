@@ -412,6 +412,28 @@ class JoplinFormat {
 			array_splice($lines, count($lines) - 1, 0, ['deleted_time: ' . $set['deleted_time']]);
 			$seen['deleted_time'] = 1;
 		}
+		// 0.6 P1: user_data (and a notebook's icon) appeared in later Joplin versions; an older item may lack the line.
+		// Added where Joplin 3.7 writes it: before the next of its props in Joplin's order that the item has, else
+		// before type_ (the last line). Only these two; every other line stays as it is.
+		$order = array_keys(match ($type) {
+			SyncItem::NOTE => self::NOTE_PROPS, SyncItem::FOLDER => self::FOLDER_PROPS, SyncItem::TAG => self::TAG_PROPS,
+			SyncItem::RESOURCE => self::RESOURCE_PROPS, default => [],
+		});
+		foreach (['icon', 'user_data'] as $k) {
+			if (($seen[$k] ?? 1) !== 0 || $start === null || !in_array($k, $order, true) || self::key((string)end($lines)) !== 'type_') {
+				continue;
+			}
+			$at = count($lines) - 1;
+			$next = array_slice($order, (int)array_search($k, $order, true) + 1);
+			for ($i = $start; $i < count($lines) - 1; $i++) {
+				if (in_array(self::key($lines[$i]), $next, true)) {
+					$at = $i;
+					break;
+				}
+			}
+			array_splice($lines, $at, 0, [$k . ': ' . $set[$k]]);
+			$seen[$k] = 1;
+		}
 		// a CR is fine in the text (unchanged lines) but never in the property block
 		if ($start === null || array_unique($seen) !== [array_key_first($seen) => 1] || str_contains(implode("\n", array_slice($lines, $start)), "\r")) {
 			return null;

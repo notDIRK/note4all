@@ -7,8 +7,8 @@ namespace OCA\Note4All\Online;
 /**
  * 0.6 P1 (D-cad): writers for the marks Joplin and the Notebook Multitool keep in a sync item (pure functions).
  *
- * - icon(): Joplin's folder prop `icon` for one emoji, `{"emoji":…,"name":"","dataUrl":"","type":1}` (@joplin/lib 3.7
- *   Folder.serializeIcon of an emoji icon); '' removes it (serializeIcon(null)).
+ * - icon(): Joplin's folder prop `icon` for one emoji, `{"type":1,"emoji":…,"name":"","dataUrl":""}` (@joplin/lib 3.7
+ *   Folder.serializeIcon of {...defaultFolderIcon(), emoji}: Joplin's key order, as in fixture marks/ea4ab…); '' removes it (serializeIcon(null)).
  * - setMeta(): the Multitool's entry `m` in prop `user_data` ({"<plugin id>": {"m": {v: value, t: time[, d: 1]}}}, as
  *   @joplin/lib models/utils/userData.ts setUserData). Value {v, o order, f favourite, c colour, i emoji, p pinned}:
  *   v 1 = o/f/c only, v 2 = with i (the plugin's src/meta.ts), v 3 = with p (new in Note4ALL 0.6: a pin; a Multitool
@@ -32,7 +32,7 @@ class UserData {
 		if (!Marks::isIcon($emoji)) {
 			return null;
 		}
-		return '{"emoji":' . json_encode($emoji, self::FLAGS) . ',"name":"","dataUrl":"","type":1}';
+		return '{"type":1,"emoji":' . json_encode($emoji, self::FLAGS) . ',"name":"","dataUrl":""}';
 	}
 
 	/** Favourite/pin of an item's user_data: ['f' => true, 'p' => true] as set. */

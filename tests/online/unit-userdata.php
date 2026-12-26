@@ -8,10 +8,13 @@ declare(strict_types=1);
 
 $lib = __DIR__ . '/../../app/note4all/lib';
 require $lib . '/Online/SyncItem.php';
+require $lib . '/Online/JoplinFormat.php';
 require $lib . '/Online/Marks.php';
 require $lib . '/Online/UserData.php';
 
+use OCA\Note4All\Online\JoplinFormat as J;
 use OCA\Note4All\Online\Marks;
+use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Online\UserData as U;
 
 $fail = 0;
@@ -28,7 +31,8 @@ $P = 'io.github.notdirk.notebook-multitool';
 $T = 1766700000000;
 
 // icon: exactly the agreed Joplin shape, '' removes it; only one emoji
-eq('icon emoji', '{"emoji":"📚","name":"","dataUrl":"","type":1}', U::icon('📚'));
+// the key order Joplin writes (fixture marks/ea4ab…: Folder.serializeIcon of {...defaultFolderIcon(), emoji})
+eq('icon emoji', '{"type":1,"emoji":"📚","name":"","dataUrl":""}', U::icon('📚'));
 eq('icon remove', '', U::icon(null));
 eq('icon not an emoji', null, U::icon('ab'));
 eq('icon read back by Marks', ['icon' => ['type' => 'emoji', 'emoji' => '📚']], Marks::folder(['icon' => U::icon('📚')]));
@@ -81,6 +85,41 @@ eq('same value unchanged', $same, U::setMeta($same, ['c' => 'red'], $T));
 // read: pin and favourite of a note or notebook
 eq('read pin', ['f' => true, 'p' => true], U::flags('{"' . $P . '":{"m":{"v":{"v":3,"f":true,"p":true},"t":1}}}'));
 eq('read deleted', [], U::flags('{"' . $P . '":{"m":{"v":0,"t":1,"d":1}}}'));
+
+// setProps may add a missing user_data / icon line (items of a Joplin before these props), in Joplin's order
+$fx = __DIR__ . '/fixtures/joplin-cli-3.7.4/';
+$folder = file_get_contents($fx . 'plain/0f2f6882e0d64b558494df9cfa58cac8.md');
+$note = file_get_contents($fx . 'plain/1c1d26a1379141268dd9ec9591f07bab.md');
+$now = 1797600000000;
+$ud = '{"' . $P . '":{"m":{"v":{"v":1,"c":"red"},"t":1}}}';
+// the real file (lines present, empty): only those two lines and updated_time change
+$w = J::setProps($folder, SyncItem::FOLDER, ['user_data' => $ud, 'icon' => U::icon('📚')], $now);
+eq('folder props set', true, is_string($w) && str_contains($w, "\nicon: " . U::icon('📚') . "\nuser_data: " . $ud . "\ndeleted_time:"));
+$old = preg_replace('/^(icon|user_data): .*\n/m', '', $folder);
+eq('fixture without the lines', false, str_contains($old, "\nicon:") || str_contains($old, "\nuser_data:"));
+$add = J::setProps($old, SyncItem::FOLDER, ['user_data' => $ud, 'icon' => U::icon('📚')], $now);
+// added: exactly where Joplin 3.7 writes them (after master_key_id, before deleted_time), equal to the full file's change
+eq('folder lines added in place', $w, $add);
+$noteOld = preg_replace('/^user_data: .*\n/m', '', $note);
+$nAdd = J::setProps($noteOld, SyncItem::NOTE, ['user_data' => $ud], $now);
+$nSet = J::setProps($note, SyncItem::NOTE, ['user_data' => $ud], $now);
+eq('note user_data added in place', $nSet, $nAdd);
+eq('note user_data in Joplin position', true, is_string($nAdd) && str_contains($nAdd, "\nmaster_key_id: \nuser_data: " . $ud . "\ndeleted_time:"));
+eq('note has no icon prop', null, J::setProps($note, SyncItem::NOTE, ['icon' => U::icon('📚')], $now));
+eq('other props are never added', null, J::setProps($old, SyncItem::FOLDER, ['share_id' => 'x', 'foo' => '1'], $now));
+// neither the next prop nor type_ there: before type_ anyway (the last line); no type_ line: refused
+$noDel = preg_replace('/^deleted_time: .*\n/m', '', $old);
+$x = J::setProps($noDel, SyncItem::FOLDER, ['icon' => U::icon('📚')], $now);
+eq('added before type_', true, is_string($x) && str_ends_with($x, "\nicon: " . U::icon('📚') . "\ntype_: 2"));
+// foreign user_data stays byte-identical through setMeta + setProps
+$foreign = '{"other.plugin":{"x":{"v":{"a":[1,2,{"b":"ü\/"}]},"t":5}} ,  "' . $P . '":{"h":{"v":{"v":1,"p":{}},"t":2}}}';
+$withF = preg_replace('/^user_data: .*$/m', 'user_data: ' . $foreign, $folder);
+$meta = U::setMeta($foreign, ['p' => true, 'c' => 'blue'], $now);
+$w2 = J::setProps($withF, SyncItem::FOLDER, ['user_data' => $meta], $now);
+$line = is_string($w2) && preg_match('/^user_data: (.*)$/m', $w2, $mm) ? $mm[1] : '';
+eq('foreign entries byte-identical', '{"other.plugin":{"x":{"v":{"a":[1,2,{"b":"ü\/"}]},"t":5}} ,  "' . $P . '":{"h":{"v":{"v":1,"p":{}},"t":2},"m":{"v":{"v":3,"c":"blue","p":true},"t":' . $now . '}}}', $line);
+$rest = static fn (string $s): string => preg_replace('/^(user_data|updated_time): .*$/m', '', $s);
+eq('nothing else changes', $rest($withF), is_string($w2) ? $rest($w2) : '');
 
 echo $fail === 0 ? "unit-userdata: $n/0 ok\n" : "unit-userdata: " . ($n - $fail) . "/$fail FAILED\n";
 exit($fail === 0 ? 0 : 1);
