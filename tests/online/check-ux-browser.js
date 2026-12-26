@@ -321,6 +321,23 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(M4) the message comes once: not again after a reload', await pp.locator('#pwa-hint').count() === 0);
 		check('no script error (phone)', perr.length === 0, perr.slice(0, 2).join(' | '));
 		await phone.close();
+
+		// ---- B3 (0.5.1, Dirk 26.12.): times follow the Nextcloud locale ("Gebietsschema"), not only the language ----
+		// language English, locale Deutschland: 24 hours ("10:00"), never "10:00 AM"
+		occ('user:setting', USER, 'core', 'lang', 'en');
+		occ('user:setting', USER, 'core', 'locale', 'de_DE');
+		at = 'B3';
+		await ready();
+		await goFolder(I.P);
+		const metaK = await page.locator(`#list .row[data-note="${I.K}"] .m`).first().innerText().catch(() => '');
+		check('(B3) English with locale de_DE: the list time in 24 hours', /\b10:00\b/.test(metaK) && !/\b(AM|PM)\b/i.test(metaK), metaK);
+		occ('user:setting', USER, 'core', 'locale', 'en_US');
+		await ready();
+		await goFolder(I.P);
+		const metaU = await page.locator(`#list .row[data-note="${I.K}"] .m`).first().innerText().catch(() => '');
+		check('(B3) negative control: locale en_US gives 12 hours ("AM")', /\bAM\b/.test(metaU), metaU);
+		occ('user:setting', '--delete', USER, 'core', 'lang');
+		occ('user:setting', '--delete', USER, 'core', 'locale');
 	} catch (e) {
 		check('browser run (after: ' + at + ')', false, e.message.split('\n')[0]);
 		await shot('ux-error.png');

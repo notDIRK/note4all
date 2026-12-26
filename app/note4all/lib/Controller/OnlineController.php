@@ -827,7 +827,7 @@ class OnlineController extends Controller {
 			// Home screen web app (PWA stage 1): manifest and icons only, no service worker, nothing offline.
 			. '<link rel="manifest" href="' . $e($manifest) . '"><meta name="theme-color" content="' . self::THEME . '">'
 			. '<link rel="apple-touch-icon" href="' . $e($this->origins->app('online/icon/apple-180.png')) . '">'
-			. '<style>' . $css . '</style></head><body>' . self::ICONS . '<div id="n4o" data-level="1" data-base="' . $e($this->origins->app('online/')) . '"'
+			. '<style>' . $css . '</style></head><body>' . self::ICONS . '<div id="n4o" data-level="1" data-locale="' . $e(str_replace('_', '-', $this->l->getLocaleCode())) . '" data-base="' . $e($this->origins->app('online/')) . '"'
 			. ' data-token="' . $e((string)\OCP\Util::callRegister()) . '"'
 			. ' data-edit="' . ($this->settings->editEnabled() ? '1' : '0') . '"'
 			. ' data-test="' . ($this->settings->testFeatures($user->getUID()) ? '1' : '0') . '"'

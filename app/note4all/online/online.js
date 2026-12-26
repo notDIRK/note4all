@@ -43,8 +43,11 @@
 		return r.json();
 	};
 	const lang = document.documentElement.lang || undefined;
-	const date = ms => ms ? new Date(ms).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) : '';
-	const day = ms => ms ? new Date(ms).toLocaleDateString(lang, { dateStyle: 'medium' }) : '';
+	// dates, times and numbers in the user's Nextcloud locale ("Gebietsschema", e.g. English with de_DE: 24 hours; B3
+	// 0.5.1), words in the language; a locale the browser does not know falls back to the language
+	const loc = (() => { const l = root.dataset.locale || ''; try { return l && Intl.DateTimeFormat.supportedLocalesOf([l]).length ? l : lang; } catch { return lang; } })();
+	const date = ms => ms ? new Date(ms).toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+	const day = ms => ms ? new Date(ms).toLocaleDateString(loc, { dateStyle: 'medium' }) : '';
 	// Link that opens a note in the installed Joplin app (Joplin's x-callback URL; the note must be synced there).
 	const joplinUrl = id => ID.test(id) ? 'joplin://x-callback-url/openNote?id=' + id : null;
 	const COLORS = { red: '#e5484d', orange: '#f76b15', yellow: '#e2b308', green: '#30a46c', teal: '#12a594', blue: '#3e63dd', purple: '#8e4ec6', pink: '#d6409f', grey: '#8b8d98' };
@@ -619,7 +622,7 @@
 	// marked by sign and colour) or the whole version (rendered by the server like a note). Restoring asks first and
 	// writes the old text as a new current version (the server's conditional write; the current one stays in the
 	// history), or as a note of its own.
-	const kb = b => b < 1024 ? b + ' B' : (b / 1024).toLocaleString(lang, { maximumFractionDigits: 1 }) + ' KB';
+	const kb = b => b < 1024 ? b + ' B' : (b / 1024).toLocaleString(loc, { maximumFractionDigits: 1 }) + ' KB';
 	const getJson = async url => {
 		try {
 			const r = await fetch(url, { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
@@ -668,7 +671,7 @@
 		lst.append(el('div', { cls: 'pad', text: L.histAbout }));
 		(lst.querySelector('.ver:not(.sel)') || lst.querySelector('.ver') || close).focus();
 	}
-	const dateS = ms => new Date(ms).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'medium' });
+	const dateS = ms => new Date(ms).toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'medium' });
 	/** The versions' times as shown: minutes; seconds where two share a minute; "#n" where they share a second too. */
 	function verTimes(vs) {
 		const count = f => { const c = new Map(); for (const v of vs) { const k = f(v); c.set(k, (c.get(k) || 0) + 1); } return c; };
@@ -1983,7 +1986,7 @@
 		}
 		showSaveResult(cur, r);
 	}
-	const time = ms => new Date(ms).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+	const time = ms => new Date(ms).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
 
 	// ---- Writing beyond the text (0.5 stage C; mockup nw1-nw3, mv1-mv3, tg, mn, up1, up2, img, imgrm, del1-del3) ----
 	// New notes and notebooks, moving, tags, attachments, the trash. Every write button and menu entry only when the
@@ -2595,7 +2598,7 @@
 		},
 		dialog: (n, files, o) => uploadProgress(n, files, o),
 	};
-	const mb = b => b < 1048576 ? kb(b) : (b / 1048576).toLocaleString(lang, { maximumFractionDigits: 1 }) + ' MB';
+	const mb = b => b < 1048576 ? kb(b) : (b / 1048576).toLocaleString(loc, { maximumFractionDigits: 1 }) + ' MB';
 	function metaLine(j, keep) {
 		if (!j.image) return '';
 		const t = j.meta?.time ? (d => isNaN(d) ? String(j.meta.time) : date(d))(Date.parse(String(j.meta.time).replace(' ', 'T'))) : '';

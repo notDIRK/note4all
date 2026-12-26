@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Online view: dates, times and numbers follow the Nextcloud locale (Settings › Personal info › Locale), not only the
+  language: English with the locale Germany shows "18:42" instead of "6:42 PM".
+
 ### Fixed
 
 - Online view: a line break made with Shift+Enter in the editor (a backslash at the end of the line) showed a
