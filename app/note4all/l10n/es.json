@@ -255,6 +255,7 @@
         "opened at %s": "abierta a las %s",
         "Saving …": "Guardando …",
         "Title": "Título",
+        "Title (taken from the first line)": "Título (de la primera línea)",
         "Text of the note (Markdown)": "Texto de la nota (Markdown)",
         "No changes": "Sin cambios",
         "Unsaved changes": "Cambios sin guardar",

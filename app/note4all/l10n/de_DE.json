@@ -261,6 +261,7 @@
         "opened at %s": "geöffnet um %s",
         "Saving …": "Speichert …",
         "Title": "Titel",
+        "Title (taken from the first line)": "Titel (aus der ersten Zeile)",
         "Text of the note (Markdown)": "Text der Notiz (Markdown)",
         "No changes": "Keine Änderungen",
         "Unsaved changes": "Ungespeicherte Änderungen",

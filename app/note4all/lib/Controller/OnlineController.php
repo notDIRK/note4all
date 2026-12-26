@@ -504,6 +504,7 @@ class OnlineController extends Controller {
 			'eSaving' => $this->l->t('Saving …'),
 			'eCancel' => $this->l->t('Cancel'),
 			'eTitle' => $this->l->t('Title'),
+			'eAutoTitle' => $this->l->t('Title (taken from the first line)'),
 			'eBody' => $this->l->t('Text of the note (Markdown)'),
 			'eNoChanges' => $this->l->t('No changes'),
 			'eUnsaved' => $this->l->t('Unsaved changes'),

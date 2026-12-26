@@ -1514,13 +1514,33 @@
 			return new File([f], `${L.shotName || 'Screenshot'} ${stamp}${k > 1 ? ' (' + k + ')' : ''}.${ext}`, { type: f.type, lastModified: f.lastModified });
 		});
 	};
-	/** hooks (stage C): {attach() (toolbar button), files([File]) (pasted or dropped)}: the page uploads, then insert(results). */
-	function noteEditor(j, onChange, hooks) {
+	// The title a new note takes from its first line (B2 0.5.1, as OneNote): the first line with text, without Markdown
+	// marks (heading, quote, list, task box, emphasis, links: their text, pictures: left out, escapes), at most 120 characters.
+	const firstLineTitle = md => {
+		for (const line of String(md).split('\n')) {
+			let t = line.replace(/^\s{0,3}((#{1,6}|>)\s*)+/, '').replace(/^\s*([-*+]|\d{1,9}[.)])\s+(\[[ xX]\]\s+)?/, '')
+				.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '')
+				.replace(/\*\*|__|~~|`/g, '').replace(/(^|\s)[*_]+(?=\S)|(?<=\S)[*_]+(?=\s|$)/g, '$1')
+				.replace(/\\([!-\/:-@[-`{-~])/g, '$1').replace(/\s+/g, ' ').trim();
+			if (/^([-*_=])\1{2,}$/.test(t.replace(/ /g, ''))) t = ''; // a rule or a heading underline
+			if (t) return t.length > 120 ? t.slice(0, 120).replace(/\s+\S*$/, '') + '…' : t;
+		}
+		return '';
+	};
+	/** hooks (stage C): {attach() (toolbar button), files([File]) (pasted or dropped)}: the page uploads, then insert(results).
+	 * j.auto: a new note: while its title is empty or not typed by hand, it follows the first line (B2). */
+	function noteEditor(j, onChange0, hooks) {
 		const title = el('input', { type: 'text', cls: 'title', id: 'edit-title', autocomplete: 'off', spellcheck: 'true' });
 		title.value = j.title;
 		const body = el('textarea', { cls: 'md', id: 'edit-body', 'aria-label': L.eBody, spellcheck: 'true' });
 		body.value = j.body;
-		for (const f of [title, body]) f.addEventListener('input', onChange);
+		let auto = j.auto === true && !j.title;
+		const text = () => (mode === 'wys' && wys ? wys.getBody() : body.value);
+		const follow = () => { if (auto && !gone) { const t = firstLineTitle(text()); if (t !== title.value) title.value = t; } };
+		const onChange = () => { follow(); onChange0(); };
+		if (auto) title.placeholder = L.eAutoTitle || '';
+		title.addEventListener('input', () => { auto = j.auto === true && title.value === ''; onChange0(); }); // typed by hand: kept; emptied: follows again
+		body.addEventListener('input', onChange);
 		// Enter or ↓ in the title: on to the text (0.5 M2), at its start
 		title.addEventListener('keydown', e => {
 			if ((e.key !== 'Enter' && e.key !== 'ArrowDown') || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
@@ -1580,7 +1600,7 @@
 		return {
 			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
 				el('div', { cls: 'modes' }, modes, helpPair(viewButton(), 'view')), note, host, body],
-			getContent: () => ({ title: title.value, body: mode === 'wys' && wys ? wys.getBody() : body.value }),
+			getContent: () => { follow(); return { title: title.value, body: text() }; },
 			focus: () => (mode === 'wys' && wys ? wys.focus() : body.focus()),
 			mode: () => mode,
 			ready,
@@ -2214,7 +2234,7 @@
 		};
 		const was = autosave;
 		if (pre) autosave = false; // a shared page is saved only when the user says so, never on its own
-		renderEdit({ id: null, isNew: seq, folder, title: '', tags: [] }, { title: pre?.title || '', body: pre?.body || '', ver: '', editable: true, post, base: { title: '', body: '' } });
+		renderEdit({ id: null, isNew: seq, folder, title: '', tags: [] }, { title: pre?.title || '', body: pre?.body || '', ver: '', editable: true, post, base: { title: '', body: '' }, auto: !pre?.title });
 		if (ed?.n.isNew === seq) {
 			if (pre) { ed.onClose = () => { autosave = was; }; ed.saver.changed(); $('edit-title')?.before(el('div', { cls: 'msg infob', id: 'st-hint', role: 'note', text: L.stHint })); }
 			$('edit-title')?.focus();

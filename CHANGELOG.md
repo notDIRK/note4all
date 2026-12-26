@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Online view: a new note takes its title from its first line while you type (as in OneNote), without Markdown marks;
+  a title typed by hand is kept.
+
 ### Changed
 
 - Online view: dates, times and numbers follow the Nextcloud locale (Settings › Personal info › Locale), not only the

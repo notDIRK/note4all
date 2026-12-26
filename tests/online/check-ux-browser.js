@@ -158,6 +158,37 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(M1) the link opens the note in the online view', href.includes(I.L), href + ' | ' + await page.locator('#reader iframe').count() + ' | ' + await page.locator('#reader iframe').getAttribute('src').catch(() => '')
 			+ ' | ' + JSON.stringify((await page.frameLocator('#reader iframe').locator('body').innerText({ timeout: 2000 }).catch(e => 'ERR ' + e.message.split('\n')[0])).slice(0, 200)) + ' | ' + newId);
 
+		// ---- B2 (0.5.1, Dirk 26.12.): a new note without a title takes it from its first line (as OneNote), until the
+		// title is typed by hand ----
+		const newNoteId = () => page.evaluate(() => (/#note=([0-9a-f]{32})/.exec(location.hash) || [])[1] || '');
+		await goFolder(I.S);
+		await page.evaluate(() => document.activeElement?.blur());
+		await page.keyboard.press('Control+Alt+n');
+		await page.locator('#edit-title').waitFor({ timeout: 15000 });
+		await page.locator('#n4a-pm').waitFor({ timeout: 20000 });
+		await page.keyboard.press('Enter'); // the title left empty: on to the text
+		await page.keyboard.type('## Einkauf Samstag');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Milch und Brot');
+		check('(B2) the empty title follows the first line while typing (heading marks left out)', await until(async () => await page.locator('#edit-title').inputValue() === 'Einkauf Samstag', 3000),
+			await page.locator('#edit-title').inputValue());
+		await page.locator('#edit-done').click();
+		const autoId = await until(async () => { const id = await newNoteId(); return id && disk(id).startsWith('Einkauf Samstag\n') ? id : false; }, 15000);
+		check('(B2) saved with that title (the Joplin file\'s first line)', !!autoId, (await newNoteId()) + ' ' + disk(await newNoteId()).slice(0, 80));
+		await page.keyboard.press('Control+Alt+n');
+		await page.locator('#n4a-pm').waitFor({ timeout: 20000 });
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Erste Zeile');
+		await until(async () => await page.locator('#edit-title').inputValue() === 'Erste Zeile', 3000);
+		await page.locator('#edit-title').fill('Eigener Titel');
+		await page.locator('#n4a-pm').click();
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type(' und mehr');
+		await sleep(500);
+		check('(B2) a title typed by hand stays when the first line changes', await page.locator('#edit-title').inputValue() === 'Eigener Titel', await page.locator('#edit-title').inputValue());
+		await page.locator('#edit-done').click();
+		check('(B2) saved with the title typed by hand', await until(async () => { const id = await newNoteId(); return !!id && disk(id).startsWith('Eigener Titel\n'); }, 15000));
+
 		// ---- a just created note opens at once, also while the tree and the list are loading (the index is busy) ----
 		const race = [];
 		for (let k = 0; k < 8; k++) {
