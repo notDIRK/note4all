@@ -85,6 +85,7 @@
 	const VIEWS = ['all', 'recent', 'trash', 'orphans', 'conflicts', 'unlinked'];
 	function placeToHash(n) {
 		if (n >= 3 || !hashRead) return;
+		if (selected && !NARROW() && document.querySelector('#reader iframe, #reader .edit')) return; // computer: the note stays in column 3, so its address too
 		const h = location.hash;
 		if (h === '#new' || h === '#maps' || h.startsWith('#unlink=')) return;
 		const plain = sharedOpen || query || filter.inc.length || filter.exc.length;
@@ -894,8 +895,10 @@
 		const first = !hashRead;
 		hashRead = true;
 		const fm = /^#folder=([0-9a-f]{32})$/.exec(location.hash), vm = /^#view=([a-z]+)$/.exec(location.hash);
-		if (fm) { if ((first || view.kind !== 'folder' || view.id !== fm[1]) && F.has(fm[1])) goFolder(fm[1]); return; }
-		if (vm) { if (VIEWS.includes(vm[1]) && (first || view.kind !== 'view' || view.view !== vm[1])) goView(vm[1]); return; }
+		// an address typed or a link while editing: save or ask first, as the back button does
+		const go = f => { if (changed && ed) leaveEdit().then(ok => { if (ok) { if (ed) closeEditor(); f(); } }); else f(); };
+		if (fm) { if ((first || view.kind !== 'folder' || view.id !== fm[1]) && F.has(fm[1])) go(() => goFolder(fm[1])); return; }
+		if (vm) { if (VIEWS.includes(vm[1]) && (first || view.kind !== 'view' || view.view !== vm[1])) go(() => goView(vm[1])); return; }
 		const m = /^#note=([0-9a-f]{32})$/.exec(location.hash);
 		if (!m || m[1] === selected) return;
 		const id = m[1];
@@ -1759,11 +1762,11 @@
 		pane.addEventListener('touchmove', e => {
 			if (y0 === null) return;
 			const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
-			if (pane.scrollTop > 0 || dy < 0 || dx > dy) { y0 = null; return; }
+			if (pane.scrollTop > 0 || dy < 0 || dx > dy || e.touches.length > 1) { y0 = null; if (pulled) { pulled = false; $('toast')?.remove(); } return; }
 			if (!pulled && dy > 90) { pulled = true; toast(L.pullRefresh); }
 		}, { passive: true });
 		pane.addEventListener('touchend', () => { if (y0 !== null && pulled) refreshAll(); y0 = null; pulled = false; }, { passive: true });
-		pane.addEventListener('touchcancel', () => { y0 = null; pulled = false; }, { passive: true });
+		pane.addEventListener('touchcancel', () => { if (pulled) $('toast')?.remove(); y0 = null; pulled = false; }, { passive: true });
 	}
 	/** B37 (0.6): back in the tab (another device or tab may have changed the account's settings meanwhile): the page
 	 * takes over what is hidden (tree and list again if that changed) and the view settings, without a reload. The

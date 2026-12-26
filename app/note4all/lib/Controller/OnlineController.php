@@ -92,7 +92,7 @@ class OnlineController extends Controller {
 		. '.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
 		. '.tw{all:unset;cursor:pointer;width:14px;color:var(--muted);font-size:10px;text-align:center;flex:none}.tw:focus-visible{outline:2px solid var(--ring)}'
 		. '.dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c)}.ico{width:16px;text-align:center;flex:none}.ico img{width:16px;height:16px;vertical-align:middle}'
-		. '.cnt{margin-left:auto;color:var(--muted);font:12px var(--fm)}.ptitle .refresh{margin-left:auto;font-size:15px}.ptitle .refresh[aria-busy=true]{opacity:.5}.hcnt{margin-left:4px;color:var(--muted);font:11px var(--fm);white-space:nowrap}.fav{color:#8a6100;font-size:11px}.st{color:var(--link);font-weight:700;width:12px;text-align:center}'
+		. '.cnt{margin-left:auto;color:var(--muted);font:12px var(--fm)}.ptitle .refresh{margin-left:auto;font-size:15px;min-width:28px;min-height:28px}.ptitle .refresh[aria-busy=true]{opacity:.5}.hcnt{margin-left:4px;color:var(--muted);font:11px var(--fm);white-space:nowrap}.fav{color:#8a6100;font-size:11px}.st{color:var(--link);font-weight:700;width:12px;text-align:center}'
 		. '.sec{padding:10px 12px 4px;font:700 12px var(--fh);color:var(--muted)}'
 		. '.row{display:flex;gap:10px;align-items:flex-start;padding:8px 12px 8px var(--ind,12px);border-bottom:1px solid var(--line)}.row:hover{background:var(--hov)}.row.sel{background:var(--sel);box-shadow:inset 4px 0 0 var(--selbar)}.row.fresh{box-shadow:inset 4px 0 0 var(--mag);background:var(--fresh)}.row.fresh.sel{background:var(--sel)}'
 		. '.row>button.go{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;gap:10px;align-items:flex-start}.row>button.go:focus-visible{outline:2px solid var(--ring)}'
@@ -1942,7 +1942,7 @@ class OnlineController extends Controller {
 			. 'if(!/^#((note|folder)=[0-9a-f]{32}|view=[a-z]{1,12}|new)$/.test(h))h="";'
 			. 'location.replace(d.login+encodeURIComponent(d.back+h));})();';
 		$e = fn (string $v) => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-		$html = '<!DOCTYPE html><html data-login="' . $e($login) . '" data-back="' . $e($back) . '"><head><meta charset="utf-8">'
+		$html = '<!DOCTYPE html><html lang="' . $e(str_replace('_', '-', $this->l->getLanguageCode())) . '" data-login="' . $e($login) . '" data-back="' . $e($back) . '"><head><meta charset="utf-8">'
 			. '<meta name="referrer" content="no-referrer"><title>Note4ALL</title></head><body>'
 			. '<p><a href="' . $e($login . rawurlencode($back)) . '">' . $e($this->l->t('Log in')) . '</a></p>'
 			. '<script>' . $js . '</script></body></html>';
