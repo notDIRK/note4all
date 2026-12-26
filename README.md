@@ -685,8 +685,8 @@ Per version (`v` = 33/34/35):
       [SHOTS=<dir>] NC_USER=.. NC_PASS=.. EXPECT_NOTE="Project Alpha" node tests/check-browser.js  # 13, end to end
     NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<scratch dir> NC_USER=.. NC_PASS=.. \
       node tests/check-isolation.js    # 286: what an injected script can do with the session (with and without service worker)
-    NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<empty dir> NC_USER=.. NC_PASS=.. \
-      node tests/check-sync-write.js   # 4: a new note arrives as a file in the sync folder
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<empty dir> \
+      node tests/check-sync-write.js   # 5: own new account: first sync creates the folder, a new note arrives as a file
     NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<empty dir> NC_USER=.. NC_PASS=.. \
       node tests/check-swcache.js      # 5: what a page writes into the service worker cache is never served
     NC=.. PW=.. CHROME=.. PROFILE=<empty dir> NC_USER=.. NC_PASS=.. node tests/check-csp.js  # 29: no inline/eval, frame document's limits, app still works

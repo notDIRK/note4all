@@ -736,8 +736,8 @@ Je Version (`v` = 33/34/35):
       [SHOTS=<dir>] NC_USER=.. NC_PASS=.. EXPECT_NOTE="Project Alpha" node tests/check-browser.js  # 13, Ende-zu-Ende
     NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<Arbeitsordner> NC_USER=.. NC_PASS=.. \
       node tests/check-isolation.js    # 286: was ein eingeschleustes Skript mit der Sitzung kann (mit und ohne Service Worker)
-    NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<leer> NC_USER=.. NC_PASS=.. \
-      node tests/check-sync-write.js   # 4: eine neue Notiz landet als Datei im Sync-Ordner
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<leer> \
+      node tests/check-sync-write.js   # 5: eigenes neues Konto: erste Synchronisation legt den Ordner an, eine neue Notiz landet als Datei
     NC=http://127.0.0.1:81$((v+50)) PW=<playwright-core> CHROME=<chrome> PROFILE=<leer> NC_USER=.. NC_PASS=.. \
       node tests/check-swcache.js      # 5: was eine Seite in den Service-Worker-Cache schreibt, kommt nie zurück
     NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-csp.js  # 29: kein Inline/eval, Grenzen des Frame-Dokuments, App läuft

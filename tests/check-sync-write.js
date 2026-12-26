@@ -1,12 +1,25 @@
 // Write check: a note created in the web app arrives as a file in the user's Nextcloud sync folder, and so does
 // a 2 MB attachment.
 // Positive control for the containment rules (tests/check-isolation.js): they must not break uploads.
-// Usage: PW=<path to playwright-core> CHROME=<chrome binary> NC=http://127.0.0.1:8183 NC_USER=.. NC_PASS=.. \
+// Usage: PW=<path to playwright-core> CHROME=<chrome binary> CONTAINER=nc-v33 NC=http://127.0.0.1:8183 \
 //        PROFILE=<fresh dir> node tests/check-sync-write.js
-// The password comes from the environment and is never printed. The created note file is deleted at the end.
+// It runs as its own throwaway account (created with occ in CONTAINER, language de_DE as the German strings below
+// expect, deleted at the end) and creates its own notebook first, so the start is the same on every run: with the
+// shared test account the web app opened on "Alle Notizen" (no add button there) when earlier runs had left many
+// notebooks, and an empty sync folder has none (the web app adds no welcome notebook). The random password is never printed.
+const { execFileSync } = require('child_process');
 const { chromium } = require(process.env.PW);
 const { NC, WEB, args } = require('./browser-env'); // NOTES set: the web app runs at the notes address
-const USER = process.env.NC_USER;
+const C = process.env.CONTAINER;
+if (!C) { console.error('CONTAINER is needed (the check creates its own account)'); process.exit(2); }
+const occ = (a, env = []) => execFileSync('docker', ['exec', '-u', 'www-data', ...env.flatMap(e => ['-e', e]), C, 'php', 'occ', ...a], { stdio: 'pipe' }).toString();
+// Accounts of interrupted runs first.
+for (const u of Object.keys(JSON.parse(occ(['user:list', '--output=json'])))) if (u.startsWith('n4a-sw-')) occ(['user:delete', u]);
+const USER = `n4a-sw-${Date.now().toString(36)}`;
+process.env.NC_PASS = 'N4a-' + require('crypto').randomBytes(18).toString('base64url');
+occ(['user:add', '--password-from-env', USER], ['OC_PASS=' + process.env.NC_PASS]);
+occ(['user:setting', USER, 'core', 'lang', 'de_DE']);
+process.on('exit', () => { try { occ(['user:delete', USER]); } catch (e) { /* best effort */ } });
 const results = [];
 const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' — ' + info : ''}`); };
 const auth = { Authorization: 'Basic ' + Buffer.from(`${USER}:${process.env.NC_PASS}`).toString('base64') };
@@ -40,6 +53,10 @@ async function newestNotes(n) {
 	await page.waitForFunction(() => window.crossOriginIsolated && window.ndConfig, null, { timeout: 120000, polling: 1000 });
 	await page.waitForTimeout(20000);
 
+	// Own notebook (the empty sync folder has none); the new notebook is then the selected one.
+	await page.getByRole('button', { name: /Notizbuch erstellen/i }).click(); await page.waitForTimeout(2000);
+	await page.getByPlaceholder('Titel des Notizbuchs eingeben').fill('Sync-Prüfung');
+	await page.getByRole('button', { name: 'Änderungen speichern' }).click(); await page.waitForTimeout(3000);
 	// New note with a unique title.
 	await page.getByRole('button', { name: 'Neu hinzufügen' }).click(); await page.waitForTimeout(1500);
 	await page.getByText('Neue Notiz', { exact: false }).last().click(); await page.waitForTimeout(4000);

@@ -69,6 +69,13 @@ const who = async ctx => {
 	const m = r.body.match(/&quot;user&quot;:&quot;([^&]*)/);
 	return `${r.status} ${m ? m[1] : ((r.body.match(/<main id="([^"]*)/) || [])[1] || '?')}`;
 };
+// The shared-origin warning in the user's language (Nextcloud: the account's language, else the server's default;
+// with neither, the browser's): exactly the app's translation, English for a language without one.
+const WARNING_EN = 'Note4ALL runs on the Nextcloud address itself (set by your admin). Weaker isolation: a flaw in the notes app could reach your whole Nextcloud account. Ask your admin for a notes address.';
+const tr = l => { try { return JSON.parse(fs.readFileSync(`${__dirname}/../app/note4all/l10n/${l}.json`, 'utf8')).translations[WARNING_EN] || WARNING_EN; } catch (e) { return WARNING_EN; } };
+const LANG = [['user:setting', USER, 'core', 'lang'], ['config:system:get', 'default_language']]
+	.map(a => { try { return occ(...a).toString().trim(); } catch (e) { return ''; } }).find(Boolean);
+const WARNING = LANG ? [tr(LANG)] : [WARNING_EN, ...fs.readdirSync(`${__dirname}/../app/note4all/l10n`).map(f => tr(f.replace(/\.json$/, '')))];
 const isTok = k => k.name === 'n4a_session' || k.name === '__Host-n4a_session';
 const sameSite = (a, b) => new URL(a).hostname.split('.').slice(-2).join('.') === new URL(b).hostname.split('.').slice(-2).join('.');
 
@@ -103,10 +110,10 @@ const sameSite = (a, b) => new URL(a).hostname.split('.').slice(-2).join('.') ==
 		try { text = el.contentDocument ? el.contentDocument.body.innerText : el.innerText; } catch (e) { text = 'ERR ' + e.message; }
 		return { el: true, top: el.matches(':popover-open'), visible: el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
 			display: cs.display, visibility: cs.visibility, opacity: cs.opacity, transform: cs.transform, clip: cs.clipPath, filter: cs.filter,
-			w: Math.round(r.width), h: Math.round(r.height), text: text.slice(0, 60) };
+			w: Math.round(r.width), h: Math.round(r.height), text };
 	});
 	const shown = w => w.el && w.top && w.visible && w.display !== 'none' && w.visibility === 'visible' && w.opacity === '1'
-		&& w.transform === 'none' && w.clip === 'none' && w.filter === 'none' && w.w > 200 && w.h > 10 && /Nextcloud address/.test(w.text);
+		&& w.transform === 'none' && w.clip === 'none' && w.filter === 'none' && w.w > 200 && w.h > 10 && WARNING.includes(w.text);
 	const w1 = await warning();
 	check('shared: warning visible in the app (top layer)', shown(w1), JSON.stringify(w1));
 	await page.evaluate(() => {
