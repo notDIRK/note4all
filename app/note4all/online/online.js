@@ -127,7 +127,7 @@
 	document.querySelectorAll('.back').forEach(b => b.addEventListener('click', () => {
 		if (b.closest('#p3') && ed) { // leaving the note while editing (phone): save or ask, then back to the view
 			const was = ed;
-			leaveEdit().then(ok => { if (!ok) return; if (ed === was) closeEditor(); openNote(was.n); level(Number(b.dataset.to)); });
+			leaveEdit().then(ok => { if (!ok) return; if (ed === was) closeEditor(); openNote(was.n, null, 'read'); level(Number(b.dataset.to)); });
 			return;
 		}
 		level(Number(b.dataset.to));
@@ -585,6 +585,7 @@
 		reader.textContent = '';
 		// B16 (D-cab): where editing is possible the note opens in the editor at once; the reading view stays when the
 		// user chose it ("⋯ › Leseansicht", the page history) or when the editor cannot open (the reason is shown)
+		if (how === 'user' || n.id !== selected) histBack = false;
 		if (how === 'read') readFor = n.id; else if (readFor !== n.id || how === 'user') readFor = null;
 		// column 3 in a wrapper from the start: the page history opens beside it without moving the note's frame
 		// (a moved iframe loads again)
@@ -1042,7 +1043,8 @@
 		]);
 	}
 	function printNote(n) {
-		if (selected !== n.id) openNote(n);
+		readFor = n.id; // B16: printing is from the reading view; it stays (the editor does not replace the frame)
+		if (selected !== n.id) openNote(n, null, 'read');
 		const fr = document.querySelector('#reader iframe');
 		const go = () => { try { fr.contentWindow.print(); } catch (err) { fail(err); } };
 		if (fr.contentDocument?.readyState === 'complete' && fr.contentDocument.querySelector('article')) go();
@@ -1854,7 +1856,8 @@
 			j = await r.json().catch(() => ({}));
 		} catch { r = null; }
 		if (editing === n) editing = null;
-		if (selected !== n.id || current !== n || ed || readFor === n.id) return; // another note (or the reading view) meanwhile
+		// another note, the reading view, the page history or a dialog meanwhile: the editor does not replace them
+		if (selected !== n.id || current !== n || ed || readFor === n.id || $('hist') || dlgEl) return;
 		if (r?.status === 200 && j.editable === true && typeof j.body === 'string' && typeof j.title === 'string' && typeof j.ver === 'string') return renderEdit(n, j, user);
 		if (r?.status === 403) return editWhy(n, REASON[j.reason] || fmt(L.error, 'HTTP 403'), true);
 		if (r?.status === 404) return editWhy(n, L.rGone, true);
@@ -2036,10 +2039,10 @@
 		cur.saving = false;
 		if (ed !== cur) return;
 		const c = $('edit-title')?.value ?? cur.n.title;
-		if (r.status === 200 && r.j.ok === true) { // written, read back and checked by the server: show it from the server
-			closeEditor();
-			// B16: the reading view with the message; 'read' so that "⋯ › Im Editor öffnen" leads back (no other way there)
-			openNote({ ...cur.n, title: c.replace(/[\r\n]+/g, ' '), updated: Date.now() }, message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT), 'read');
+		if (r.status === 200 && r.j.ok === true) { // written, read back and checked by the server (the saver has its new version)
+			// B16 (D-cab): the note stays in the editor; the message above it
+			cur.n = { ...cur.n, title: c.replace(/[\r\n]+/g, ' '), updated: Date.now() };
+			editMessage(message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT));
 			showList(5);
 			return;
 		}
@@ -2581,7 +2584,7 @@
 			ph ? '-' : null,
 			// B16 (D-cab): the reading view on request (and back), printing from it
 			EDIT && !n.enc && ed ? { label: L.readView, icon: 'note', run: () => toRead(n) } : null,
-			EDIT && !n.enc && !ed && readFor === n.id ? { label: L.editView, icon: 'edit', run: () => { histBack = false; readFor = null; openNote(current?.id === n.id ? current : n); } } : null,
+			EDIT && !n.enc && !ed && readFor === n.id ? { label: L.editView, icon: 'edit', run: () => { histBack = false; readFor = null; openNote(current?.id === n.id ? current : n, null, 'user'); } } : null,
 			{ label: L.mPrint, icon: 'file', run: () => (ed ? toRead(n).then(ok => { if (ok && current) printNote(current); }) : printNote(n)) },
 			'-',
 			EDIT ? { label: L.mvMenu, icon: 'move', run: () => moveDialog('note', n.id, title, n.folder, { back: $('more-btn') }) } : null,
@@ -2603,6 +2606,7 @@
 			n = { ...(current?.id === n.id ? current : n), ...(t ? { title: t } : {}), ...(was.saver.savedAt > 0 ? { updated: was.saver.savedAt } : {}) };
 		}
 		openNote(n, null, 'read');
+		$('more-btn')?.focus(); // the menu's button again (the old one went with the editor)
 		return true;
 	}
 	async function exportNote(n) { // test feature: the note as a ZIP download (nothing changes in the sync folder)
@@ -2892,7 +2896,7 @@
 		if (!ed || !hit(ed.n)) return true;
 		const was = ed;
 		if (!(await leaveEdit())) return false;
-		if (ed === was) { closeEditor(); if (ID.test(was.n.id || '')) openNote({ ...was.n, updated: Date.now() }); else newGone(); }
+		if (ed === was) { closeEditor(); if (ID.test(was.n.id || '')) openNote({ ...was.n, updated: Date.now() }, null, 'read'); else newGone(); }
 		return true;
 	}
 	async function trashNoteDialog(n) {
@@ -2940,7 +2944,7 @@
 	}
 	async function afterTrash(text, it, closeNote, at = -1) {
 		toast(text, EDIT ? { label: L.undo, undo: true, run: () => untrash(it) } : null);
-		if (closeNote) { closePop(false); selected = null; current = null; newGone(); history.replaceState(null, '', location.pathname + location.search); }
+		if (closeNote) { closePop(false); if (ed) closeEditor(); selected = null; current = null; newGone(); history.replaceState(null, '', location.pathname + location.search); }
 		await loadTree().catch(fail);
 		const lost = () => !document.activeElement || document.activeElement === document.body;
 		const refocus = () => {

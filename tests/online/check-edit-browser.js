@@ -24,6 +24,7 @@ const dexec = (...a) => execFileSync('docker', ['exec', C, ...a], { encoding: 'u
 const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a], { encoding: 'utf8' });
 const file = (uid, id) => `${DATA}/${uid}/files/Joplin/${id}.md`;
 const disk = (uid, id) => { try { return dexec('cat', file(uid, id)); } catch { return ''; } };
+const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if (await fn()) return true; await new Promise(r => setTimeout(r, 200)); } return false; };
 const dav = (u, id, body) => fetch(`${NC}/remote.php/dav/files/${encodeURIComponent(u.user)}/Joplin/${id}.md`, {
 	method: 'PUT', body, headers: { Authorization: 'Basic ' + Buffer.from(u.user + ':' + u.pass).toString('base64') },
 }).then(r => r.status);
@@ -71,7 +72,7 @@ async function login(ctx, u) {
 		await p.locator('#more-btn').click();
 		const it = p.locator('.cmenu [role=menuitem]', { hasText: label });
 		const has = await it.count() > 0;
-		if (has) await it.first().click(); else await p.keyboard.press('Escape');
+		if (has && !only) await it.first().click(); else await p.keyboard.press('Escape');
 		return has;
 	};
 	const frameText = () => page.frameLocator('#reader iframe').locator('body').innerText({ timeout: 10000 }).catch(() => '');
@@ -178,14 +179,18 @@ async function login(ctx, u) {
 	const ok = await page.locator('#edit-msg').innerText();
 	check('(c) success: "Gespeichert – erscheint in Joplin nach dem nächsten Sync."', /Gespeichert/.test(ok) && /nächsten Sync/.test(ok), ok);
 	await page.screenshot({ path: path.join(OUT, 'edit-saved-desktop.png') });
-	// updated on purpose (B16): before, back in the view with the "Bearbeiten" button
-	check('(c) back in the reading view, no edit fields', await page.locator('#edit-body').count() === 0 && await page.locator('#rmain > iframe').isVisible());
-	check('(c) note reloaded from the server: new title and text', (await page.locator('#reader h2').innerText()).includes('Edit ui geändert') && (await frameText()).includes('neu aus dem Browser'));
+	// updated on purpose (B16, critic H3): before, back in the view with the "Bearbeiten" button; now "Speichern" keeps the editor
+	check('(c) still in the editor after "Speichern", nothing unsaved', await page.locator('#edit-body').count() === 1 && await page.locator('#rmain > iframe').count() === 0
+		&& /Gespeichert|Keine Änderungen/.test(await page.locator('#edit-dirty').innerText()), await page.locator('#edit-dirty').innerText().catch(() => ''));
 	const saved = disk(U[0].user, M.ui);
 	check('(c) file on the server: new title and text', saved.startsWith('Edit ui geändert\n\nText of ui\n\nwith a blank line\n- neu aus dem Browser\n\n'), saved.slice(0, 120));
-	// B16: the reading view after "Speichern" has the way back into the editor in "⋯"
-	check('(c) after saving: "⋯ › Im Editor öffnen" leads back to the editor', await menuItem('Im Editor öffnen') && await editorUp()
-		&& await page.locator('#edit-title').inputValue() === 'Edit ui geändert');
+	// a second change after the first save: written as a new version (the saver took the server's new version)
+	await page.locator('#edit-body').press('End');
+	await page.locator('#edit-body').type(' zwei');
+	await page.locator('#edit-save').click();
+	check('(c) a second "Speichern" in the same editor writes again (no conflict)', await until(() => disk(U[0].user, M.ui).includes('- neu aus dem Browser zwei'), 10000)
+		&& await page.locator('#edit-msg.warn').count() === 0, disk(U[0].user, M.ui).slice(0, 120));
+	check('(c) the list shows the new title', await until(() => page.locator(`#list .row[data-note="${M.ui}"]`).innerText().then(t => t.includes('Edit ui geändert'), () => false), 8000));
 	dialogs.length = 0;
 	await page.reload();
 	await page.locator('#reader .edit #edit-title').waitFor({ timeout: 30000 }); // updated on purpose (B16): before, the reading view

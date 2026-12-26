@@ -79,6 +79,12 @@ const KEYS = ['online_editor', 'online_view', 'online_open_edit', 'online_pwa_hi
 		check('(B16) there is no "Bearbeiten" button', await page.locator('#edit-note').count() === 0);
 		await sleep(1500);
 		check('(B16) only opening writes nothing (file byte-equal, no POST)', disk(I.K) === before && posts.length === p0, posts.slice(p0).join(', '));
+		// leaving without a change (another note, then back) writes nothing either (critic L9)
+		await page.locator('#n4a-pm').waitFor({ timeout: 15000 }).catch(() => {});
+		await open(I.B); await editorUp(); await sleep(800);
+		check('(B16) leaving an unchanged note for another writes nothing', disk(I.K) === before && !posts.slice(p0).some(x => x.includes('/save')), posts.slice(p0).join(', '));
+		await open(I.K); await editorUp();
+		await page.locator('#n4a-pm').waitFor({ timeout: 15000 }).catch(() => {});
 		check('(B16) the editor has the focus on the computer', await page.evaluate(() => !!document.activeElement?.closest('#reader .edit')));
 		check('(B16) with autosave on: no "Fertig" button', await page.locator('#edit-done').count() === 0);
 		check('(B16) in the editor: open in Joplin, copy link, history and "⋯" are there', await page.locator('#open-joplin').count() === 1
@@ -88,7 +94,8 @@ const KEYS = ['online_editor', 'online_view', 'online_open_edit', 'online_pwa_hi
 		check('(B22) editor: the note head line is there', await metaE.count() === 1);
 		const when = page.locator('#note-meta #note-when');
 		const wt = (await when.innerText().catch(() => '')).trim(), wTitle = await when.getAttribute('title').catch(() => '') || '';
-		check('(B22) relative time ("vor … Tagen"), the full date as tooltip', /^vor \d+ Tagen$/.test(wt) && /15\.12\.2026/.test(wTitle), wt + ' | ' + wTitle);
+		const kDay = new Date(I.kTime).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
+		check('(B22) relative time ("vor 3 Tagen"), the full date as tooltip', wt === 'vor 3 Tagen' && wTitle.includes(kDay), wt + ' | ' + wTitle + ' | ' + kDay);
 		const crumbs = await page.$$eval('#note-meta #note-nb button.crumb', bs => bs.map(b => b.textContent));
 		check('(B22) the notebook path as links: Projekte › Archiv', crumbs.join('›') === 'Projekte›Archiv', crumbs.join('›'));
 		check('(B22) tags as chips in the head line', await page.locator('#note-meta .tag, #note-meta .chip', { hasText: 'wichtig' }).count() >= 1);
