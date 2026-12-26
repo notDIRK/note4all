@@ -713,6 +713,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                                  # no orphan attachment bytes, trash groups (0.5)
     php tests/online/unit-struct.php             # 118: new items, move, tags, attachments, trash, notebook rename (0.5)
     php tests/online/unit-export.php             # 18: the export (test feature): Joplin's Markdown + Front Matter layout
+    php tests/online/unit-diff.php               # 15: the formatted changes of the page history (blocks, LCS, folded runs)
     python3 tests/online/check-readonly-code.py  # static: reads only through the file API, no write call
     python3 tests/online/check-testgate.py       # static: every test route below online/api/test/ passes TestGate first, POST keeps CSRF
     python3 tests/online/check-vendor.py         # vendored code listed in NOTICE.md with version and licence
@@ -723,11 +724,11 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     tests/check-ids.sh                           # no internal decision IDs in published files
     [DOCS=<docs>] python3 tests/check-help-anchors.py  # 6: every help link's section exists in guide.{en,de,es}.md
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<dir>] tests/online/check-style-browser.sh
-                                     # 92: style and help in the browser, light and dark: colours, fonts from the app, WCAG AA
+                                     # 94: style and help in the browser, light and dark: colours, fonts from the app, WCAG AA
                                      # of every visible text (page, note, editor, shared page), the (i) popovers by mouse,
                                      # keyboard (Tab and Escape in dialogs) and on a phone (pairs, turning), guide link; no request to elsewhere
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-online.sh
-                                     # 243 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
+                                     # 248 HTTP (+ 59 browser with PW/CHROME): own test users, read-only proof (files and
                                      # file cache before/after), steps + background job, shared folder, folder setting,
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
@@ -739,22 +740,27 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
                                      # 6: a real WebDAV upload between check and write gets 423, the save is ok
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-history.sh
-                                     # 74 HTTP (+ 43 browser): page history (list, read, whole, restore, as a note,
-                                     # refusals, edit off, Versions off), links between notes (Linked from, link:,
+                                     # 79 HTTP (+ 49 browser): page history (list, read, formatted changes, whole, restore,
+                                     # as a note, time zone, refusals, edit off, Versions off), links between notes (Linked from, link:,
                                      # Without links, large notes, a 0.4 index, shared links show no outside title), A6
     PW=.. CHROME=.. node tests/online/check-editor-corpus.js
-                                     # 9: the formatted editor's safe mode over 432 Markdown samples (Joplin + CommonMark
+                                     # 25: the formatted editor's safe mode over 432 Markdown samples (Joplin + CommonMark
                                      # spec): unedited byte for byte, an edit stays in its block, a checkbox = one character,
-                                     # neighbours keep their meaning, strict CSP (no Nextcloud needed; also in run.sh)
+                                     # neighbours keep their meaning, no empty line saved as <br />, "[ ] ", note links
+                                     # ("[[", Ctrl+K, pasted note address), strict CSP (no Nextcloud needed; also in run.sh)
     tests/check-editor-build.sh      # editor bundle: exact versions, lockfile integrity, no install scripts, rebuilt byte
                                      # for byte, licence list (also in run.sh and CI)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 232 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
+                                     # 234 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
                                      # rename, tags, attachments, trash, an interrupted notebook trash, export and its lock)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
                                      # 144 (MOCK: 122): stage C in the browser (new, move, rename, tags, attachments, trash, share target)
                                      # and with the formatted editor: toolbar attach, paste, drop, photo-data switch, move and
                                      # trash while editing, a change elsewhere before a move; view settings in every note view
+    CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<dir>] tests/online/check-ux-browser.sh
+                                     # 48: the usability fixes of 0.5 (also in run.sh with PW/CHROME): links to notes, title →
+                                     # text, open in the editor, shortcuts and "?", arrow keys, rename by F2, trash date,
+                                     # Delete asks, picture names and menu, fresh lists and counts, phone (message, "⋯", toolbar)
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
                                      # 110, slow, opt-in (run.sh: JOPLIN_SYNC=1; PW/CHROME for step 6w): a real Joplin client (Nextcloud target)
                                      # against the edit routes in its own throwaway container: takes the edit, Joplin's own
