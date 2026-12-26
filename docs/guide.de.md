@@ -144,7 +144,9 @@ Was die Zeichen bedeuten:
 - ein Kästchen: eine Aufgabe; abgehakt und durchgestrichen, wenn erledigt; ein rotes Datum, wenn sie fällig ist,
 - farbige Etiketten wie `#garten`: Tags,
 - 📎: die Notiz hat Anhänge,
-- Farben, Emoji und ★ neben Notizbüchern: in Joplin mit dem Plugin Notebook Multitool gesetzt,
+- Symbol, Farbpunkt, ★ (Favorit) und Pin neben Notizbüchern und Notizen: hier per Rechtsklick gesetzt oder in Joplin
+  mit dem Plugin Notebook Multitool. Das Symbol ist Joplins eigenes Notizbuch-Symbol; Farbe, Reihenfolge und Favorit
+  stehen im Format des Multitools, der Pin als eigener Eintrag (`pin`), den ältere Multitool-Versionen einfach übergehen,
 - ein Personen-Symbol: per Link geteilt (siehe [Teilen per Link](#share)).
 
 Durch Ansehen ändert sich nie eine Notiz; geschrieben wird nur, was du bewusst tust (bearbeiten, anlegen,

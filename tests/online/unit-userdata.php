@@ -1,7 +1,7 @@
 <?php
 
 // Unit tests of 0.6 P1 (D-cad): the writers of Joplin's folder icon and of the Notebook Multitool's user_data entry `m`
-// {v, o, f, c, i, p}. Other plugins' entries and every other byte of user_data stay byte-identical; Joplin's shapes:
+// {v, o, f, c, i} and the pin key `pin` (D-cb1). Other plugins' entries and every other byte of user_data stay byte-identical; Joplin's shapes:
 // @joplin/lib 3.7 Folder.serializeIcon, models/utils/userData.ts setUserData ({v, t[, d: 1]}).
 // Run: php tests/online/unit-userdata.php   (exit code 0 = all pass)
 declare(strict_types=1);
@@ -40,7 +40,19 @@ eq('icon read back by Marks', ['icon' => ['type' => 'emoji', 'emoji' => '📚']]
 // empty user_data: a new namespace and key as Joplin's setUserData writes it
 eq('new colour', '{"' . $P . '":{"m":{"v":{"v":1,"c":"blue"},"t":' . $T . '}}}', U::setMeta('', ['c' => 'blue'], $T));
 eq('version 2 with icon mark', '{"' . $P . '":{"m":{"v":{"v":2,"i":"🌱"},"t":' . $T . '}}}', U::setMeta('', ['i' => '🌱'], $T));
-eq('version 3 with pin', '{"' . $P . '":{"m":{"v":{"v":3,"f":true,"p":true},"t":' . $T . '}}}', U::setMeta('', ['f' => true, 'p' => true], $T));
+// D-cb1: the pin is its own key `pin` {v: 1, t} (unpinned: deleted {v: 0, t, d: 1}), so `m` stays version 1/2 and the
+// Multitool 0.4 (knows m v 1/2) keeps the notebook fully editable
+eq('pin in its own key, m stays v1', '{"' . $P . '":{"m":{"v":{"v":1,"f":true},"t":' . $T . '},"pin":{"v":1,"t":' . $T . '}}}', U::setMeta('', ['f' => true, 'p' => true], $T));
+eq('pin only', '{"' . $P . '":{"pin":{"v":1,"t":' . $T . '}}}', U::setMeta('', ['p' => true], $T));
+eq('unpin: deleted entry', '{"' . $P . '":{"m":{"v":{"v":2,"i":"🌱"},"t":1},"pin":{"v":0,"t":' . $T . ',"d":1}}}', U::setMeta('{"' . $P . '":{"m":{"v":{"v":2,"i":"🌱"},"t":1},"pin":{"v":1,"t":1}}}', ['p' => null], $T));
+eq('pin again after unpin', '{"' . $P . '":{"pin":{"v":1,"t":' . $T . '}}}', U::setMeta('{"' . $P . '":{"pin":{"v":0,"t":1,"d":1}}}', ['p' => true], $T));
+eq('pinned twice: unchanged', '{"' . $P . '":{"pin":{"v":1,"t":1}}}', U::setMeta('{"' . $P . '":{"pin":{"v":1,"t":1}}}', ['p' => true], $T));
+eq('unknown pin shape refused', null, U::setMeta('{"' . $P . '":{"pin":{"v":{"x":1},"t":1}}}', ['p' => true], $T));
+eq('m version 3 (never released) refused', null, U::setMeta('{"' . $P . '":{"m":{"v":{"v":3,"c":"red","p":true},"t":1}}}', ['c' => 'blue'], $T));
+eq('pin read by Marks', ['pinned' => true], Marks::folder(['user_data' => '{"' . $P . '":{"pin":{"v":1,"t":1}}}']));
+eq('deleted pin not read', [], Marks::folder(['user_data' => '{"' . $P . '":{"pin":{"v":0,"t":1,"d":1}}}']));
+eq('note flags read', ['favorite' => true, 'pinned' => true], Marks::noteFlags(['user_data' => '{"' . $P . '":{"m":{"v":{"v":1,"f":true},"t":1},"pin":{"v":1,"t":1}}}']));
+eq('note flags none', [], Marks::noteFlags(['user_data' => '']));
 eq('order integral float as int', '{"' . $P . '":{"m":{"v":{"v":1,"o":2},"t":' . $T . '}}}', U::setMeta('', ['o' => 2.0], $T));
 eq('order fraction', '{"' . $P . '":{"m":{"v":{"v":1,"o":1.5},"t":' . $T . '}}}', U::setMeta('', ['o' => 1.5], $T));
 
@@ -63,7 +75,6 @@ eq('empty object', '{"' . $P . '":{"m":{"v":{"v":1,"c":"teal"},"t":' . $T . '}}}
 
 // removing the last field: deleted entry like Joplin's deleteItemUserData; removing a field keeps the others
 eq('delete last', '{"' . $P . '":{"m":{"v":0,"t":' . $T . ',"d":1}}}', U::setMeta('{"' . $P . '":{"m":{"v":{"v":1,"f":true},"t":1}}}', ['f' => null], $T));
-eq('remove pin back to v1', '{"' . $P . '":{"m":{"v":{"v":1,"c":"red"},"t":' . $T . '}}}', U::setMeta('{"' . $P . '":{"m":{"v":{"v":3,"c":"red","p":true},"t":1}}}', ['p' => null], $T));
 eq('deleted entry starts fresh', '{"' . $P . '":{"m":{"v":{"v":1,"c":"red"},"t":' . $T . '}}}', U::setMeta('{"' . $P . '":{"m":{"v":0,"t":1,"d":1}}}', ['c' => 'red'], $T));
 eq('unknown field kept', ['v' => 1, 'c' => 'red', 'x' => 9], json_decode((string)U::setMeta('{"' . $P . '":{"m":{"v":{"v":1,"x":9},"t":1}}}', ['c' => 'red'], $T), true)[$P]['m']['v']);
 
@@ -83,7 +94,7 @@ $same = '{"' . $P . '":{"m":{"v":{"v":1,"c":"red"},"t":1}}}';
 eq('same value unchanged', $same, U::setMeta($same, ['c' => 'red'], $T));
 
 // read: pin and favourite of a note or notebook
-eq('read pin', ['f' => true, 'p' => true], U::flags('{"' . $P . '":{"m":{"v":{"v":3,"f":true,"p":true},"t":1}}}'));
+eq('read pin', ['f' => true, 'p' => true], U::flags('{"' . $P . '":{"m":{"v":{"v":1,"f":true},"t":1},"pin":{"v":1,"t":1}}}'));
 eq('read deleted', [], U::flags('{"' . $P . '":{"m":{"v":0,"t":1,"d":1}}}'));
 
 // setProps may add a missing user_data / icon line (items of a Joplin before these props), in Joplin's order
@@ -117,7 +128,7 @@ $withF = preg_replace('/^user_data: .*$/m', 'user_data: ' . $foreign, $folder);
 $meta = U::setMeta($foreign, ['p' => true, 'c' => 'blue'], $now);
 $w2 = J::setProps($withF, SyncItem::FOLDER, ['user_data' => $meta], $now);
 $line = is_string($w2) && preg_match('/^user_data: (.*)$/m', $w2, $mm) ? $mm[1] : '';
-eq('foreign entries byte-identical', '{"other.plugin":{"x":{"v":{"a":[1,2,{"b":"ü\/"}]},"t":5}} ,  "' . $P . '":{"h":{"v":{"v":1,"p":{}},"t":2},"m":{"v":{"v":3,"c":"blue","p":true},"t":' . $now . '}}}', $line);
+eq('foreign entries byte-identical', '{"other.plugin":{"x":{"v":{"a":[1,2,{"b":"ü\/"}]},"t":5}} ,  "' . $P . '":{"h":{"v":{"v":1,"p":{}},"t":2},"m":{"v":{"v":1,"c":"blue"},"t":' . $now . '},"pin":{"v":1,"t":' . $now . '}}}', $line);
 $rest = static fn (string $s): string => preg_replace('/^(user_data|updated_time): .*$/m', '', $s);
 eq('nothing else changes', $rest($withF), is_string($w2) ? $rest($w2) : '');
 

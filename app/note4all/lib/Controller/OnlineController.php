@@ -814,7 +814,8 @@ class OnlineController extends Controller {
 		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID()),
 			'autosave' => $this->settings->autosave($user->getUID()), 'keepMeta' => $this->settings->keepMeta($user->getUID()),
 			'maps' => $this->settings->maps($user->getUID()), 'ncMaps' => $this->ncMaps($user),
-			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID())];
+			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID()),
+			'nav' => $this->settings->nav($user->getUID())];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
@@ -984,7 +985,7 @@ class OnlineController extends Controller {
 		foreach ($idx['items'] as $id => $r) {
 			if ($r['t'] === SyncItem::FOLDER && !($r['f'] & 1)) {
 				$folders[$id] = ['id' => $id, 'parent' => $r['p'], 'title' => $r['n'], 'enc' => (bool)($r['f'] & 4)]
-					+ array_intersect_key($r['mk'] ?? [], ['icon' => 1, 'color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1]);
+					+ array_intersect_key($r['mk'] ?? [], ['icon' => 1, 'color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1, 'pinned' => 1]);
 			}
 		}
 		$visibleNotes = [];
@@ -1071,6 +1072,9 @@ class OnlineController extends Controller {
 		$unlinked = count(array_diff_key($visibleNotes, $linked));
 		$out = ['folders' => $list, 'hidden' => $hiddenList, 'tags' => $tagList, 'hiddenTags' => $hiddenTagList, 'all' => $all, 'conflicts' => $conflicts, 'orphans' => $orphans,
 			'unlinked' => $unlinked,
+			// 0.6 P1 (B14): favourite notes (visible ones) and notebooks
+			'favorites' => count(array_filter(array_keys($visibleNotes), fn ($nid) => !empty($idx['items'][$nid]['mk']['favorite'])))
+				+ count(array_filter($list, fn ($f) => !empty($f['favorite']))),
 			'encrypted' => $encrypted, 'items' => count($idx['items']), 'index' => $stats,
 			'unreadable' => count($idx['bad'] ?? []), 'noText' => count($idx['noText'] ?? [])];
 		if (!$idx['complete']) {
@@ -1098,7 +1102,7 @@ class OnlineController extends Controller {
 		$exclude = Search::ids($exc, true);
 		if (($folder !== '' && !preg_match(SyncItem::ID, $folder)) || ($note !== '' && !preg_match(SyncItem::ID, $note)) || $include === null || $exclude === null
 			|| ($link !== '' && !preg_match(SyncItem::ID, $link))
-			|| !in_array($view, ['', 'all', 'conflicts', 'orphans', 'unlinked', 'recent'], true) || !in_array($mode, ['all', 'any'], true)
+			|| !in_array($view, ['', 'all', 'conflicts', 'orphans', 'unlinked', 'recent', 'favorites'], true) || !in_array($mode, ['all', 'any'], true)
 			|| mb_strlen($q) > 200 || $offset < 0) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
@@ -1150,6 +1154,7 @@ class OnlineController extends Controller {
 					$view === 'all' => !$conflict,
 					$view === 'orphans' => !$conflict && !$this->isFolder($items, $r['p']),
 					$view === 'unlinked' => !$conflict && !isset($linked[$id]),
+					$view === 'favorites' => !$conflict && !empty($r['mk']['favorite']), // 0.6 P1 (B14)
 					// C (0.5): changed in the last 14 days ("recently edited"), at most RECENT of them
 					$view === 'recent' => !$conflict && $r['u'] >= (time() - 14 * 86400) * 1000,
 					default => !$conflict && $r['p'] === $folder,
@@ -1166,7 +1171,8 @@ class OnlineController extends Controller {
 				$hit = ['id' => $id, 'title' => $r['n'], 'updated' => $r['u'], 'folder' => $r['p'],
 					'todo' => (bool)($r['f'] & 8), 'done' => (bool)($r['f'] & 16), 'enc' => (bool)($r['f'] & 4),
 					'due' => $r['due'] ?? 0, 'conflict' => $conflict, 'attachments' => $att,
-					'tags' => array_values(array_filter($tags, fn ($t) => !isset($hiddenTags[$t])))];
+					'tags' => array_values(array_filter($tags, fn ($t) => !isset($hiddenTags[$t])))]
+					+ array_intersect_key($r['mk'] ?? [], ['favorite' => 1, 'pinned' => 1]);
 				if (isset($hiddenNotes[$id])) {
 					$hiddenHits[] = $hit; // hidden by the user: listed apart, to show them again
 				} else {
@@ -1578,7 +1584,9 @@ class OnlineController extends Controller {
 		$editor = array_key_exists('editor', $params) ? $params['editor'] : null; // 0.5: 'wysiwyg' | 'markdown'
 		$view = array_key_exists('view', $params) ? $params['view'] : null;       // 0.5: view settings (display only)
 		$openEdit = array_key_exists('openEdit', $params) ? $params['openEdit'] : null; // 0.5: notes open in the editor
-		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null)
+		$nav = array_key_exists('nav', $params) ? $params['nav'] : null; // 0.6 P1: sort, section sizes, closed sections
+		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $nav === null)
+			|| ($nav !== null && OnlineSettings::normalizeNav($nav) === null)
 			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
 			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
@@ -1618,7 +1626,10 @@ class OnlineController extends Controller {
 		if ($openEdit !== null) {
 			$this->settings->setOpenEdit($uid, $openEdit);
 		}
-		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid),
+		if ($nav !== null) {
+			$this->settings->setNav($uid, $nav);
+		}
+		$out = ['nav' => $this->settings->nav($uid), 'layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid),
 			'keepMeta' => $this->settings->keepMeta($uid), 'maps' => $this->settings->maps($uid),
 			'editor' => $this->settings->editorMode($uid), 'view' => $this->settings->view($uid), 'openEdit' => $this->settings->openEdit($uid)];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {

@@ -10,17 +10,18 @@ namespace OCA\Note4All\Online;
  * - icon(): Joplin's folder prop `icon` for one emoji, `{"type":1,"emoji":…,"name":"","dataUrl":""}` (@joplin/lib 3.7
  *   Folder.serializeIcon of {...defaultFolderIcon(), emoji}: Joplin's key order, as in fixture marks/ea4ab…); '' removes it (serializeIcon(null)).
  * - setMeta(): the Multitool's entry `m` in prop `user_data` ({"<plugin id>": {"m": {v: value, t: time[, d: 1]}}}, as
- *   @joplin/lib models/utils/userData.ts setUserData). Value {v, o order, f favourite, c colour, i emoji, p pinned}:
- *   v 1 = o/f/c only, v 2 = with i (the plugin's src/meta.ts), v 3 = with p (new in Note4ALL 0.6: a pin; a Multitool
- *   that knows only v 1/2 shows such a notebook read-only instead of dropping the pin on its next write). A stored
- *   version newer than 3 is refused (fields unknown here would be lost). Nothing left set: the entry is marked
- *   deleted (deleteItemUserData: {v: 0, t, d: 1}).
- *   Byte safety: only the bytes of our `m` entry change (or are appended); every other byte of the JSON, other
+ *   @joplin/lib models/utils/userData.ts setUserData). Value {v, o order, f favourite, c colour, i emoji}: v 1 = o/f/c
+ *   only, v 2 = with i (the plugin's src/meta.ts). A stored version newer than 2 is refused (fields unknown here would be
+ *   lost). Nothing left set: the entry is marked deleted (deleteItemUserData: {v: 0, t, d: 1}).
+ * - The pin (Note4ALL 0.6, D-cb1) is its own key `pin` of the same plugin id: {v: 1, t} = pinned, unpinned = deleted
+ *   {v: 0, t, d: 1}. Not a field of `m`: `m` stays version 1/2, so the Multitool 0.4 (knows m v 1/2) keeps such a
+ *   notebook fully editable and simply does not know the pin.
+ *   Byte safety: only the bytes of our `m`/`pin` entries change (or are appended); every other byte of the JSON, other
  *   plugins' entries and our other keys included, stays as it was (spliced, never re-encoded).
  */
 class UserData {
-	public const VERSION = 3;
-	private const FIELDS = ['o', 'f', 'c', 'i', 'p'];
+	public const VERSION = 2;
+	private const FIELDS = ['o', 'f', 'c', 'i', 'p']; // p: the pin key, not a field of m
 	private const FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS;
 	private const MAX = 262144;
 
@@ -37,12 +38,13 @@ class UserData {
 
 	/** Favourite/pin of an item's user_data: ['f' => true, 'p' => true] as set. */
 	public static function flags(string $raw): array {
-		$v = self::current($raw);
+		$v = self::current($raw, 'm');
 		$out = [];
-		foreach (['f', 'p'] as $k) {
-			if (is_array($v) && ($v[$k] ?? null) === true) {
-				$out[$k] = true;
-			}
+		if (is_array($v) && ($v['f'] ?? null) === true) {
+			$out['f'] = true;
+		}
+		if (self::current($raw, 'pin') === 1) {
+			$out['p'] = true;
 		}
 		return $out;
 	}
@@ -61,6 +63,22 @@ class UserData {
 		if (strlen($raw) > self::MAX || ($raw !== '' && !mb_check_encoding($raw, 'UTF-8'))) {
 			return null;
 		}
+		$out = $raw;
+		$m = array_diff_key($set, ['p' => 1]);
+		if ($m !== []) {
+			$out = self::setM($out, $m, $nowMs);
+		}
+		if ($out !== null && array_key_exists('p', $set)) {
+			$out = self::setPin($out, $set['p'] === true, $nowMs);
+		}
+		return $out !== null && strlen($out) <= self::MAX ? $out : null;
+	}
+
+	/**
+	 * Where our entry $key is: [doc, top members, namespace span|null, namespace members|null, the stored entry (array)|
+	 * null if absent]; null if the shapes are not ours to change.
+	 */
+	private static function locate(string $raw, string $key): ?array {
 		$doc = $raw === '' ? '{}' : $raw;
 		$top = self::members($doc);
 		if ($top === null) {
@@ -68,23 +86,68 @@ class UserData {
 		}
 		$ns = $top['keys'][Marks::PLUGIN] ?? null;
 		$inner = null;
+		$entry = null;
 		if ($ns !== null) {
 			$inner = self::members(substr($doc, $ns[0], $ns[1] - $ns[0]));
 			if ($inner === null) {
 				return null;
 			}
+			if (isset($inner['keys'][$key])) {
+				[$a, $b] = $inner['keys'][$key];
+				$entry = json_decode(substr($doc, $ns[0] + $a, $b - $a), true);
+				if (!is_array($entry) || array_is_list($entry) && $entry !== []) {
+					return null;
+				}
+			}
 		}
-		$m = null;
-		if ($inner !== null && isset($inner['keys']['m'])) {
-			[$a, $b] = $inner['keys']['m'];
-			$entry = json_decode(substr($doc, $ns[0] + $a, $b - $a), true);
-			if (!is_array($entry) || array_is_list($entry) && $entry !== []) {
+		return [$doc, $top, $ns, $inner, $entry];
+	}
+
+	/** $doc with our entry $key set to the JSON text $value (replaced in place or appended). */
+	private static function put(array $at, string $key, string $value): string {
+		[$doc, $top, $ns, $inner] = $at;
+		if ($ns === null) {
+			$add = '"' . Marks::PLUGIN . '":{' . json_encode($key) . ':' . $value . '}';
+			return substr($doc, 0, $top['end']) . ($top['keys'] ? ',' : '') . $add . substr($doc, $top['end']);
+		}
+		if (isset($inner['keys'][$key])) {
+			[$a, $b] = $inner['keys'][$key];
+			return substr($doc, 0, $ns[0] + $a) . $value . substr($doc, $ns[0] + $b);
+		}
+		$p = $ns[0] + $inner['end'];
+		return substr($doc, 0, $p) . ($inner['keys'] ? ',' : '') . json_encode($key) . ':' . $value . substr($doc, $p);
+	}
+
+	/** The pin entry set (pinned) or deleted; unchanged state: $raw as it is; an unknown stored shape: null. */
+	private static function setPin(string $raw, bool $pin, int $nowMs): ?string {
+		$at = self::locate($raw, 'pin');
+		if ($at === null) {
+			return null;
+		}
+		$e = $at[4];
+		$was = false;
+		if ($e !== null && empty($e['d'])) {
+			if (!in_array($e['v'] ?? null, [0, 1], true)) {
 				return null;
 			}
-			$m = empty($entry['d']) && array_key_exists('v', $entry) ? $entry['v'] : null;
+			$was = $e['v'] === 1;
 		}
+		if ($was === $pin) {
+			return $raw;
+		}
+		return self::put($at, 'pin', $pin ? '{"v":1,"t":' . $nowMs . '}' : '{"v":0,"t":' . $nowMs . ',"d":1}');
+	}
+
+	/** The fields o/f/c/i of our entry `m` set (null = removed). */
+	private static function setM(string $raw, array $set, int $nowMs): ?string {
+		$at = self::locate($raw, 'm');
+		if ($at === null) {
+			return null;
+		}
+		$entry = $at[4];
+		$m = $entry !== null && empty($entry['d']) && array_key_exists('v', $entry) ? $entry['v'] : null;
 		$old = is_array($m) && !array_is_list($m) ? $m : [];
-		if ($old !== [] && !in_array($old['v'] ?? null, [1, 2, self::VERSION], true)) {
+		if ($old !== [] && !in_array($old['v'] ?? null, [1, self::VERSION], true)) {
 			return null;
 		}
 		$new = $old;
@@ -97,7 +160,7 @@ class UserData {
 		}
 		unset($new['v']);
 		$known = array_intersect(self::FIELDS, array_keys($new));
-		$ordered = ['v' => isset($new['p']) ? self::VERSION : (isset($new['i']) && Marks::isIcon($new['i']) ? 2 : 1)];
+		$ordered = ['v' => isset($new['i']) && Marks::isIcon($new['i']) ? 2 : 1];
 		foreach ($known as $k) {
 			$ordered[$k] = $new[$k];
 		}
@@ -111,17 +174,7 @@ class UserData {
 		if ($json === false) {
 			return null;
 		}
-		$value = count($ordered) === 1 ? '{"v":0,"t":' . $nowMs . ',"d":1}' : '{"v":' . $json . ',"t":' . $nowMs . '}';
-		if ($ns === null) {
-			$add = '"' . Marks::PLUGIN . '":{"m":' . $value . '}';
-			return substr($doc, 0, $top['end']) . ($top['keys'] ? ',' : '') . $add . substr($doc, $top['end']);
-		}
-		if (isset($inner['keys']['m'])) {
-			[$a, $b] = $inner['keys']['m'];
-			return substr($doc, 0, $ns[0] + $a) . $value . substr($doc, $ns[0] + $b);
-		}
-		$at = $ns[0] + $inner['end'];
-		return substr($doc, 0, $at) . ($inner['keys'] ? ',' : '') . '"m":' . $value . substr($doc, $at);
+		return self::put($at, 'm', count($ordered) === 1 ? '{"v":0,"t":' . $nowMs . ',"d":1}' : '{"v":' . $json . ',"t":' . $nowMs . '}');
 	}
 
 	/** A value for comparing: keys sorted, whole floats as ints (3.0 and 3 are the same order). */
@@ -143,13 +196,13 @@ class UserData {
 		};
 	}
 
-	/** Our current `m` value (null: none or deleted). */
-	private static function current(string $raw): mixed {
+	/** Our current value of $key (null: none or deleted). */
+	private static function current(string $raw, string $key): mixed {
 		if ($raw === '' || strlen($raw) > self::MAX) {
 			return null;
 		}
 		$d = json_decode($raw, true, 64);
-		$e = is_array($d) ? ($d[Marks::PLUGIN]['m'] ?? null) : null;
+		$e = is_array($d) ? ($d[Marks::PLUGIN][$key] ?? null) : null;
 		return is_array($e) && empty($e['d']) ? ($e['v'] ?? null) : null;
 	}
 

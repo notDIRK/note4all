@@ -140,7 +140,9 @@ What the marks mean:
 - a checkbox: a to-do; ticked and struck through when done; a red date when it is due,
 - coloured chips like `#garden`: tags,
 - 📎: the note has attachments,
-- colours, emoji and ★ next to notebooks: set in Joplin with the Notebook Multitool plugin,
+- symbol, colour dot, ★ (favourite) and pin next to notebooks and notes: set here with a right click, or in Joplin
+  with the Notebook Multitool plugin. The symbol is Joplin's own notebook icon; colour, order and favourite are stored
+  in the Multitool's format, the pin as an extra entry of its own (`pin`) that older Multitool versions simply ignore,
 - a people icon: shared by link (see [Sharing by link](#share)).
 
 Looking around never changes a note; only what you do on purpose (edit, create, move, tag, attach, trash) writes.

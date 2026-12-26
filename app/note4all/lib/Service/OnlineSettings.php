@@ -26,6 +26,11 @@ class OnlineSettings {
 	public const STEP_KEY = 'online_index_step';
 	public const STALE_KEY = 'online_lock_stale';
 	public const LAYOUT_KEY = 'online_layout';
+	// 0.6 P1: navigation column: notebook sort (custom = the Multitool's order, then A-Z), section sizes (px), closed sections
+	public const NAV_KEY = 'online_nav';
+	public const NAV_SORTS = ['custom', 'az', 'za'];
+	public const NAV_SECTIONS = ['nb', 'links', 'tags', 'hidden'];
+	private const NAV_SIZED = ['links', 'tags', 'hidden']; // the notebooks take the rest
 	/** Notebooks the user hid in the online view (ids; with their sub-notebooks). Only here, never in Joplin's data. */
 	public const HIDDEN_KEYS = ['folders' => 'online_hidden', 'notes' => 'online_hidden_notes', 'tags' => 'online_hidden_tags'];
 	/** Request keys of savePrefs for the three lists. */
@@ -377,6 +382,60 @@ class OnlineSettings {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Navigation settings from untrusted input (0.6 P1): {sort?: custom|az|za, sizes?: {links|tags|hidden: px 48-2000},
+	 * closed?: [section names]}; keys not given keep their value in $base. Null if anything else.
+	 * @return array{sort: string, sizes: array<string, int>, closed: list<string>}|null
+	 */
+	public static function normalizeNav(mixed $in, ?array $base = null): ?array {
+		if (!is_array($in) || ($in !== [] && array_is_list($in)) || array_diff(array_keys($in), ['sort', 'sizes', 'closed']) !== []) {
+			return null;
+		}
+		$out = ($base !== null ? self::normalizeNav($base) : null) ?? ['sort' => 'custom', 'sizes' => [], 'closed' => []];
+		if (array_key_exists('sort', $in)) {
+			if (!in_array($in['sort'], self::NAV_SORTS, true)) {
+				return null;
+			}
+			$out['sort'] = $in['sort'];
+		}
+		if (array_key_exists('sizes', $in)) {
+			$sz = $in['sizes'];
+			if (!is_array($sz) || ($sz !== [] && array_is_list($sz)) || array_diff(array_keys($sz), self::NAV_SIZED) !== []) {
+				return null;
+			}
+			$out['sizes'] = [];
+			foreach ($sz as $k => $v) {
+				if (!is_int($v) && !is_float($v) || !is_finite((float)$v)) {
+					return null;
+				}
+				$out['sizes'][$k] = (int)max(48, min(2000, round((float)$v)));
+			}
+		}
+		if (array_key_exists('closed', $in)) {
+			$c = $in['closed'];
+			if (!is_array($c) || !array_is_list($c) || array_diff($c, self::NAV_SECTIONS) !== [] || count(array_filter($c, 'is_string')) !== count($c)) {
+				return null;
+			}
+			$out['closed'] = array_values(array_unique($c));
+		}
+		return $out;
+	}
+
+	public function nav(string $uid): array {
+		$raw = $this->config->getUserValue($uid, self::APP, self::NAV_KEY, '');
+		return ($raw !== '' ? self::normalizeNav(json_decode($raw, true)) : null) ?? self::normalizeNav([]);
+	}
+
+	/** Stores the navigation settings (keys not given keep their stored value); false if they are not valid. */
+	public function setNav(string $uid, mixed $in): bool {
+		$n = self::normalizeNav($in, $this->nav($uid));
+		if ($n === null) {
+			return false;
+		}
+		$this->config->setUserValue($uid, self::APP, self::NAV_KEY, (string)json_encode($n));
+		return true;
 	}
 
 	public function layout(string $uid): array {

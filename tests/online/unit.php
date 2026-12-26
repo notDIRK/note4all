@@ -436,6 +436,15 @@ foreach (['', '/', '//', '..', '../x', 'x/..', 'a/../b', './a', 'a/./b', 'a//b',
 	eq('folder setting refuses ' . json_encode($in, JSON_INVALID_UTF8_SUBSTITUTE), null, OnlineSettings::normalize($in));
 }
 
+// ---- 0.6 P1: navigation settings (OnlineSettings::normalizeNav): folder sort, section sizes, closed sections ----
+eq('nav: defaults', ['sort' => 'custom', 'sizes' => [], 'closed' => []], OnlineSettings::normalizeNav([]));
+eq('nav: sort and sizes clamped', ['sort' => 'za', 'sizes' => ['links' => 48, 'tags' => 2000], 'closed' => ['hidden']],
+	OnlineSettings::normalizeNav(['sort' => 'za', 'sizes' => ['links' => 3, 'tags' => 99999], 'closed' => ['hidden', 'hidden']]));
+foreach ([['sort' => 'x'], ['sizes' => ['nb' => 100]], ['sizes' => ['links' => '9']], ['closed' => ['zz']], ['closed' => 'tags'], ['foo' => 1], [1, 2]] as $bad) {
+	eq('nav refused: ' . json_encode($bad), null, OnlineSettings::normalizeNav($bad));
+}
+eq('nav merge keeps stored', ['sort' => 'az', 'sizes' => ['tags' => 200], 'closed' => ['links']], OnlineSettings::normalizeNav(['sizes' => ['tags' => 200]], ['sort' => 'az', 'sizes' => ['tags' => 90], 'closed' => ['links']]));
+
 // ---- Layout of the online view (OnlineSettings::normalizeLayout): only known keys, numbers clamped, booleans ----
 eq('layout: partial input filled with defaults', ['w1' => 300, 'w2' => 340, 'c1' => true, 'c2' => false], OnlineSettings::normalizeLayout(['w1' => 300, 'c1' => true]));
 eq('layout: widths clamped', ['w1' => 150, 'w2' => 900, 'c1' => false, 'c2' => false], OnlineSettings::normalizeLayout(['w1' => 3, 'w2' => 99999]));

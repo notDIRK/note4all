@@ -851,7 +851,7 @@ class NoteWriter {
 	/**
 	 * 0.6 P1 (D-cad): the marks of a notebook or note. $icon (notebooks only): one emoji, '' = remove, null = leave;
 	 * Joplin's own prop `icon` (UserData::icon). $meta: fields of the Multitool's user_data entry `m` (o order, f
-	 * favourite, c colour, p pin; null value = remove; notes: f/p only), spliced by UserData::setMeta so other entries
+	 * favourite, c colour; p pin = own key `pin`, D-cb1; null value = remove; notes: f/p only), spliced by UserData::setMeta so other entries
 	 * stay byte-identical. Written by change() (conditional, read back); nothing changes: nothing written ('same').
 	 * Refused: trash, encrypted, 'userdata' (user_data not ours to change: not JSON, a newer Multitool version).
 	 * @param array<string, mixed> $meta

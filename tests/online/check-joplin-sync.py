@@ -686,12 +686,14 @@ rep = A.sync()
 fa = A.db('SELECT icon, user_data, title FROM folders WHERE id = ?', (MB,))[0]
 na = A.db('SELECT user_data, body FROM notes WHERE id = ?', (MK[0],))[0]
 icon = json.loads(fa['icon'] or '{}')
-WANT_M = {'v': 3, 'o': 700, 'f': True, 'c': 'green', 'p': True}
+WANT_M = {'v': 1, 'o': 700, 'f': True, 'c': 'green'}  # D-cb1: the pin is its own key
 check('6p A: 2 updates, nothing uploaded', rep.get('Updated local items') == 2 and not uploads(rep), str(rep))
 # Joplin shows a notebook's icon from folders.icon (Folder.unserializeIcon -> FolderIcon, type 1 = emoji)
 check('6p A: Joplin has the icon as an emoji icon', icon.get('type') == 1 and icon.get('emoji') == '🌱', fa['icon'])
 check('6p A: Joplin has the Multitool entry m', json.loads(fa['user_data'] or '{}').get(MP, {}).get('m', {}).get('v') == WANT_M, fa['user_data'])
-check('6p A: the note has favourite + pin', json.loads(na['user_data'] or '{}').get(MP, {}).get('m', {}).get('v') == {'v': 3, 'f': True, 'p': True}, na['user_data'])
+check('6p A: the note has favourite + pin', json.loads(na['user_data'] or '{}').get(MP, {}).get('m', {}).get('v') == {'v': 1, 'f': True}
+      and json.loads(na['user_data'] or '{}').get(MP, {}).get('pin', {}).get('v') == 1, na['user_data'])
+check('6p A: the notebook pin in its own key', json.loads(fa['user_data'] or '{}').get(MP, {}).get('pin', {}).get('v') == 1, fa['user_data'])
 rep = A.sync()
 check('6p second sync: nothing', not rep, str(rep))
 # Joplin changes the notebook itself: it writes the item back with icon and user_data as they were
