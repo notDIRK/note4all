@@ -744,7 +744,7 @@ Je Version (`v` = 33/34/35):
     NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-offline.js  # 6: Notiz und Editor öffnen offline
     tests/check-static.sh              # 2: nginx liefert keine Datei der App als Seite aus (braucht docker)
     NC=.. PW=.. CHROME=.. PROFILE=<leer> NC_USER=.. NC_PASS=.. node tests/check-attachment.js  # 4: Notiz-Bild sichtbar
-    node tests/check-bridge.js         # 71: Regeln der Brücke (nur Sync-Ordner, Methoden, Durchgang), ohne Netz
+    node tests/check-bridge.js         # 74: Regeln der Brücke (nur Sync-Ordner, Methoden, Durchgang), ohne Netz
     tests/test-release.sh              # Release-Werkzeuge, ohne Netz: Hash-Prüfung, Paket, Signaturen, Quellangebot, Workflows
     tests/check-webapp-build.sh        # nach ./fetch-webapp.sh: festgelegter Quell-Build mit Quellangebot
     PHP=<php 8.2+> release/dry-run.sh  # Release-Build wie im Workflow, mit Wegwerf-Schlüssel (siehe Skript);
@@ -772,7 +772,7 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
                                                  # Schriften (woff2, OFL.txt, NOTICE.md), keine externe URL
     python3 tests/check-l10n.py                  # 29: jeder Text in de, de_DE und es; de sagt du, de_DE Sie, es nie usted
     tests/check-ids.sh                           # keine internen Entscheidungs-IDs in veröffentlichten Dateien
-    [DOCS=<docs>] python3 tests/check-help-anchors.py  # 5: jeder Abschnitt, auf den die Hilfe verweist, steht in guide.{en,de,es}.md
+    [DOCS=<docs>] python3 tests/check-help-anchors.py  # 6: jeder Abschnitt, auf den die Hilfe verweist, steht in guide.{en,de,es}.md
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<Ordner>] tests/online/check-style-browser.sh
                                      # 92: Stil und Hilfe im Browser, hell und dunkel: Farben, Schriften aus der App, WCAG AA
                                      # jedes sichtbaren Texts (Seite, Notiz, Editor, geteilte Seite), die (i)-Popover per Maus,
@@ -783,7 +783,7 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
                                      # Pfad-Traversal, fremde Benutzer, Notizadresse, Benutzerlöschung, Notizbuch-Schleifen,
                                      # riesige und tief verschachtelte Notizen, App deaktiviert; nimmt die Konfigurationssperre
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
-                                     # 205 HTTP (+ 109 + 46 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Formatierter Editor, Handy,
+                                     # 205 HTTP (+ 109 + 47 Browser mit PW/CHROME: Zustände der Bearbeiten-Seite, Formatierter Editor, Handy,
                                      # Startbildschirm-Manifest/-Symbole, Installierbarkeit in Chrome); Bearbeiten (0.4):
                                      # Schutz, Rundlauf (SyncItem + Joplins Leser), Konfliktkopie
                                      # (WebDAV, Platte, Papierkorb, gelöscht), Sperrdateien, Nextcloud-Dateisperre, 4 Sitzungen
@@ -791,15 +791,15 @@ Online-Ansicht (Lesen, seit 0.4 auch Bearbeiten), je Version und einmal auf eine
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
                                      # 6: ein echter WebDAV-Upload zwischen Prüfung und Schreiben bekommt 423
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-history.sh
-                                     # 74 HTTP (+ 42 Browser): Seitenverlauf (Liste, Lesen, ganze Fassung, Wiederherstellen,
+                                     # 74 HTTP (+ 43 Browser): Seitenverlauf (Liste, Lesen, ganze Fassung, Wiederherstellen,
                                      # als eigene Notiz, Ablehnungen), Verweise (Verlinkt von, link:, Ohne Verweise, große
                                      # Notizen, Index aus 0.4, geteilte Links zeigen keinen fremden Titel), A6
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 232 (+1 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
+                                     # 232 (+3 mit JOPLIN): die Schreibrouten von 0.5 über HTTP (Schutz, Neu, Verschieben,
                                      # Notizbuch umbenennen, Tags, Anhänge, Papierkorb, unterbrochener Notizbuch-Papierkorb,
                                      # Export und seine Sperre)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
-                                     # 143 (MOCK: 121): Stufe C im Browser (Neu, Verschieben, Umbenennen, Tags, Anhänge,
+                                     # 144 (MOCK: 122): Stufe C im Browser (Neu, Verschieben, Umbenennen, Tags, Anhänge,
                                      # Papierkorb, Teilen-Ziel)
     JOPLIN=<Joplin-Terminal-App>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
                                      # 110, langsam, nur auf Wunsch (run.sh: JOPLIN_SYNC=1): ein echter Joplin-Client

@@ -693,7 +693,7 @@ Per version (`v` = 33/34/35):
     NC=.. PW=.. CHROME=.. PROFILE=<empty dir> NC_USER=.. NC_PASS=.. node tests/check-offline.js  # 6: note and editor open offline
     tests/check-static.sh              # 2: nginx serves no file of the app as a page (needs docker)
     NC=.. PW=.. CHROME=.. PROFILE=<empty dir> NC_USER=.. NC_PASS=.. node tests/check-attachment.js  # 4: note image shown
-    node tests/check-bridge.js         # 71: bridge rules (sync folder only, methods, passthrough), no network
+    node tests/check-bridge.js         # 74: bridge rules (sync folder only, methods, passthrough), no network
     tests/test-release.sh              # release tooling, offline: hash check, packaging, signatures, source notice, workflows
     tests/check-webapp-build.sh        # after ./fetch-webapp.sh: pinned source build with the source offer
     PHP=<php 8.2+> release/dry-run.sh  # release build as in the workflow, with a throwaway key (see the script);
@@ -721,7 +721,7 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                                  # (woff2, OFL.txt, NOTICE.md), no external URL
     python3 tests/check-l10n.py                  # 29: every text in de, de_DE and es; de says du, de_DE Sie, es never usted
     tests/check-ids.sh                           # no internal decision IDs in published files
-    [DOCS=<docs>] python3 tests/check-help-anchors.py  # 5: every help link's section exists in guide.{en,de,es}.md
+    [DOCS=<docs>] python3 tests/check-help-anchors.py  # 6: every help link's section exists in guide.{en,de,es}.md
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [SHOTS=<dir>] tests/online/check-style-browser.sh
                                      # 92: style and help in the browser, light and dark: colours, fonts from the app, WCAG AA
                                      # of every visible text (page, note, editor, shared page), the (i) popovers by mouse,
@@ -732,14 +732,14 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
                                      # traversal, other users, notes address, user deletion, notebook loops, huge and
                                      # deeply nested notes, app disabled; takes the config lock
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-edit.sh
-                                     # 205 HTTP (+ 109 + 46 browser with PW/CHROME: edit UI states, formatted editor, phone, home screen
+                                     # 205 HTTP (+ 109 + 47 browser with PW/CHROME: edit UI states, formatted editor, phone, home screen
                                      # manifest/icons, Chrome installability): editing (0.4): guards, round trip (SyncItem + Joplin's reader), conflict
                                      # copy (WebDAV, disk, trash, deleted), lock files, Nextcloud file lock, 4 sessions at
                                      # once, E2EE target, read-only share, shared links, admin switch; takes the config lock
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-filelock.sh
                                      # 6: a real WebDAV upload between check and write gets 423, the save is ok
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) [PW=.. CHROME=..] tests/online/check-history.sh
-                                     # 74 HTTP (+ 42 browser): page history (list, read, whole, restore, as a note,
+                                     # 74 HTTP (+ 43 browser): page history (list, read, whole, restore, as a note,
                                      # refusals, edit off, Versions off), links between notes (Linked from, link:,
                                      # Without links, large notes, a 0.4 index, shared links show no outside title), A6
     PW=.. CHROME=.. node tests/online/check-editor-corpus.js
@@ -749,10 +749,10 @@ Online view (reading, and editing since 0.4), per version and once on a throwawa
     tests/check-editor-build.sh      # editor bundle: exact versions, lockfile integrity, no install scripts, rebuilt byte
                                      # for byte, licence list (also in run.sh and CI)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) tests/online/check-write.sh
-                                     # 232 (+1 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
+                                     # 232 (+3 with JOPLIN): the write routes of 0.5 over HTTP (protection, new, move, notebook
                                      # rename, tags, attachments, trash, an interrupted notebook trash, export and its lock)
     CONTAINER=nc-v$v NC=http://127.0.0.1:81$((v+50)) PW=.. CHROME=.. [MOCK=1] tests/online/check-write-browser.sh
-                                     # 143 (MOCK: 121): stage C in the browser (new, move, rename, tags, attachments, trash, share target)
+                                     # 144 (MOCK: 122): stage C in the browser (new, move, rename, tags, attachments, trash, share target)
                                      # and with the formatted editor: toolbar attach, paste, drop, photo-data switch, move and
                                      # trash while editing, a change elsewhere before a move; view settings in every note view
     JOPLIN=<joplin terminal app>/main.js [SABOTAGE=..] tests/online/check-joplin-sync.sh
