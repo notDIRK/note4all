@@ -84,7 +84,7 @@ ro 'icon read from another path' lib/Controller/OnlineController.php "s|__DIR__ 
 ci_missing() { # $1 = run.sh, $2 = ci-integration.sh
 	grep -oE '(php tests/[a-z/-]+\.php|python3 tests/online/[a-z-]+\.py|tests/(online|share)/[a-z-]+\.sh)' "$1" | sort -u | while read -r c; do
 		grep -qF -- "$c" "$2" || echo "$c"
-	done | grep -vxE 'tests/online/(check-joplin-sync|check-style-browser)\.sh' # opt-in in run.sh too: a real Joplin client (own
+	done | grep -vxE 'tests/online/(check-joplin-sync|check-style-browser|check-ux-browser)\.sh' # opt-in in run.sh too: a real Joplin client (own
 	# container), or a browser (PW and CHROME; CI has no pinned Chromium)
 }
 m=$(ci_missing "$here/run.sh" "$here/ci-integration.sh")

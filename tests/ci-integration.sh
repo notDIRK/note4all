@@ -41,6 +41,7 @@ php tests/online/unit-edit.php
 php tests/online/unit-writer.php
 php tests/online/unit-struct.php
 php tests/online/unit-export.php
+php tests/online/unit-diff.php
 php tests/share/unit.php
 php tests/share/unit-image.php
 CONTAINER=$C tests/online/unit-in-container.sh # PHP 8.5 (\Dom\HTMLDocument): renderer limits as on the server
