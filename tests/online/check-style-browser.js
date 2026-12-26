@@ -211,7 +211,7 @@ const CONTRAST = () => {
 		await page.locator('#tree button.go').first().waitFor({ timeout: 20000 });
 		await search('Nordlicht');
 		await sleep(300);
-		const hint = page.locator('#pwa-hint .btn:not(.pri)');
+		const hint = page.locator('#pwa-hint button.x');
 		if (await hint.count()) await hint.click(); // the home screen hint ("not again") would cover the screenshots
 		await shot(page, `5-handy-liste-${scheme}`);
 		await page.locator('#list .row[data-note="' + I.K + '"] button.go').first().click();

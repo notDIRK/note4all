@@ -42,6 +42,7 @@ php tests/online/unit-edit.php >/dev/null
 php tests/online/unit-writer.php >/dev/null
 php tests/online/unit-struct.php >/dev/null
 php tests/online/unit-export.php >/dev/null
+php tests/online/unit-diff.php >/dev/null
 php tests/share/unit.php >/dev/null
 php tests/share/unit-image.php >/dev/null
 python3 tests/online/check-readonly-code.py >/dev/null
@@ -70,5 +71,7 @@ CONTAINER=$C tests/online/check-bad-files.sh
 CONTAINER=$C NC=$NC NOTES=$NOTES tests/share/check-share.sh
 # The style and the help popovers in a browser (light, dark, phone); with SHOTS also their screenshots.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/style} tests/online/check-style-browser.sh; fi
+# The usability fixes of 0.5 (links to notes, shortcuts, phone, trash date, Delete, rename, fresh lists) in a browser.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/ux} tests/online/check-ux-browser.sh; fi
 tests/check-static.sh
 if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi

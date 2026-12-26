@@ -760,7 +760,9 @@ async function mock(ctx) {
 		await pp.goto(ONLINE + '#note=' + I.A);
 		await pp.locator('#more-btn').waitFor({ timeout: 30000 });
 		check('(phone) note rows not draggable', await pp.locator('#list .row[draggable="true"]').count() === 0 && await pp.locator('#tree .node[draggable="true"]').count() === 0);
-		await pp.locator('#attach-btn').click();
+		// on a phone "Anhang" is in the menu "⋯" (0.5 M4)
+		await pp.locator('#more-btn').click();
+		await pp.locator('.cmenu button', { hasText: 'Anhang' }).click();
 		const pu = pp.locator('#up-dlg');
 		await pu.waitFor();
 		check('(up1 phone) "Foto aufnehmen" (capture), "Aus Fotos", "Datei wählen"', await pu.locator('input[type=file][capture=environment][accept="image/*"]').count() === 1

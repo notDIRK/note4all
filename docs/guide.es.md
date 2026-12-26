@@ -222,6 +222,11 @@ En Joplin puedes enlazar una nota con otra. La vista en línea muestra estos enl
   - **Sin enlaces**: notas que no enlazan a ninguna otra y a las que ninguna otra enlaza.
 - En la búsqueda, `link:"título"` encuentra las notas que enlazan a una nota con ese título.
 
+**Enlazar una nota mientras editas** (editor con formato): escribe `[[`, o pulsa Ctrl+K (o el botón de enlace) y usa
+**O enlazar una nota**. Escribe parte del título, elige la nota con las flechas e Intro. El editor escribe un enlace de
+Joplin `[título](:/id)`, que funciona en todas las apps de Joplin y cuenta en *Enlazada desde*. Si pegas la dirección de
+una nota de la vista en línea (*Copiar enlace*), también se convierte en un enlace así.
+
 Solo cuentan las notas que puedes ver: ni copias de conflicto, ni nada de la papelera, ni nada que hayas ocultado.
 
 <a id="hide"></a>
@@ -252,6 +257,9 @@ editar:
 El cambio se ve al instante. Cambia **solo la presentación, nunca la nota**. Es un ajuste de tu cuenta, así que es
 igual en todos los dispositivos. También se aplica a las versiones anteriores del historial de la página y a las notas
 de la papelera. **Cerrar**, Escape o un clic fuera cierra el panel.
+
+Si se permite editar, el panel tiene también el interruptor **Abrir las notas directamente en el editor** (desactivado al
+principio). Si está activado, una nota que abres desde la lista, desde un enlace o por su dirección empieza en el editor.
 
 <a id="open-in-joplin"></a>
 ## Abrir en Joplin, copiar enlace, imprimir
@@ -466,8 +474,10 @@ en **Más**) las muestra.
 
 1. Haz clic en **Historial de la página**. La lista de la derecha muestra las versiones con fecha y hora; *actual*
    marca la nota tal como está ahora.
-2. Haz clic en una versión. **Cambios** muestra lo que difiere de la actual (*+ añadido desde entonces*, *− eliminado
-   desde entonces*); **Versión completa** muestra la versión como nota.
+2. Haz clic en una versión. **Cambios** muestra lo que difiere de la actual, con el formato de la nota: lo añadido
+   marcado (*+ añadido desde entonces*), lo quitado tachado (*− eliminado desde entonces*), lo que no cambió plegado.
+   **Versión completa** muestra la versión como nota y **Markdown** las líneas cambiadas del texto. Varias versiones
+   dentro de un minuto se distinguen por los segundos.
 3. Para recuperarla, haz clic en **Restaurar como versión nueva** y confirma con **Restaurar**. Su título y su texto
    pasan a ser la versión actual; la libreta, las etiquetas y los adjuntos se quedan como están ahora. El texto actual
    no se pierde: sigue en el historial de la página.
@@ -626,6 +636,15 @@ nunca se toman como atajo.
 | Teclas de flecha sobre una línea de columna | cambiar el ancho de la columna |
 | Escape | cerrar un diálogo, un menú, un cuadro de ayuda o el historial de la página |
 | Intro en un campo de nombre | confirmar (crear, cambiar nombre) |
+| ? | ver todos los atajos (también el botón ⌨ junto a la búsqueda y el enlace de cada ventana de ayuda) |
+| / o Ctrl+E | ir a la búsqueda |
+| Ctrl+Alt+N | nota nueva (en la libreta mostrada) |
+| Flecha arriba, abajo (Inicio, Fin) | libreta o nota anterior o siguiente de su columna; derecha, izquierda: abrir o cerrar una libreta |
+| F2 o doble clic en una libreta | cambiarle el nombre |
+| Supr en una nota de la lista | moverla a la papelera (pregunta antes; Intro confirma, el mensaje ofrece deshacerlo) |
+| Intro o flecha abajo en el título del editor | pasar al texto |
+
+Los atajos de la página (?, /, Ctrl+E, las flechas) funcionan cuando ningún campo de texto tiene el foco.
 
 <a id="share"></a>
 ## Compartir por enlace

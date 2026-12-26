@@ -24,7 +24,8 @@ const title = s => s.split('\n')[0];
 	// view settings of the account (0.5 W): they apply to every view of a note, also the versions shown here
 	occ('user:setting', U1.user, 'note4all', 'online_view', JSON.stringify({ lh: 'xl', fs: 'm', ff: 'serif', w: 'full' }));
 	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
-	const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1400, height: 850 } });
+	// a time zone far from the server's (UTC): the copy's title must name the time the list shows (0.5 M5)
+	const ctx = await browser.newContext({ locale: 'de-DE', timezoneId: 'Asia/Tokyo', viewport: { width: 1400, height: 850 } });
 	const page = await ctx.newPage();
 	const errors = [];
 	page.on('pageerror', e => errors.push(String(e)));
@@ -91,7 +92,23 @@ const title = s => s.split('\n')[0];
 	await shot('history-vh1.png');
 	// the earlier version with the text "neu" (v3 of the HTTP check; the note is v1's text now)
 	const v3 = vers[1]; // the newest earlier version: v3 (the HTTP check restored v1's text)
+	const whens = await page.$$eval('#hist .ver b', bs => bs.map(b => b.textContent));
+	check('(vh1) every version has its own time label (seconds or "#n" where minutes are equal)', new Set(whens).size === whens.length, JSON.stringify(whens));
+	const v3when = await page.locator(`#hist .ver[data-rev="${v3.rev}"] b`).innerText();
 	await page.locator(`#hist .ver[data-rev="${v3.rev}"]`).click();
+	// 0.5 M5: "Änderungen" first shows the changes formatted (rendered by the server, added and removed parts marked)
+	const fd = page.frameLocator('#hist-fdiff');
+	await fd.locator('body').waitFor({ timeout: 15000 });
+	const fsrc = await page.locator('#hist-fdiff').getAttribute('src');
+	const ftext = await fd.locator('body').innerText({ timeout: 10000 }).catch(() => '');
+	const fadd = await fd.locator('.n4a-dadd').allInnerTexts().catch(() => []), fdel = await fd.locator('.n4a-ddel').allInnerTexts().catch(() => []);
+	check('(vh2) "Änderungen" by default: formatted, from the server (diff=1), no Markdown signs', fsrc.includes('&diff=1') && await page.locator('#hist-changes').getAttribute('aria-pressed') === 'true'
+		&& !(await page.locator('#hist-diff').isVisible().catch(() => false)), fsrc);
+	check('(vh2) formatted: "Zeile zwei" marked added, "neu" marked removed, the old title named', fadd.some(t => /Zeile zwei/.test(t)) && fdel.some(t => /neu/.test(t))
+		&& /Titel damals: „Plan dritte Fassung“/.test(ftext), JSON.stringify([fadd, fdel, ftext.slice(0, 200)]));
+	check('(vh2) formatted: a legend above it', /hinzugekommen seit damals/.test(await page.locator('#vcmp').innerText()));
+	await shot('history-vh2-formatted.png');
+	await page.locator('#hist-md').click();
 	await page.locator('#hist-diff, #vcmp .vbody p').first().waitFor({ timeout: 15000 });
 	const vtext = await page.locator('#vcmp').innerText();
 	check('(vh2) comparison "Fassung vom … mit jetzt", legend, title then', /Vergleich: Fassung vom .* mit jetzt/.test(vtext) && /hinzugekommen seit damals/.test(vtext)
@@ -137,6 +154,9 @@ const title = s => s.split('\n')[0];
 	const nf = files();
 	const added = nf.filter(f => f.endsWith('.md')).map(f => f.slice(0, 32)).filter(id => title(disk(id)).startsWith('Plan dritte Fassung (Fassung vom '));
 	check('(vh4) as a note of its own: a new note with the old text, the note itself unchanged', added.length >= 1 && disk(I.H) === before, nf.length + ' ' + added.join(','));
+	const hm = (v3when.match(/(\d{1,2}:\d{2})/) || [])[1] || '?';
+	const ctitle = added.map(id => title(disk(id))).find(t => t.includes(hm));
+	check('(vh4) the copy\'s title has the time of the list (the browser\'s time zone)', !!ctitle, hm + ' | ' + added.map(id => title(disk(id))).join(' | '));
 	check('(vh4) as a note of its own: a message', /Als eigene Notiz angelegt/.test(await page.locator('body').innerText()));
 	// restore proper
 	await page.locator('#hist-restore').click();
@@ -190,10 +210,13 @@ const title = s => s.split('\n')[0];
 	await page.setViewportSize({ width: 390, height: 800 });
 	await openNote(I.H);
 	if (await page.locator('#hist').count()) await page.locator('#hist-close').click(); // still open from (vh3): the same note
-	await page.locator('#history-btn').click();
+	// on a phone "Seitenverlauf" is in the menu "⋯" (0.5 M4), not in the row
+	check('(phone) "Seitenverlauf" not in the row, but in "⋯"', !(await page.locator('#history-btn').isVisible()));
+	await page.locator('#more-btn').click();
+	await page.locator('.cmenu button', { hasText: 'Seitenverlauf' }).click();
 	await page.locator('#hist .ver').nth(1).waitFor({ timeout: 15000 });
 	await page.locator('#hist .ver').nth(1).click();
-	await page.locator('#hist-diff, #vcmp .vbody p').first().waitFor({ timeout: 15000 });
+	await page.locator('#hist-fdiff, #hist-diff, #vcmp .vbody p').first().waitFor({ timeout: 15000 });
 	const box = await page.evaluate(() => { const h = document.getElementById('hist').getBoundingClientRect(), v = document.getElementById('vcmp').getBoundingClientRect(); return { h: [h.top, h.bottom, h.width], v: [v.top, v.width] }; });
 	check('(phone) the list above the comparison, full width', box.h[1] <= box.v[0] + 1 && box.h[2] >= 380 && box.v[1] >= 380, JSON.stringify(box));
 	await shot('history-phone.png');

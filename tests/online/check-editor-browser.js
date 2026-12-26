@@ -404,7 +404,8 @@ async function login(ctx) {
 			minH: Math.min(...bs.map(b => b.getBoundingClientRect().height)), minW: Math.min(...bs.map(b => b.getBoundingClientRect().width)),
 			box: Math.round(Math.min(box.width, box.height)), doneOverStatus: !!(st && done && over(st, done)) };
 	});
-	check('phone: no sideways scrolling; every toolbar button in sight (rows, no hidden scrolling); buttons at least 44 px', !ph.pageOverflow && ph.hidden.length === 0 && ph.minH >= 44 && ph.minW >= 44, JSON.stringify(ph));
+	// 0.5 M4: one row that scrolls sideways inside the toolbar (the page itself never scrolls sideways)
+	check('phone: no sideways scrolling of the page; the toolbar one row that scrolls; buttons at least 44 px', !ph.pageOverflow && ph.rows <= 60 && ph.minH >= 44 && ph.minW >= 44, JSON.stringify(ph));
 	check('phone: task checkboxes at least 24 px; "Fertig" does not cover the save status', ph.box >= 24 && !ph.doneOverStatus, JSON.stringify(ph));
 	await pp.locator('#n4a-pm input.milkdown-task-checkbox').nth(2).tap();
 	const pbody = await (async () => { const t0 = Date.now(); for (;;) { const b = bodyOf(disk(M.wysphone)); if (b !== RICH || Date.now() - t0 > 20000) return b; await pp.waitForTimeout(400); } })();
