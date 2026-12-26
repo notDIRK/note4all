@@ -20,18 +20,19 @@ search, edit and share them online, without a copy in the browser.**
   copy; a formatted edit changes only the parts you touched.
 - **Share by link, carefully:** read-only pages with expiry and password; never encrypted, hidden or trashed notes
   (attachments are passed on as they are, see [Share by link](#share-by-link)).
-- **Your server, your rules:** notes stay in your Nextcloud; the Joplin web app runs on its own notes address,
-  isolated from your Nextcloud login.
+- **Your server, your rules:** notes stay in your Nextcloud; the optional Joplin web app runs on its own notes
+  address, isolated from your Nextcloud login.
 
 > **Version 0.5.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
 > **[User guide](docs/guide.en.md)** · **[Roadmap](ROADMAP.md)** · [Changelog](CHANGELOG.md)
 
 ## Features
 
-- **Joplin web app in Nextcloud** — the full Joplin editor in the browser, served from your own server, sync
-  pre-configured with the folder `Joplin/` in your files. It runs on a separate *notes address* with its own login
-  that opens only the sync folder. See [Usage](#usage) and [Notes address](#notes-address-admin).
-- **Online view *Note4ALL Online*** (since 0.2) — your notes like a file explorer: notebooks, sub-notebooks, notes,
+- **Joplin web app in Nextcloud** (optional, since 0.6 off unless the admin switches it on) — the full Joplin editor
+  in the browser, served from your own server, sync pre-configured with the folder `Joplin/` in your files. It runs on
+  a separate *notes address* with its own login that opens only the sync folder, and has its own entry *Joplin web
+  app* in the Nextcloud menu. See [Usage](#usage) and [Notes address](#notes-address-admin).
+- **Online view** (since 0.2; since 0.6 the entry **Note4ALL** of the Nextcloud menu) — your notes like a file explorer: notebooks, sub-notebooks, notes,
   to-dos, tags, attachments (pictures inline), the colours and order of the Notebook Multitool plugin. Search in title,
   text and tags, a tag filter across all notebooks, *Open in Joplin*, print. Rendered on the server, nothing kept in the
   browser; phone layout. See [Online view](#online-view).
@@ -127,8 +128,16 @@ Then set up a notes address (next section).
 
 ## Notes address (admin)
 
-The web app runs at a second name of the same Nextcloud, used for nothing else. Users keep opening Note4ALL from
-the Nextcloud menu and are handed over to the notes address (one-time code, posted; no password, no token in a URL).
+The web app runs at a second name of the same Nextcloud, used for nothing else. Users open it from the entry *Joplin
+web app* of the Nextcloud menu and are handed over to the notes address (one-time code, posted; no password, no token
+in a URL).
+
+**Switch it on first (since 0.6):** the Joplin web app is off unless an admin ticks *Administration settings →
+Note4ALL → Offer the Joplin web app*; only then the menu gets its entry. Off, its pages, the hand-over and the sync
+passthrough do not answer; the online view and shared links do not need it (shared links still use the notes address,
+if one is set). This holds after an update too: an installation updated from 0.5 or earlier has the web app off, and
+its admins see a hint once in the online view how to switch it on. Switching it off deletes nothing: the sync folder
+stays as it is, and changes a browser's web app has not synced yet stay in that browser until it is on again.
 
 1. **DNS:** a second name for your Nextcloud server, e.g. `notes.example.com` (CNAME to your Nextcloud's name, or
    A/AAAA records).
@@ -187,7 +196,8 @@ Users see a warning in the app. See SECURITY.md.
 
 ## Usage
 
-1. Open **Note4ALL** from the Nextcloud app menu (the browser moves to the notes address).
+1. Open **Joplin web app** from the Nextcloud app menu (the browser moves to the notes address); the entry is there
+   once the admin has switched the web app on (see [Notes address](#notes-address-admin)).
 2. The web app starts and syncs with the folder `Joplin/` in your Nextcloud files.
 3. The login of the notes app ends with your Nextcloud login (log out of Nextcloud, and it ends too) and when the
    browser closes: then open Note4ALL from Nextcloud again. Offline, the app still opens from the browser's cache
@@ -206,7 +216,7 @@ of the web app in a browser; it can be changed under Configuration > Synchronisa
 
 The web app can be open in one browser tab at a time (an upstream limit).
 
-To read (or quickly edit) your notes without a copy in the browser, open **Note4ALL Online** from the Nextcloud menu
+To read (or quickly edit) your notes without a copy in the browser, open **Note4ALL** from the Nextcloud menu
 instead (see [Online view](#online-view)).
 
 ## Local data
@@ -222,7 +232,8 @@ ends, but the copy in the browser stays.
 
 ## Online view
 
-**Note4ALL Online** (its own entry in the Nextcloud menu) shows your Joplin notes like a file explorer, rendered on
+**Note4ALL** in the Nextcloud menu (since 0.6 the app's main entry; before, *Note4ALL Online*) opens the online view.
+It shows your Joplin notes like a file explorer, rendered on
 the server straight from your sync folder: notebooks | the chosen notebook's sub-notebooks and notes | the note.
 Reading changes nothing; what you do on purpose writes: edit a note (formatted or Markdown, see
 [Editing](#editing-in-the-online-view)), create, move, rename, tag, attach and trash (see

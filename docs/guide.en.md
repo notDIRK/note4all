@@ -57,9 +57,9 @@ Note4ALL brings your [Joplin](https://joplinapp.org) notes into your Nextcloud. 
 computer and the phone; it keeps your notes as files in a folder of your Nextcloud (usually `Joplin/`). Note4ALL shows
 the same notes in the browser, in two ways:
 
-- **Note4ALL** — the Joplin web app: the full Joplin editor in the browser.
-- **Note4ALL Online** — the online view: read, search, edit, organise and share your notes straight from the server,
+- **Note4ALL** — the online view: read, search, edit, organise and share your notes straight from the server,
   without a copy in the browser.
+- **Joplin web app** — the full Joplin editor in the browser, if your admin offers it (off unless switched on).
 
 Your notes stay on your own server. Nothing is sent to anyone else, unless you share a link yourself or open a map
 link (see [Map links](#map-links)).
@@ -68,14 +68,12 @@ link (see [Map links](#map-links)).
 ## Opening Note4ALL
 
 1. Log in to your Nextcloud.
-2. Open the app menu at the top. You see two entries:
-   - **Note4ALL** for the Joplin web app,
-   - **Note4ALL Online** for the online view.
-3. Click the one you want.
+2. Open the app menu at the top and click **Note4ALL**: the online view opens.
+3. If your admin has switched the Joplin web app on, the menu has a second entry, **Joplin web app**.
 
 Users need no setup of their own: your notes are found in the folder `Joplin/` of your files. If your Joplin folder
-lies somewhere else, set it under *Personal settings → Note4ALL* (for the online view). The web app (**Note4ALL**)
-starts once your admin has set it up (see [For admins](#admin)).
+lies somewhere else, set it under *Personal settings → Note4ALL* (for the online view). The web app (**Joplin web app**)
+starts once your admin has switched it on and set it up (see [For admins](#admin)).
 
 <a id="web-app"></a>
 ## The Joplin web app

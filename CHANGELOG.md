@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- One entry in the Nextcloud menu: "Note4ALL" opens the online view. The Joplin web app is off unless the admin
+  switches it on (Administration settings › Note4ALL › Offer the Joplin web app; then it has a second entry), also
+  after an update; admins of an updated installation see once in the online view how to switch it on. Notes and the
+  sync folder are unchanged; changes a browser's web app has not synced yet stay there until it is on again (B18).
 - Online view: dates, times and numbers follow the Nextcloud locale (Settings › Personal info › Locale), not only the
   language: English with the locale Germany shows "18:42" instead of "6:42 PM".
 

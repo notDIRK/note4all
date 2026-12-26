@@ -21,19 +21,20 @@ Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
 - **Teilen per Link, mit Bedacht:** Seiten nur zum Lesen, mit Ablaufdatum und Passwort; nie verschlüsselte,
   ausgeblendete oder gelöschte Notizen (Anhänge werden unverändert weitergegeben, siehe
   [Teilen per Link](#teilen-per-link)).
-- **Dein Server, deine Regeln:** Die Notizen bleiben in deiner Nextcloud; die Joplin-Web-App läuft auf einer eigenen
-  Notizadresse, getrennt von deiner Nextcloud-Anmeldung.
+- **Dein Server, deine Regeln:** Die Notizen bleiben in deiner Nextcloud; die optionale Joplin-Web-App läuft auf einer
+  eigenen Notizadresse, getrennt von deiner Nextcloud-Anmeldung.
 
 > **Version 0.5.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
 > **[Anleitung](docs/guide.de.md)** · **[Roadmap](ROADMAP.de.md)** · [Changelog](CHANGELOG.md) (Englisch)
 
 ## Funktionen
 
-- **Joplin-Web-App in Nextcloud** – der volle Joplin-Editor im Browser, ausgeliefert von deinem eigenen Server, die
-  Synchronisation mit dem Ordner `Joplin/` in deinen Dateien vorkonfiguriert. Sie läuft auf einer getrennten
-  *Notizadresse* mit eigener Anmeldung, die nur den Sync-Ordner öffnet. Siehe [Nutzung](#nutzung) und
+- **Joplin-Web-App in Nextcloud** (optional, seit 0.6 aus, bis der Admin sie einschaltet) – der volle Joplin-Editor
+  im Browser, ausgeliefert von deinem eigenen Server, die Synchronisation mit dem Ordner `Joplin/` in deinen Dateien
+  vorkonfiguriert. Sie läuft auf einer getrennten *Notizadresse* mit eigener Anmeldung, die nur den Sync-Ordner öffnet,
+  und hat einen eigenen Eintrag *Joplin-Web-App* im Nextcloud-Menü. Siehe [Nutzung](#nutzung) und
   [Notizadresse](#notizadresse-admin).
-- **Online-Ansicht *Note4ALL Online*** (seit 0.2) – deine Notizen wie im Datei-Explorer: Notizbücher,
+- **Online-Ansicht** (seit 0.2; seit 0.6 der Eintrag **Note4ALL** im Nextcloud-Menü) – deine Notizen wie im Datei-Explorer: Notizbücher,
   Unter-Notizbücher, Notizen, Aufgaben, Tags, Anhänge (Bilder direkt in der Notiz), Farben und Reihenfolge des Plugins
   Notebook Multitool. Suche in Titel, Text und Tags, ein Tag-Filter über alle Notizbücher, *In Joplin öffnen*, Drucken.
   Auf dem Server dargestellt, nichts bleibt im Browser; Ansicht fürs Handy. Siehe [Online-Ansicht](#online-ansicht).
@@ -131,8 +132,16 @@ Danach eine Notizadresse einrichten (nächster Abschnitt).
 ## Notizadresse (Admin)
 
 Die Web-App läuft unter einem zweiten Namen derselben Nextcloud, der für nichts anderes genutzt wird. Benutzer öffnen
-Note4ALL weiter aus dem Nextcloud-Menü und werden an die Notizadresse übergeben (Einmalcode, per POST; kein
-Passwort, kein Token in einer URL).
+sie über den Eintrag *Joplin-Web-App* im Nextcloud-Menü und werden an die Notizadresse übergeben (Einmalcode, per
+POST; kein Passwort, kein Token in einer URL).
+
+**Zuerst einschalten (seit 0.6):** Die Joplin-Web-App ist aus, bis ein Admin *Administrationseinstellungen →
+Note4ALL → Joplin-Web-App anbieten* ankreuzt; erst dann bekommt das Menü ihren Eintrag. Ausgeschaltet antworten ihre
+Seiten, die Übergabe und der Sync-Durchgang nicht; Online-Ansicht und geteilte Links brauchen sie nicht (geteilte
+Links nutzen weiter die Notizadresse, wenn eine gesetzt ist). Das gilt auch nach einem Update: Eine von 0.5 oder
+früher aktualisierte Installation hat die Web-App aus, und ihre Admins sehen in der Online-Ansicht einmal einen
+Hinweis, wie man sie einschaltet. Ausschalten löscht nichts: Der Sync-Ordner bleibt, wie er ist, und Änderungen, die
+die Web-App eines Browsers noch nicht synchronisiert hat, bleiben in diesem Browser, bis sie wieder an ist.
 
 1. **DNS:** ein zweiter Name für deinen Nextcloud-Server, z. B. `notes.example.com` (CNAME auf den Namen deiner
    Nextcloud oder A/AAAA-Einträge).
@@ -193,7 +202,8 @@ ausblenden; er lässt sich nicht schließen). Siehe SECURITY.md.
 
 ## Nutzung
 
-1. **Note4ALL** im Nextcloud-App-Menü öffnen (der Browser wechselt zur Notizadresse).
+1. **Joplin-Web-App** im Nextcloud-App-Menü öffnen (der Browser wechselt zur Notizadresse); den Eintrag gibt es,
+   sobald der Admin die Web-App eingeschaltet hat (siehe [Notizadresse](#notizadresse-admin)).
 2. Die Web-App startet und synchronisiert mit dem Ordner `Joplin/` in deinen Nextcloud-Dateien.
 3. Die Anmeldung der Notiz-App endet mit deiner Nextcloud-Anmeldung (abmelden bei Nextcloud beendet sie mit) und
    beim Schließen des Browsers: dann Note4ALL wieder aus Nextcloud öffnen. Offline öffnet die App weiter aus dem
@@ -213,7 +223,7 @@ Web-App in einem Browser; änderbar unter Konfiguration > Synchronisation, erwei
 
 Die Web-App kann nur in einem Browser-Tab zugleich offen sein (Grenze der Upstream-App).
 
-Um deine Notizen ohne Kopie im Browser zu lesen (oder schnell zu ändern), öffne stattdessen **Note4ALL Online** aus
+Um deine Notizen ohne Kopie im Browser zu lesen (oder schnell zu ändern), öffne stattdessen **Note4ALL** aus
 dem Nextcloud-Menü (siehe [Online-Ansicht](#online-ansicht)).
 
 ## Lokale Daten
@@ -229,7 +239,8 @@ Nextcloud beendet die Anmeldung der Notiz-App, die Kopie im Browser bleibt aber.
 
 ## Online-Ansicht
 
-**Note4ALL Online** (eigener Eintrag im Nextcloud-Menü) zeigt deine Joplin-Notizen wie ein Datei-Explorer, auf dem
+**Note4ALL** im Nextcloud-Menü (seit 0.6 der Haupteintrag der App; vorher *Note4ALL Online*) öffnet die Online-Ansicht.
+Sie zeigt deine Joplin-Notizen wie ein Datei-Explorer, auf dem
 Server direkt aus deinem Sync-Ordner aufbereitet: Notizbücher | Unter-Notizbücher und Notizen des gewählten
 Notizbuchs | die Notiz. Ansehen ändert nichts; geschrieben wird, was du bewusst tust: eine Notiz bearbeiten
 (formatiert oder als Markdown, siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht)), anlegen, verschieben,

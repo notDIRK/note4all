@@ -58,9 +58,9 @@ Note4ALL holt deine [Joplin](https://joplinapp.org)-Notizen in deine Nextcloud. 
 Computer und Handy; sie legt deine Notizen als Dateien in einem Ordner deiner Nextcloud ab (meist `Joplin/`).
 Note4ALL zeigt dieselben Notizen im Browser, auf zwei Arten:
 
-- **Note4ALL** – die Joplin-Web-App: der volle Joplin-Editor im Browser.
-- **Note4ALL Online** – die Online-Ansicht: Notizen direkt vom Server lesen, suchen, bearbeiten, ordnen und teilen,
+- **Note4ALL** – die Online-Ansicht: Notizen direkt vom Server lesen, suchen, bearbeiten, ordnen und teilen,
   ohne Kopie im Browser.
+- **Joplin-Web-App** – der volle Joplin-Editor im Browser, wenn dein Admin sie anbietet (aus, bis sie eingeschaltet ist).
 
 Deine Notizen bleiben auf deinem eigenen Server. Nichts wird an andere geschickt – außer du teilst selbst einen Link
 oder öffnest einen Kartenlink (siehe [Kartenlinks](#map-links)).
@@ -69,14 +69,12 @@ oder öffnest einen Kartenlink (siehe [Kartenlinks](#map-links)).
 ## Note4ALL öffnen
 
 1. Melde dich an deiner Nextcloud an.
-2. Öffne oben das App-Menü. Dort stehen zwei Einträge:
-   - **Note4ALL** für die Joplin-Web-App,
-   - **Note4ALL Online** für die Online-Ansicht.
-3. Klicke auf den gewünschten Eintrag.
+2. Öffne oben das App-Menü und klicke auf **Note4ALL**: Die Online-Ansicht öffnet sich.
+3. Hat dein Admin die Joplin-Web-App eingeschaltet, steht im Menü ein zweiter Eintrag, **Joplin-Web-App**.
 
 Als Benutzer musst du nichts einrichten: Deine Notizen werden im Ordner `Joplin/` deiner Dateien gefunden. Liegt
 dein Joplin-Ordner woanders, stellst du ihn unter *Persönliche Einstellungen → Note4ALL* ein (für die
-Online-Ansicht). Die Web-App (**Note4ALL**) startet, sobald dein Admin sie eingerichtet hat (siehe
+Online-Ansicht). Die Web-App (**Joplin-Web-App**) startet, sobald dein Admin sie eingeschaltet und eingerichtet hat (siehe
 [Für Admins](#admin)).
 
 <a id="web-app"></a>
