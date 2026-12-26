@@ -23,6 +23,7 @@ $routes = [
 		['name' => 'settings#saveOnline', 'url' => '/settings/online', 'verb' => 'POST'],
 		['name' => 'settings#saveEdit', 'url' => '/settings/edit', 'verb' => 'POST'],
 		['name' => 'settings#saveTest', 'url' => '/settings/test', 'verb' => 'POST'],
+		['name' => 'settings#saveWebApp', 'url' => '/settings/webapp', 'verb' => 'POST'],
 		['name' => 'settings#saveTestOptIn', 'url' => '/settings/test/optin', 'verb' => 'POST'],
 		// Online view: read only (the one POST stores the page's settings as user settings, no file).
 		// The two fonts of the online view and the shared pages (0.5, notDIRK style): files of the app, the same for everyone.

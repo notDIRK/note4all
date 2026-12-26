@@ -25,6 +25,10 @@ use OCP\IURLGenerator;
  * The notes address must be https (its login cookie is then `__Host-`: Secure, Path=/, no Domain, so no other page
  * can plant one of the same name). `test_insecure` = yes (occ only, for test setups) also accepts an http notes
  * address and a Nextcloud address on localhost / 127.0.0.1.
+ *
+ * The Joplin web app itself is off unless the admin switches it on (`webapp_enabled` = yes, admin page; 0.6): the
+ * Nextcloud menu then gets its entry, and its pages, the hand-over and the sync passthrough answer. Off, only the
+ * online view and the shared links run (they do not need the web app; shared links keep their notes address).
  */
 class Origins {
 	public const APP = 'note4all';
@@ -32,6 +36,9 @@ class Origins {
 	public const SHARED = 'shared_origin';
 	public const MAIN = 'main_origin';
 	public const TEST_INSECURE = 'test_insecure';
+	public const WEBAPP = 'webapp_enabled';
+	/** 'pending' after an update from before 0.6 (Migration\WebAppNotice): admins see once how to switch it on. */
+	public const WEBAPP_NOTICE = 'webapp_notice';
 
 	public function __construct(
 		private IAppConfig $config,
@@ -68,6 +75,11 @@ class Origins {
 	/** The notes address as configured (valid or not), '' if none. */
 	public function notesConfigured(): string {
 		return $this->config->getValueString(self::APP, self::NOTES, '');
+	}
+
+	/** The admin switched the Joplin web app on (default off since 0.6). */
+	public function webApp(): bool {
+		return $this->config->getValueString(self::APP, self::WEBAPP, '') === 'yes';
 	}
 
 	/** The configured notes address, or null (not set, not valid, or http without the test switch). */

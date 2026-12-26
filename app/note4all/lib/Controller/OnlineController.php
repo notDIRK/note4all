@@ -28,7 +28,9 @@ use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\Response;
 use OCP\BackgroundJob\IJobList;
+use OCP\IAppConfig;
 use OCP\IL10N;
+use OCP\Settings\IManager as ISettingsManager;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -177,6 +179,10 @@ class OnlineController extends Controller {
 		. '#pwa-hint{position:fixed;left:8px;right:8px;bottom:8px;z-index:15;display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px;background:var(--toast);color:var(--toastfg);border-radius:8px;padding:6px 6px 6px 12px;font-size:12.5px;line-height:1.4;box-shadow:0 4px 18px #0005}'
 		. '#pwa-hint .t{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:44px}#pwa-hint .lnk{all:unset;cursor:pointer;color:var(--toastacc);font-weight:600;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}#pwa-hint .lnk:focus-visible,#pwa-hint .x:focus-visible{outline:2px solid var(--toastacc)}'
 		. '#pwa-hint .x{all:unset;cursor:pointer;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none}#pwa-hint .how{flex-basis:100%;padding:0 6px 4px 0}#pwa-hint .how p{margin:0 0 4px}#pwa-hint ol{margin:0;padding-left:18px}'
+		// 0.6: the one-time hint for admins about the Joplin web app, in the same style (bottom right, not over the whole width)
+		. '#wa-hint{position:fixed;right:8px;bottom:8px;z-index:15;max-width:min(560px,calc(100% - 16px));display:flex;align-items:flex-start;gap:4px 8px;background:var(--toast);color:var(--toastfg);border-radius:8px;padding:6px 6px 6px 12px;font-size:12.5px;line-height:1.4;box-shadow:0 4px 18px #0005}'
+		. '#wa-hint .t{flex:1;min-width:0;padding:6px 0}#wa-hint .lnk{color:var(--toastacc);font-weight:600}#wa-hint .lnk:focus-visible,#wa-hint .x:focus-visible{outline:2px solid var(--toastacc)}'
+		. '#wa-hint .x{all:unset;cursor:pointer;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none}'
 		// 0.5: on a phone only "Edit" and "⋯" in the row of the note (the rest is in "⋯"), the keyboard overview
 		. '.btns .narrow{display:none!important}@media (max-width:760px){.btns .wide{display:none!important}.btns .narrow{display:inline-flex!important}}'
 		// B23: the way back to Nextcloud (first in the head); B24: the button "Appearance"; #hacts: the head's buttons on the right
@@ -329,6 +335,8 @@ class OnlineController extends Controller {
 		private IL10N $l,
 		private IAppManager $appManager,
 		private Versions $versions,
+		private IAppConfig $appConfig,
+		private ISettingsManager $settingsManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -655,6 +663,11 @@ class OnlineController extends Controller {
 			'pwaAndroid' => $this->l->t('Android (Chrome): menu ⋮ → “Add to home screen” or “Install app”'),
 			'pwaIos' => $this->l->t('iPhone (Safari): Share □↑ → “Add to Home Screen”'),
 			'pwaHide' => $this->l->t('Don’t show again'),
+			// 0.6: the admins' hint after the update, once (the Joplin web app is now off unless switched on)
+			'waB' => $this->l->t('Note4ALL now opens this online view. The Joplin web app is off since this update.'),
+			'waT' => $this->l->t('Your notes and the sync folder are unchanged. To offer the web app again:'),
+			'waLink' => $this->l->t('Administration settings → Note4ALL'),
+			'waHide' => $this->l->t('Close, don’t show again'),
 			// Writing beyond the text (0.5 stage C): new notes and notebooks, move, tags, attachments, trash; stage B leftovers
 			'recent' => $this->l->t('Recently edited'),
 			'trash' => $this->l->t('Trash'),
@@ -857,7 +870,11 @@ class OnlineController extends Controller {
 			'autosave' => $this->settings->autosave($user->getUID()), 'keepMeta' => $this->settings->keepMeta($user->getUID()),
 			'maps' => $this->settings->maps($user->getUID()), 'ncMaps' => $this->ncMaps($user),
 			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID()),
-			'theme' => $this->settings->theme($user->getUID()), 'ncTheme' => $this->settings->ncTheme($user->getUID())];
+			'theme' => $this->settings->theme($user->getUID()), 'ncTheme' => $this->settings->ncTheme($user->getUID()),
+			'webAppHint' => $this->webAppHint($user)];
+		if ($prefs['webAppHint']) {
+			$prefs['webAppAdmin'] = $this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '#n4a-webapp';
+		}
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
@@ -1300,7 +1317,10 @@ class OnlineController extends Controller {
 			$item = $old['item'];
 		}
 		if ($old === null && ($row['f'] & 4)) {
-			$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is end-to-end encrypted (Joplin E2EE). The online view cannot decrypt it; the key stays in your Joplin apps.')) . '</p>';
+			$body = '<p class="n4a-notice">' . Sanitizer::e($this->l->t('This note is end-to-end encrypted (Joplin E2EE). The online view cannot decrypt it; the key stays in your Joplin apps.')) . ' '
+				// 0.6: the Joplin web app can decrypt it in the browser, if the admin offers it
+				. Sanitizer::e($this->origins->webApp() ? $this->l->t('In the browser, the Joplin web app (its own entry in the Nextcloud menu) opens it with your master password.')
+					: $this->l->t('The Joplin web app, which could open it in the browser, is switched off on this Nextcloud; your admin can switch it on.')) . '</p>';
 		} else {
 			if ($old === null) {
 				$raw = $this->index->readNote($uid, $id, self::MAX_NOTE + 1);
@@ -1632,6 +1652,7 @@ class OnlineController extends Controller {
 		$layout = array_intersect_key($params, OnlineSettings::LAYOUT_DEFAULT);
 		$lists = array_intersect_key($params, OnlineSettings::HIDDEN_PARAMS);
 		$pwa = array_key_exists('pwaHint', $params) ? $params['pwaHint'] : null;
+		$wa = array_key_exists('webAppHint', $params) ? $params['webAppHint'] : null; // 0.6: only false (closed)
 		$auto = array_key_exists('autosave', $params) ? $params['autosave'] : null;
 		$keep = array_key_exists('keepMeta', $params) ? $params['keepMeta'] : null;
 		$maps = array_key_exists('maps', $params) ? $params['maps'] : null;
@@ -1648,8 +1669,8 @@ class OnlineController extends Controller {
 		if ($std !== null && (!is_string($std) || ($std !== '' && !$this->usableFolder($uid, $std)))) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
-		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $theme === null && $std === null)
-			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
+		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $wa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $theme === null && $std === null)
+			|| ($pwa !== null && !is_bool($pwa)) || ($wa !== null && $wa !== false) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
 			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
 			|| ($theme !== null && !in_array($theme, OnlineSettings::THEMES, true))
@@ -1673,6 +1694,9 @@ class OnlineController extends Controller {
 		}
 		if ($pwa !== null) {
 			$this->settings->setPwaHint($uid, $pwa);
+		}
+		if ($wa === false) {
+			$this->settings->closeWebAppHint($uid);
 		}
 		if ($auto !== null) {
 			$this->settings->setAutosave($uid, $auto);
@@ -2033,6 +2057,16 @@ class OnlineController extends Controller {
 			. '<script>' . $js . '</script></body></html>';
 		$csp = "default-src 'none'; script-src 'sha256-" . base64_encode(hash('sha256', $js, true)) . "'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 		return new OnlineResponse($html, 'text/html; charset=utf-8', $csp);
+	}
+
+	/**
+	 * 0.6: show the hint how to switch the Joplin web app on: after an update from before 0.6 (Migration\WebAppNotice),
+	 * while it is still off, to whoever may open the Note4ALL admin settings, until that account closes it.
+	 */
+	private function webAppHint(IUser $user): bool {
+		return $this->appConfig->getValueString(Origins::APP, Origins::WEBAPP_NOTICE, '') === 'pending'
+			&& !$this->origins->webApp() && !$this->settings->webAppHintClosed($user->getUID())
+			&& $this->settingsManager->getAllowedAdminSettings('note4all', $user) !== [];
 	}
 
 	private function crossSite(): bool {

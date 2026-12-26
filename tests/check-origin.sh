@@ -42,12 +42,13 @@ mode() { # off | shared | notes
 	occ config:app:set note4all shared_origin --value="$([[ $1 == shared ]] && echo yes)"
 	occ config:app:set note4all main_origin --value="$([[ $1 == notes ]] && echo "$NC")"
 	occ config:app:set note4all test_insecure --value="$([[ $1 == notes ]] && echo "$INSECURE")"
+	occ config:app:set note4all webapp_enabled --value=yes # the web app's own checks (0.6: off unless the admin switches it on)
 	sleep 4
 	unthrottle
 }
 sql() { docker exec -u www-data "$C" php -r '$c=include "/var/www/html/config/config.php"; $d=$CONFIG["datadirectory"]."/".$CONFIG["dbname"].".db"; $p=new PDO("sqlite:".$d); $p->exec(str_replace("*P*",$CONFIG["dbtableprefix"] ?? "oc_",$argv[1]));' "$1"; }
-old_notes=$(get_cfg notes_origin); old_shared=$(get_cfg shared_origin); old_main=$(get_cfg main_origin); old_ins=$(get_cfg test_insecure)
-restore() { sql "DELETE FROM *P*note4all_tokens WHERE kind <> 'token' OR origin = 'fake'"; set_cfg test_insecure "$old_ins"; set_cfg notes_origin "$old_notes"; set_cfg shared_origin "$old_shared"; set_cfg main_origin "$old_main"; unthrottle; }
+old_notes=$(get_cfg notes_origin); old_shared=$(get_cfg shared_origin); old_main=$(get_cfg main_origin); old_ins=$(get_cfg test_insecure); old_web=$(get_cfg webapp_enabled)
+restore() { set_cfg webapp_enabled "$old_web"; sql "DELETE FROM *P*note4all_tokens WHERE kind <> 'token' OR origin = 'fake'"; set_cfg test_insecure "$old_ins"; set_cfg notes_origin "$old_notes"; set_cfg shared_origin "$old_shared"; set_cfg main_origin "$old_main"; unthrottle; }
 trap 'restore; probe off; rm -rf "$tmp"' EXIT
 # The address Nextcloud sees for our requests (the container network's gateway), for resetting its brute force log.
 GW=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")

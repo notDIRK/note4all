@@ -727,7 +727,22 @@
         "Default notebook for new notes": "Standard-Notizbuch für neue Notizen",
         "None (“%s” is made when needed)": "Keins („%s“ wird bei Bedarf angelegt)",
         "“Quick note” (Alt+N) writes into it. A setting of your account.": "„Schnellnotiz“ (Alt+N) schreibt hinein. Eine Einstellung deines Kontos.",
-        "Quick note in the default notebook": "Schnellnotiz ins Standard-Notizbuch"
+        "Quick note in the default notebook": "Schnellnotiz ins Standard-Notizbuch",
+        "Joplin web app": "Joplin-Web-App",
+        "The Joplin web app is switched off on this Nextcloud. Your notes are unchanged: open them in the online view, or in your Joplin apps.": "Die Joplin-Web-App ist in dieser Nextcloud ausgeschaltet. Deine Notizen sind unverändert: Öffne sie in der Online-Ansicht oder in deinen Joplin-Apps.",
+        "Changes the web app has not synced yet stay in this browser; they are synced when the web app is switched on again.": "Änderungen, die die Web-App noch nicht synchronisiert hat, bleiben in diesem Browser; sie werden synchronisiert, sobald die Web-App wieder eingeschaltet ist.",
+        "You are an admin: the web app can be switched on in": "Du bist Admin: Die Web-App lässt sich einschalten unter",
+        "Administration settings → Note4ALL": "Administrationseinstellungen → Note4ALL",
+        "Your admin can switch the web app on.": "Deine Administration kann die Web-App einschalten.",
+        "The Joplin web app is switched off": "Die Joplin-Web-App ist ausgeschaltet",
+        "“Note4ALL” in the Nextcloud menu opens the online view: notes read, written and organised on the server, nothing stored in the browser. In addition, Note4ALL can serve the full Joplin web app, which keeps a copy of the notes in each browser it is opened in and syncs it with the sync folder. It is off unless you switch it on here; the online view and shared links do not need it.": "„Note4ALL“ im Nextcloud-Menü öffnet die Online-Ansicht: Notizen werden auf dem Server gelesen, geschrieben und geordnet, im Browser wird nichts gespeichert. Zusätzlich kann Note4ALL die vollständige Joplin-Web-App ausliefern, die in jedem Browser, in dem sie geöffnet wird, eine Kopie der Notizen hält und sie mit dem Sync-Ordner abgleicht. Sie ist aus, solange du sie hier nicht einschaltest; Online-Ansicht und geteilte Links brauchen sie nicht.",
+        "Offer the Joplin web app (a second entry in the Nextcloud menu)": "Joplin-Web-App anbieten (ein zweiter Eintrag im Nextcloud-Menü)",
+        "Switching it off deletes nothing: the sync folder stays as it is, and changes the web app has not synced yet stay in the user's browser until it is switched on again. It also needs the notes address below (or the opt-in to the Nextcloud address).": "Ausschalten löscht nichts: Der Sync-Ordner bleibt, wie er ist, und Änderungen, die die Web-App noch nicht synchronisiert hat, bleiben im Browser des Benutzers, bis sie wieder eingeschaltet wird. Sie braucht außerdem die Notizadresse unten (oder das Opt-in für die Nextcloud-Adresse).",
+        "Note4ALL now opens this online view. The Joplin web app is off since this update.": "Note4ALL öffnet jetzt diese Online-Ansicht. Die Joplin-Web-App ist seit diesem Update aus.",
+        "Your notes and the sync folder are unchanged. To offer the web app again:": "Notizen und Sync-Ordner sind unverändert. Um die Web-App wieder anzubieten:",
+        "Close, don’t show again": "Schließen, nicht mehr anzeigen",
+        "In the browser, the Joplin web app (its own entry in the Nextcloud menu) opens it with your master password.": "Im Browser öffnet sie die Joplin-Web-App (eigener Eintrag im Nextcloud-Menü) mit deinem Master-Passwort.",
+        "The Joplin web app, which could open it in the browser, is switched off on this Nextcloud; your admin can switch it on.": "Die Joplin-Web-App, die sie im Browser öffnen könnte, ist in dieser Nextcloud ausgeschaltet; deine Administration kann sie einschalten."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

@@ -54,7 +54,8 @@ use Psr\Log\LoggerInterface;
  * Login: on the notes address only the web app's token (HttpOnly cookie, HandoverController), never
  * a Nextcloud session — with a Nextcloud login on the notes address it refuses (`X-Note4ALL-Refused:
  * nextcloud-session`, the bridge then reloads and the page shows the notice). On the Nextcloud address only with the
- * admin's shared-origin opt-in, with the Nextcloud session; otherwise closed there.
+ * admin's shared-origin opt-in, with the Nextcloud session; otherwise closed there. Closed everywhere while the admin
+ * has the web app switched off (0.6, the default; `X-Note4ALL-Refused: web-app-off`).
  */
 class DavController extends Controller {
 	private const NAME = '/^[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?\z/'; // no leading or trailing dot
@@ -178,6 +179,9 @@ class DavController extends Controller {
 
 	/** The user this request may act for, or the refusal. */
 	private function user(): IUser|Response {
+		if (!$this->origins->webApp()) {
+			return $this->refused(Http::STATUS_FORBIDDEN, 'web-app-off'); // the admin switched the web app off (0.6)
+		}
 		if ($this->origins->onNotes()) {
 			if ($this->userSession->isLoggedIn()) {
 				return $this->refused(Http::STATUS_FORBIDDEN, 'nextcloud-session');

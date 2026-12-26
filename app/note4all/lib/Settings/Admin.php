@@ -24,7 +24,8 @@ use OCP\Settings\IDelegatedSettings;
  * Delegable: an admin can grant this setting to a group (Administration privileges); that group then opens
  * and saves exactly this page (SettingsController::save) and sees the admin hint of the setup notice, nothing more;
  * the shared-origin opt-in stays with the admins. Also the settings of "share by link" (0.3, SettingsController::saveShare,
- * deleteShares), for the delegated group too, and the switch "allow editing" of the online view (0.4, saveEdit).
+ * deleteShares), for the delegated group too, the switch "allow editing" of the online view (0.4, saveEdit) and the
+ * switch that offers the Joplin web app (0.6, saveWebApp, default off).
  */
 class Admin implements IDelegatedSettings {
 	public function __construct(
@@ -94,6 +95,10 @@ class Admin implements IDelegatedSettings {
 			'testAllowed' => $this->onlineSettings->testAllowed(),
 			'testResult' => (string)$this->request->getParam('n4a-test', ''),
 			'editResult' => (string)$this->request->getParam('n4a-edit', ''),
+			// 0.6: the Joplin web app behind the admin's switch, off by default
+			'webAppAction' => $this->urls->linkToRoute('note4all.settings.saveWebApp'),
+			'webApp' => $this->origins->webApp(),
+			'webAppResult' => (string)$this->request->getParam('n4a-webapp', ''),
 		], '');
 	}
 

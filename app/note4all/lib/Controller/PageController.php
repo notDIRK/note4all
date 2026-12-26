@@ -51,11 +51,19 @@ class PageController extends Controller {
 	 * web app (it needs a trailing slash for its relative paths). Neither: a notice how to set it up.
 	 * Public on purpose: on the notes address nobody may be sent to Nextcloud's login (a Nextcloud session there would
 	 * share the web app's origin again); on the Nextcloud address the login is asked for here.
+	 * The web app switched off by the admin (0.6, the default): a notice with the way to the online view.
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]
 	public function index(): Response {
 		$web = rtrim($this->urlGenerator->linkToRoute('note4all.page.asset', ['path' => '']), '/') . '/';
+		if (!$this->origins->webApp()) {
+			$user = $this->origins->onNotes() ? null : $this->userSession->getUser();
+			if ($user === null && !$this->origins->onNotes()) {
+				return $this->toLogin();
+			}
+			return $this->webAppOffNotice($user, Http::STATUS_OK);
+		}
 		if ($this->origins->onNotes()) {
 			return new RedirectResponse($web);
 		}
@@ -150,6 +158,30 @@ class PageController extends Controller {
 		return new PageResponse('n4a-notice-setup', 'Note4ALL is not set up yet', $body, $status);
 	}
 
+	/**
+	 * The Joplin web app is switched off (admin switch, default off since 0.6). Nothing of the user's notes changes: the
+	 * sync folder stays as it is; what the web app holds in this browser and has not synced yet stays in the browser and
+	 * is synced once the web app is on again. The way on is the online view; whoever may open the Note4ALL admin
+	 * settings gets the way to the switch. On the notes address (no Nextcloud login there) the links lead to the
+	 * Nextcloud address.
+	 */
+	private function webAppOffNotice(?IUser $user, int $status): Response {
+		$e = [PageResponse::class, 'e'];
+		$main = $this->origins->onNotes() ? $this->origins->main() : null;
+		$online = $main !== null ? $this->origins->app('online/', $main) : $this->urlGenerator->linkToRoute('note4all.online.page');
+		$body = '<p>' . $e($this->l->t('The Joplin web app is switched off on this Nextcloud. Your notes are unchanged: open them in the online view, or in your Joplin apps.')) . '</p>'
+			. '<p><a id="n4a-online" href="' . $e($online) . '">' . $e($this->l->t('Open the online view')) . '</a></p>'
+			. '<p>' . $e($this->l->t('Changes the web app has not synced yet stay in this browser; they are synced when the web app is switched on again.')) . '</p>';
+		if ($user !== null && $this->settingsManager->getAllowedAdminSettings('note4all', $user) !== []) {
+			$link = $this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']);
+			$body .= '<p class="n4a-box">' . $e($this->l->t('You are an admin: the web app can be switched on in')) . ' <a href="' . $e($link . '#n4a-webapp') . '">'
+				. $e($this->l->t('Administration settings → Note4ALL')) . '</a>.</p>';
+		} else {
+			$body .= '<p>' . $e($this->l->t('Your admin can switch the web app on.')) . '</p>';
+		}
+		return new PageResponse('n4a-notice-webapp-off', $this->l->t('The Joplin web app is switched off'), $body, $status);
+	}
+
 	/** Notes address without a valid token: the way back to the entry on the Nextcloud address. */
 	private function openNotice(): Response {
 		$main = $this->origins->main();
@@ -219,6 +251,13 @@ class PageController extends Controller {
 		// user's config. On the notes address they are served without a Nextcloud login (there is none there), on the
 		// Nextcloud address only with the shared-origin opt-in and a Nextcloud login.
 		$user = null;
+		if (!$this->origins->webApp()) {
+			// Switched off: a service worker the web app registered here earlier removes itself (its cache only, never
+			// the web app's database in the browser), the page itself says why, nothing else is served.
+			return $rel === 'serviceWorker.bundle.js' ? $this->retiredWorker()
+				: ($rel === 'index.html' ? $this->webAppOffNotice($this->origins->onNotes() ? null : $this->userSession->getUser(), Http::STATUS_FORBIDDEN)
+				: WebAppFileResponse::notFound($csp));
+		}
 		if (!$this->origins->onNotes()) {
 			if ($this->origins->mode() !== 'shared') {
 				return $rel === 'serviceWorker.bundle.js' ? $this->retiredWorker()

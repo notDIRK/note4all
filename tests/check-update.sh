@@ -95,6 +95,7 @@ install_app "$OLD_APP"
 old_v=$(installed); echo "INFO old app version installed: $old_v"
 docker exec -u www-data -e OC_PASS="$P" "$C" php occ user:add --password-from-env "$U" >/dev/null 2>&1 || { no "setup: account"; exit 1; }
 docker exec -u www-data -e OC_PASS="$AP" "$C" php occ user:add --password-from-env --group=admin "$AU" >/dev/null 2>&1 || { no "setup: admin account"; exit 1; }
+occ user:setting "$AU" firstrunwizard show 99.0.0 >/dev/null 2>&1 # no first-run wizard over the admin page
 if [[ -n $NOTES ]]; then
 	set_cfg notes_origin "$NOTES"; set_cfg main_origin "$NC"; set_cfg shared_origin ''
 	[[ $NOTES == https://* ]] || set_cfg test_insecure yes

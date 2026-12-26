@@ -62,6 +62,17 @@ class OnlineSettings {
 		}
 	}
 
+	/** The admins' hint after the update to 0.6 how to switch the Joplin web app on: closed = never again. */
+	public const WEBAPP_HINT_KEY = 'online_webapp_hint';
+
+	public function webAppHintClosed(string $uid): bool {
+		return $this->config->getUserValue($uid, self::APP, self::WEBAPP_HINT_KEY, '') === 'off';
+	}
+
+	public function closeWebAppHint(string $uid): void {
+		$this->config->setUserValue($uid, self::APP, self::WEBAPP_HINT_KEY, 'off');
+	}
+
 	/** Autosave in the online editor (A1): on unless the user switched it off; kept for the account. */
 	public const AUTOSAVE_KEY = 'online_autosave';
 

@@ -26,6 +26,19 @@ $modes = [
 <div id="note4all-admin" class="section">
 	<h2>Note4ALL</h2>
 	<?php if ($msg !== '') { ?><p class="<?php p($_['result'] === 'saved' ? 'n4a-ok' : 'n4a-error'); ?>" id="n4a-result"><strong><?php p($msg); ?></strong></p><?php } ?>
+	<section id="n4a-webapp">
+	<h3><?php p($l->t('Joplin web app')); ?></h3>
+	<?php if ($_['webAppResult'] === 'saved') { ?><p class="n4a-ok" id="n4a-webapp-result"><strong><?php p($l->t('Saved.')); ?></strong></p><?php } ?>
+	<p><?php p($l->t('“Note4ALL” in the Nextcloud menu opens the online view: notes read, written and organised on the server, nothing stored in the browser. In addition, Note4ALL can serve the full Joplin web app, which keeps a copy of the notes in each browser it is opened in and syncs it with the sync folder. It is off unless you switch it on here; the online view and shared links do not need it.')); ?></p>
+	<form method="post" action="<?php p($_['webAppAction']); ?>">
+		<input type="hidden" name="requesttoken" value="<?php p($_['requesttoken']); ?>">
+		<p><input id="n4a-webapp-enabled" type="checkbox" class="checkbox" name="webapp_enabled" value="yes" <?php if ($_['webApp']) { p('checked'); } ?>>
+		<label for="n4a-webapp-enabled"><?php p($l->t('Offer the Joplin web app (a second entry in the Nextcloud menu)')); ?></label></p>
+		<p><em><?php p($l->t('Switching it off deletes nothing: the sync folder stays as it is, and changes the web app has not synced yet stay in the user\'s browser until it is switched on again. It also needs the notes address below (or the opt-in to the Nextcloud address).')); ?></em></p>
+		<p><button type="submit" class="primary" id="n4a-webapp-save"><?php p($l->t('Save')); ?></button></p>
+	</form>
+	</section>
+
 	<p><?php print_unescaped($l->t('The notes app (the Joplin web app) runs best at an <strong>address of its own</strong>, a second name of this Nextcloud, e.g. <code>notes.example.com</code> next to <code>cloud.example.com</code>. There it never sees your users\' Nextcloud login: it signs in with its own key that opens only the sync folder <code>Joplin/</code>. Users still open it from the Nextcloud menu; they are handed over to the notes address.')); ?></p>
 	<p><?php p($l->t('Current mode:')); ?> <strong id="n4a-mode"><?php p($modes[$_['mode']]); ?></strong></p>
 

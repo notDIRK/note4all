@@ -3204,6 +3204,22 @@
 	}
 	let pwaGone = () => {};
 
+	// ---- 0.6: after the update, admins see once how to switch the Joplin web app on (it is off by default now) ----
+	// Shown until the admin closes it with ✕ (a Nextcloud user setting) or switches the web app on; the server decides
+	// whether it is due (prefs.webAppHint) and gives the link to the admin settings.
+	function webAppHint() {
+		if (!prefs.webAppHint || !prefs.webAppAdmin) return;
+		const hide = el('button', { type: 'button', cls: 'x', text: '✕', title: L.waHide, 'aria-label': L.waHide });
+		const box = el('div', { id: 'wa-hint', role: 'note' }, el('div', { cls: 't' }, el('b', { text: L.waB }), ' ', el('span', { text: L.waT }), ' ',
+			el('a', { href: prefs.webAppAdmin, cls: 'lnk', text: L.waLink })), hide);
+		hide.addEventListener('click', () => {
+			prefs.webAppHint = false;
+			box.remove();
+			save({ webAppHint: false }).catch(() => {});
+		});
+		document.body.append(box);
+	}
+
 	// ---- Help (0.5, E1): an (i) button next to each main function opens a short text and a link to the guide ----
 	// A non-modal dialog next to the button: focus goes into it, Escape or ✕ closes it and puts the focus back on the
 	// button; a click outside or leaving it with Tab closes it as well. Texts from the server, put in as text only;
@@ -3455,4 +3471,5 @@
 	loadTree().catch(fail);
 	loadShares().then(refreshMarks, () => {});
 	pwaHint();
+	webAppHint();
 })();

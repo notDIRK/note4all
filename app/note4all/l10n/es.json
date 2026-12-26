@@ -727,7 +727,22 @@
         "Default notebook for new notes": "Cuaderno predeterminado para notas nuevas",
         "None (“%s” is made when needed)": "Ninguno («%s» se crea cuando haga falta)",
         "“Quick note” (Alt+N) writes into it. A setting of your account.": "«Nota rápida» (Alt+N) escribe en él. Un ajuste de tu cuenta.",
-        "Quick note in the default notebook": "Nota rápida en el cuaderno predeterminado"
+        "Quick note in the default notebook": "Nota rápida en el cuaderno predeterminado",
+        "Joplin web app": "Aplicación web de Joplin",
+        "The Joplin web app is switched off on this Nextcloud. Your notes are unchanged: open them in the online view, or in your Joplin apps.": "La aplicación web de Joplin está desactivada en este Nextcloud. Tus notas no han cambiado: ábrelas en la vista en línea o en tus aplicaciones de Joplin.",
+        "Changes the web app has not synced yet stay in this browser; they are synced when the web app is switched on again.": "Los cambios que la aplicación web aún no ha sincronizado se quedan en este navegador; se sincronizan cuando la aplicación web vuelva a estar activada.",
+        "You are an admin: the web app can be switched on in": "Eres administrador: la aplicación web se puede activar en",
+        "Administration settings → Note4ALL": "Configuración de administración → Note4ALL",
+        "Your admin can switch the web app on.": "Tu administrador puede activar la aplicación web.",
+        "The Joplin web app is switched off": "La aplicación web de Joplin está desactivada",
+        "“Note4ALL” in the Nextcloud menu opens the online view: notes read, written and organised on the server, nothing stored in the browser. In addition, Note4ALL can serve the full Joplin web app, which keeps a copy of the notes in each browser it is opened in and syncs it with the sync folder. It is off unless you switch it on here; the online view and shared links do not need it.": "«Note4ALL» en el menú de Nextcloud abre la vista en línea: las notas se leen, escriben y organizan en el servidor, no se guarda nada en el navegador. Además, Note4ALL puede ofrecer la aplicación web completa de Joplin, que guarda una copia de las notas en cada navegador donde se abre y la sincroniza con la carpeta de sincronización. Está desactivada mientras no la actives aquí; la vista en línea y los enlaces compartidos no la necesitan.",
+        "Offer the Joplin web app (a second entry in the Nextcloud menu)": "Ofrecer la aplicación web de Joplin (una segunda entrada en el menú de Nextcloud)",
+        "Switching it off deletes nothing: the sync folder stays as it is, and changes the web app has not synced yet stay in the user's browser until it is switched on again. It also needs the notes address below (or the opt-in to the Nextcloud address).": "Desactivarla no borra nada: la carpeta de sincronización queda como está, y los cambios que la aplicación web aún no ha sincronizado se quedan en el navegador del usuario hasta que se vuelva a activar. Además necesita la dirección de notas de abajo (o la opción de usar la dirección de Nextcloud).",
+        "Note4ALL now opens this online view. The Joplin web app is off since this update.": "Note4ALL abre ahora esta vista en línea. La aplicación web de Joplin está desactivada desde esta actualización.",
+        "Your notes and the sync folder are unchanged. To offer the web app again:": "Las notas y la carpeta de sincronización no han cambiado. Para volver a ofrecer la aplicación web:",
+        "Close, don’t show again": "Cerrar, no volver a mostrar",
+        "In the browser, the Joplin web app (its own entry in the Nextcloud menu) opens it with your master password.": "En el navegador, la aplicación web de Joplin (su propia entrada en el menú de Nextcloud) la abre con tu contraseña maestra.",
+        "The Joplin web app, which could open it in the browser, is switched off on this Nextcloud; your admin can switch it on.": "La aplicación web de Joplin, que podría abrirla en el navegador, está desactivada en este Nextcloud; tu administrador puede activarla."
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

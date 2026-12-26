@@ -2,25 +2,36 @@
 # HTTP checks of the Nextcloud app against a test instance, with the web app on the Nextcloud address (shared
 # origin, admin opt-in; the notes address: tests/check-origin.sh).
 # Usage: [CONTAINER=nc-v33] NC=http://127.0.0.1:8181 ENVFILE=<file with NC_USER/NC_PASS> tests/check-http.sh
-# With CONTAINER the check switches the app to the shared origin itself (occ); without, it must be set already.
+# With CONTAINER the check switches the app to the shared origin and the web app on itself (occ, after checking it
+# off); without, both must be set already.
 # The password is read from ENVFILE and never printed.
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 NC=${NC:-http://127.0.0.1:8181}
 . "${ENVFILE:?ENVFILE missing}"
-if [[ -n ${CONTAINER:-} ]]; then
-	docker exec -u www-data "$CONTAINER" php occ config:app:delete note4all notes_origin >/dev/null
-	docker exec -u www-data "$CONTAINER" php occ config:app:set note4all shared_origin --value=yes >/dev/null
-	sleep 4 # Nextcloud's local cache of app config (3 s)
-fi
 BASE="$NC/index.php/apps/note4all"
 AUTH=(-u "$NC_USER:$NC_PASS")
 fail=0
 ok() { echo "PASS $1"; }
 no() { echo "FAIL $1"; fail=1; }
-
 hdr() { curl -s -o /dev/null -D - "$@" | tr -d '\r'; }
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+if [[ -n ${CONTAINER:-} ]]; then
+	docker exec -u www-data "$CONTAINER" php occ config:app:delete note4all notes_origin >/dev/null
+	docker exec -u www-data "$CONTAINER" php occ config:app:set note4all shared_origin --value=yes >/dev/null
+	# 0 The Joplin web app behind the admin switch (0.6, off by default): off, nothing of it answers, the entry explains.
+	docker exec -u www-data "$CONTAINER" php occ config:app:delete note4all webapp_enabled >/dev/null
+	sleep 4 # Nextcloud's local cache of app config (3 s)
+	e=$(curl -s "${AUTH[@]}" "$BASE/")
+	grep -q 'id="n4a-notice-webapp-off"' <<<"$e" && ok "web app off: the entry explains it" || no "web app off: entry ${e:0:200}"
+	curl -s "${AUTH[@]}" "$BASE/web/" | grep -q 'app.bundle.js' && no "web app off: web/ serves the web app" || ok "web app off: no web app at web/"
+	[[ $(status "${AUTH[@]}" "$BASE/web/app.bundle.js") == 404 ]] && ok "web app off: its files are not served" || no "web app off: app.bundle.js served"
+	[[ $(status "${AUTH[@]}" -X PROPFIND -H 'X-Note4ALL: 1' -H 'Depth: 0' "$BASE/dav/") == 403 ]] && ok "web app off: the sync passthrough refuses" || no "web app off: passthrough open"
+	curl -s "${AUTH[@]}" "$BASE/web/serviceWorker.bundle.js" | grep -q 'registration.unregister' && ok "web app off: an old service worker removes itself" || no "web app off: service worker not retired"
+	docker exec -u www-data "$CONTAINER" php occ config:app:set note4all webapp_enabled --value=yes >/dev/null
+	sleep 4
+fi
+
 
 # 1 Logged out: the app is not public; Nextcloud sends to its login page.
 s=$(status "$BASE/web/")

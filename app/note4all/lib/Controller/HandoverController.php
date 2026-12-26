@@ -97,6 +97,9 @@ class HandoverController extends Controller {
 		$notes = $this->origins->notes();
 		$main = $this->origins->main();
 		$here = $this->origins->request();
+		if (!$this->origins->webApp()) {
+			return $this->failed(); // the admin switched the web app off (0.6): no new notes login
+		}
 		if ($code === null || $notes === null || $main === null || !$this->origins->onNotes()
 			|| !hash_equals($code['origin'], $here) || !hash_equals($code['origin'], $notes)
 			|| !hash_equals($code['issuer'], $main)

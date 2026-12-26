@@ -26,12 +26,12 @@ set_cfg() { if [[ -n $2 ]]; then occ config:app:set note4all "$1" --value="$2"; 
 A="index.php/apps/note4all"
 G=n4a-delegated; DU=n4a-delegate; DP="N4a-$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
 SETTING='OCA\Note4All\Settings\Admin'
-old_notes=$(get_cfg notes_origin); old_shared=$(get_cfg shared_origin); old_main=$(get_cfg main_origin)
+old_notes=$(get_cfg notes_origin); old_shared=$(get_cfg shared_origin); old_main=$(get_cfg main_origin); old_web=$(get_cfg webapp_enabled)
 GW=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$C")
 cleanup() {
 	if [[ -z ${locked:-} ]]; then rm -rf "$tmp"; return; fi # not ours: touch nothing
 	occ admin-delegation:remove "$SETTING" "$G"; occ user:delete "$DU"; occ group:delete "$G"
-	set_cfg notes_origin "$old_notes"; set_cfg shared_origin "$old_shared"; set_cfg main_origin "$old_main"
+	set_cfg notes_origin "$old_notes"; set_cfg shared_origin "$old_shared"; set_cfg main_origin "$old_main"; set_cfg webapp_enabled "$old_web"
 	occ security:bruteforce:reset "$GW"; rm -rf "$tmp"
 	docker exec "$C" rmdir "$LOCK" 2>/dev/null
 }
@@ -39,6 +39,8 @@ trap cleanup EXIT
 LOCK=/tmp/note4all-config-test.lock; locked=
 docker exec "$C" mkdir "$LOCK" 2>/dev/null && locked=1 \
 	|| { echo "refused: another Note4ALL check is changing the app config in $C (lock $LOCK)" >&2; exit 3; }
+# The setup notice belongs to the web app (0.6: off unless the admin switches it on).
+set_cfg webapp_enabled yes
 # Leftovers of an interrupted run.
 occ admin-delegation:remove "$SETTING" "$G"; occ user:delete "$DU"; occ group:delete "$G"
 occ group:add "$G"

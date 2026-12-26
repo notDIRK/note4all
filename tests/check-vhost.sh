@@ -21,7 +21,7 @@ tmp=$(mktemp -d)
 occ() { docker exec -u www-data "$C" php occ "$@"; }
 get_cfg() { occ config:app:get note4all "$1" 2>/dev/null; }
 set_cfg() { if [[ -n $2 ]]; then occ config:app:set note4all "$1" --value="$2" >/dev/null; else occ config:app:delete note4all "$1" >/dev/null; fi; }
-old=(); for k in notes_origin shared_origin main_origin test_insecure; do old+=("$k=$(get_cfg $k)"); done
+old=(); for k in notes_origin shared_origin main_origin test_insecure webapp_enabled; do old+=("$k=$(get_cfg $k)"); done
 docker cp "$C:$VH" "$tmp/vhost.orig"
 share=
 restore() {
@@ -42,7 +42,7 @@ docker cp "$tmp/vhost.new" "$C:$VH"
 docker exec "$C" apachectl configtest 2>&1 | grep -q 'Syntax OK' && ok "the README block is valid Apache config" || no "the README block: $(docker exec "$C" apachectl configtest 2>&1 | tail -1)"
 docker exec "$C" apachectl -k graceful; sleep 2
 # Notes mode for the app checks.
-set_cfg notes_origin "$NOTES"; set_cfg main_origin "$NC"; set_cfg test_insecure yes; set_cfg shared_origin ""; sleep 4
+set_cfg notes_origin "$NOTES"; set_cfg main_origin "$NC"; set_cfg test_insecure yes; set_cfg shared_origin ""; set_cfg webapp_enabled yes; sleep 4
 # A public share of the user (the share page is Nextcloud's own page that must not be served on the notes address).
 r=$(curl -s -u "$NC_USER:$NC_PASS" -H 'OCS-APIRequest: true' -X POST --data-urlencode path=/Joplin -d shareType=3 \
 	"$NC/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json")

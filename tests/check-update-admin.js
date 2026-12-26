@@ -47,10 +47,18 @@ setTimeout(() => { console.error('ERR no result after 4 min'); process.exit(3); 
 	if (process.env.ENABLE === '1') {
 		await page.goto(`${NC}/index.php/settings/admin/note4all`);
 		const box = page.locator('#n4a-webapp-enabled');
-		await box.waitFor({ timeout: 20000 });
-		if (!await box.isChecked()) await box.check({ force: true });
-		await Promise.all([page.waitForURL(u => u.toString().includes('n4a-webapp=saved'), { timeout: 20000 }), page.locator('#n4a-webapp-save').click()]);
+		await box.waitFor({ state: 'attached', timeout: 20000 });
+		// a new account gets Nextcloud's first-run wizard over the page: close it
+		const wiz = page.locator('#firstrunwizard');
+		if (await wiz.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+			await wiz.locator('.modal-header button').last().click({ timeout: 5000 }).catch(() => page.keyboard.press('Escape'));
+			await wiz.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+		}
+		// Nextcloud's checkbox style draws the box on the label (the input itself is hidden): click the label
+		if (!await box.isChecked()) await page.locator('label[for="n4a-webapp-enabled"]').click();
+		await Promise.all([page.waitForURL(u => u.toString().includes('n4a-webapp=saved'), { timeout: 30000, waitUntil: 'domcontentloaded' }), page.locator('#n4a-webapp-save').click()]);
 		await shot('a3-enabled');
+		await page.locator('#n4a-webapp-result').waitFor({ timeout: 15000 }).catch(() => {});
 		enabled = { saved: await page.locator('#n4a-webapp-result').isVisible().catch(() => false), checked: await page.locator('#n4a-webapp-enabled').isChecked() };
 	}
 	fs.writeFileSync(process.env.OUT, JSON.stringify({ first, closed, again, enabled, pageErrors: errs }, null, 1));

@@ -116,6 +116,27 @@ class SettingsController extends Controller {
 		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a-edit=saved#n4a-edit');
 	}
 
+	/**
+	 * The Joplin web app (0.6): the admin's switch "Offer the Joplin web app", from the form of the admin page (admins
+	 * and the delegated group, with Nextcloud's CSRF token; the unchecked box posts nothing). Switching it on also ends
+	 * the update hint (it told how to do exactly this). Changes no user file.
+	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
+	public function saveWebApp(string $webapp_enabled = ''): RedirectResponse|TemplateResponse {
+		if ($this->origins->onNotes()) {
+			return $this->invalid('notes');
+		}
+		if ($webapp_enabled === 'yes') {
+			$this->config->setValueString(Origins::APP, Origins::WEBAPP, 'yes');
+			if ($this->config->getValueString(Origins::APP, Origins::WEBAPP_NOTICE, '') === 'pending') {
+				$this->config->setValueString(Origins::APP, Origins::WEBAPP_NOTICE, 'done');
+			}
+		} else {
+			$this->config->deleteKey(Origins::APP, Origins::WEBAPP);
+		}
+		return new RedirectResponse($this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '?n4a-webapp=saved#n4a-webapp');
+	}
+
 	/** Test features: the admin's switch, from the form of the admin page; the unchecked box posts nothing. */
 	#[AuthorizedAdminSetting(settings: Admin::class)]
 	public function saveTest(string $test_features = ''): RedirectResponse|TemplateResponse {

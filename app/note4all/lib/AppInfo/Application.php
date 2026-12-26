@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\Note4All\AppInfo;
 
 use OCA\Note4All\Listener\LoginListener;
+use OCA\Note4All\Listener\NavigationListener;
 use OCA\Note4All\Listener\OnlineCleanupListener;
 use OCA\Note4All\Listener\RevokeListener;
 use OCA\Note4All\Listener\ShareCleanupListener;
@@ -13,6 +14,7 @@ use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\Navigation\Events\LoadAdditionalEntriesEvent;
 use OCP\User\Events\BeforeUserLoggedInEvent;
 use OCP\User\Events\PasswordUpdatedEvent;
 use OCP\User\Events\PostLoginEvent;
@@ -42,6 +44,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(BeforeUserLoggedInEvent::class, LoginListener::class);
 		$context->registerEventListener(PostLoginEvent::class, LoginListener::class);
 		$context->registerEventListener(UserLoggedInWithCookieEvent::class, LoginListener::class);
+		// The Nextcloud menu (0.6): one entry, the online view; the web app's only while the admin switched it on.
+		$context->registerEventListener(LoadAdditionalEntriesEvent::class, NavigationListener::class);
 	}
 
 	public function boot(IBootContext $context): void {
