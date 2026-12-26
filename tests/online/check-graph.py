@@ -65,6 +65,7 @@ for what in ['H', 'HS', 'a1']:
     check(f'folder={what}: 404', get('graph?folder=' + m[what])[0] == 404)
 
 LEFT_OUT = ['SECRETBODY', 'Hidden one', 'Hidden sub one', 'Trashed one', 'Conflict one', 'Hidden note', 'Hidden notebook', 'Hidden sub']
+LEFT_OUT += [m[k] for k in ('H', 'HS', 'h1', 'hs1', 'enc', 'trash', 'conf', 'hidn')]  # their ids neither
 
 s, h, b = get('graph?note=' + m['a1'] + '&depth=1')
 j = parse(s, b)
@@ -102,7 +103,7 @@ for name, q in [('all', 'graph?all=1'), ('folder Mass', 'graph?folder=' + m['Mas
         check('all: tree entries are nodes or notebooks', {e['id'] for e in j['tree']} <= {x['id'] for x in j['nodes']} | {f['id'] for f in j['folders']})
     if name == 'folder Mass':
         check('folder Mass: 1300 nodes, not truncated', len(j['nodes']) == 1300 and j['truncated'] is False, str(j.get('total')))
-        check('folder Mass: 3900 links (each once)', len(j['edges']) == j['total']['edges'] and len(j['edges']) == len({tuple(e) for e in j['edges']}))
+        check('folder Mass: 3894 links (each once, none to itself)', len(j['edges']) == j['total']['edges'] == 3894 and len(j['edges']) == len({tuple(e) for e in j['edges']}), str(len(j['edges'])))
         check('folder Mass: tree = notebook + 1300 notes', len(j['tree']) == 1301 and j['tree'][0] == {'type': 'folder', 'id': m['Mass'], 'parent': '', 'depth': 0})
     if name == 'note depth 2':
         check('note depth 2: center first', j['nodes'][0]['id'] == m['mass0'] and j['depth'] == 2)

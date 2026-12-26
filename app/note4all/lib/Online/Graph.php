@@ -30,8 +30,6 @@ final class Graph {
 	private array $enc = [];
 	/** @var array<string, string> notebooks shown => parent as the tree shows it ('' top level) */
 	private array $parents = [];
-	/** @var array<string, list<string>>|null notes linking to each note (built on first use) */
-	private ?array $incoming = null;
 
 	/**
 	 * @param array<string, array> $items index rows by id
@@ -110,77 +108,84 @@ final class Graph {
 		if (!isset($this->notes[$nid]) || $depth < 1 || $depth > 2) {
 			return null;
 		}
-		$this->incoming ??= $this->incoming();
 		$seen = [$nid => true];
 		$encSeen = [];
 		$ring = [$nid];
 		$truncated = false;
-		for ($d = 0; $d < $depth && !$truncated; $d++) {
-			$next = [];
+		for ($d = 0; $d < $depth && !$truncated && $ring !== []; $d++) {
+			// The ring's neighbours: the notes its notes link to, and the shown notes that link to one of them (one pass
+			// over all links per step, no reverse index kept: memory only for the result).
+			$inRing = array_flip($ring);
+			$found = [];
 			foreach ($ring as $cur) {
-				foreach ([...($this->items[$cur]['l'] ?? []), ...($this->incoming[$cur] ?? [])] as $o) {
-					$o = (string)$o;
-					if (isset($seen[$o])) {
-						continue;
-					}
-					if (isset($this->enc[$o])) {
-						$encSeen[$o] = true;
-						continue;
-					}
-					if (!isset($this->notes[$o])) {
-						continue;
-					}
-					if (count($seen) >= self::MAX_NODES) {
-						$truncated = true;
-						break 2;
-					}
-					$seen[$o] = true;
-					$next[] = $o;
+				foreach ($this->items[$cur]['l'] ?? [] as $o) {
+					$found[(string)$o] = true;
 				}
+			}
+			foreach ($this->notes as $id => $_) {
+				if (!isset($found[$id]) && !isset($seen[$id])) {
+					foreach ($this->items[$id]['l'] ?? [] as $to) {
+						if (isset($inRing[(string)$to])) {
+							$found[(string)$id] = true;
+							break;
+						}
+					}
+				}
+			}
+			$next = [];
+			foreach ($found as $o => $_) {
+				$o = (string)$o;
+				if (isset($seen[$o])) {
+					continue;
+				}
+				if (isset($this->enc[$o])) {
+					$encSeen[$o] = true;
+					continue;
+				}
+				if (!isset($this->notes[$o])) {
+					continue;
+				}
+				if (count($seen) >= self::MAX_NODES) {
+					$truncated = true;
+					break;
+				}
+				$seen[$o] = true;
+				$next[] = $o;
 			}
 			$ring = $next;
 		}
-		$out = $this->scoped('note', $nid, array_keys($seen), [], count($encSeen), false);
+		$out = $this->scoped('note', $nid, array_keys($seen), [], count($encSeen), false, false);
 		$out['depth'] = $depth;
 		$out['truncated'] = $out['truncated'] || $truncated;
 		return $out;
 	}
 
-	/** @return array<string, list<string>> shown note => shown notes that link to it */
-	private function incoming(): array {
-		$in = [];
-		foreach ($this->notes as $id => $_) {
-			foreach ($this->items[$id]['l'] ?? [] as $to) {
-				$to = (string)$to;
-				if ($to !== $id && isset($this->notes[$to])) {
-					$in[$to][] = (string)$id;
-				}
-			}
-		}
-		return $in;
-	}
-
 	/**
 	 * The answer for a set of notes (and notebooks for the tree): nodes, edges among them, notebooks, tree.
 	 * @param list<string> $noteIds
-	 * @param list<string> $folderIds notebooks of the tree ([] = no tree: the notebooks of the nodes only)
+	 * @param list<string> $folderIds notebooks of the tree
+	 * @param bool $tree false (note view): no tree, the notebooks are those of the nodes
 	 */
-	private function scoped(string $scope, ?string $center, array $noteIds, array $folderIds, int $enc, bool $sort = true): array {
+	private function scoped(string $scope, ?string $center, array $noteIds, array $folderIds, int $enc, bool $sort = true, bool $tree = true): array {
 		$totalNodes = count($noteIds);
 		$totalFolders = count($folderIds);
 		$truncated = false;
+		if ($tree && count($folderIds) > self::MAX_FOLDERS) {
+			// whole branches from the top down; the notes of notebooks cut off go too (no node points at a notebook
+			// that is not in the answer)
+			$folderIds = array_slice($this->nearestFirst($folderIds), 0, self::MAX_FOLDERS);
+			$truncated = true;
+			$keptF = array_flip($folderIds);
+			$noteIds = array_values(array_filter($noteIds, function (string $id) use ($keptF): bool {
+				$p = (string)($this->items[$id]['p'] ?? '');
+				return !isset($this->parents[$p]) || isset($keptF[$p]);
+			}));
+		}
 		if ($sort) { // most recently changed first: those are kept at the limit
 			usort($noteIds, fn ($a, $b) => ($this->items[$b]['u'] ?? 0) <=> ($this->items[$a]['u'] ?? 0) ?: strcmp($a, $b));
 		}
 		if (count($noteIds) > self::MAX_NODES) {
 			$noteIds = array_slice($noteIds, 0, self::MAX_NODES);
-			$truncated = true;
-		}
-		$tree = $folderIds !== [];
-		if ($tree && count($folderIds) > self::MAX_FOLDERS) {
-			// keep whole branches: the notebooks nearest the top first
-			$folderIds = $this->nearestFirst($folderIds);
-			$folderIds = array_slice($folderIds, 0, self::MAX_FOLDERS);
 			$truncated = true;
 		}
 		$kept = array_flip($noteIds);
@@ -263,15 +268,23 @@ final class Graph {
 		];
 	}
 
-	/** @param list<string> $ids notebooks, ordered by their depth in the tree (top first), stable */
+	/**
+	 * The notebooks ordered by their depth in the tree (top first), stable. Depths memoised: linear also for long chains
+	 * (the parents have no loops, Marks::folderParents).
+	 * @param list<string> $ids
+	 * @return list<string>
+	 */
 	private function nearestFirst(array $ids): array {
 		$depth = [];
 		foreach ($ids as $id) {
-			$d = 0;
-			for ($p = $this->parents[$id] ?? ''; $p !== '' && $d < 10000; $p = $this->parents[$p] ?? '') {
-				$d++;
+			$path = [];
+			for ($cur = $id; $cur !== '' && !isset($depth[$cur]); $cur = $this->parents[$cur] ?? '') {
+				$path[] = $cur;
 			}
-			$depth[$id] = $d;
+			$d = $cur === '' ? -1 : $depth[$cur];
+			foreach (array_reverse($path) as $q) {
+				$depth[$q] = ++$d;
+			}
 		}
 		$pos = array_flip($ids);
 		usort($ids, fn ($a, $b) => $depth[$a] <=> $depth[$b] ?: $pos[$a] <=> $pos[$b]);

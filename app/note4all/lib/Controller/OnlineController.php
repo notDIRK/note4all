@@ -1227,10 +1227,13 @@ class OnlineController extends Controller {
 	 *              its notes by title, a subpage below its parent note; all: notes without notebook last at the top.
 	 *              Titles and colours: look up the id in nodes / folders. note: [] (no tree).
 	 *   encrypted  encrypted notes left out (in the scope; note: the neighbours seen)
-	 *   truncated  true if a limit cut the answer; total: {nodes, edges, folders} before the cut;
+	 *   truncated  true if a limit cut the answer (notebooks are cut whole branches from the top down, their notes
+	 *              with them; then notes, keeping the most recently changed; then edges)
+	 *   total      {nodes: notes in the scope before the cut (note: those the walk reached before it stopped),
+	 *               edges: links among the kept nodes, folders: notebooks before the cut}
 	 *   limits     {nodes: 2000, edges: 10000, folders: 2000}
 	 *   updating?  true while the index is being read (the page may ask again)
-	 * While the first index is built: {building: {done, total}} only.
+	 * While the first index is built: {building: {done, total}} only; without a sync folder: {missing: true} only.
 	 */
 	#[PublicPage]
 	#[NoCSRFRequired]

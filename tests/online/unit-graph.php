@@ -248,6 +248,71 @@ eq('limit hub: 2000 nodes', 2000, count($gh['nodes']));
 check('limit hub: truncated', $gh['truncated'] === true);
 eq('limit hub: center first', id('hub'), $gh['nodes'][0]['id']);
 
+// Hub at depth 2: the walk stops at the limit too
+$gh2 = (new Graph($hub, [], []))->note(id('sp0'), 2);
+eq('limit hub depth 2: 2000 nodes', 2000, count($gh2['nodes']));
+check('limit hub depth 2: truncated', $gh2['truncated'] === true);
+
+// Notebook cut: notes of cut notebooks go too, every node's notebook is in the answer
+$cut = [];
+for ($i = 0; $i < 2100; $i++) {
+	$cut[id("cf$i")] = folder($i ? id('cf0') : '', sprintf('CF %04d', $i));
+	$cut[id("cn$i")] = note(id("cf$i"), "CN $i", [], 0, $i);
+}
+$cut[id('free')] = note('', 'Free note');
+$gcut = (new Graph($cut, [], []))->all();
+$fset = array_flip(ids($gcut['folders']));
+check('notebook cut: truncated', $gcut['truncated'] === true);
+check('notebook cut: every node folder shown or empty', array_reduce($gcut['nodes'], fn ($ok, $x) => $ok && ($x['folder'] === '' || isset($fset[$x['folder']])), true));
+eq('notebook cut: 2000 notebooks; nodes at their limit (2001 left after the notebook cut)', [2000, 2000], [count($gcut['folders']), count($gcut['nodes'])]);
+eq('notebook cut: top notebook kept', true, isset($fset[id('cf0')]));
+$treeIds = array_flip(array_column($gcut['tree'], 'id'));
+check('notebook cut: every node in the tree', array_reduce($gcut['nodes'], fn ($ok, $x) => $ok && isset($treeIds[$x['id']]), true));
+
+// Only notes without notebook: still a tree
+$free = (new Graph([id('f1') => note('', 'F1'), id('f2') => note(id('nofolder'), 'F2')], [], []))->all();
+eq('no notebooks: tree of the free notes', [['note', id('f1'), '', 0], ['note', id('f2'), '', 0]],
+	array_map(fn ($e) => [$e['type'], $e['id'], $e['parent'], $e['depth']], $free['tree']));
+$empty = (new Graph([], [], []))->all();
+eq('empty collection', [[], [], [], [], false], [$empty['nodes'], $empty['edges'], $empty['folders'], $empty['tree'], $empty['truncated']]);
+eq('empty notebook in the tree', [['folder', id('ef'), '', 0]], array_map(fn ($e) => [$e['type'], $e['id'], $e['parent'], $e['depth']],
+	(new Graph([id('ef') => folder('', 'Empty')], [], []))->all()['tree']));
+
+// Notebook chain deeper than the notebook limit: cut from the top down, quick
+$chainF = [];
+$prev = '';
+for ($i = 0; $i < 12000; $i++) {
+	$fid = id("ch$i");
+	$chainF[$fid] = folder($prev, "Ch $i");
+	$prev = $fid;
+}
+$t0 = hrtime(true);
+$gch = (new Graph($chainF, [], []))->all();
+$chMs = (hrtime(true) - $t0) / 1e6;
+eq('chain 12000: 2000 notebooks, top first', [2000, id('ch0')], [count($gch['folders']), $gch['tree'][0]['id']]);
+eq('chain 12000: depth of the last', 1999, end($gch['tree'])['depth']);
+check('chain 12000: under 1 s', $chMs < 1000, sprintf('%.0f ms', $chMs));
+
+// Memory: 20000 notes with 200 links each, the note view keeps no reverse index
+$mem = [id('memf') => folder('', 'Mem')];
+$mids = array_map(fn ($i) => id("m$i"), range(0, 19999));
+foreach ($mids as $i => $mid) {
+	$mem[$mid] = ['t' => SyncItem::NOTE, 'p' => id('memf'), 'n' => "M $i", 'f' => 0, 'u' => $i,
+		'l' => array_map(fn ($k) => $mids[($i * 31 + $k * 97) % 20000], range(0, 199))];
+}
+$gmem = new Graph($mem, [], []);
+$base = memory_get_usage();
+if (function_exists('memory_reset_peak_usage')) {
+	memory_reset_peak_usage(); // PHP 8.2+ (the containers); older: the peak so far, an upper bound
+}
+$t0 = hrtime(true);
+$r = $gmem->note($mids[0], 2);
+$memMs = (hrtime(true) - $t0) / 1e6;
+$peak = (memory_get_peak_usage() - $base) / 1048576;
+echo sprintf("Graph 20000 notes x 200 links: note depth 2 %.0f ms, +%.1f MB peak\n", $memMs, $peak);
+check('memory: note view under 64 MB extra', $peak < 64, sprintf('%.1f MB', $peak));
+check('memory: within limits', count($r['nodes']) <= 2000 && count($r['edges']) <= 10000);
+
 // Time with ~1300 notes (all, and depth 2)
 $t = [];
 for ($f = 0; $f < 30; $f++) {
