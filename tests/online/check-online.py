@@ -557,7 +557,7 @@ st, _, _ = prefs({'w1': 300}, header=False)
 check('prefs without X-Note4ALL refused', st == 412, str(st))
 st, _, _ = S().req(APP + 'api/prefs', data=b'{"w1":300}', headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method='POST')
 check('prefs without login refused', st in (401, 403, 412), str(st))
-for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, {}, {'other': 1}, {'pwaHint': 'no'}, {'pwaHint': 0}, {'autosave': 'on'}, {'autosave': 1}, {'openEdit': 'yes'}, {'openEdit': 1}, {'theme': 'blue'}, {'theme': 1}):
+for bad in ({'w1': '300'}, {'c1': 1}, {'hidden': ['x']}, {'hiddenTags': 'abc'}, {}, {'other': 1}, {'pwaHint': 'no'}, {'pwaHint': 0}, {'autosave': 'on'}, {'autosave': 1}, {'openEdit': 'yes'}, {'openEdit': 1}, {'theme': 'blue'}, {'theme': 1}, {'defaultFolder': 'zz'}, {'defaultFolder': 1}, {'defaultFolder': 'f9' * 16}):
     st, _, _ = prefs(bad)
     check(f'prefs refuse {bad}', st == 400, str(st))
 page = u2.get(APP)[2].decode()
@@ -603,7 +603,7 @@ check('hidden note: out of search, tag counts', titles(q='aufgabe') == ['Aufgabe
 check('hidden tag: out of the tag list, listed apart, notes stay', [t['title'] for t in th['tags']] == ['wichtig'] and [t['id'] for t in th.get('hiddenTags', [])] == [xid] and 'Seite Kind' in [n['title'] for n in lst['notes']])
 check('hidden tag: no chip at notes, no search hit on its name', all(xid not in n['tags'] for n in lst['notes']) and titles(q='onerror') == [])
 st, _, body = prefs({'hidden': [], 'hiddenNotes': [], 'hiddenTags': []})
-check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'keepMeta': True, 'maps': 'osm', 'editor': 'wysiwyg', 'view': {'lh': 'm', 'fs': 'm', 'ff': 'sans', 'w': 'full'}, 'openEdit': False, 'theme': 'auto', 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
+check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'keepMeta': True, 'maps': 'osm', 'editor': 'wysiwyg', 'view': {'lh': 'm', 'fs': 'm', 'ff': 'sans', 'w': 'full'}, 'openEdit': False, 'theme': 'auto', 'defaultFolder': '', 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
 # B38 (0.6): hide/unhide as changes applied on the server, so a page loaded earlier (another device) cannot undo what
 # another one hid; GET api/prefs gives the stored settings (B37: a page takes over other devices' changes)
 fd = fb.get('Marken Drei', {}).get('id', '')

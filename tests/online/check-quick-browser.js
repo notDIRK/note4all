@@ -208,10 +208,11 @@ const foldersNamed = title => {
 
 		// ---- editing off: the button says why, nothing is made ----
 		occ('config:app:set', 'note4all', 'edit_enabled', '--value=no');
-		await ready();
+		// Nextcloud caches the app config for a few seconds (APCu): load again until the page says editing is off
+		for (let t = 0; t < 30; t++) { await ready(); if (await page.evaluate(() => document.getElementById('n4o').dataset.edit) === '0') break; await sleep(1000); }
 		posts.length = 0;
 		check('(B11) editing off: the button is marked unavailable and says why', await qb.getAttribute('aria-disabled') === 'true' && /Admin|abgeschaltet/i.test(await qb.getAttribute('title') || ''), await qb.getAttribute('title'));
-		await qb.click();
+		await qb.click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled; a user can still click it
 		const why = await page.locator('#toast').innerText().catch(() => '');
 		check('(B11) editing off: a click says why, no editor, nothing written', /abgeschaltet/.test(why) && await page.locator('#edit-body').count() === 0 && postsTo(/^create\//).length === 0, why);
 		await page.keyboard.press('Alt+N');
