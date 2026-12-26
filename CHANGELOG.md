@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Editor on Windows: Ctrl + left Alt + 2 / 3 typed "²" / "³" instead of making a heading (Windows reports both these
+  keys and the AltGr key as AltGr); the Alt key held now tells them apart, AltGr still types its characters.
 - Online view: a line break made with Shift+Enter in the editor (a backslash at the end of the line) showed a
   visible "\" before the break; it is now a plain line break, as in Joplin. Code blocks are unchanged.
 - Online view: "Show in notebook" on a note (for example in the search results) opened the notebook but did not select

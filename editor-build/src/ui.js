@@ -2,6 +2,7 @@
 // size, and the safe-mode core (safe.js). Loaded by online.js only when a note is edited (script editor.js of the
 // app, allowed by the page's policy). The page gives texts (L), the attachment URL and a change callback; it reads
 // the note's Markdown with getBody(). Nothing here talks to the server (the note search of the link dialog asks the page).
+import { isAltGr } from './altgr.js';
 import { callCommand } from '@milkdown/kit/utils';
 import { editorViewCtx } from '@milkdown/kit/core';
 import {
@@ -326,7 +327,7 @@ export async function mount(host, o) {
 			if (k !== '/' || e.altKey) return false;
 			e.preventDefault(); run(toggleOrderedListCommand); return true;
 		}
-		const altGr = e.getModifierState ? e.getModifierState('AltGraph') : false;
+		const altGr = isAltGr(e);
 		const digit = /^Digit[1-3]$/.test(e.code) && !altGr && (/^[1-3]$/.test(e.key) || e.altKey);
 		let f = null;
 		if (e.altKey && digit) f = heading(Number(e.code.slice(5)));

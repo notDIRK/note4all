@@ -6,6 +6,7 @@
 // the note without any edit: the result must be the note byte for byte, else the note is for the Markdown mode only.
 // save(): every top-level node the user did not touch is still the same object as after open (ProseMirror shares
 // untouched nodes), so its ORIGINAL bytes are written; only changed or new blocks are serialized.
+import { isAltGr } from './altgr.js';
 import { Editor, editorViewOptionsCtx, remarkStringifyOptionsCtx, rootCtx, editorViewCtx, parserCtx, serializerCtx, schemaCtx, remarkCtx } from '@milkdown/kit/core';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm, remarkGFMPlugin, taskCheckboxPlugin } from '@milkdown/kit/preset/gfm';
@@ -101,7 +102,7 @@ export async function createEditor(root, o) {
 	// AltGr (= Ctrl+Alt on Windows) types characters such as ² ³ { @ €: never a shortcut.
 	plugins.push($prose(() => new Plugin({ props: { handleKeyDown(view, e) {
 		// the physical keys Ctrl+Alt+1..3 (no AltGr key) stay the heading shortcuts, also where they give "²" or "³"
-		const altGr = e.getModifierState ? e.getModifierState('AltGraph') : false;
+		const altGr = isAltGr(e);
 		if (!altGr && /^Digit[1-3]$/.test(e.code)) return false;
 		if (e.ctrlKey && e.altKey && !e.metaKey && e.key.length === 1 && !/^[a-z0-9]$/i.test(e.key)) {
 			view.dispatch(view.state.tr.insertText(e.key).scrollIntoView()); return true;

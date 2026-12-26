@@ -237,12 +237,28 @@ async function login(ctx) {
 	await page.keyboard.type('https://example.net/'); await page.keyboard.press('Enter'); await page.keyboard.press('End');
 	// AltGr (Ctrl+Alt on Windows) types characters: never a shortcut
 	await page.keyboard.press('Enter'); await page.keyboard.type('Fläche m');
-	await page.evaluate(() => document.getElementById('n4a-pm').dispatchEvent(new KeyboardEvent('keydown', { key: '²', code: 'Digit2', ctrlKey: true, altKey: true, modifierAltGraph: true, bubbles: true, cancelable: true })));
-	// German Windows: the physical keys Ctrl+Alt+3 give "³" as key (no AltGr key held): still heading 3
+	// as Windows sends it (B26 0.5.1, Dirk's test 26.12.): the AltGr key is Ctrl (left) + AltRight, the digit says "AltGraph"
+	const winKeys = (alt, key, code) => page.evaluate(([alt, key, code]) => {
+		const pm = document.getElementById('n4a-pm');
+		const ev = (type, o) => pm.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...o }));
+		const mods = { ctrlKey: true, altKey: true, modifierAltGraph: true };
+		ev('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true });
+		ev('keydown', { key: alt === 'AltRight' ? 'AltGraph' : 'Alt', code: alt, ...mods });
+		ev('keydown', { key, code, ...mods });
+		ev('keyup', { key, code, ...mods });
+		ev('keyup', { key: alt === 'AltRight' ? 'AltGraph' : 'Alt', code: alt, ctrlKey: true });
+		ev('keyup', { key: 'Control', code: 'ControlLeft' });
+	}, [alt, key, code]);
+	await winKeys('AltRight', '²', 'Digit2');
+	// German Windows: the physical keys Ctrl + left Alt + 3 give "³" and also say "AltGraph": still heading 3
 	await page.keyboard.press('Enter'); await page.keyboard.type('Drei');
-	await page.evaluate(() => document.getElementById('n4a-pm').dispatchEvent(new KeyboardEvent('keydown', { key: '³', code: 'Digit3', ctrlKey: true, altKey: true, bubbles: true, cancelable: true })));
+	await winKeys('AltLeft', '³', 'Digit3');
+	await page.keyboard.press('Enter'); await page.keyboard.type('Zwei');
+	await winKeys('AltLeft', '²', 'Digit2');
+	await page.keyboard.press('Enter'); await page.keyboard.type('Klammer ');
+	await winKeys('AltRight', '{', 'Digit7');
 	body = await saved(M.wyskbd, kbdBase);
-	const wantK = ['## Zwischen', '- [ ] Erledigen', '- [x] Fertig', '**dick**', '*kursiv*', '++linie++', '==hell==', '- Liste', '1. Zahl', '[Ziel](https://example.net/)', 'Fläche m²', '### Drei'];
+	const wantK = ['## Zwischen', '- [ ] Erledigen', '- [x] Fertig', '**dick**', '*kursiv*', '++linie++', '==hell==', '- Liste', '1. Zahl', '[Ziel](https://example.net/)', 'Fläche m²', '### Drei', '## Zwei', 'Klammer {'];
 	const missK = wantK.filter(w => !body.includes(w));
 	check('shortcuts: Ctrl+Alt+2/3 (also as ³ on German Windows), Ctrl+1 (task, again = checked), Ctrl+B/I/U, Ctrl+Alt+H, Ctrl+., Ctrl+/ (also Shift+7), Ctrl+K; AltGr types ²', missK.length === 0 && body.startsWith(kbdBase + '\n\n'),
 		'missing ' + JSON.stringify(missK) + ' in ' + JSON.stringify(body.slice(kbdBase.length)));
