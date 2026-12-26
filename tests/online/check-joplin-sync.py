@@ -602,6 +602,36 @@ rep = A.sync()
 an = {n['id']: n for n in A.notes()}
 check('6e restore as a whole: A has all three back, nothing uploaded, no conflict note', st == 200 and j.get('notes') == 2
       and all(an.get(n, {}).get('deleted_time') == 0 for n in HN) and not uploads(rep) and len(A.conflicts()) == conf0, f'{st} {j} {rep} {[an.get(n, {}).get("deleted_time") for n in HN]}')
+# critic 0.5 E3 M1: notes deleted together in Joplin (multi-select delete: Note.batchDelete gives them one
+# deleted_time) are not an interrupted notebook trash: trashing their notebook online keeps their time, restoring the
+# notebook online leaves them in Joplin's trash
+st, j = s.post('create/folder', {'parent': '', 'title': 'Mehrfach Joplin'})
+MB = j.get('id', '')
+MN = [s.post('create/note', {'folder': MB, 'title': t, 'body': t})[1].get('id', '') for t in ('Mjx eins', 'Mjx zwei', 'Anders drei')]
+A.sync()
+A.batch(['use "Mehrfach Joplin"', 'rmnote -f "Mjx*"'])
+dts = [A.note(n)['deleted_time'] for n in MN]
+check('6e Joplin multi-delete (rmnote of two notes): one deleted_time for both, the third not', dts[0] > 0 and dts[0] == dts[1] and dts[2] == 0, str(dts))
+A.sync()
+s.json('tree')
+pause()
+st, tr = s.json('trash')
+g = [x for x in tr.get('groups', []) if sorted(i['id'] for i in x.get('items', [])) == sorted(MN[:2])]
+check('6e the trash list: one entry, not called a notebook trash that stopped (run false)', len(g) == 1 and g[0].get('run') is False, str(tr)[:300])
+st, j = s.post(f'folder/{MB}/trash', {})
+rep = A.sync()
+an = {n['id']: n for n in A.notes()}
+check('6e notebook trashed online: A has it and the third note in the trash, the two keep Joplin\'s own time', st == 200
+      and [an[n]['deleted_time'] for n in MN[:2]] == dts[:2] and an[MN[2]]['deleted_time'] > 0
+      and {f['id']: f for f in A.db('SELECT id, deleted_time FROM folders')}.get(MB, {}).get('deleted_time', 0) > 0 and not uploads(rep), f'{st} {j} {rep}')
+s.json('tree')
+pause()
+st, j = s.post(f'folder/{MB}/untrash', {})
+rep = A.sync()
+an = {n['id']: n for n in A.notes()}
+check('6e notebook restored online: A has it and the third note back, the two deleted in Joplin stay in the trash', st == 200
+      and an[MN[2]]['deleted_time'] == 0 and [an[n]['deleted_time'] for n in MN[:2]] == dts[:2]
+      and {f['id']: f for f in A.db('SELECT id, deleted_time FROM folders')}.get(MB, {}).get('deleted_time') == 0 and not uploads(rep), f'{st} {j} {rep}')
 rep = A.sync()
 check('6c next sync: nothing', not rep, str(rep))
 C2 = Client('C')

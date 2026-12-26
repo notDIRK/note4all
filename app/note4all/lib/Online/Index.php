@@ -428,7 +428,7 @@ class Index {
 			return null;
 		}
 		$h = $file->fopen('r');
-		return $h === false ? null : [$h, (int)$file->getSize()];
+		return $h === false ? null : [$h, (int)$file->getSize(), (int)$file->getId(), (string)$file->getEtag()];
 	}
 
 	/** A file of the sync folder by a checked id, or null. */

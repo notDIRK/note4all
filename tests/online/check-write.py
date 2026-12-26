@@ -518,6 +518,7 @@ grp = [g for g in tr.get('groups', []) if g.get('time') == dt[PA]]
 listed = [x['id'] for x in tr.get('notes', [])] + [x['id'] for x in tr.get('folders', [])]
 check('trash list: the interrupted trash as one entry (2 notes, from the notebook), its notes not alone', len(grp) == 1
       and grp[0].get('notes') == 2 and grp[0].get('folders') == 0 and grp[0].get('folder') == PF and grp[0].get('folderTitle') == 'Halb weg'
+      and grp[0].get('run') is True
       and sorted(x['id'] for x in grp[0].get('items', [])) == sorted([PA, PB]) and PA not in listed and PB not in listed, tr)
 check('trash list: a note trashed on its own stays an entry of its own', LONE in listed and not any(LONE in [x['id'] for x in g.get('items', [])] for g in tr.get('groups', [])), tr)
 before = sums(u1)
@@ -528,6 +529,31 @@ check('restore the interrupted trash: A and B back, nothing else changed', all(j
 unchanged(u1, before, {PA + '.md', PB + '.md'}, 'restore interrupted trash')
 st, j = s.post('trash/restore', {'time': dt[PA]})
 check('restore it again: 404 (nothing of that time in the trash)', st == 404, f'{st} {j}')
+# critic 0.5 E3 M1: notes Joplin deleted together (multi-select delete: one deleted_time) below a live notebook are one
+# entry, but not "a notebook trash that stopped"; trashing the notebook keeps their time, restoring it leaves them
+MF = s.post('create/folder', {'parent': '', 'title': 'Mehrfach'})[1].get('id', '')
+M1, M2, M3 = (s.post('create/note', {'folder': MF, 'title': f'Mehrfach {k}', 'body': k})[1].get('id', '') for k in '123')
+JT = '1766224822222'
+for mid in (M1, M2):
+    dexec('sh', '-c', f'cat > {root(u1)}/{mid}.md', input_=text(u1, mid).replace('\ndeleted_time: 0\n', f'\ndeleted_time: {JT}\n').encode())
+    occ('files:scan', '--path', f'/{u1}/files/Joplin/{mid}.md')
+s.json('tree')
+st, tr = s.json('trash')
+grp = [g for g in tr.get('groups', []) if g.get('time') == JT]
+check('Joplin multi-delete: one entry, not called a notebook trash that stopped (run false)', len(grp) == 1 and grp[0].get('run') is False
+      and sorted(x['id'] for x in grp[0].get('items', [])) == sorted([M1, M2]), tr)
+st, j = s.post(f'folder/{MF}/trash', {})
+dts = [joplin_read(text(u1, i))['props']['deleted_time'] for i in (MF, M1, M2, M3)]
+check('trash its notebook: done, the notes deleted together in Joplin keep their own time (not re-stamped)', st == 200
+      and dts[1] == dts[2] == JT and dts[0] == dts[3] != JT and dts[0] != '0', f'{st} {j} {dts}')
+s.json('tree')
+st, j = s.post(f'folder/{MF}/untrash', {})
+dts = [joplin_read(text(u1, i))['props']['deleted_time'] for i in (MF, M1, M2, M3)]
+check('restore the notebook: it and the note trashed with it back, the notes deleted before in Joplin stay in the trash', st == 200
+      and dts[0] == dts[3] == '0' and dts[1] == dts[2] == JT, f'{st} {j} {dts}')
+s.json('tree')
+st, j = s.post('trash/restore', {'time': JT})
+check('the Joplin multi-delete restored as a whole when asked', st == 200 and j.get('notes') == 2, f'{st} {j}')
 # notes Joplin trashed together whose notebook is gone for good: each an entry of its own (restored into a notebook
 # the user picks), never a group that cannot be restored
 GONE = 'e0' * 16
@@ -649,6 +675,39 @@ hold.communicate('\n', timeout=60)
 st, _, _ = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
 st2, _, _ = s.get('api/test/export?scope=note&id=' + N_TOP + '&format=md')
 check('after it ended: export again, twice in a row (the lock goes with each request)', st == 200 and st2 == 200, f'{st} {st2}')
+# critic 0.5 E3 L3: a limit for the whole server too: at most 2 exports at once (of all users), and none that would
+# leave the temp disk with less than export_temp_reserve bytes free; both answer with a reason the page explains
+SLOTS_PHP = r'''
+    require "/var/www/html/lib/base.php";
+    $l = \OCP\Server::get(\OCP\Lock\ILockingProvider::class);
+    foreach (["n4a-export-slot/0", "n4a-export-slot/1"] as $k) { $l->acquireLock($k, \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE, "test"); }
+    echo "held\n"; flush();
+    fgets(STDIN);
+    foreach (["n4a-export-slot/0", "n4a-export-slot/1"] as $k) { $l->releaseLock($k, \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE); }
+    echo "released\n";'''
+hold = subprocess.Popen(['docker', 'exec', '-i', '-u', 'www-data', C, 'php', '-r', SLOTS_PHP], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+held = hold.stdout.readline().strip()
+st, h, b = other.get('api/test/export?scope=all')
+try:
+    jb = json.loads(b)
+except ValueError:
+    jb = {}
+check('two exports running on the server (of other users): 429 server', held == 'held' and st == 429 and jb.get('reason') == 'server', f'{held} {st} {b[:100]}')
+hold.communicate('\n', timeout=60)
+st, _, _ = other.get('api/test/export?scope=all')
+check('a slot free again: export 200', st == 200, st)
+occ('config:app:set', 'note4all', 'export_temp_reserve', '--value=999999999999999999')
+time.sleep(4)  # Nextcloud keeps app config in the web server's local cache for 3 s (AppConfig::LOCAL_CACHE_TTL)
+st, h, b = other.get('api/test/export?scope=all')
+occ('config:app:delete', 'note4all', 'export_temp_reserve')
+time.sleep(4)
+try:
+    jb = json.loads(b)
+except ValueError:
+    jb = {}
+check('too little free space on the temp disk for this export: 507 space', st == 507 and jb.get('reason') == 'space', f'{st} {b[:100]}')
+st, _, _ = other.get('api/test/export?scope=all')
+check('with the default reserve: export 200', st == 200, st)
 J = os.environ.get('JOPLIN', '')
 if J:
     st, h, b = s.get('api/test/export?scope=all&format=zip&fm=1')

@@ -186,9 +186,42 @@ try:
         round_('location data on', True)
         st, r = u1.post(f'/{sid}', body={'geo': False})
         round_('location data off again', False)
+        # critic 0.5 E3 L2: the cleaned copies are cached per link (app data sharecache-<link id>), not made on each request
+        appdata = subprocess.run(['docker', 'exec', C, 'sh', '-c', f'ls -d {data_dir}/appdata_*/note4all'], capture_output=True, text=True).stdout.strip()
+        cdir = f'{appdata}/sharecache-{sid}'
+
+        def entries(d):
+            out = subprocess.run(['docker', 'exec', C, 'sh', '-c', f'ls -1 {d} 2>/dev/null'], capture_output=True, text=True).stdout.split()
+            return out
+        n_clean = sum(1 for f in files if f[5] == 'clean' and len(f[4]) <= 20 * 1024 * 1024)
+        check('cache: one cleaned copy per cleaned picture of this link', len(entries(cdir)) == n_clean, f'{entries(cdir)} want {n_clean}')
+        # the cache is what is served: its entries changed on the disk come back as they are (only to show it is used)
+        subprocess.run(['docker', 'exec', C, 'sh', '-c', f'for f in {cdir}/*; do printf CACHED > "$f"; done'], check=True)
+        jpg_ref = refs[0]
+        st, _, b = fetch(jpg_ref)
+        check('cache: a second request is served from the cached copy (not cleaned again)', st == 200 and b == b'CACHED', f'{st} {b[:20]}')
+        # another link to the same note: its own cache, never the copies of the first link
+        st, r2 = u1.post(body={'kind': 'note', 'item': NOTE, 'days': 3})
+        sid2, url2 = (r2['share']['id'], r2['url']) if st == 200 else (0, '')
+        st, _, page2 = S().req(url2)
+        refs2 = list(dict.fromkeys(re.findall(r'/s/[A-Za-z0-9]{43}/r/([0-9a-f]{16})', page2.decode('utf-8', 'replace'))))
+        st, _, b = S().req(url2 + '/r/' + refs2[0]) if refs2 else (0, None, b'')
+        check('cache: another link to the same picture never gets the first link\'s copy', st == 200 and b == expected_clean(files[0][4]), f'{st} {b[:20]}')
+        check('cache: the other link has a folder of its own', len(entries(f'{appdata}/sharecache-{sid2}')) == 1, entries(f'{appdata}/sharecache-{sid2}'))
+        # a changed file (new ETag) is cleaned again, never the copy of the old version
+        subprocess.run(['docker', 'exec', C, 'touch', '-d', '2027-01-01 10:00', f'{sync}/.resource/{files[0][0]}'], check=True)
+        occ('files:scan', '--path', f'/{U1}/files/Joplin/.resource')
+        st, _, b = fetch(jpg_ref)
+        check('cache: a changed file is cleaned again (key has the ETag), not the cached copy', st == 200 and b == expected_clean(files[0][4]), f'{st} {b[:20]}')
+        occ('security:bruteforce:reset', GW)
+        u1.post(f'/{sid2}/revoke')
+        check('cache: revoking a link removes its cached copies', entries(f'{appdata}/sharecache-{sid2}') == [] and len(entries(cdir)) > 0,
+              f'{entries(appdata + "/sharecache-" + str(sid2))} {entries(cdir)}')
     check('sync folder files unchanged (SHA-256 before and after)', before != '' and sums() == before)
     if sid:
         u1.post(f'/{sid}/revoke')
+        check('cache: revoked, no cached copies of the link left', not subprocess.run(['docker', 'exec', C, 'sh', '-c', f'ls -d {data_dir}/appdata_*/note4all/sharecache-{sid} 2>/dev/null'],
+                                                                              capture_output=True, text=True).stdout.strip())
 finally:
     remove()
     occ('security:bruteforce:reset', GW)

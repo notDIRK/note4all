@@ -116,6 +116,8 @@ const NOT_SHARED = 'Nicht mitgeteilt: Tags und Multitool-Marken, ausgeblendete N
 		&& (await geo.innerText()).includes('Standortdaten mitteilen'), await geo.innerText().catch(() => ''));
 	check('dialog: location switch described (what off and on mean)', await geo.getAttribute('aria-describedby') === 'sh-geo-h'
 		&& /Aus \(Standard\):/.test(await dlg.locator('#sh-geo-h').innerText()) && /An:/.test(await dlg.locator('#sh-geo-h').innerText()), await dlg.locator('#sh-geo-h').innerText().catch(() => ''));
+	check('dialog: says honestly that only pictures are cleaned (PDFs, Office, ZIP keep what is embedded)', /Bereinigt werden nur Bilder: PDFs, Office-Dokumente, ZIP-Archive und alle anderen Dateien gehen genau so hinaus/.test(await dlg.locator('#sh-geo-h').innerText()),
+		await dlg.locator('#sh-geo-h').innerText().catch(() => ''));
 	check('dialog (new): no link, no revoke yet; button "Link erstellen"', !(await dlg.locator('#sh-link').isVisible().catch(() => false))
 		&& !(await dlg.locator('#sh-revoke').isVisible().catch(() => false)) && await dlg.locator('#sh-ok').innerText() === 'Link erstellen');
 	await dlg.locator('#sh-pw').fill('Garten-Test-Passwort-1');

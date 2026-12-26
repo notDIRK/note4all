@@ -53,6 +53,7 @@ class Shares {
 		private ShareSettings $settings,
 		private Index $index,
 		private LoggerInterface $logger,
+		private ShareCache $cache,
 	) {
 	}
 
@@ -222,6 +223,7 @@ class Shares {
 		$n = $q->delete(self::TABLE)->where($q->expr()->eq('id', $q->createNamedParameter($id, IQueryBuilder::PARAM_INT)))
 			->andWhere($q->expr()->eq('uid', $q->createNamedParameter($uid)))->executeStatement();
 		if ($n > 0) {
+			$this->cache->delete($id);
 			$this->logger->info('Note4ALL: share link ' . $id . ' revoked by ' . $uid);
 		}
 		return $n > 0;
@@ -343,6 +345,7 @@ class Shares {
 	public function deleteForUser(string $uid): void {
 		$q = $this->db->getQueryBuilder();
 		$q->delete(self::TABLE)->where($q->expr()->eq('uid', $q->createNamedParameter($uid)))->executeStatement();
+		$this->pruneCache();
 	}
 
 	/**
@@ -351,6 +354,7 @@ class Shares {
 	 */
 	public function deleteAll(): void {
 		$this->db->getQueryBuilder()->delete(self::TABLE)->executeStatement();
+		$this->cache->deleteAll();
 	}
 
 	/**
@@ -380,6 +384,12 @@ class Shares {
 			$q = $this->db->getQueryBuilder();
 			$q->delete(self::TABLE)->where($q->expr()->in('id', $q->createNamedParameter($ids, IQueryBuilder::PARAM_INT_ARRAY)))->executeStatement();
 		}
+		$this->pruneCache(); // also leftovers (e.g. a copy cached while its link was revoked)
+	}
+
+	/** Cleaned copies (ShareCache) only of links that still exist. */
+	private function pruneCache(): void {
+		$this->cache->keepOnly(array_map(fn (array $e) => $e[0], $this->ends(null)));
 	}
 
 	/** The user's links that have not ended (under the admin's current maximum; deactivated ones count too). */

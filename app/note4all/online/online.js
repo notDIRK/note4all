@@ -2062,7 +2062,7 @@
 		if (pre) autosave = false; // a shared page is saved only when the user says so, never on its own
 		renderEdit({ id: null, isNew: seq, folder, title: '', tags: [] }, { title: pre?.title || '', body: pre?.body || '', ver: '', editable: true, post, base: { title: '', body: '' } });
 		if (ed?.n.isNew === seq) {
-			if (pre) { ed.onClose = () => { autosave = was; }; ed.saver.changed(); }
+			if (pre) { ed.onClose = () => { autosave = was; }; ed.saver.changed(); $('edit-title')?.before(el('div', { cls: 'msg infob', id: 'st-hint', role: 'note', text: L.stHint })); }
 			$('edit-title')?.focus();
 		}
 		level(3);
@@ -2354,7 +2354,7 @@
 	async function exportNote(n) { // test feature: the note as a ZIP download (nothing changes in the sync folder)
 		try {
 			const r = await fetch(base + 'api/test/export?' + new URLSearchParams({ scope: 'note', id: n.id, format: 'zip', fm: '1' }), { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
-			if (!r.ok) { toast(r.status === 404 ? L.exNone : r.status === 429 ? L.exBusy : fmt(L.error, 'HTTP ' + r.status)); return; }
+			if (!r.ok) { const why = r.status === 429 || r.status === 507 ? (await r.json().catch(() => ({}))).reason : ''; toast(r.status === 404 ? L.exNone : why === 'server' ? L.exServer : why === 'space' ? L.exSpace : r.status === 429 ? L.exBusy : fmt(L.error, 'HTTP ' + r.status)); return; }
 			const name = /filename="?([^";]+)"?/.exec(r.headers.get('Content-Disposition') || '')?.[1] || 'note.zip';
 			const url = URL.createObjectURL(await r.blob());
 			const a = el('a', { href: url, download: name });
@@ -2732,7 +2732,7 @@
 		restore?.addEventListener('click', () => untrash(it, restore));
 		const from = trashFrom(it);
 		reader.append(el('div', { cls: 'head' }, el('h2', { text: trashTitle(it) }), el('div', { cls: 'm', text: [fmt(L.trSince, date(it.updated)), from ? fmt(L.trBefore, from) : ''].filter(Boolean).join(' · ') })),
-			el('div', { cls: 'msg infob', role: 'note' }, icon('trash'), el('div', {}, it.kind === 'note' ? L.trReadOnly : it.kind === 'group' ? L.tgInfo : L.trNbInfo, ' ', restore)),
+			el('div', { cls: 'msg infob', role: 'note' }, icon('trash'), el('div', {}, it.kind === 'note' ? L.trReadOnly : it.kind === 'group' ? (it.run ? L.tgInfo : L.tgInfoSame) : L.trNbInfo, ' ', restore)),
 			it.kind === 'group' ? el('ul', { id: 'tg-items' }, ...(it.items || []).filter(x => ID.test(x.id || '')).map(x => {
 				// one of them alone (e.g. notes Joplin deleted together, of which only one should come back; critic E2 M2)
 				const one = EDIT ? el('button', { type: 'button', cls: 'btn', 'data-restore': x.id, text: L.trRestore }) : null;
