@@ -76,10 +76,14 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 	check('(bl) a link in "Verlinkt von" opens that note in the online view (in the editor)', (await page.locator('#edit-title').inputValue().catch(() => '')).includes('Besprechung') && page.url().endsWith('#note=' + I.B), page.url());
 	// sidebar: section "Verweise" with "Verlinkt mit …" (the open note) and "Ohne Verweise"
 	await openNote(I.A);
-	const sec = page.locator('#tree .sec', { hasText: 'Verweise' });
+	// updated on purpose (0.6 B21/B30): the section has its own header; its first entry is "Verweise auf diese Notiz (n)"
+	// (the note's title in its tooltip), followed by the linking notes themselves
+	const sec = page.locator('#tree #sechd-links', { hasText: 'Verweise' });
 	check('(bl) sidebar section "Verweise"', await sec.count() === 1);
-	const lw = page.locator('#linked-with button.go');
-	check('(bl) "Verweise auf „Kickoff Nordlicht“" for the open note', (await lw.innerText()).includes('Verweise auf „Kickoff Nordlicht“'), await lw.innerText().catch(() => ''));
+	const lw = page.locator('#linked-with > .node button.go').first();
+	await page.waitForFunction(() => /\(\d+\)/.test(document.querySelector('#linked-with > .node')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+	check('(bl) "Verweise auf diese Notiz (3)" for the open note, its title in the tooltip', (await lw.innerText()).includes('Verweise auf diese Notiz (3)')
+		&& (await lw.locator('.name').getAttribute('title')).includes('Verweise auf „Kickoff Nordlicht“'), await lw.innerText().catch(() => ''));
 	await lw.click();
 	await page.locator('#notes-count').waitFor();
 	await page.waitForFunction(() => /\(3\)/.test(document.getElementById('notes-count')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});

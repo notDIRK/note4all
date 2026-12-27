@@ -220,9 +220,11 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(B2) a title typed by hand stays when the first line changes', await page.locator('#edit-title').inputValue() === 'Eigener Titel', await page.locator('#edit-title').inputValue());
 		// updated on purpose (B16): before, "Fertig" (gone); leaving by opening another note (autosave writes first; a new
 		// note's head may have no "⋯" before its first save)
-		const nid2 = await newNoteId();
-		await page.locator(`#list .row[data-note]:not([data-note="${nid2}"]) button.go`).first().click();
-		check('(B2) saved with the title typed by hand', await until(async () => !!nid2 && disk(nid2).startsWith('Eigener Titel\n'), 15000), nid2);
+		// updated on purpose: the new note may have no id yet (its first autosave comes 2 s after typing; before, the
+		// address still named the note before it, and the check read that one): a Joplin file whose first line it is
+		await page.locator(`#list .row[data-note]:not([data-note="${await newNoteId()}"]) button.go`).first().click();
+		const saved2 = () => { try { return execFileSync('docker', ['exec', C, 'sh', '-c', `head -qn1 ${DATA}/${USER}/files/Joplin/*.md`], { encoding: 'utf8' }).split('\n').includes('Eigener Titel'); } catch { return false; } };
+		check('(B2) saved with the title typed by hand', await until(saved2, 15000));
 
 		// ---- a just created note opens at once, also while the tree and the list are loading (the index is busy) ----
 		const race = [];
@@ -396,6 +398,9 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		const DARKBG = 'rgb(26, 26, 26)', LIGHTBG = 'rgb(255, 255, 255)';
 		await page.emulateMedia({ colorScheme: 'light' });
 		await page.goto(ONLINE + '#note=' + I.K);
+		// updated on purpose (B16): the note opens in the editor; the note's frame is the reading view ("⋯ › Leseansicht")
+		await page.locator('#edit-title').waitFor({ timeout: 30000 }).catch(() => {});
+		await menuItem('Leseansicht');
 		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
 		const thb = page.locator('header #theme-btn');
 		check('(B24) the head has the button "Darstellung" (a menu)', await thb.isVisible().catch(() => false) && await thb.getAttribute('aria-haspopup').catch(() => '') === 'menu'
@@ -415,14 +420,17 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		const rawNote = await page.request.get(ONLINE + 'note/' + I.K).then(r => r.text()).catch(() => '');
 		check('(B24) and in the note\'s document', /^<!DOCTYPE html><html [^>]*data-theme="dark"/.test(rawNote), rawNote.slice(0, 160));
 		await page.reload();
+		// updated on purpose (B16): the note opens in the editor; the note's frame is the reading view ("⋯ › Leseansicht")
+		await page.locator('#edit-title').waitFor({ timeout: 30000 }).catch(() => {});
+		await menuItem('Leseansicht');
 		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
 		check('(B24) after a reload still dark (page and note)', await bgOf() === DARKBG && await until(async () => await frameBg() === 'dark ' + DARKBG, 5000), await bgOf() + ' | ' + await frameBg());
 		await shot('ux-b24-dark.png');
-		await page.locator('#edit-note').click();
+		await menuItem('Im Editor öffnen'); // updated on purpose (B16): before, "Bearbeiten"
 		await page.locator('#n4a-pm').waitFor({ timeout: 20000 }).catch(() => {});
 		const edCol = await page.locator('#n4a-pm').evaluate(e => { const s = getComputedStyle(e); return s.color; }).catch(() => '');
 		check('(B24) the editor is dark as well (light text)', edCol === 'rgb(237, 237, 237)', edCol);
-		await page.locator('#edit-done').click().catch(() => {});
+		await menuItem('Leseansicht'); // updated on purpose (B16): before, "Fertig"
 		await page.locator('#reader iframe').waitFor({ timeout: 15000 }).catch(() => {});
 		// the other way round: "Hell" with a dark system
 		await page.emulateMedia({ colorScheme: 'dark' });

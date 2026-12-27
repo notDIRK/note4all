@@ -274,7 +274,8 @@
 		const was = syncing;
 		syncing = on;
 		syncMarks();
-		if (was && !on && listToken && !sharedOpen && !ed) showList();
+		// also while a note is edited (0.6: notes open in the editor): the list is column 2, the editor stays as it is
+		if (was && !on && listToken && !sharedOpen) showList();
 	}
 	async function loadTree() {
 		const t = await api('tree', {}, { col: 'tree' });
@@ -2085,9 +2086,10 @@
 		box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
 		b.setAttribute('aria-expanded', 'true');
 		(b.parentElement?.classList.contains('hw') ? b.parentElement : b).insertAdjacentElement('afterend', box); // after the button and its (i): placed as before
-		// Above the note (not in the editor's row, which places it below itself): below its button and always inside
-		// the window, scrolling within if the window is low (0.5: it was centred on the row and its top under the head).
-		if (!box.parentElement?.closest('.modes')) {
+		// Below its button and always inside the window, scrolling within if the window is low (0.5: it was centred on
+		// the row and its top under the head). 0.6: also in the editor's row, where notes now open (B16) and the panel
+		// is taller (default notebook, B11): placed there below itself it reached out of the window.
+		{
 			const r = b.getBoundingClientRect(), head = document.querySelector('header')?.getBoundingClientRect().bottom || 0;
 			const top = Math.max(head + 4, Math.min(r.bottom + 4, innerHeight - 168));
 			Object.assign(box.style, { position: 'fixed', top: top + 'px', marginTop: '0', maxHeight: Math.max(160, innerHeight - top - 8) + 'px', overflow: 'auto' });
@@ -2267,11 +2269,11 @@
 		if (ed || editing === n || selected !== n.id) return;
 		editing = n;
 		diag('edit', 'start');
-		let r = null, j = {};
+		let r = null, j = {}, late = false;
 		try {
 			r = await fetch(base + 'api/note/' + n.id + '/source', { headers: { 'X-Note4ALL': '1' }, cache: 'no-store', credentials: 'same-origin' });
 			j = await r.json().catch(() => ({}));
-		} catch { r = null; }
+		} catch (e) { r = null; late = e?.message === L.timeout; } // the page's fetch stops it at the time limit (B25)
 		if (editing === n) editing = null;
 		// another note, the reading view, the page history or a dialog meanwhile: the editor does not replace them
 		if (selected !== n.id || current !== n || ed || readFor === n.id || $('hist') || dlgEl) return;
@@ -2279,7 +2281,7 @@
 		if (r?.status === 403) return editWhy(n, REASON[j.reason] || fmt(L.error, 'HTTP 403'), true);
 		if (r?.status === 404) return editWhy(n, L.rGone, true);
 		if (r?.status === 423) return editWhy(n, L.eBusyB, false);
-		editWhy(n, fmt(L.error, r ? 'HTTP ' + r.status : L.eNet), false);
+		editWhy(n, fmt(L.error, r ? 'HTTP ' + r.status : late ? L.timeout : L.eNet), false);
 	}
 
 	function renderEdit(n, j, user = false) {
@@ -2401,6 +2403,7 @@
 		applyView();
 		if (focusIt) editor.focus();
 		else if (fid && $(fid) && reader.contains($(fid))) $(fid).focus();
+		else if (fid === 'graph-btn') $('more-btn')?.focus(); // back from the network view: its entry in the editor is in "⋯"
 		editorAttach(cur); // stage C: files dropped or pasted into the text field
 	}
 

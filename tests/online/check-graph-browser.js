@@ -153,7 +153,10 @@ const lum = rgb => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); return
 		await page.locator('button[data-gscope="note"]').click();
 		await loaded();
 		await page.locator(`#graph-svg g.gn[data-id="${I.n2}"] circle`).click();
-		check('a click opens the note', await until(async () => page.url().endsWith('#note=' + I.n2)) && await until(async () => (await page.locator('#reader h2').innerText()) === 'Requirements'));
+		// updated on purpose (B16): the note opens in the editor (its title in the field)
+		const noteTitleIs = t => until(async () => (await page.locator('#reader h2').innerText({ timeout: 500 }).catch(() => '')) === t
+			|| (await page.locator('#edit-title').inputValue({ timeout: 500 }).catch(() => '')) === t);
+		check('a click opens the note', await until(async () => page.url().endsWith('#note=' + I.n2)) && await noteTitleIs('Requirements'));
 		check('the network view is closed then', await page.locator('#graph').count() === 0);
 
 		// entry in the menu "⋯" and closing
@@ -164,8 +167,10 @@ const lum = rgb => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); return
 		await loaded();
 		check('… and opens it around this note', await page.locator(`#graph-svg g.gn.me[data-id="${I.n2}"]`).count() === 1);
 		await page.keyboard.press('Escape');
-		check('Escape closes it, the note is back', await until(async () => await page.locator('#graph').count() === 0 && await page.locator('#reader iframe').count() === 1));
-		check('… and the focus is on the button again', await page.evaluate(() => document.activeElement?.id) === 'graph-btn');
+		check('Escape closes it, the note is back', await until(async () => await page.locator('#graph').count() === 0 && await page.locator('#reader iframe, #edit-title').count() >= 1));
+		// updated on purpose (B16): in the editor the entry is in "⋯", so the focus goes back there
+		check('… and the focus is on the button again (the network view button, or "⋯" in the editor)', await until(async () => ['graph-btn', 'more-btn'].includes(await page.evaluate(() => document.activeElement?.id)), 5000),
+			await page.evaluate(() => document.activeElement?.id));
 
 		// mind map
 		await openAt(I.k);
@@ -187,7 +192,7 @@ const lum = rgb => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); return
 		const mt = await page.$$eval('#graph-svg g.mn text', ts => ts.map(t => t.textContent));
 		check('mind map: titles as text', I.xss.every(x => mt.some(t => t.includes(x))));
 		await mf(I.n3).click();
-		check('a click on a note opens it', await until(async () => page.url().endsWith('#note=' + I.n3)) && await until(async () => (await page.locator('#reader h2').innerText()) === 'Schedule'));
+		check('a click on a note opens it', await until(async () => page.url().endsWith('#note=' + I.n3)) && await noteTitleIs('Schedule'));
 
 		// dark mode
 		await page.emulateMedia({ colorScheme: 'dark' });

@@ -110,6 +110,8 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		for (const p of [A, B]) {
 			await p.locator(`#tree button.go[data-folder="${I.P}"]`).click();
 			await p.locator(`#list .row[data-note="${I.K}"] button.go`).click();
+			// updated on purpose (B16): the note opens in the editor, which replaces the reading view (and a panel opened in it)
+			await p.locator('#edit-title').waitFor({ timeout: 15000 });
 			await p.locator('#view-btn').click();
 			await p.locator('#view-fs-l').waitFor({ timeout: 10000 });
 		}

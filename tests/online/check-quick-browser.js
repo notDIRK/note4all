@@ -65,11 +65,12 @@ const foldersNamed = title => {
 	const tree = () => page.evaluate(async () => (await fetch(document.getElementById('n4o').dataset.base + 'api/tree', { headers: { 'X-Note4ALL': '1' } })).json());
 	// the notebook of the note in the editor, by its title in the editor's head line ("Bearbeiten · Notizbuch Privat · …")
 	const T = { [I.Q]: 'Privat', [I.P]: 'Projekt', [I.S]: 'Sub' };
-	const edFolder = () => page.evaluate(T => {
+	// updated on purpose (B22): the notebook of the note in the editor is the last part of the note head's path
+	const edFolder = () => page.evaluate(() => {
 		if (!document.getElementById('edit-body') && !document.getElementById('edit-wys')) return null;
-		const m = /Notizbuch (.+?)( ·|$)/.exec(document.querySelector('#reader .edit .m, #reader .m')?.textContent || '');
-		return m ? (Object.entries(T).find(([, t]) => t === m[1]) || [m[1]])[0] : null;
-	}, T);
+		const c = [...document.querySelectorAll('#reader #note-nb button.crumb[data-folder]')];
+		return c.length ? c[c.length - 1].dataset.folder : null;
+	});
 	const inBody = () => page.evaluate(() => { const a = document.activeElement; return !!a && (a.id === 'edit-body' || !!a.closest?.('#edit-wys')); });
 	const saved = () => until(async () => /Gespeichert/.test(await page.locator('#edit-dirty').innerText().catch(() => '')), 15000);
 

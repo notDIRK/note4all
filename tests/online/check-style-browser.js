@@ -99,8 +99,10 @@ const CONTRAST = () => {
 		await sleep(400);
 		const S = sel => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, fg: c.color, font: c.fontFamily, border: c.borderTopColor }; }, sel);
 		const hdr = await S('header');
-		check(`${scheme}: header #0D0D0D with the logo top left`, hdr?.bg === 'rgb(13, 13, 13)' && await page.locator('header h1.brand svg.logo').count() === 1
-			&& (await page.locator('header h1.brand').boundingBox()).x < 40, JSON.stringify(hdr));
+		// updated on purpose (B23 0.6): the way back to Nextcloud comes first, the logo right after it
+		const backBox = await page.locator('header a#nc-back').boundingBox().catch(() => null), brandBox = await page.locator('header h1.brand').boundingBox().catch(() => null);
+		check(`${scheme}: header #0D0D0D with the logo top left (after the way back to Nextcloud)`, hdr?.bg === 'rgb(13, 13, 13)' && await page.locator('header h1.brand svg.logo').count() === 1
+			&& !!backBox && !!brandBox && backBox.x < 40 && brandBox.x >= backBox.x + backBox.width - 1 && brandBox.x < backBox.x + backBox.width + 40, JSON.stringify({ hdr, backBox, brandBox }));
 		const pri = await S('#open-joplin');
 		check(`${scheme}: main button cyan with dark text, Montserrat`, pri?.bg === 'rgb(0, 242, 255)' && pri.fg === 'rgb(26, 26, 26)' && /Montserrat/.test(pri.font), JSON.stringify(pri));
 		// updated on purpose (B22): before, the note's head line ".head .m" (gone; the new head line #note-meta is in the

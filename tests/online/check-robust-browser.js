@@ -97,19 +97,37 @@ setTimeout(() => { console.log('FAIL watchdog: stuck in step "' + phase + '"'); 
 
 		step('note hangs');
 		// ---- column 3: a hanging note is said in column 3, "Wiederholen" there loads it ----
+		// updated on purpose (B16): a note opens in the editor (its text from api/note/<id>/source) over its reading view
+		// (the document); both hang here
+		const srcOf = id => new RegExp('/online/api/note/' + id + '/source(\\?|$)');
 		await page.route(noteDoc(I.A), hang());
+		await page.route(srcOf(I.A), hang());
 		await page.locator(`#list .row[data-note="${I.A}"] button.go`).click();
 		const noteSaid = await until(() => page.locator('#reader [role=alert] button.retry').count().then(c => c > 0), LIMIT);
 		await shot('robust-note-timeout.png');
 		check('a hanging note ends in column 3 with an error and "Wiederholen"', noteSaid);
 		await page.unroute(noteDoc(I.A));
-		if (noteSaid) await page.locator('#reader button.retry').click();
-		const loaded = await until(async () => {
-			const f = page.frames().find(x => noteDoc(I.A).test(x.url()));
-			return !!f && /Erste Notiz/.test(await f.content().catch(() => ''));
-		});
-		check('"Wiederholen" in column 3 loads the note', loaded);
+		await page.unroute(srcOf(I.A));
+		if (noteSaid) await page.locator('#reader button.retry').first().click();
+		const aOpen = async () => (await page.locator('#edit-title').inputValue({ timeout: 1000 }).then(v => v === 'Alpha', () => false))
+			|| await (async () => { const f = page.frames().find(x => noteDoc(I.A).test(x.url())); return !!f && /Erste Notiz/.test(await f.content().catch(() => '')); })();
+		check('"Wiederholen" in column 3 loads the note', await until(aOpen));
 		check('… and the error in column 3 is gone', await page.locator('#reader [role=alert]').count() === 0);
+
+		step('note text hangs');
+		// ---- 0.6: the note's text for the editor hangs (its reading view comes): after the time limit the reading view
+		// says why, with "Erneut versuchen"; that opens the editor ----
+		await page.locator(`#list .row[data-note="${I.K}"] button.go`).click();
+		await until(async () => await page.locator('#edit-title').inputValue({ timeout: 1000 }).then(v => /Kickoff/.test(v), () => false));
+		await page.route(srcOf(I.A), hang());
+		await page.locator(`#list .row[data-note="${I.A}"] button.go`).click();
+		const whySaid = await until(() => page.locator('#edit-why #edit-retry').count().then(c => c > 0), LIMIT + 8000);
+		await shot('robust-source-timeout.png');
+		check('a hanging note text: the reading view says so with "Erneut versuchen" (no endless wait)', whySaid
+			&& /rechtzeitig/.test(await page.locator('#edit-why').innerText().catch(() => '')), await page.locator('#edit-why').innerText().catch(() => ''));
+		await page.unroute(srcOf(I.A));
+		if (whySaid) await page.locator('#edit-retry').click();
+		check('… "Erneut versuchen" opens the editor', await until(async () => await page.locator('#edit-title').inputValue({ timeout: 1000 }).then(v => v === 'Alpha', () => false)));
 
 		step('updating');
 		// ---- while the server says "updating": a status line in columns 2 and 3, exactly one tree poll ----
@@ -136,7 +154,12 @@ setTimeout(() => { console.log('FAIL watchdog: stuck in step "' + phase + '"'); 
 		treeHits = 0;
 		await sleep(10000);
 		check('exactly one tree poll while updating (≤ 7 tree requests in 10 s, every 2 s)', treeHits <= 7, treeHits + ' requests');
+		let listHits = 0;
+		page.on('request', r => { if (/\/online\/api\/notes\?.*folder=/.test(r.url())) listHits++; });
 		updating = false;
+		// 0.6 (B16: notes open in the editor): the list is drawn again after the update also while a note is edited
+		check('after the update the list is asked again while the note is in the editor', await until(async () => listHits > 0, 8000)
+			&& await page.locator('#edit-title').count() === 1, listHits + ' list requests, editor ' + await page.locator('#edit-title').count());
 		check('after the update the status line in column 2 goes', await until(() => page.locator('#list').innerText({ timeout: 1000 }).then(t => !SYNC.test(t), () => false), 8000));
 		check('… and in column 3', await until(() => page.locator('#reader').innerText({ timeout: 1000 }).then(t => !SYNC.test(t), () => false), 8000));
 		await page.unroute(/\/online\/api\/(tree|notes)(\?|$)/);
