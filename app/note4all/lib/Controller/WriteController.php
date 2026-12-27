@@ -251,13 +251,13 @@ class WriteController extends Controller {
 	}
 
 	/**
-	 * 0.6 P1 (D-cad): marks of a notebook. POST /online/api/folder/{id}/marks, JSON with any of
+	 * 0.6 P1: marks of a notebook. POST /online/api/folder/{id}/marks, JSON with any of
 	 *   icon: "📚" (one emoji) | "" (remove)          -> Joplin's prop `icon` (shown by Joplin desktop/mobile)
 	 *   color: "red"|"orange"|"yellow"|"green"|"teal"|"blue"|"purple"|"pink"|"grey" (Marks::COLORS) | null (remove)
 	 *   order: number (custom order, smaller first) | null (remove)
 	 *   favourite: true|false, pin: true|false
 	 * (color/order/favourite: the Notebook Multitool's user_data entry `m`, fields c/o/f, data version 1/2 as the Multitool
-	 * writes it; pin (D-cb1): Note4ALL's own key `pin` of the same plugin id, {v: 1, t} / deleted {v: 0, t, d: 1}, so a
+	 * writes it; pin: Note4ALL's own key `pin` of the same plugin id, {v: 1, t} / deleted {v: 0, t, d: 1}, so a
 	 * Multitool 0.4 keeps the notebook fully editable). At least one key. -> 200 {ok, same: true if nothing had to change}; 403 {reason: trash|encrypted|
 	 * userdata|icon|readonly|disabled}; 400 bad input; 404; 423 {busy}.
 	 */

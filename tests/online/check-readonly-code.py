@@ -46,7 +46,7 @@ WRITE = re.compile(r'(->|::)\s*(newFile|newFolder|putContent|delete|move|copy|re
 FUNCS = re.compile(r'(?<![>:$\w])(file_put_contents|file_get_contents|fopen|file|readfile|opendir|scandir|glob|unlink|rename|touch|mkdir|rmdir|copy|fputs|fwrite|ftruncate|flock|tempnam|chmod|chown|symlink|link)\s*\(')
 # Allowed exceptions of FUNCS: the page script and the web app icons (PWA, names from a fixed list), read from the
 # app's own folder (OnlineController::script, ::icon).
-APP_FILE = re.compile(r"file_get_contents\(\s*__DIR__\s*\.\s*'/\.\./\.\./(online/online\.js'|img/pwa/'\s*\.\s*\$name)\s*\)")
+APP_FILE = re.compile(r"file_get_contents\(\s*__DIR__\s*\.\s*'/\.\./\.\./(online/online\.js'|online/nav\.js'|img/pwa/'\s*\.\s*\$name)\s*\)")
 # Calls on the IndexStore (app data only; checked below that it cannot reach users' files).
 STORE_CALL = re.compile(r'\$this->store->\w+\s*\(')
 # Calls on the share service (its table only; checked below that it cannot reach users' files).
@@ -239,8 +239,8 @@ zw = code(os.path.join(A, 'lib/Online/ZipWriter.php'))
 if re.search(r'fopen|file_put_contents|IRootFolder|OCP\\Files|\\OC\\|unlink|rename', zw) or len(re.findall(r'\bfwrite\(\$this->out,', zw)) != 1:
     fail.append('ZipWriter does more than writing into its given stream')
 wroutes = [l.strip() for l in routes.splitlines() if "'write#" in l]
-if len(wroutes) != 13 or [l for l in wroutes if "'verb' => 'POST'" not in l or "'url' => '/online/api/" not in l]:
-    fail.append(f'write routes not 13 POST routes below /online/api/: {wroutes}')
+if len(wroutes) != 16 or [l for l in wroutes if "'verb' => 'POST'" not in l or "'url' => '/online/api/" not in l]:
+    fail.append(f'write routes not 16 POST routes below /online/api/: {wroutes}')
 EDIT = ["['name' => 'edit#source', 'url' => '/online/api/note/{id}/source', 'verb' => 'GET', 'requirements' => ['id' => '[0-9a-f]{32}']],",
         "['name' => 'edit#save', 'url' => '/online/api/note/{id}', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],",
         "['name' => 'edit#restore', 'url' => '/online/api/note/{id}/restore', 'verb' => 'POST', 'requirements' => ['id' => '[0-9a-f]{32}']],"]

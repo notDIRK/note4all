@@ -1,7 +1,7 @@
 <?php
 
-// Unit tests of 0.6 P1 (D-cad): the writers of Joplin's folder icon and of the Notebook Multitool's user_data entry `m`
-// {v, o, f, c, i} and the pin key `pin` (D-cb1). Other plugins' entries and every other byte of user_data stay byte-identical; Joplin's shapes:
+// Unit tests of 0.6 P1: the writers of Joplin's folder icon and of the Notebook Multitool's user_data entry `m`
+// {v, o, f, c, i} and the pin key `pin`. Other plugins' entries and every other byte of user_data stay byte-identical; Joplin's shapes:
 // @joplin/lib 3.7 Folder.serializeIcon, models/utils/userData.ts setUserData ({v, t[, d: 1]}).
 // Run: php tests/online/unit-userdata.php   (exit code 0 = all pass)
 declare(strict_types=1);
@@ -40,7 +40,7 @@ eq('icon read back by Marks', ['icon' => ['type' => 'emoji', 'emoji' => '📚']]
 // empty user_data: a new namespace and key as Joplin's setUserData writes it
 eq('new colour', '{"' . $P . '":{"m":{"v":{"v":1,"c":"blue"},"t":' . $T . '}}}', U::setMeta('', ['c' => 'blue'], $T));
 eq('version 2 with icon mark', '{"' . $P . '":{"m":{"v":{"v":2,"i":"🌱"},"t":' . $T . '}}}', U::setMeta('', ['i' => '🌱'], $T));
-// D-cb1: the pin is its own key `pin` {v: 1, t} (unpinned: deleted {v: 0, t, d: 1}), so `m` stays version 1/2 and the
+// the pin is its own key `pin` {v: 1, t} (unpinned: deleted {v: 0, t, d: 1}), so `m` stays version 1/2 and the
 // Multitool 0.4 (knows m v 1/2) keeps the notebook fully editable
 eq('pin in its own key, m stays v1', '{"' . $P . '":{"m":{"v":{"v":1,"f":true},"t":' . $T . '},"pin":{"v":1,"t":' . $T . '}}}', U::setMeta('', ['f' => true, 'p' => true], $T));
 eq('pin only', '{"' . $P . '":{"pin":{"v":1,"t":' . $T . '}}}', U::setMeta('', ['p' => true], $T));

@@ -148,7 +148,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await menuOf(nodeOf(I.LE), 'Als Favorit');
 		check('(B14) notebook favourite on disk + star', await until(async () => ud(I.LE)[MP]?.m?.v?.f === true) && await until(async () => await nodeOf(I.LE).locator('.fav').count() === 1));
 		await menuOf(nodeOf(I.ZE), 'Anheften');
-		check('(B15) pin on disk in its own key, m untouched (D-cb1)', await until(async () => ud(I.ZE)[MP]?.pin?.v === 1) && !ud(I.ZE)[MP]?.m, field(disk(I.ZE), 'user_data'));
+		check('(B15) pin on disk in its own key, m untouched', await until(async () => ud(I.ZE)[MP]?.pin?.v === 1) && !ud(I.ZE)[MP]?.m, field(disk(I.ZE), 'user_data'));
 		check('(B15) a pinned notebook is on top, in the sticky group', await until(async () => (await topOrder())[0] === I.ZE)
 			&& await page.locator(`#tree ul.pinned button.go[data-folder="${I.ZE}"]`).count() === 1, (await topOrder()).join());
 		check('(B15) sticky', await page.locator('#tree ul.pinned').evaluate(e => getComputedStyle(e).position) === 'sticky');

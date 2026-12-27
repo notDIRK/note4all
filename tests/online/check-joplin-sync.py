@@ -667,7 +667,7 @@ check('6c a fresh client gets the same notes and notebooks as A', A.notes() == C
 check('6c a fresh client gets the same tags, links and resources', A.db('SELECT id, title FROM tags ORDER BY id') == C2.db('SELECT id, title FROM tags ORDER BY id')
       and A.db('SELECT note_id, tag_id FROM note_tags ORDER BY note_id, tag_id') == C2.db('SELECT note_id, tag_id FROM note_tags ORDER BY note_id, tag_id')
       and A.db('SELECT id, mime, size FROM resources ORDER BY id') == C2.db('SELECT id, mime, size FROM resources ORDER BY id'))
-# 6p. 0.6 P1 (D-cad): marks through the server (Joplin's icon, the Multitool's user_data entry m, favourite/pin of a
+# 6p. 0.6 P1: marks through the server (Joplin's icon, the Multitool's user_data entry m, favourite/pin of a
 # note) and a bulk move; Joplin keeps them (also through its own later change of the notebook) and shows the icon.
 step('6p', 'marks (icon, colour, pin, favourite) and a bulk move through the server; Joplin keeps them')
 MP = 'io.github.notdirk.notebook-multitool'
@@ -686,7 +686,7 @@ rep = A.sync()
 fa = A.db('SELECT icon, user_data, title FROM folders WHERE id = ?', (MB,))[0]
 na = A.db('SELECT user_data, body FROM notes WHERE id = ?', (MK[0],))[0]
 icon = json.loads(fa['icon'] or '{}')
-WANT_M = {'v': 1, 'o': 700, 'f': True, 'c': 'green'}  # D-cb1: the pin is its own key
+WANT_M = {'v': 1, 'o': 700, 'f': True, 'c': 'green'}  # the pin is its own key
 check('6p A: 2 updates, nothing uploaded', rep.get('Updated local items') == 2 and not uploads(rep), str(rep))
 # Joplin shows a notebook's icon from folders.icon (Folder.unserializeIcon -> FolderIcon, type 1 = emoji)
 check('6p A: Joplin has the icon as an emoji icon', icon.get('type') == 1 and icon.get('emoji') == '🌱', fa['icon'])

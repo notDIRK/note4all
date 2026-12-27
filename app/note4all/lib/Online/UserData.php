@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace OCA\Note4All\Online;
 
 /**
- * 0.6 P1 (D-cad): writers for the marks Joplin and the Notebook Multitool keep in a sync item (pure functions).
+ * 0.6 P1: writers for the marks Joplin and the Notebook Multitool keep in a sync item (pure functions).
  *
  * - icon(): Joplin's folder prop `icon` for one emoji, `{"type":1,"emoji":…,"name":"","dataUrl":""}` (@joplin/lib 3.7
  *   Folder.serializeIcon of {...defaultFolderIcon(), emoji}: Joplin's key order, as in fixture marks/ea4ab…); '' removes it (serializeIcon(null)).
@@ -13,7 +13,7 @@ namespace OCA\Note4All\Online;
  *   @joplin/lib models/utils/userData.ts setUserData). Value {v, o order, f favourite, c colour, i emoji}: v 1 = o/f/c
  *   only, v 2 = with i (the plugin's src/meta.ts). A stored version newer than 2 is refused (fields unknown here would be
  *   lost). Nothing left set: the entry is marked deleted (deleteItemUserData: {v: 0, t, d: 1}).
- * - The pin (Note4ALL 0.6, D-cb1) is its own key `pin` of the same plugin id: {v: 1, t} = pinned, unpinned = deleted
+ * - The pin (Note4ALL 0.6) is its own key `pin` of the same plugin id: {v: 1, t} = pinned, unpinned = deleted
  *   {v: 0, t, d: 1}. Not a field of `m`: `m` stays version 1/2, so the Multitool 0.4 (knows m v 1/2) keeps such a
  *   notebook fully editable and simply does not know the pin.
  *   Byte safety: only the bytes of our `m`/`pin` entries change (or are appended); every other byte of the JSON, other

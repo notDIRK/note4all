@@ -15,7 +15,7 @@ namespace OCA\Note4All\Online;
  * - Notebook Multitool plugin (io.github.notdirk.notebook-multitool): folder prop `user_data` = JSON
  *   {"<plugin id>": {"<key>": {v: value, t: time, d?: 1}}} (@joplin/lib models/utils/userData.ts; the plugin writes with
  *   joplin.data.userDataSet). Key `m` {v, o order, f favourite, c colour name, i emoji} read like the plugin's
- *   src/meta.ts readMeta (only known colour names, isIcon); key `pin` {v: 1} = pinned (Note4ALL 0.6, D-cb1);
+ *   src/meta.ts readMeta (only known colour names, isIcon); key `pin` {v: 1} = pinned (Note4ALL 0.6);
  *   key `h` {v: 1, p: {childNote: parentNote}} = subpages
  *   (notes below notes, src/hierarchy.ts), resolved like effectiveParents.
  * - Notes: todo due time (`todo_due`, Unix ms) and the ids linked in the body (`:/<id>`; attachments among them).
@@ -58,7 +58,7 @@ class Marks {
 			}
 		}
 		if (($data['pin'] ?? null) === 1) {
-			$out['pinned'] = true; // Note4ALL 0.6 (D-cb1): own key `pin` {v: 1}
+			$out['pinned'] = true; // Note4ALL 0.6: own key `pin` {v: 1}
 		}
 		$h = $data['h'] ?? null;
 		if (is_array($h) && is_array($h['p'] ?? null)) {
