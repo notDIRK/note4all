@@ -343,7 +343,7 @@ it shows where your notes cluster and which ones are still alone.
 
 Read only: the server (`online/api/graph`) sends titles, notebooks and links from its index, never a note's text, and
 leaves out what the lists hide (hidden items, conflict copies, the trash) and encrypted notes. At most 2000 notes and
-10 000 links at once (the most recently changed; the status line says so); its script loads only when you open it.
+10 000 links at once (around a note the nearest, otherwise the most recently changed; the status line says so); its script loads only when you open it.
 Details: [user guide](docs/guide.en.md#network-view).
 
 ### Organise in the online view (0.5)

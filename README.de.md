@@ -48,7 +48,7 @@ Desktop. Online lesen, suchen, bearbeiten, verknüpfen und teilen, ohne Kopie im
   Notizbuch oder über alle Notizen als Netz, gefärbt nach Notizbuch, oder ein Notizbuch als aufklappbare Mindmap; nur
   lesend, mit Tastatur und Listenansicht. Siehe [Netzansicht](#netzansicht-und-mindmap-06).
 - **Ordnen wie im Dateimanager** (seit 0.6) – mehrere Notizen und Notizbücher auswählen, ziehen und ablegen (auch
-  zwischen Notizbücher für die eigene Reihenfolge), sortieren A–Z / Z–A, Favoriten und Anheften, Symbole für Notizbücher
+  zwischen Notizbüchern für die eigene Reihenfolge), sortieren A–Z / Z–A, Favoriten und Anheften, Symbole für Notizbücher
   (Joplins eigenes Symbol) und Farben (im Format des Notebook Multitool), eine [Schnellnotiz](docs/guide.de.md#quick-note)
   mit Alt+N, hell oder dunkel im Seitenkopf wählbar. Siehe [Navigation](docs/guide.de.md#navigation).
 - **Bearbeiten in der Online-Ansicht** (seit 0.4) – Titel und Text einer Notiz, seit 0.5 in einem
@@ -362,7 +362,7 @@ wo sich deine Notizen ballen und welche noch allein stehen.
 
 Nur lesend: Der Server (`online/api/graph`) schickt Titel, Notizbücher und Verweise aus seinem Index, nie den Text
 einer Notiz, und lässt weg, was die Listen ausblenden (Ausgeblendetes, Konfliktkopien, Papierkorb), sowie
-verschlüsselte Notizen. Höchstens 2000 Notizen und 10 000 Verweise auf einmal (die zuletzt geänderten; die Statuszeile
+verschlüsselte Notizen. Höchstens 2000 Notizen und 10 000 Verweise auf einmal (rund um eine Notiz die nächsten, sonst die zuletzt geänderten; die Statuszeile
 sagt es dann); ihr Skript lädt erst, wenn du sie öffnest. Einzelheiten: [Anleitung](docs/guide.de.md#network-view).
 
 ### Ordnen in der Online-Ansicht (0.5)

@@ -309,7 +309,7 @@ der Netzansicht oder mit **Als Mindmap zeigen** im Menü eines Notizbuchs (Recht
 
 Gut zu wissen: Die Netzansicht zeigt nur, sie ändert nie eine Notiz. Sie lässt weg, was die Listen ausblenden
 (ausgeblendete Notizen und Notizbücher, Konfliktkopien, den Papierkorb), und verschlüsselte Notizen. Höchstens 2000
-Notizen werden auf einmal gezeigt (die zuletzt geänderten); sind es mehr, sagt es die Statuszeile. Zusammen mit der
+Notizen werden auf einmal gezeigt (rund um eine Notiz die nächsten, sonst die zuletzt geänderten); sind es mehr, sagt es die Statuszeile. Zusammen mit der
 [Zettelkasten-Methode](#link-notes) zeigt sie, wo sich deine Gedanken ballen und welche Notizen noch allein stehen.
 
 <a id="hide"></a>
@@ -496,7 +496,7 @@ erscheinen in deinen Joplin-Apps nach deren nächstem Sync.
 
 <img src="../screenshots/74-quick-note-de.png" alt="Eine gerade geschriebene Schnellnotiz im Notizbuch Schnellnotizen, in der Liste als neu markiert" width="720">
 
-**Schnellnotiz** im Seitenkopf (auf dem Handy das Symbol ⚡) oder **Alt+N** irgendwo auf der Seite legt sofort eine
+**Schnellnotiz** im Seitenkopf (auf dem Handy das Symbol ⚡) oder **Alt+N** irgendwo auf der Seite (auf dem Mac nicht beim Tippen) legt sofort eine
 neue Notiz an und setzt den Cursor in ihren Text. Die erste Zeile wird beim Tippen zum Titel. Die Notiz kommt in dein
 **Standard-Notizbuch**: Du wählst es unter **Aa Ansicht → Standard-Notizbuch für neue Notizen**; in der linken Spalte
 ist es mit *Standard* markiert. Ohne Standard-Notizbuch legt Note4ALL beim ersten Mal ein Notizbuch **Schnellnotizen**
@@ -595,7 +595,7 @@ dunkel):
 - **Einklappen** kannst du das Menüband mit dem Pfeil rechts oder mit **Strg+F1**; noch einmal holt es zurück.
 - **Rückgängig**, **Wiederholen** und der Speicherstand (*Speichert …*, *Gespeichert*) stehen in der Zeile der Notiz
   darüber.
-- **Tastentipps:** Drück **Alt** allein und lass es los: Auf den Reitern und Knöpfen erscheinen Buchstaben; tippe
+- **Tastentipps:** Drück die linke **Alt**-Taste allein und lass sie los: Auf den Reitern und Knöpfen erscheinen Buchstaben; tippe
   einen, um ihn zu nutzen. AltGr und Strg+Alt zeigen sie nie, Zeichen wie @ € { tippst du also wie immer.
 - Zeigst du mit der Maus auf einen Knopf, siehst du seinen Namen und sein Tastenkürzel. Auf dem Handy ist das
   Menüband eine Zeile, die du seitlich schiebst, mit größeren Knöpfen.

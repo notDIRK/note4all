@@ -290,8 +290,8 @@ close, Enter opens a note). Open it with **Mind map** at the top of the network 
 the menu of a notebook (right click).
 
 Good to know: the network view only shows, it never changes a note. It leaves out what the lists hide (hidden notes
-and notebooks, conflict copies, the trash) and encrypted notes. At most 2000 notes are shown at once (the most recently
-changed); the status line says so when there are more. Together with the [Zettelkasten method](#link-notes) it shows
+and notebooks, conflict copies, the trash) and encrypted notes. At most 2000 notes are shown at once (around a note the
+nearest, otherwise the most recently changed); the status line says so when there are more. Together with the [Zettelkasten method](#link-notes) it shows
 where your thoughts cluster and which notes are still alone.
 
 <a id="hide"></a>
@@ -467,7 +467,7 @@ apps after their next sync.
 
 <img src="../screenshots/74-quick-note-en.png" alt="A quick note just written, in the notebook Quick notes, marked new in the list" width="720">
 
-**Quick note** in the page head (on a phone its ⚡ icon), or **Alt+N** anywhere on the page, makes a new note at once
+**Quick note** in the page head (on a phone its ⚡ icon), or **Alt+N** anywhere on the page (on a Mac not while typing), makes a new note at once
 and puts the cursor into its text. The first line becomes the title while you type. It goes into your **default
 notebook**: choose it under **Aa View → Default notebook for new notes**; it is marked *Default* in the left column.
 Without a default notebook, Note4ALL makes a notebook **Quick notes** the first time and uses it from then on.
@@ -554,7 +554,7 @@ The editor's buttons sit in a **ribbon**, as in Office programs, with one set of
   Paragraph, Lists). Switch at the right of the tabs; your choice is kept for your account.
 - **Collapse** the ribbon with the arrow at the right, or **Ctrl+F1**; again brings it back.
 - **Undo**, **Redo** and the save state (*Saving …*, *Saved*) are in the note's row above.
-- **Key tips:** press and release **Alt** alone: letters appear on the tabs and buttons; type one to use it. AltGr and
+- **Key tips:** press and release the left **Alt** key alone: letters appear on the tabs and buttons; type one to use it. AltGr and
   Ctrl+Alt never show them, so characters such as @ € { are typed as always.
 - Point at a button to see its name and shortcut. On a phone the ribbon is one row you can scroll sideways, with
   bigger buttons.

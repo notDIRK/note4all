@@ -35,12 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Network view: the button *Network view* next to a note (and *Show in network view* in *⋯*) shows its links as a
-  graph – depth 1 or 2 link steps, the whole notebook or all notes – coloured by notebook; pointing at a note
+- Network view: *Show in network view* in *⋯* (in the reading view also the button *Network view*) shows a note's
+  links as a graph – depth 1 or 2 link steps, the whole notebook or all notes – coloured by notebook; pointing at a note
   highlights its neighbours, a click opens it; zoom and pan, arrow keys and Enter, *As list*. *Mind map* shows a
   notebook as an expandable tree (also *Show as mind map* in a notebook's menu). Read only; it never sends a note's
   text to the page, only titles, notebooks and links, and leaves out what the lists hide. At most 2000 notes and
-  10 000 links at once (the most recently changed); 1300 notes are laid out in about 0.15 s.
+  10 000 links at once (around a note the nearest, otherwise the most recently changed); 1300 notes are laid out in about 0.15 s.
 - Navigation: the first column has the sections Notebooks · References · Tags · Hidden, with splitters you can drag
   (or move with the keyboard), sizes kept, sections collapsible, stacked on a phone. *Expand / collapse all* (menu,
   section head, numpad * and -), bigger triangles.

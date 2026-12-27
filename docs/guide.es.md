@@ -313,7 +313,7 @@ con **Mostrar como mapa mental** en el menú de una libreta (clic derecho).
 
 Conviene saber: la vista de red solo muestra, nunca cambia una nota. Deja fuera lo que las listas ocultan (notas y
 libretas ocultas, copias de conflicto, la papelera) y las notas cifradas. Se muestran como máximo 2000 notas a la vez
-(las cambiadas más recientemente); la línea de estado lo indica cuando hay más. Junto con el
+(alrededor de una nota las más cercanas, si no las cambiadas más recientemente); la línea de estado lo indica cuando hay más. Junto con el
 [método Zettelkasten](#link-notes) muestra dónde se agrupan tus ideas y qué notas siguen solas.
 
 <a id="hide"></a>
@@ -495,7 +495,7 @@ aparecen en tus aplicaciones de Joplin tras su próxima sincronización.
 
 <img src="../screenshots/74-quick-note-en.png" alt="Una nota rápida recién escrita, en la libreta Notas rápidas, marcada como nueva en la lista" width="720">
 
-**Nota rápida** en la cabecera de la página (en el móvil, su icono ⚡), o **Alt+N** en cualquier lugar de la página,
+**Nota rápida** en la cabecera de la página (en el móvil, su icono ⚡), o **Alt+N** en cualquier lugar de la página (en Mac, no mientras escribes),
 crea al instante una nota nueva y pone el cursor en su texto. La primera línea se convierte en el título mientras
 escribes. La nota va a tu **libreta predeterminada**: elígela en **Aa Vista → Cuaderno predeterminado para notas
 nuevas**; en la columna izquierda aparece marcada como *Predeterminado*. Sin libreta predeterminada, Note4ALL crea la
@@ -589,7 +589,7 @@ iconos claros (en modo claro y oscuro):
   con nombre (Fuente, Párrafo, Listas). Cambia a la derecha de las pestañas; tu elección se guarda en tu cuenta.
 - **Contrae** la cinta con la flecha de la derecha o con **Ctrl+F1**; otra vez la recupera.
 - **Deshacer**, **Rehacer** y el estado de guardado (*Guardando …*, *Guardado*) están en la fila de la nota, encima.
-- **Atajos de la cinta:** pulsa y suelta **Alt** solo: aparecen letras en las pestañas y los botones; escribe una para
+- **Atajos de la cinta:** pulsa y suelta solo la tecla **Alt** izquierda: aparecen letras en las pestañas y los botones; escribe una para
   usarla. AltGr y Ctrl+Alt nunca las muestran, así que caracteres como @ € { se escriben como siempre.
 - Señala un botón para ver su nombre y su atajo. En el móvil, la cinta es una fila que se desplaza hacia los lados,
   con botones más grandes.
