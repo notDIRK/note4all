@@ -114,7 +114,8 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.waitForFunction(() => !document.querySelector('#filter .tag'), null, { timeout: 10000 });
 	// Context menus: own menu on notes, tags and notebooks; keyboard. Editing is allowed (default): "Move …" and
 	// "Move to trash …" (0.5 stage C; without editing they are not there, tests/online/check-write-browser.js).
-	const firstNote = page.locator('#list button[data-id]').first();
+	// a plain note (B39: after the reload above the page is back in its notebook, whose newest notes are encrypted)
+	const firstNote = page.locator('#list button[data-id]:not(:has(.t.enc))').first();
 	await firstNote.click({ button: 'right' });
 	const menuItems = async () => page.locator('.cmenu button').allInnerTexts();
 	const items = await menuItems();
