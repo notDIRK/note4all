@@ -28,7 +28,7 @@ search, edit, link and share them online, without a copy in the browser.**
 - **Your server, your rules:** notes stay in your Nextcloud; the optional Joplin web app runs on its own notes
   address, isolated from your Nextcloud login.
 
-> **Version 0.5.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
+> **Version 0.6.0 in the Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
 > **[User guide](docs/guide.en.md)** · **[Roadmap](ROADMAP.md)** · [Changelog](CHANGELOG.md)
 
 ## Features

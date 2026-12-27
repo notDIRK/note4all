@@ -30,7 +30,7 @@ Desktop. Online lesen, suchen, bearbeiten, verknüpfen und teilen, ohne Kopie im
 - **Dein Server, deine Regeln:** Die Notizen bleiben in deiner Nextcloud; die optionale Joplin-Web-App läuft auf einer
   eigenen Notizadresse, getrennt von deiner Nextcloud-Anmeldung.
 
-> **Version 0.5.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
+> **Version 0.6.0 im Nextcloud App Store:** <https://apps.nextcloud.com/apps/note4all> ·
 > **[Anleitung](docs/guide.de.md)** · **[Roadmap](ROADMAP.de.md)** · [Changelog](CHANGELOG.md) (Englisch)
 
 ## Funktionen

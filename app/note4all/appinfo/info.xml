@@ -47,7 +47,7 @@ Anleitung auf Deutsch, Englisch und Spanisch: https://github.com/notDIRK/note4al
 **Vor dem Entfernen der App:** Links zum Teilen bleiben beim Deaktivieren und Entfernen erhalten (Nextcloud unterscheidet beides nicht); vorher unter Administrationseinstellungen → Note4ALL „Alle Links löschen“ drücken.
 
 Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine Marke der JOPLIN SAS.]]></description>
-	<version>0.5.0</version>
+	<version>0.6.0</version>
 	<licence>agpl</licence>
 	<author homepage="https://notdirk.de">notDIRK</author>
 	<namespace>Note4All</namespace>
@@ -56,16 +56,16 @@ Nicht verbunden mit oder unterstützt von Joplin oder Nextcloud; Joplin ist eine
 	<website>https://github.com/notDIRK/note4all</website>
 	<bugs>https://github.com/notDIRK/note4all/issues</bugs>
 	<repository type="git">https://github.com/notDIRK/note4all</repository>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/00-store-hero-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/50-editor-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/30-online-view-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/54-history-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/61-attach-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/55-backlinks-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/35-share-dialog-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/33-online-mobile-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/66-online-dark-en.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.5.0/screenshots/20-usp-joplin-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/00-store-hero-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/70-network-view-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/50-editor-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/71-mind-map-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/72-navigation-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/73-ribbon-classic-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/66-online-dark-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/35-share-dialog-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/33-online-mobile-en.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/notDIRK/note4all/v0.6.0/screenshots/20-usp-joplin-en.png</screenshot>
 	<dependencies>
 		<nextcloud min-version="33" max-version="35"/>
 	</dependencies>

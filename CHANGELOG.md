@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Highlights of 0.6.0:**
+## [0.6.0] - 2026-12-27
+
+**Highlights:**
 
 - **Network view and mind map:** see how your notes link to each other – around one note (one or two link steps), a
   notebook or all notes, coloured by notebook – or a notebook as an expandable mind map. Good for the Zettelkasten
