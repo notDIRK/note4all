@@ -497,8 +497,8 @@ aparecen en tus aplicaciones de Joplin tras su próxima sincronización.
 
 **Nota rápida** en la cabecera de la página (en el móvil, su icono ⚡), o **Alt+N** en cualquier lugar de la página (en Mac, no mientras escribes),
 crea al instante una nota nueva y pone el cursor en su texto. La primera línea se convierte en el título mientras
-escribes. La nota va a tu **libreta predeterminada**: elígela en **Aa Vista → Cuaderno predeterminado para notas
-nuevas**; en la columna izquierda aparece marcada como *Predeterminado*. Sin libreta predeterminada, Note4ALL crea la
+escribes. La nota va a tu **libreta predeterminada**: elígela en **Aa Vista → Libreta predeterminada para notas
+nuevas**; en la columna izquierda aparece marcada como *Predeterminada*. Sin libreta predeterminada, Note4ALL crea la
 primera vez una libreta **Notas rápidas** y la usa a partir de entonces.
 
 <a id="edit"></a>
