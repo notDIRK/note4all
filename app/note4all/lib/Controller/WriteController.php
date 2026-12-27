@@ -312,7 +312,8 @@ class WriteController extends Controller {
 					$meta[$k === 'pin' ? 'p' : 'f'] = $v ? true : null;
 			}
 		}
-		return self::result($this->writer->setMarks($user->getUID(), $id, $type, $icon, $meta), ['same']);
+		// ver/prev: an open editor goes on with the new version (as after a move)
+		return self::result($this->writer->setMarks($user->getUID(), $id, $type, $icon, $meta), ['same', 'ver', 'prev']);
 	}
 
 	/**

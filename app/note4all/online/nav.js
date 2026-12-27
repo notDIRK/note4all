@@ -115,7 +115,8 @@ globalThis.N4NAV = x => {
 
 	// ---- B14/B15/B20: marks ----
 	async function mark(kind, id, data) {
-		const r = await x.postJson(kind + '/' + id + '/marks', data);
+		const send = () => x.postJson(kind + '/' + id + '/marks', data);
+		const r = await (kind === 'note' ? x.aroundEditor(id, send) : send()); // the note open in the editor: with its saver
 		if (r.status !== 200 || r.j.ok !== true) { x.toast(x.writeError(r)); return r; }
 		await x.loadTree().catch(x.fail);
 		if (kind === 'note' || (x.view().kind === 'view' && x.view().view === 'favorites')) x.showList(2);
@@ -307,6 +308,8 @@ globalThis.N4NAV = x => {
 	}
 	async function moveMany(items, to) {
 		if (items.length === 1) { const i = items[0]; const r = await x.move(i.kind, i.id, to, i.title); if (r.status === 200) flash([i.id]); else x.toast(x.writeError(r)); return r; }
+		// the note open in the editor among them: saved or asked first (the move changes its file)
+		if (!(await x.leaveEditorFor(e => items.some(i => i.kind === 'note' && i.id === e.id)))) return { status: 0, j: {} };
 		const { r, done } = await bulk('move', items, to);
 		const where = to ? titleOf(x.F.get(to) || { title: '' }) : L.topLevel;
 		clearSel();
@@ -340,9 +343,11 @@ globalThis.N4NAV = x => {
 			run: to => moveMany(items, to),
 		});
 	}
-	function bulkTrashDialog() {
+	async function bulkTrashDialog() {
 		const items = selItems();
 		if (!items.length) return;
+		// the note open in the editor (or in a notebook going to the trash): saved or asked first, as for one note
+		if (!(await x.leaveEditorFor(e => items.some(i => (i.kind === 'note' && i.id === e.id) || (i.kind === 'folder' && !!e.folder && (e.folder === i.id || x.isBelow(e.folder, i.id))))))) return;
 		const ok = el('button', { type: 'button', cls: 'btn pri red', text: L.trMenu });
 		const cancel = x.cancelButton();
 		const d = x.modal({ id: 'bulk-dlg', title: fmt(L.nvTrashTitle, items.length), body: [el('p', { text: L.nvTrashBody }), el('ul', { cls: 'blist' }, ...items.slice(0, 8).map(i => el('li', { text: i.title })), items.length > 8 ? el('li', { text: '…' }) : null)], foot: [cancel, ok], focus: ok, back: $('sel-trash') });

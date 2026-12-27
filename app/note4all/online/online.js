@@ -161,7 +161,7 @@
 	// or filter, and on the phone for the column of notebooks. Written only after the address of
 	// the page's start was read (fromHash), never over a link of a note (#maps, #unlink=) or the shortcut #new.
 	let hashRead = false;
-	const VIEWS = ['all', 'recent', 'trash', 'orphans', 'conflicts', 'unlinked'];
+	const VIEWS = ['all', 'recent', 'favorites', 'trash', 'orphans', 'conflicts', 'unlinked'];
 	function placeToHash(n) {
 		if (n >= 3 || !hashRead) return;
 		if (selected && !NARROW() && document.querySelector('#reader iframe, #reader .edit')) return; // computer: the note stays in column 3, so its address too
@@ -275,7 +275,7 @@
 		syncing = on;
 		syncMarks();
 		// also while a note is edited (0.6: notes open in the editor): the list is column 2, the editor stays as it is
-		if (was && !on && listToken && !sharedOpen) showList();
+		if (was && !on && listToken && !sharedOpen && !(ed && !ID.test(ed.n.id || ''))) showList(); // a new note not saved yet keeps its row
 	}
 	async function loadTree() {
 		const t = await api('tree', {}, { col: 'tree' });
@@ -3278,6 +3278,17 @@
 	 * Before the note open in the editor goes (trash of it or of its notebook): leave the editor as on any other way
 	 * out (autosave writes, else Save / Discard / Cancel), then show the note. false: the user stays in the editor.
 	 */
+	/** A write that changes the file of the note open in the editor (0.6: its marks): it waits for a save on its way and
+	 * no save starts meanwhile; the new version becomes the saver's if the server changed the version the editor has
+	 * (prev), else the saver stops (changed elsewhere before: its next save would overwrite that change). */
+	function aroundEditor(id, send) {
+		const mine = ed?.n.id === id ? ed : null;
+		if (!mine) return send();
+		return mine.saver.exclusive(() => send().then(r => {
+			if (r.status === 200 && r.j?.ok === true && typeof r.j.ver === 'string' && r.j.ver) { if (r.j.prev === mine.saver.ver()) mine.saver.setVer(r.j.ver); else mine.saver.stale(); }
+			return r;
+		}));
+	}
 	async function leaveEditorFor(hit) {
 		if (!ed || !hit(ed.n)) return true;
 		const was = ed;
@@ -3759,7 +3770,7 @@
 	NAV = NAVF({
 		el, fmt, L, $, prefs, save, fail, loc, root, COLORS, ID, EDIT, FINE, F, kids, hiddenKids, open, node, icon, helpButton, folderTitle, folderPath,
 		renderTree, loadTree, showList, postJson, writeError, toast, menu, modal, cancelButton, moveDialog, move, canMove, isBelow, growBranch,
-		openNote, goLinked, newNote, newFolder, newFolderDialog, newGone, api,
+		openNote, goLinked, newNote, newFolder, newFolderDialog, newGone, api, aroundEditor, leaveEditorFor,
 		view: () => view, selected: () => selected, listNote: id => listNotes.get(id), dialogOpen: () => !!dlgEl || !!menuEl,
 		isLinkSel: n => !sharedOpen && !query && !filter.inc.length && !filter.exc.length && view.kind === 'link' && view.id === n.id,
 		focusLater: sel => requestAnimationFrame(() => document.querySelector(sel)?.focus()),

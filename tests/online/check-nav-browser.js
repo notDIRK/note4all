@@ -163,6 +163,24 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 			&& await page.locator(`#list .row.sub button.go[data-sub="${I.LE}"]`).count() === 1));
 		const favCnt = () => page.locator('#tree button.go[data-view="favorites"] .cnt').innerText().catch(() => '');
 		check('(B14) the count of favourites', await until(async () => await favCnt() === '2'), await favCnt());
+		// 0.6 integration: the view in the address (reload); a mark of the note open in the editor goes with its saver
+		await page.reload();
+		check('(B14) the view "Favoriten" stays after a reload (address)', await until(async () => await page.evaluate(() => location.hash) === '#view=favorites'
+			&& await page.locator('#tree .node.sel button.go[data-view="favorites"]').count() === 1, 15000), await page.evaluate(() => location.hash));
+		await page.locator(`#list .row[data-note="${I.K}"] button.go`).click();
+		await page.locator('#edit-title').waitFor({ timeout: 15000 });
+		await sleep(800);
+		await menuOf(page.locator(`#list .row[data-note="${I.K}"]`), 'Favorit entfernen');
+		check('(B14) favourite removed while the note is in the editor', await until(async () => ud(I.K)[MP]?.m?.v?.f === undefined));
+		const typeInEditor = async t => {
+		const pm = page.locator('#n4a-pm');
+		if (await pm.isVisible().catch(() => false)) { await pm.click(); await page.keyboard.press('Control+End'); }
+		else { await page.locator('#edit-body').click(); await page.keyboard.press('Control+End'); }
+		await page.keyboard.type(t);
+	};
+		await typeInEditor(' Nachtrag-fav');
+		check('(B14) … typing goes on: the autosave writes (no "changed elsewhere")', await until(async () => disk(I.K).includes('Nachtrag-fav'), 15000)
+			&& await page.locator('#edit-msg').count() === 0, await page.locator('#edit-msg').innerText().catch(() => 'no message'));
 		await shot('nav-14-fav.png');
 		// ---- B8: custom order by drag (line "between") ----
 		const marks0 = posts.length;
@@ -217,10 +235,19 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(B5) dropping into the list moves the notebook there', await until(async () => field(disk(I.AC), 'parent_id') === I.PV));
 		// ---- B4 bulk trash with undo ----
 		await goFolder(I.HA);
-		await page.locator(`#list .row[data-note="${I.H1}"] button.go`).click({ modifiers: ['Control'] });
+		// 0.6 integration: H1 open in the editor with a change not saved yet; the bulk trash leaves the editor first
+		await page.locator(`#list .row[data-note="${I.H1}"] button.go`).click();
+		await page.locator('#edit-title').waitFor({ timeout: 15000 });
+		await sleep(800);
 		await page.locator(`#list .row[data-note="${I.H2}"] button.go`).click({ modifiers: ['Control'] });
+		if (await page.locator('#list .row.msel').count() < 2) await page.locator(`#list .row[data-note="${I.H1}"] button.go`).click({ modifiers: ['Control'] });
+		await typeInEditor(' Nachtrag-trash'); // straight before the trash: the autosave has not written it yet
 		await page.locator('#sel-trash').click();
+		await page.locator('#leave-save').click({ timeout: 3000 }).catch(() => {}); // asked only without autosave
 		await page.locator('#bulk-dlg button.pri').click();
+		await sleep(4000); // a late autosave of a still open editor would come now
+		check('(B4) bulk trash of the note in the editor: its change saved first, the editor closed', await until(async () => disk(I.H1).includes('Nachtrag-trash')
+			&& await page.locator('#edit-title').count() === 0), (await page.locator('#edit-title').count()) + ' ' + disk(I.H1).slice(0, 60));
 		check('(B4) bulk trash', await until(async () => field(disk(I.H1), 'deleted_time') !== '0' && field(disk(I.H2), 'deleted_time') !== '0'));
 		await until(async () => /Rückgängig/.test(await toastText()));
 		await page.locator('#toast button', { hasText: 'Rückgängig' }).click();
