@@ -147,14 +147,15 @@ setTimeout(() => { console.log('FAIL watchdog: stuck in step "' + phase + '"'); 
 		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
 		await until(() => listHas(I.A));
 		await page.locator(`#list .row[data-note="${I.A}"] button.go`).click();
-		await page.locator('#edit-note').click();
-		await page.locator('#edit-body').waitFor({ timeout: 15000 });
+		await page.locator('#edit-body').waitFor({ timeout: 15000 }); // updated on purpose (B16): the note opens in the editor
 		const save = req => req.method() === 'POST' && new RegExp('/online/api/note/' + I.A + '$').test(req.url());
 		await page.route(new RegExp('/online/api/note/' + I.A + '$'), (route, req) => (save(req) ? undefined : route.continue()));
 		await page.locator('#edit-body').press('End');
 		await page.locator('#edit-body').type(' Robust eins');
 		await page.locator(`#list .row[data-note="${I.K}"] button.go`).click();
-		const kOpen = () => page.locator('#reader h2').innerText({ timeout: 1000 }).then(t => /Kickoff/.test(t), () => false);
+		// updated on purpose (B16): the clicked note opens in the editor (its title in the field) or, else, the reading view
+		const kOpen = async () => (await page.locator('#reader h2').innerText({ timeout: 1000 }).then(t => /Kickoff/.test(t), () => false))
+			|| (await page.locator('#edit-title').inputValue({ timeout: 1000 }).then(t => /Kickoff/.test(t), () => false));
 		const dlg = () => page.locator('#leave-dlg').count().then(c => c > 0);
 		const said = await until(async () => (await kOpen()) || (await dlg()), 50000);
 		await shot('robust-leave-hang.png');
@@ -168,8 +169,7 @@ setTimeout(() => { console.log('FAIL watchdog: stuck in step "' + phase + '"'); 
 		step('leave while the save fails');
 		// ---- leaving while the save fails at once: asked, "Abbrechen" keeps the editor and the text ----
 		await page.locator(`#list .row[data-note="${I.A}"] button.go`).click();
-		await page.locator('#edit-note').click();
-		await page.locator('#edit-body').waitFor({ timeout: 15000 });
+		await page.locator('#edit-body').waitFor({ timeout: 15000 }); // updated on purpose (B16): the note opens in the editor
 		await page.route(new RegExp('/online/api/note/' + I.A + '$'), (route, req) => (save(req) ? route.abort('failed') : route.continue()));
 		await page.locator('#edit-body').press('End');
 		await page.locator('#edit-body').type(' Robust zwei');

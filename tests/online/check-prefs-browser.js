@@ -134,7 +134,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(B39) phone: after a reload the notebook\'s list again (column 2)', await lvl() === '2' && await Ph.locator(`#list .row[data-note="${I.K}"]`).count() > 0
 			&& await Ph.locator(`#tree .node.sel button.go[data-folder="${I.P}"]`).count() === 1, await lvl());
 		await Ph.locator(`#list .row[data-note="${I.K}"] button.go`).click();
-		await Ph.locator('#reader iframe').waitFor({ timeout: 15000 });
+		await Ph.locator('#rmain > iframe, #edit-body').first().waitFor({ state: 'attached', timeout: 15000 }); // B16: reading view or editor
 		check('(B39) phone: a note opened, the address names it', await hash() === '#note=' + I.K && await lvl() === '3', await hash());
 		await Ph.locator('#p3 .back').click();
 		check('(B39) phone: back to the list, the address names the notebook again (not the note)', await until(async () => await hash() === '#folder=' + I.P, 3000) && await lvl() === '2', await hash());
@@ -156,7 +156,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(B39) phone: "Alle Notizen" also stays after a reload (column 2)', await hash() === '#view=all' && await lvl() === '2', await hash() + ' ' + await lvl());
 		// the note's own address (links, bookmarks) still opens the note, its notebook in column 2
 		await Ph.goto(ONLINE + '#note=' + I.A);
-		await Ph.locator('#reader iframe').waitFor({ timeout: 15000 });
+		await Ph.locator('#rmain > iframe, #edit-body').first().waitFor({ state: 'attached', timeout: 15000 }); // B16: reading view or editor
 		check('(B39) #note= still opens the note', await lvl() === '3' && await hash() === '#note=' + I.A);
 
 		// ---- B39: through the login page the place is kept ----

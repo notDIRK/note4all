@@ -67,13 +67,12 @@ const IDS = Object.values(I);
 		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
 		await page.locator(`#list [data-note="${I.A}"]`).first().waitFor({ timeout: 10000 });
 		await page.locator(`#list [data-note="${I.B}"] button.go, #list button.go[data-note="${I.B}"]`).first().click();
-		await page.locator('#edit-note').waitFor({ timeout: 10000 });
+		await page.locator('#edit-body').waitFor({ state: 'attached', timeout: 10000 }); // updated on purpose (B16): opens in the editor
 		await page.fill('#q', SEARCH);
 		await until(async () => await page.locator(`#list [data-note="${I.A}"]`).count() > 0 && await page.locator(`#list [data-note="${I.B}"]`).count() === 0, 10000);
 		await sleep(800);
 		await page.fill('#q', '');
 		await sleep(800);
-		await page.locator('#edit-note').click();
 		await page.locator('#edit-body').waitFor({ timeout: 10000 });
 		await page.locator('#edit-body').press('End');
 		const saving = page.waitForResponse(r => r.request().method() === 'POST' && new RegExp('/online/api/note/' + I.B + '$').test(r.url()), { timeout: 20000 });

@@ -14,6 +14,14 @@ const M = JSON.parse(fs.readFileSync(process.env.MANIFEST, 'utf8'));
 const OUT = process.env.OUT || '.';
 let fails = 0, n = 0;
 const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log('FAIL ' + name + (detail ? ': ' + detail : '')); } };
+// B16 (0.6): with editing on, a note opens in the editor; this suite checks the reading view (sandboxed frame), so it
+// goes there by "⋯ › Leseansicht" once the editor is open (a note that cannot be edited stays in the reading view)
+async function toReader(p) {
+	if (!(await p.locator('#edit-body').waitFor({ state: 'attached', timeout: 10000 }).then(() => true, () => false))) return;
+	await p.locator('#more-btn').click();
+	await p.locator('.cmenu [role=menuitem]', { hasText: 'Leseansicht' }).first().click();
+	await p.locator('#rmain > iframe').waitFor({ timeout: 10000 });
+}
 
 (async () => {
 	const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
@@ -150,6 +158,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.waitForFunction(() => document.querySelectorAll('#list button[data-id]').length === 4, null, { timeout: 10000 });
 	for (const id of ['script', 'external', 'html', 'svgres'].map(k => M.attack[k])) {
 		await page.locator(`#list button[data-id="${id}"]`).click();
+		await toReader(page); // updated on purpose (B16): notes open in the editor
 		const frame = page.frameLocator('#reader iframe');
 		await frame.locator('article').waitFor({ timeout: 10000 });
 	}
@@ -164,6 +173,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.fill('#q', 'Link auf Notiz');
 	await page.locator(`#list button[data-id="${M.attack.notelink}"]`).waitFor({ timeout: 10000 });
 	await page.locator(`#list button[data-id="${M.attack.notelink}"]`).click();
+	await toReader(page);
 	const frame = page.frameLocator('#reader iframe');
 	await frame.locator('img').waitFor({ timeout: 10000 });
 	await page.waitForTimeout(800);
@@ -175,6 +185,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.screenshot({ path: path.join(OUT, 'online-image.png') });
 	await frame.locator('a', { hasText: 'zur ersten' }).click();
 	await page.waitForFunction(id => location.hash === '#note=' + id, M.notes[0], { timeout: 10000 });
+	await toReader(page);
 	await page.frameLocator('#reader iframe').locator('h1').waitFor({ timeout: 10000 });
 	const h1 = await page.frameLocator('#reader iframe').locator('h1').innerText();
 	check('note link opens the linked note', h1.startsWith('Notiz 00000'), h1);
@@ -183,6 +194,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.locator(`#list button[data-id="${M.big_note}"]`).waitFor({ timeout: 10000 });
 	const tb = Date.now();
 	await page.locator(`#list button[data-id="${M.big_note}"]`).click();
+	await toReader(page);
 	// Over the Markdown limit (256 KB): shown whole as plain text, with a notice.
 	await page.frameLocator('#reader iframe').locator('pre', { hasText: /Ende\s*$/ }).waitFor({ state: 'attached', timeout: 20000 });
 	const bigMs = Date.now() - tb;
@@ -191,6 +203,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	// "Show formatted": a 370 KB note is plain text with the button; a click formats it in the same frame.
 	await page.fill('#q', 'Formatierbar');
 	await page.locator(`#list button[data-id="${M.fmt_note}"]`).click({ timeout: 10000 });
+	await toReader(page);
 	const fmtFrame = page.frameLocator('#reader iframe');
 	await fmtFrame.locator('a.n4a-fmt').waitFor({ timeout: 20000 });
 	const plainBefore = await fmtFrame.locator('pre').count() === 1 && await fmtFrame.locator('h1').count() === 0;
@@ -222,6 +235,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.fill('#q', 'Angriff extern');
 	await page.locator(`#list button[data-id="${M.attack.external}"]`).waitFor({ timeout: 10000 });
 	await page.locator(`#list button[data-id="${M.attack.external}"]`).click();
+	await toReader(page);
 	const ext = page.frameLocator('#reader iframe').locator('a[href="https://evil.example/t.png"]');
 	await ext.waitFor({ timeout: 10000 });
 	check('external link: target _blank, rel noopener noreferrer', (await ext.getAttribute('target')) === '_blank' && /noopener/.test(await ext.getAttribute('rel')) && /noreferrer/.test(await ext.getAttribute('rel')));
@@ -244,6 +258,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await mp.locator('#list button[data-id]').first().waitFor({ timeout: 10000 });
 	check('phone: notebook opens level 2 with a back button', JSON.stringify(await vis()) === JSON.stringify({ p1: false, p2: true, p3: false }) && await mp.locator('#p2 .back').isVisible());
 	await mp.locator('#list button[data-id]').first().click();
+	await toReader(mp);
 	await mp.locator('#reader iframe').waitFor({ timeout: 10000 });
 	check('phone: note opens level 3', JSON.stringify(await vis()) === JSON.stringify({ p1: false, p2: false, p3: true }));
 	await mp.screenshot({ path: path.join(OUT, 'online-phone.png') });
@@ -267,6 +282,7 @@ const check = (name, ok, detail = '') => { n++; if (!ok) { fails++; console.log(
 	await page.reload();
 	await page.locator('#list button[data-id]').first().waitFor({ timeout: 30000 });
 	await page.locator('#list button[data-id]').first().click();
+	await toReader(page);
 	await page.frameLocator('#reader iframe').locator('article').waitFor({ timeout: 10000 });
 	await page.waitForTimeout(500);
 	const entries = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.includes('/online/')).map(e => [e.name.replace(location.origin, ''), e.transferSize, e.initiatorType]));

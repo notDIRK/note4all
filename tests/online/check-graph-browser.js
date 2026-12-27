@@ -43,6 +43,11 @@ const lum = rgb => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); return
 		}
 		await page.goto('about:blank'); // a fresh page (the same address with only the hash would not load again)
 		await page.goto(ONLINE + '#note=' + id);
+		// updated on purpose (B16): the note opens in the editor; the network view's button is in the reading view
+		if (await page.locator('#edit-body').waitFor({ state: 'attached', timeout: 30000 }).then(() => true, () => false)) {
+			await page.locator('#more-btn').click();
+			await page.locator('.cmenu [role=menuitem]', { hasText: 'Leseansicht' }).first().click();
+		}
 		await page.locator('#reader iframe').waitFor({ timeout: 30000 });
 	};
 	const nodeIds = () => page.$$eval('#graph-svg g.gn[data-id]', gs => gs.map(g => g.dataset.id).sort());
