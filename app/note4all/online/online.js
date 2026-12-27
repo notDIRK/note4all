@@ -784,6 +784,7 @@
 		}
 		leaveShared();
 		diag('note', 'open' + (/^[a-z]{1,12}$/.test(how) ? ' (' + how + ')' : '') + (n.enc ? ' encrypted' : '') + (n.id === selected ? ' again' : ''));
+		const other = n.id !== selected; // another note than the one shown (the history's way back is for that one only)
 		selected = n.id;
 		current = n;
 		document.querySelectorAll('#list .row.sel').forEach(b => b.classList.remove('sel'));
@@ -792,7 +793,7 @@
 		reader.textContent = '';
 		// B16: where editing is possible the note opens in the editor at once; the reading view stays when the
 		// user chose it ("⋯ › Leseansicht", the page history) or when the editor cannot open (the reason is shown)
-		if (how === 'user' || n.id !== selected) histBack = false;
+		if (how === 'user' || other) histBack = false;
 		if (how === 'read') readFor = n.id; else if (readFor !== n.id || how === 'user') readFor = null;
 		// column 3 in a wrapper from the start: the page history opens beside it without moving the note's frame
 		// (a moved iframe loads again)
@@ -2158,10 +2159,13 @@
 		try {
 			const r = await api('prefs');
 			const same = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
+			const navChanged = !!NAV?.takePrefs(r.nav); // sort, collapsed sections
 			if (!same(r.hidden, hiddenIds) || !same(r.hiddenNotes, hiddenNoteIds) || !same(r.hiddenTags, hiddenTagIds)) {
 				takeHidden(r);
 				if (!tree) { await loadTree(); showList(); } // refreshAll reads the tree itself
-			}
+			} else if (navChanged && !tree) renderTree();
+			if (typeof r.theme === 'string' && (r.theme === 'auto' ? prefs.theme === 'light' || prefs.theme === 'dark' : r.theme !== prefs.theme)) showTheme(r.theme);
+			if (typeof r.ribbon === 'string') prefs.ribbon = r.ribbon; // the next editor opens with it (an open one keeps its own)
 			if (r.view && JSON.stringify(r.view) !== JSON.stringify(vset)) { vset = { ...vset, ...r.view }; applyView(); }
 			for (const k of ['openEdit', 'keepMeta', 'maps', 'editor', 'pwaHint']) if (k in r) prefs[k] = r[k];
 			if (typeof r.autosave === 'boolean' && !ed) autosave = r.autosave;
@@ -3732,11 +3736,15 @@
 		const t = themeAttr();
 		if (t) d.documentElement.dataset.theme = t; else delete d.documentElement.dataset.theme;
 	}
-	function setTheme(t) {
+	/** Shows light/dark t on the page and in the note frames open now (also when another device chose it, B37). */
+	function showTheme(t) {
 		prefs.theme = t;
 		themeOf(document);
 		for (const fr of document.querySelectorAll('iframe')) { try { const d = fr.contentDocument; if (d && d.URL !== 'about:blank') themeOf(d); } catch { /* not ours */ } }
 		$('theme-btn')?.querySelector('use')?.setAttribute('href', '#i-' + ({ light: 'sun', dark: 'moon' }[t] || 'auto'));
+	}
+	function setTheme(t) {
+		showTheme(t);
 		save({ theme: t }).catch(() => {}); // a setting of the account (all devices)
 	}
 	(() => {

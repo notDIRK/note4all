@@ -888,6 +888,28 @@ st, j = s.post('bulk', {'action': 'move', 'items': [{'type': 'note', 'id': na}, 
 it = items(u1)
 check('bulk move: both moved', st == 200 and j.get('ok') is True and j.get('done') == 2 and it[na]['props']['parent_id'] == BOOK_SUB == it[nb]['props']['parent_id'], f'{st} {j}')
 unchanged(u1, before, {f'{na}.md', f'{nb}.md'}, 'bulk move')
+# B30 (0.6): moved and moved back within the same second, the file keeps size and mtime, and Nextcloud keeps its etag
+# (its scanner reuses the etag of an unchanged storage mtime): the index must still see the second move. Repeated until
+# both moves landed in one second (the two answers' versions share the etag), else the case was not reached.
+st, j = s.post('create/note', {'folder': BOOK_TOP, 'title': 'Same second', 'body': 's'})
+ns = j.get('id')
+in_list = lambda f: ns in [n['id'] for n in (s.json(f'notes?folder={f}')[1] or {}).get('notes', [])]
+reached = stale = 0
+for _ in range(8):
+    while time.time() % 1 > 0.3:
+        time.sleep(0.05)
+    _, j1 = s.post(f'note/{ns}/move', {'folder': BOOK_SUB})
+    in_list(BOOK_SUB)  # the index reads the note in its new notebook
+    _, j2 = s.post(f'note/{ns}/move', {'folder': BOOK_TOP})
+    same = (j1 or {}).get('ver', 'a').split(':')[0] == (j2 or {}).get('ver', 'b').split(':')[0]
+    if same:
+        reached += 1
+        stale += 0 if (in_list(BOOK_TOP) and not in_list(BOOK_SUB)) else 1
+    else:
+        in_list(BOOK_TOP)
+    time.sleep(1.1)
+check('B30: a note moved and moved back in one second is listed where it is (index not stale)', reached > 0 and stale == 0,
+      f'same-second cases {reached}, stale {stale}')
 # stops at the first failing item: the one after it stays untouched
 before = sums(u1)
 st, j = s.post('bulk', {'action': 'trash', 'items': [{'type': 'note', 'id': na}, {'type': 'note', 'id': 'b' * 32}, {'type': 'note', 'id': nb}]})

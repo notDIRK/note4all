@@ -15,7 +15,7 @@ const I = JSON.parse(fs.readFileSync(process.env.MANIFEST, 'utf8'));
 const OUT = process.env.OUT || '.';
 const USER = process.env.USER_1;
 const ONLINE = NC + '/index.php/apps/note4all/online/';
-const KEYS = ['online_hidden', 'online_hidden_notes', 'online_hidden_tags', 'online_view'];
+const KEYS = ['online_hidden', 'online_hidden_notes', 'online_hidden_tags', 'online_view', 'online_nav', 'online_ribbon', 'online_theme'];
 let fails = 0, n = 0, at = '';
 const check = (name, ok, detail = '') => { n++; at = name; console.log((ok ? 'PASS ' : 'FAIL ') + name + (!ok && detail ? ': ' + detail : '')); if (!ok) fails++; };
 const occ = (...a) => execFileSync('docker', ['exec', '-u', 'www-data', C, 'php', 'occ', ...a], { encoding: 'utf8' });
@@ -121,6 +121,26 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await until(() => /"lh":"xl"/.test(setting('online_view')), 5000);
 		const v = setting('online_view');
 		check('(B38) view: font size of A and line spacing of B both kept', /"fs":"l"/.test(v) && /"lh":"xl"/.test(v), v);
+
+		// ---- B37: another device changes the sort and sections, the ribbon and light/dark: A takes them over when shown again ----
+		at = 'B37 nav/ribbon/theme';
+		occ('user:setting', USER, 'note4all', 'online_nav', JSON.stringify({ sort: 'za', closed: ['tags'], sizes: {} }));
+		occ('user:setting', USER, 'note4all', 'online_ribbon', 'classic');
+		occ('user:setting', USER, 'note4all', 'online_theme', 'dark');
+		const sortText = () => A.locator('#nb-sort').innerText().catch(() => '');
+		const themeOfA = () => A.evaluate(() => document.documentElement.dataset.theme || '');
+		const tagsClosed = () => A.locator('#tree .navsec[data-sec="tags"] .secbody[hidden]').count().then(c => c === 1);
+		check('negative control: A still has its sort and theme before it comes back', !/Z–A/.test(await sortText()) && await themeOfA() !== 'dark', await sortText() + ' ' + await themeOfA());
+		await comeBack(A);
+		check('(B37) A takes the sort over without a reload', await until(async () => /Z–A/.test(await sortText()), 8000), await sortText());
+		check('(B37) ... and the collapsed section', await until(tagsClosed, 5000));
+		check('(B37) A takes light/dark over without a reload', await until(async () => await themeOfA() === 'dark', 5000), await themeOfA());
+		await A.locator(`#list .row[data-note="${I.A}"] button.go`).click();
+		await A.locator('#edit-wys .n4a-rb').waitFor({ timeout: 15000 });
+		check('(B37) the next editor opens with the ribbon of the other device', await until(async () => await A.locator('#edit-wys .n4a-rb').getAttribute('data-layout') === 'classic', 5000),
+			await A.locator('#edit-wys .n4a-rb').getAttribute('data-layout').catch(() => ''));
+		check('(B37) taking them over writes nothing back', setting('online_theme') === 'dark' && setting('online_ribbon') === 'classic' && /"za"/.test(setting('online_nav')));
+		for (const k of ['online_nav', 'online_ribbon', 'online_theme']) occ('user:setting', '--delete', USER, 'note4all', k);
 		}
 
 		// ---- B39: the address says where the page is; a reload stays there (phone: also the column) ----

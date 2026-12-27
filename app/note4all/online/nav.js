@@ -14,7 +14,7 @@ globalThis.N4NAV = x => {
 	const nav = { sort: 'custom', sizes: {}, closed: [], ...(x.prefs.nav || {}) };
 	if (!nav.sizes || Array.isArray(nav.sizes)) nav.sizes = {}; // PHP sends an empty object as []
 	let navTimer = null;
-	const saveNav = () => { clearTimeout(navTimer); navTimer = setTimeout(() => x.save({ nav }).catch(x.fail), 400); };
+	const saveNav = () => { clearTimeout(navTimer); navTimer = setTimeout(() => { navTimer = null; x.save({ nav }).catch(x.fail); }, 400); };
 	const PHONE = () => matchMedia('(max-width: 760px), (pointer: coarse)').matches;
 	const typing = t => !!t?.closest?.('input,textarea,select,[contenteditable=""],[contenteditable="true"],.ProseMirror,#reader .edit .body');
 	const titleOf = f => x.folderTitle(f);
@@ -686,6 +686,17 @@ globalThis.N4NAV = x => {
 		order, section, splitters, keepScroll, restoreScroll, header, folderItems, noteItems, colorDot, pinMark, paint, dragSource, treeDrop,
 		installSelection, installMenus, linked, pinnedFirst, clearLinks: () => linkCache.clear(), sortLabel: () => sortLabel(nav.sort),
 		sortMenu: b => x.menu({ clientX: 0, clientY: 0, target: b }, sortItems(''), b), endDrag,
+		// B37: the sort and the collapsed sections another device saved (the section sizes stay this device's until the
+		// next load, as the column widths); not while a change of this page is still waiting to be saved. true = changed
+		takePrefs: n => {
+			if (navTimer !== null || !n || typeof n !== 'object') return false;
+			const sort = ['custom', 'az', 'za'].includes(n.sort) ? n.sort : 'custom';
+			const closed = Array.isArray(n.closed) ? n.closed.filter(k => typeof k === 'string') : [];
+			if (sort === nav.sort && JSON.stringify([...closed].sort()) === JSON.stringify([...nav.closed].sort())) return false;
+			nav.sort = sort;
+			nav.closed = closed;
+			return true;
+		},
 		// B35: the one note being dragged (for a link into the editor's text), else null
 		dragNote: () => (drag && drag.items.length === 1 && drag.items[0].kind === 'note' ? drag.items[0] : null),
 	};

@@ -30,7 +30,9 @@ use Psr\Log\LoggerInterface;
  * user in the app's own app data (IndexStore, never in the user's files) with the sync folder's etag. Nextcloud
  * propagates every change below the folder to its etag: an unchanged etag means an unchanged folder, the stored index
  * is used as it is. Otherwise the folder is listed once and only `<id>.md` files whose etag/size/mtime changed are
- * read again.
+ * read again. A file rewritten within the same second with the same size keeps its etag and mtime (Nextcloud's scanner
+ * reuses the etag of an unchanged storage mtime, seen on NC 33-35): a file read while its mtime is that recent is
+ * stored with a mark (RECENT), so the next listing reads it once more.
  *
  * Built in steps: one call of load() reads at most the step limit (OnlineSettings::step()) or for the time budget,
  * then stores what it has with the files still to read ("pending"). The first index of a large collection is thus
@@ -47,6 +49,7 @@ class Index {
 	private const LINK_CHUNK = 1048576; // the rest of a large note is read in chunks of this size for its links
 	private const MAX_LINKS = 200; // as Marks::note
 	private const TAIL = 65536;
+	private const RECENT = 2; // seconds: a file whose mtime is this close to now may still change unseen (see above)
 	private const INDEXED = [SyncItem::NOTE, SyncItem::FOLDER, SyncItem::RESOURCE, SyncItem::TAG, SyncItem::NOTE_TAG];
 	public const NAME = '/^([0-9a-f]{32})\.md\z/';
 
@@ -118,7 +121,7 @@ class Index {
 	 * 'complete' is false while files are still to be read ('pending' of 'total'); 'built' is true once the index
 	 * was complete at least once (then the items are those of the last complete state plus what was read since).
 	 * @param float $budget seconds of reading in this call
-	 * @return array{etag: string, items: array<string, array>, files: array<string, array{0: string, 1: int, 2: int}>, pending: list<array>, total: int, built: bool, complete: bool}|null
+	 * @return array{etag: string, items: array<string, array>, files: array<string, array{0: string, 1: int, 2: int, 3?: string}>, pending: list<array>, total: int, built: bool, complete: bool}|null
 	 */
 	/** load() again, past the result kept for this request (another request may have finished updating meanwhile). */
 	public function reload(string $uid, float $budget = 1.5): ?array {
@@ -373,7 +376,9 @@ class Index {
 				}
 			}
 			$this->stats['parsed']++;
-			$index['files'][$name] = $sig;
+			// B30: still in the second of its last write: a further write in it may keep etag, size and mtime, so
+			// this signature with a mark that no listing matches (the file is read again then)
+			$index['files'][$name] = $sig[2] >= time() - self::RECENT ? [...$sig, 'recent'] : $sig;
 			unset($index['items'][$id], $index['bad'][$name]);
 			$this->texts[$id] = null;
 			if ($item === null || $item['id'] !== $id) {

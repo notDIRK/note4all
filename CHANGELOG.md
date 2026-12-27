@@ -67,6 +67,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Online view: a note moved and moved back (or otherwise rewritten with the same size) within one second was still
+  listed in its old place until it changed again: Nextcloud keeps the file's etag then, so the index now reads a file
+  written that recently once more at the next listing (B30, seen as "undo" of a bulk move on NC 34/35).
+- Online view: back in the tab, the page also takes over the notebook sort, collapsed sections, light/dark and the
+  ribbon layout another device saved (B37); the ribbon applies to the next editor.
 - Online view: a new note could leave its editor on its own and show the note opened before, when the notebooks
   were drawn again meanwhile (after a save or a tag change, on a slow server); the address now no longer names the
   previous note while a new one is written.
