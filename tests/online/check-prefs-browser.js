@@ -131,6 +131,9 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		const themeOfA = () => A.evaluate(() => document.documentElement.dataset.theme || '');
 		const tagsClosed = () => A.locator('#tree .navsec[data-sec="tags"] .secbody[hidden]').count().then(c => c === 1);
 		check('negative control: A still has its sort and theme before it comes back', !/Z–A/.test(await sortText()) && await themeOfA() !== 'dark', await sortText() + ' ' + await themeOfA());
+		const postsA = [];
+		const onReq = r => { if (r.method() === 'POST' && r.url().includes('/online/api/prefs')) postsA.push(r.postData() || ''); };
+		A.on('request', onReq);
 		await comeBack(A);
 		check('(B37) A takes the sort over without a reload', await until(async () => /Z–A/.test(await sortText()), 8000), await sortText());
 		check('(B37) ... and the collapsed section', await until(tagsClosed, 5000));
@@ -139,7 +142,21 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await A.locator('#edit-wys .n4a-rb').waitFor({ timeout: 15000 });
 		check('(B37) the next editor opens with the ribbon of the other device', await until(async () => await A.locator('#edit-wys .n4a-rb').getAttribute('data-layout') === 'classic', 5000),
 			await A.locator('#edit-wys .n4a-rb').getAttribute('data-layout').catch(() => ''));
-		check('(B37) taking them over writes nothing back', setting('online_theme') === 'dark' && setting('online_ribbon') === 'classic' && /"za"/.test(setting('online_nav')));
+		A.off('request', onReq);
+		check('(B37) taking them over writes nothing back', postsA.length === 0 && setting('online_theme') === 'dark' && setting('online_ribbon') === 'classic' && /"za"/.test(setting('online_nav')), postsA.join(' | ').slice(0, 200));
+		// a choice of this page whose save is still on its way is newer than what the server reads back meanwhile
+		const slow = async route => { await sleep(2500); await route.continue().catch(() => {}); };
+		const prefsUrl = u => u.toString().includes('/online/api/prefs');
+		await A.route(prefsUrl, (route, req) => req.method() === 'POST' ? slow(route) : route.continue().catch(() => {}));
+		await A.locator('header #theme-btn').click();
+		await A.locator('.cmenu [role=menuitemradio]').nth(1).click(); // "Hell"
+		await sleep(200);
+		await comeBack(A); // its GET answers "dark" (the save of "Hell" is not there yet)
+		await sleep(1200);
+		check('(B37) a choice being saved is not undone by coming back meanwhile', await themeOfA() === 'light', await themeOfA());
+		await A.unroute(prefsUrl);
+		await until(() => setting('online_theme') === 'light', 8000);
+		check('(B37) ... and it is stored', setting('online_theme') === 'light', setting('online_theme'));
 		for (const k of ['online_nav', 'online_ribbon', 'online_theme']) occ('user:setting', '--delete', USER, 'note4all', k);
 		}
 

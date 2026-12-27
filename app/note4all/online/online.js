@@ -113,13 +113,19 @@
 		if (!r.ok) throw new Error(path + ': HTTP ' + r.status);
 		return r.json();
 	};
+	// B37: settings this page saves (count, in flight): what the server reads back meanwhile may be older than them
+	const prefSaves = { n: 0, busy: 0 };
 	const save = async body => {
-		const r = await fetch(base + 'api/prefs', {
-			method: 'POST', cache: 'no-store', credentials: 'same-origin', body: JSON.stringify(body),
-			headers: { 'X-Note4ALL': '1', requesttoken: token, 'Content-Type': 'application/json' },
-		});
-		if (!r.ok) throw new Error('prefs: HTTP ' + r.status);
-		return r.json();
+		prefSaves.n++;
+		prefSaves.busy++;
+		try {
+			const r = await fetch(base + 'api/prefs', {
+				method: 'POST', cache: 'no-store', credentials: 'same-origin', body: JSON.stringify(body),
+				headers: { 'X-Note4ALL': '1', requesttoken: token, 'Content-Type': 'application/json' },
+			});
+			if (!r.ok) throw new Error('prefs: HTTP ' + r.status);
+			return r.json();
+		} finally { prefSaves.busy--; }
 	};
 	const lang = document.documentElement.lang || undefined;
 	// dates, times and numbers in the user's Nextcloud locale ("Gebietsschema", e.g. English with de_DE: 24 hours; B3
@@ -2034,6 +2040,7 @@
 	let ribbonSaving = Promise.resolve();
 	function saveRibbon(layout, collapsed) {
 		prefs.ribbon = layout + (collapsed ? '-collapsed' : '');
+		prefSaves.n++; // its save may wait for the one before
 		ribbonSaving = ribbonSaving.then(() => save({ ribbon: prefs.ribbon })).catch(() => {}); // one after the other: the last choice stays
 	}
 	/** B31: the items of the ribbon's tabs "Ansicht" and "Notiz" (the note's actions; the same as in "⋯"). */
@@ -2157,15 +2164,18 @@
 		if (prefsLoading) return;
 		prefsLoading = true;
 		try {
+			const n0 = prefSaves.n;
 			const r = await api('prefs');
+			// a setting this page saved since (or is saving) is newer than this answer: those stay as they are
+			const mine = prefSaves.n !== n0 || prefSaves.busy > 0;
 			const same = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
-			const navChanged = !!NAV?.takePrefs(r.nav); // sort, collapsed sections
+			const navChanged = !mine && !!NAV?.takePrefs(r.nav); // sort, collapsed sections
 			if (!same(r.hidden, hiddenIds) || !same(r.hiddenNotes, hiddenNoteIds) || !same(r.hiddenTags, hiddenTagIds)) {
 				takeHidden(r);
 				if (!tree) { await loadTree(); showList(); } // refreshAll reads the tree itself
 			} else if (navChanged && !tree) renderTree();
-			if (typeof r.theme === 'string' && (r.theme === 'auto' ? prefs.theme === 'light' || prefs.theme === 'dark' : r.theme !== prefs.theme)) showTheme(r.theme);
-			if (typeof r.ribbon === 'string') prefs.ribbon = r.ribbon; // the next editor opens with it (an open one keeps its own)
+			if (!mine && typeof r.theme === 'string' && (r.theme === 'auto' ? prefs.theme === 'light' || prefs.theme === 'dark' : r.theme !== prefs.theme)) showTheme(r.theme);
+			if (!mine && typeof r.ribbon === 'string') prefs.ribbon = r.ribbon; // the next editor opens with it (an open one keeps its own)
 			if (r.view && JSON.stringify(r.view) !== JSON.stringify(vset)) { vset = { ...vset, ...r.view }; applyView(); }
 			for (const k of ['openEdit', 'keepMeta', 'maps', 'editor', 'pwaHint']) if (k in r) prefs[k] = r[k];
 			if (typeof r.autosave === 'boolean' && !ed) autosave = r.autosave;

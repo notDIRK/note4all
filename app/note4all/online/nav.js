@@ -689,7 +689,7 @@ globalThis.N4NAV = x => {
 		// B37: the sort and the collapsed sections another device saved (the section sizes stay this device's until the
 		// next load, as the column widths); not while a change of this page is still waiting to be saved. true = changed
 		takePrefs: n => {
-			if (navTimer !== null || !n || typeof n !== 'object') return false;
+			if (navTimer !== null || drag || !n || typeof n !== 'object') return false; // not during a drag either
 			const sort = ['custom', 'az', 'za'].includes(n.sort) ? n.sort : 'custom';
 			const closed = Array.isArray(n.closed) ? n.closed.filter(k => typeof k === 'string') : [];
 			if (sort === nav.sort && JSON.stringify([...closed].sort()) === JSON.stringify([...nav.closed].sort())) return false;

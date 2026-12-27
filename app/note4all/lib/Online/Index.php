@@ -32,7 +32,9 @@ use Psr\Log\LoggerInterface;
  * is used as it is. Otherwise the folder is listed once and only `<id>.md` files whose etag/size/mtime changed are
  * read again. A file rewritten within the same second with the same size keeps its etag and mtime (Nextcloud's scanner
  * reuses the etag of an unchanged storage mtime, seen on NC 33-35): a file read while its mtime is that recent is
- * stored with a mark (RECENT), so the next listing reads it once more.
+ * stored with a mark (RECENT), so the next listing reads it once more. That listing comes with the next change of the
+ * folder's etag, which Nextcloud gives a new value on every write through its file API (a write to an external storage
+ * that Nextcloud has not scanned yet is not seen at all, as before).
  *
  * Built in steps: one call of load() reads at most the step limit (OnlineSettings::step()) or for the time budget,
  * then stores what it has with the files still to read ("pending"). The first index of a large collection is thus
@@ -378,7 +380,7 @@ class Index {
 			$this->stats['parsed']++;
 			// B30: still in the second of its last write: a further write in it may keep etag, size and mtime, so
 			// this signature with a mark that no listing matches (the file is read again then)
-			$index['files'][$name] = $sig[2] >= time() - self::RECENT ? [...$sig, 'recent'] : $sig;
+			$index['files'][$name] = abs(time() - $sig[2]) <= self::RECENT ? [...$sig, 'recent'] : $sig; // not a far future mtime (clock skew): read once, as any file
 			unset($index['items'][$id], $index['bad'][$name]);
 			$this->texts[$id] = null;
 			if ($item === null || $item['id'] !== $id) {

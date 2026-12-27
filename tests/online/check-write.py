@@ -895,8 +895,10 @@ st, j = s.post('create/note', {'folder': BOOK_TOP, 'title': 'Same second', 'body
 ns = j.get('id')
 in_list = lambda f: ns in [n['id'] for n in (s.json(f'notes?folder={f}')[1] or {}).get('notes', [])]
 reached = stale = 0
-for _ in range(8):
-    while time.time() % 1 > 0.3:
+for _ in range(15):
+    if reached >= 3:
+        break
+    while time.time() % 1 > 0.2:
         time.sleep(0.05)
     _, j1 = s.post(f'note/{ns}/move', {'folder': BOOK_SUB})
     in_list(BOOK_SUB)  # the index reads the note in its new notebook
@@ -910,6 +912,7 @@ for _ in range(8):
     time.sleep(1.1)
 check('B30: a note moved and moved back in one second is listed where it is (index not stale)', reached > 0 and stale == 0,
       f'same-second cases {reached}, stale {stale}')
+s.post(f'note/{ns}/trash', {})
 # stops at the first failing item: the one after it stays untouched
 before = sums(u1)
 st, j = s.post('bulk', {'action': 'trash', 'items': [{'type': 'note', 'id': na}, {'type': 'note', 'id': 'b' * 32}, {'type': 'note', 'id': nb}]})
