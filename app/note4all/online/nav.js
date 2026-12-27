@@ -392,14 +392,21 @@ globalThis.N4NAV = x => {
 			if (!sel.has(k)) clearSel();
 			const b = badge(items);
 			drag = { items, el: elm };
-			e.dataTransfer.effectAllowed = 'move';
+			// one note may also go into the text of the note being edited (B35): there as a link, in the Markdown field as text
+			const one = items.length === 1 && it.kind === 'note';
+			e.dataTransfer.effectAllowed = one ? 'copyMove' : 'move';
 			e.dataTransfer.setData('application/x-note4all', it.kind + ':' + it.id);
+			if (one) e.dataTransfer.setData('text/plain', '[' + String(it.title || '').replace(/[\r\n]+/g, ' ').replace(/([\[\]\\])/g, '\\$1') + '](:/' + it.id + ')');
 			try { e.dataTransfer.setDragImage(b, 12, 12); } catch { /* the default picture */ }
 			elm.classList.add('dragging');
 			for (const g of document.querySelectorAll('#tree button.go[data-folder]')) if (forbidden(items, g.dataset.folder)) g.closest('.node').classList.add('forbid');
 		});
 		elm.addEventListener('dragend', endDrag);
 	}
+	// A dragged note gives its link as text (B35, for the Markdown field): no other field takes it (title, search).
+	const noInput = e => drag && e.target instanceof HTMLInputElement;
+	document.addEventListener('dragover', e => { if (noInput(e)) e.dataTransfer.dropEffect = 'none'; }, true);
+	document.addEventListener('drop', e => { if (noInput(e)) e.preventDefault(); }, true);
 	function endDrag() {
 		drag?.el?.classList.remove('dragging');
 		drag = null;
@@ -667,5 +674,7 @@ globalThis.N4NAV = x => {
 		order, section, splitters, keepScroll, restoreScroll, header, folderItems, noteItems, colorDot, pinMark, paint, dragSource, treeDrop,
 		installSelection, installMenus, linked, pinnedFirst, clearLinks: () => linkCache.clear(), sortLabel: () => sortLabel(nav.sort),
 		sortMenu: b => x.menu({ clientX: 0, clientY: 0, target: b }, sortItems(''), b), endDrag,
+		// B35: the one note being dragged (for a link into the editor's text), else null
+		dragNote: () => (drag && drag.items.length === 1 && drag.items[0].kind === 'note' ? drag.items[0] : null),
 	};
 };

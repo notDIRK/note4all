@@ -143,8 +143,11 @@ Límites que conviene conocer:
 2. **Contenido** (centro): las sublibretas y notas de la libreta elegida. La ruta de arriba (por ejemplo
    *Trabajo › Proyectos › Proyecto Aurora*) te lleva de vuelta hacia arriba; el botón **⋯** a su lado abre el menú de
    esa libreta (*Acciones de la libreta*). **+ Nuevo** crea notas y libretas (consulta [Crear](#create)).
-3. **Nota** (derecha): la nota elegida, con sus botones encima: **Editar nota**, **Abrir en Joplin**, **Copiar
-   enlace**, **Historial de la página**, **Vista**, **Adjunto** y **Más**.
+3. **Nota** (derecha): la nota elegida. Si se permite editar, se abre directamente en el [editor](#edit); si no, en
+   la vista de lectura con los botones **Abrir en Joplin**, **Copiar enlace**, **Historial de la página**, **Vista**,
+   **Adjunto** y **Más**. Bajo el título hay una línea gris: cuándo se cambió la nota por última vez (por ejemplo
+   *hace 2 días*; al señalarla con el ratón ves la fecha completa), la ruta de su libreta (un clic abre la libreta) y
+   sus etiquetas.
 
 Qué significan las marcas:
 
@@ -172,7 +175,7 @@ Algunos botones solo aparecen si tu administrador permite editar en la vista en 
 
 <img src="../screenshots/64-help-en.png" alt="Un cuadro de ayuda abierto junto a su botón (i), con un texto breve y el enlace a la guía" width="720">
 
-Junto a las funciones principales hay un pequeño **(i)** redondo: junto a *Editar nota*, *Guardar automáticamente*,
+Junto a las funciones principales hay un pequeño **(i)** redondo: junto a *Guardar automáticamente*,
 *Historial de la página*, *Vista*, *Más*, en la entrada *Enlaces a “…”* (con una nota abierta) y en los diálogos para mover, cambiar el nombre,
 etiquetas, adjuntos, el servicio de mapas, la papelera y compartir.
 
@@ -238,7 +241,8 @@ En Joplin puedes enlazar una nota con otra. La vista en línea muestra estos enl
 **Enlazar una nota mientras editas** (editor con formato): escribe `[[`, o pulsa Ctrl+K (o el botón de enlace) y usa
 **O enlazar una nota**. Escribe parte del título, elige la nota con las flechas e Intro. El editor escribe un enlace de
 Joplin `[título](:/id)`, que funciona en todas las apps de Joplin y cuenta en *Enlazada desde*. Si pegas la dirección de
-una nota de la vista en línea (*Copiar enlace*), también se convierte en un enlace así.
+una nota de la vista en línea (*Copiar enlace*), también se convierte en un enlace así. O arrastra una nota de la
+lista al texto (consulta [Editar una nota](#edit)).
 
 Solo cuentan las notas que puedes ver: ni copias de conflicto, ni nada de la papelera, ni nada que hayas ocultado.
 
@@ -301,19 +305,18 @@ El cambio se ve al instante. Cambia **solo la presentación, nunca la nota**. Es
 igual en todos los dispositivos. También se aplica a las versiones anteriores del historial de la página y a las notas
 de la papelera. **Cerrar**, Escape o un clic fuera cierra el panel.
 
-Si se permite editar, el panel tiene también el interruptor **Abrir las notas directamente en el editor** (desactivado al
-principio). Si está activado, una nota que abres desde la lista, desde un enlace o por su dirección empieza en el editor.
 
 <a id="open-in-joplin"></a>
 ## Abrir en Joplin, copiar enlace, imprimir
 
-Encima de cada nota:
+Encima de cada nota (en el editor, en **Más**):
 
 - **Abrir en Joplin** abre la nota en la aplicación Joplin de este dispositivo (si Joplin está instalado y la nota ya
   se ha sincronizado allí). Puede que el navegador pregunte una vez si puede abrir Joplin.
 - **Copiar enlace** copia un enlace a esta nota en la vista en línea. Solo funciona para ti (tras iniciar sesión), no
   para otras personas; para mostrar una nota a alguien, consulta [Compartir por enlace](#share).
-- **Imprimir / guardar como PDF** (clic derecho en la nota de la lista) imprime la nota o la guarda como PDF.
+- **Imprimir / guardar como PDF** (en **Más** o con clic derecho en la nota de la lista) imprime la nota o la guarda
+  como PDF. Desde el editor, la nota pasa antes a la vista de lectura.
 
 <a id="attachments"></a>
 ## Imágenes, adjuntos y notas grandes
@@ -357,6 +360,8 @@ El botón **Más** (⋯) encima de una nota reúne lo que puedes hacer con ella:
 - **Mover …** — a otra libreta (consulta [Mover](#move)),
 - **Editar etiquetas** — consulta [Etiquetas](#tags-edit),
 - **Insertar adjunto …** — consulta [Añadir imágenes y archivos](#attachments-upload),
+- **Vista de lectura** — muestra la nota para leer en lugar de en el editor; **Abrir en el editor** la devuelve,
+- **Imprimir / guardar como PDF** — consulta [Imprimir](#open-in-joplin),
 - **Historial de la página** — consulta [Historial de la página](#history),
 - **Exportar …** — solo si las funciones de prueba están activadas, marcado como *Prueba* (consulta
   [Funciones de prueba](#test-features)),
@@ -390,13 +395,19 @@ aparecen en tus aplicaciones de Joplin tras su próxima sincronización.
 
 <img src="../screenshots/39-edit-en.png" alt="Una nota en el editor: la barra con Guardar automáticamente, el título, el selector Con formato / Markdown y el texto" width="720">
 
-1. Abre la nota.
-2. Haz clic en **Editar nota**.
-3. Cambia el **título** o el **texto**. El texto se abre en el [editor con formato](#editor), como en un procesador
+1. Abre la nota. Si se permite editar, se abre directamente en el editor. En el móvil, el teclado solo aparece
+   cuando tocas el texto.
+2. Cambia el **título** o el **texto**. El texto se abre en el [editor con formato](#editor), como en un procesador
    de textos; o cambia a **Markdown** para ver el texto simple con sus marcas de formato.
-4. Con **Guardar automáticamente** activado (lo predeterminado), tus cambios se guardan solos; haz clic en **Hecho**
-   cuando termines. Si está desactivado, haz clic en **Guardar**, o en **Cancelar** para descartar tus cambios.
-   Consulta [Guardar automáticamente](#autosave).
+3. Con **Guardar automáticamente** activado (lo predeterminado), tus cambios se guardan solos, también al salir de
+   la nota; no hay botón para cerrar. Si está desactivado, haz clic en **Guardar**; si sales antes de la nota,
+   Note4ALL te pregunta. Consulta [Guardar automáticamente](#autosave).
+
+**Vista de lectura:** en **Más** (⋯), **Vista de lectura** muestra la nota para leer y **Abrir en el editor** la
+devuelve al editor.
+
+**Enlazar una nota arrastrándola** (en un ordenador con ratón): arrastra una nota de la lista al texto de la nota que
+estás editando. Donde la sueltas aparece un enlace `[título](:/id)`, también en el campo Markdown.
 
 Conviene saber:
 
@@ -407,18 +418,17 @@ Conviene saber:
 - El cuadro **Qué pasa al editar** explica qué está protegido y qué no. Nextcloud conserva versiones anteriores de
   tus notas si su aplicación *Versiones* está activada; las encuentras en el [historial de la página](#history).
 
-**¿No se puede editar una nota aquí?** En las notas cifradas, **Editar nota** aparece desactivado desde el principio.
-En otras notas que no se pueden editar aquí, el botón se desactiva al hacer clic y una línea breve a su lado explica
-el motivo: una nota HTML, bloqueada o en la papelera en Joplin, de más de 1 MB, una carpeta compartida contigo solo
-para leer, o una carpeta de sincronización con el cifrado de extremo a extremo de Joplin. Edita esas notas en Joplin.
-Si tu administrador desactivó la edición, el botón **Editar nota** no aparece.
+**¿Una nota se abre en la vista de lectura?** Entonces no se puede editar aquí, y una línea breve bajo los botones
+explica el motivo: una nota cifrada, una copia de conflicto, una nota HTML, bloqueada o en la papelera en Joplin, de
+más de 1 MB, una carpeta compartida contigo solo para leer, una carpeta de sincronización con el cifrado de extremo a
+extremo de Joplin, o tu administrador desactivó la edición. Edita esas notas en Joplin.
 
 <a id="editor"></a>
 ## El editor con formato
 
 <img src="../screenshots/50-editor-en.png" alt="El editor con formato con su barra de herramientas encima del texto" width="720">
 
-**Editar nota** abre la nota con formato: los títulos, el texto en negrita, las listas, las casillas, las tablas y las
+El editor muestra la nota con formato: los títulos, el texto en negrita, las listas, las casillas, las tablas y las
 imágenes se ven como al leer la nota. La nota sigue siendo una nota normal de Joplin en Markdown.
 
 **El selector Con formato / Markdown**, encima del texto, cambia el editor en cualquier momento. *Markdown* muestra el
@@ -466,8 +476,7 @@ El interruptor **Guardar automáticamente** está en la barra encima del texto. 
 predeterminada y es un ajuste de tu cuenta (igual en todos los dispositivos).
 
 **Activado:** la nota se guarda unos 2 segundos después de que dejes de escribir, cuando abres otra nota, vuelves
-*Atrás* o sales de la página. La barra muestra *Guardando …*, *Guardado · hace 5 s* o *Sin guardar*. Haz clic en
-**Hecho** para cerrar el editor. Ctrl+S guarda al instante. Ten en cuenta: cada estado guardado llega a todos tus
+*Atrás* o sales de la página. La barra muestra *Guardando …*, *Guardado · hace 5 s* o *Sin guardar*. Ctrl+S guarda al instante. Ten en cuenta: cada estado guardado llega a todos tus
 dispositivos en la próxima sincronización, también las frases a medias.
 
 **En pausa si la nota se cambió en otro lugar.** Si la nota se modificó mientras tanto (en otro dispositivo o en
@@ -481,7 +490,7 @@ elijas:
 *Se ha borrado mucho texto: el guardado automático espera.*, y la barra muestra *No guardado: confirma, por favor*.
 Haz clic en **Guardar de todos modos** si era tu intención.
 
-**Desactivado:** no se escribe nada hasta que haces clic en **Guardar**; **Cancelar** descarta tus cambios. Si sales
+**Desactivado:** no se escribe nada hasta que haces clic en **Guardar**. Si sales
 con cambios sin guardar, Note4ALL te pregunta: **Guardar** (escribe la nota y luego continúas), **Descartar** (se
 pierden tus cambios) o **Cancelar** (volver al texto).
 
@@ -513,7 +522,8 @@ pierden tus cambios) o **Cancelar** (volver al texto).
 
 Nextcloud conserva versiones anteriores de los archivos de tus notas (su aplicación *Versiones*): una cada vez que se
 cambia una nota, desde una aplicación de Joplin o en la vista en línea. **Historial de la página** (encima de la nota o
-en **Más**) las muestra.
+en **Más**) las muestra. Desde el editor, la nota pasa antes a la vista de lectura (los cambios sin guardar se
+guardan antes, o Note4ALL te pregunta); al cerrar el historial vuelves al editor.
 
 1. Haz clic en **Historial de la página**. La lista de la derecha muestra las versiones con fecha y hora; *actual*
    marca la nota tal como está ahora.
@@ -521,14 +531,14 @@ en **Más**) las muestra.
    marcado (*+ añadido desde entonces*), lo quitado tachado (*− eliminado desde entonces*), lo que no cambió plegado.
    **Versión completa** muestra la versión como nota y **Markdown** las líneas cambiadas del texto. Varias versiones
    dentro de un minuto se distinguen por los segundos.
-3. Para recuperarla, haz clic en **Restaurar como versión nueva** y confirma con **Restaurar**. Su título y su texto
-   pasan a ser la versión actual; la libreta, las etiquetas y los adjuntos se quedan como están ahora. El texto actual
-   no se pierde: sigue en el historial de la página.
-4. O marca en ese diálogo **En su lugar, crearla como nota independiente**: entonces la versión antigua se convierte
-   en una nota nueva a su lado, con la fecha y la hora de la versión en el título (**Crear como nota**).
+3. Para recuperarla, haz clic en **Restaurar como versión nueva**. El diálogo pregunta adónde:
+   - **En esta nota** (lo predeterminado): el título y el texto de entonces se guardan como la versión más reciente;
+     la libreta, las etiquetas y los adjuntos se quedan como están ahora. El estado actual sigue en el historial de la
+     página. El botón dice **Aplicar**.
+   - **Como nota nueva**: la versión antigua se convierte en una nota nueva en la misma libreta, con la fecha y la
+     hora de la versión en el título. El botón dice **Crear como nota**.
 
-Si la nota se modificó en otro lugar mientras tanto, no se sobrescribe nada: la versión antigua se convierte entonces
-en una nota independiente.
+Si la nota se modificó en otro lugar mientras tanto, no se sobrescribe nada: Note4ALL crea una copia.
 
 Conviene saber: solo se compara el texto; los adjuntos no forman parte del historial. Nextcloud va reduciendo las
 versiones antiguas con el tiempo (por ejemplo, una por día después de un día, una por semana después de 30 días) y las

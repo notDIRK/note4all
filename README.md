@@ -293,11 +293,11 @@ the web app).
   then, also marked by sign) or the whole version. *Restore as new version* saves the old title and text as the new
   current version through the same checked write as editing: the current text is not lost, it becomes a version in
   the history; if the note changed in between, nothing is overwritten and the old text becomes a note of its own.
-  Or tick *Instead, create it as a note of its own* (its title carries the date and time of the version). Restoring needs editing switched on; it brings back title and
+  Or choose *As a new note* instead of *Into this note* (its title carries the date and time of the version). Restoring needs editing switched on; it brings back title and
   text only (notebook, tags, attachments stay as they are now); HTML versions and encrypted notes cannot be restored.
   Without the app *Versions* the page history says so (and so does the edit view and the admin page).
-- **Edit a note (0.4, formatted since 0.5):** the button *Edit note* next to *Open in Joplin* changes title and text
-  of that note. See [Editing](#editing-in-the-online-view) below and the [user guide](docs/guide.en.md#edit).
+- **Edit a note (0.4, formatted since 0.5):** a note opens straight in the editor where editing is allowed and changes
+  title and text of that note. See [Editing](#editing-in-the-online-view) below and the [user guide](docs/guide.en.md#edit).
 - **On the home screen (0.4):** on a phone, *Add to home screen* (Android: Chrome menu; iPhone: Safari's share menu)
   opens the online view in its own window like an app. See [Home screen](#home-screen-web-app).
 - It runs on the Nextcloud address with your Nextcloud login (also with two-factor authentication), never on the
@@ -350,13 +350,13 @@ of your notes in the browser. The server writes only that note's file (`<id>.md`
 Joplin apps take the change at their next sync like a change from another device (the note gets a newer
 `updated_time`; all its other properties stay byte for byte).
 
-**In the page:** *Edit note* loads title and text of that one note from the server (nothing is loaded before). A title
+**In the page:** opening a note in the editor loads title and text of that one note from the server (nothing is loaded before). A title
 field, the text in the [formatted editor](docs/guide.en.md#editor) or as Markdown, and a box *What happens when you edit* with goal, protection and limits. A switch
 *Save automatically* sits above the text (0.5, on by default, kept for your account on all devices):
 - **On:** about 2 s after you stop typing (at most one save every 5 s, never per key), when you switch to another
   note, go back or leave the page, the server writes the note (same checks as *Save*: only if unchanged since you
-  opened it or since the last autosave, read back). The bar says *Saving …*, *Saved · 3 s ago* or *Unsaved*; *Done*
-  closes the editor. "Joplin is syncing right now" is retried silently. **Changed elsewhere in the meantime:**
+  opened it or since the last autosave, read back). The bar says *Saving …*, *Saved · 3 s ago* or *Unsaved*.
+  "Joplin is syncing right now" is retried silently. **Changed elsewhere in the meantime:**
   autosave stops (*Paused – not saved*), nothing is written and no copy is made until you choose *Save my version as
   a copy* or *Load the newer version* (your changes are then lost). An emptied note, or one that lost more than
   half of a longer text, is not saved automatically: *Save anyway* confirms it (a slip like Ctrl+A, Delete would
@@ -374,13 +374,13 @@ field, the text in the [formatted editor](docs/guide.en.md#editor) or as Markdow
   folder shared read only, switched off by the admin): the button is disabled with the reason in one line.
 The text exists only in the page's memory while you edit (no draft store: unsaved text is lost when the tab closes;
 with autosave on, the page still tries to send it when the tab is hidden or closed).
-On shared links there is no *Edit note*.
+On shared links there is no editor.
 
 | <img src="screenshots/39-edit-en.png" alt="Editing: the editor bar with Save automatically, the title and the text" width="420"><br>Editing | <img src="screenshots/40-edit-saved-en.png" alt="Saved – shows up in Joplin after the next sync" width="420"><br>Saved |
 |---|---|
 | <img src="screenshots/41-edit-conflict-en.png" alt="The note was changed elsewhere: your version saved as a copy, the newer version shown" width="420"><br>Changed elsewhere: a copy, nothing overwritten | <img src="screenshots/42-edit-phone-en.png" alt="Editing on the phone, Save above the keyboard" width="420"><br>On the phone |
 
-**Formatted editor (0.5):** *Edit note* opens the note formatted, as in a word processor (switch *Formatted* / *Markdown*
+**Formatted editor (0.5):** the editor shows the note formatted, as in a word processor (switch *Formatted* / *Markdown*
 at any time; kept for your account). Toolbar and shortcuts as in OneNote (Ctrl+1 checklist / tick, Ctrl+Alt+1–3
 headings, Ctrl+B/I/U, Ctrl+K link), ticking a checkbox, image size by its handle (stored as Joplin's
 HTML image tag with `width="N"`), tables. *View* sets line spacing, font size, font and text width for reading and
@@ -390,7 +390,7 @@ changing it (formulas, Mermaid diagrams, HTML, front matter, footnotes and refer
 *protected part*: a preview with a dashed frame and *Edit source*; a note that does not come back byte for byte when
 opened opens in the Markdown mode with a notice. **Limits:** a block you change is written in the editor's own
 Markdown style (e.g. `-` bullets, table cells padded); external images in a note are not loaded (only its own
-attachments). The editor (about 640 KB, 210 KB compressed) is loaded only on *Edit note*; its third-party code and
+attachments). The editor (about 640 KB, 210 KB compressed) is loaded only when a note opens in the editor; its third-party code and
 licences: `online/editor.js.LICENSES.txt`, build: `editor-build/` (reproducible, pinned, no install scripts).
 
 **Protects against:**

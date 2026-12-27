@@ -63,6 +63,12 @@ class EditorAssetController extends Controller {
 			'outdent' => $l->t('Decrease indent'), 'indent' => $l->t('Increase indent'), 'quote' => $l->t('Quote'), 'code' => $l->t('Code'),
 			'table' => $l->t('Insert table'), 'link' => $l->t('Link'), 'hr' => $l->t('Horizontal line'), 'attach' => $l->t('Attach file'),
 			'undo' => $l->t('Undo'), 'redo' => $l->t('Redo'),
+			// B28/B31 (0.6): the ribbon
+			'ribbon' => $l->t('Ribbon'), 'tStart' => $l->t('Start'), 'tInsert' => $l->t('Insert'), 'tView' => $l->t('View'), 'tNote' => $l->t('Note'),
+			'tTable' => $l->t('Table'), 'tImage' => $l->t('Picture'), 'gFont' => $l->t('Font'), 'gPara' => $l->t('Paragraph'), 'gLists' => $l->t('Lists'),
+			'clear' => $l->t('Clear formatting'), 'noteLink' => $l->t('Link to a note'), 'codeBlock' => $l->t('Code block'), 'tableShort' => $l->t('Table'),
+			'rbLayout' => $l->t('Ribbon layout'), 'rbSimple' => $l->t('Simplified'), 'rbClassic' => $l->t('Classic'),
+			'rbCollapse' => $l->t('Collapse the ribbon'), 'rbPin' => $l->t('Show the ribbon'), 'quick' => $l->t('Quick access'), 'keyTips' => $l->t('Key tips of the ribbon'), 'kCtrl' => $l->t('Ctrl'),
 			'rowAdd' => $l->t('Add row'), 'colAdd' => $l->t('Add column'), 'rowDel' => $l->t('Delete row'), 'colDel' => $l->t('Delete column'),
 			'tableDel' => $l->t('Delete table'), 'imgSize' => $l->t('Image size'), 'imgOrig' => $l->t('Original size'),
 			'ok' => $l->t('OK'), 'cancel' => $l->t('Cancel'), 'done' => $l->t('Apply'), 'linkRemove' => $l->t('Remove link'),

@@ -28,6 +28,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   highlights its neighbours, a click opens it; zoom and pan, arrow keys, “As list”; “Mind map” shows the notebook as
   an expandable tree (also from a notebook's menu). Read only; its script (online/graph.js) loads only when opened;
   1300 notes are laid out in about 0.15 s (B36).
+- Online view: notes open straight in the editor; the button "Edit" is gone. The reading view comes by itself where
+  editing is not possible (encrypted, conflict copy, editing off, with the reason) and on request in "⋯ › Reading view"
+  (also for printing); on a phone the editor opens without the keyboard. No "Done"/"Cancel" any more: leaving saves
+  (autosave) or asks (B16).
+- Online view: restoring a version asks "Into this note" (default; written as the newest version by the conditional
+  write, the current one stays in the history; changed elsewhere meanwhile: a copy) or "As a new note" (B17).
+- Online view: a modern note head under the title: time relative ("2 days ago", the full date as tooltip), the notebook
+  path as links, tags as chips (B22).
+- Editor: a ribbon instead of the old toolbar (B31): tabs Start · Insert · View · Note, the simplified one-row ribbon
+  by default, the classic one with named groups (Font, Paragraph, Lists) switchable and kept for the account; the
+  contextual tabs Table and Picture while the cursor is in a table or a picture is selected; collapsible (Ctrl+F1);
+  quick access (undo, redo, save state) in the note's row; key tips with Alt (pressed and released alone; AltGr and
+  Ctrl+Alt never show them). The note's actions are on the tab Note and in "⋯".
+- Editor: one sharp SVG icon set (24 px grid, 2 px lines, light and dark), buttons at least 34 px (44 px on a phone),
+  clear icons for indent and outdent, every button with its name and shortcut (B28).
+- Online view: drag a note from the list into the text of the note being edited: its link [title](:/id) goes where it
+  is dropped, also in the Markdown field (B35).
 - Online view: a new note takes its title from its first line while you type (as in OneNote), without Markdown marks;
   a title typed by hand is kept.
 - Online view: search results and the lists of several notebooks (All notes, recent, tags, links) show the full path

@@ -307,12 +307,12 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   Fassung. *Als neue Fassung wiederherstellen* speichert Titel und Text von damals als neue, aktuelle Fassung über
   denselben geprüften Schreibweg wie das Bearbeiten: Der jetzige Text geht nicht verloren, er wird eine Fassung im
   Verlauf; wurde die Notiz inzwischen geändert, wird nichts überschrieben und der alte Text wird eine eigene Notiz.
-  Oder *Stattdessen als eigene Notiz anlegen* ankreuzen (ihr Titel trägt Datum und Uhrzeit der Fassung). Wiederherstellen braucht eingeschaltetes Bearbeiten; es holt
+  Oder *Als neue Notiz* wählen statt *In diese Notiz übernehmen* (ihr Titel trägt Datum und Uhrzeit der Fassung). Wiederherstellen braucht eingeschaltetes Bearbeiten; es holt
   nur Titel und Text zurück (Notizbuch, Tags, Anhänge bleiben wie jetzt); HTML-Fassungen und verschlüsselte Notizen
   lassen sich nicht wiederherstellen. Ohne die App *Versionen* sagt der Seitenverlauf das (ebenso die
   Bearbeiten-Ansicht und die Admin-Seite).
-- **Notiz bearbeiten (0.4, formatiert seit 0.5):** Der Knopf *Bearbeiten* neben *In Joplin öffnen* ändert Titel und
-  Text dieser Notiz. Siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht) unten und die [Anleitung](docs/guide.de.md#edit).
+- **Notiz bearbeiten (0.4, formatiert seit 0.5):** Wo Bearbeiten erlaubt ist, öffnet eine Notiz gleich im Editor und
+  ändert Titel und Text dieser Notiz. Siehe [Bearbeiten](#bearbeiten-in-der-online-ansicht) unten und die [Anleitung](docs/guide.de.md#edit).
 - **Auf dem Startbildschirm (0.4):** Auf dem Handy öffnet *Zum Startbildschirm hinzufügen* (Android: Chrome-Menü;
   iPhone: Teilen-Menü von Safari) die Online-Ansicht in einem eigenen Fenster wie eine App. Siehe
   [Startbildschirm](#startbildschirm-web-app).
@@ -370,13 +370,13 @@ Notizen im Browser. Der Server schreibt nur die Datei dieser Notiz (`<id>.md`) i
 Joplin-Apps übernehmen die Änderung beim nächsten Sync wie eine Änderung von einem anderen Gerät (die Notiz bekommt
 eine neuere `updated_time`; alle anderen Eigenschaften bleiben Byte für Byte gleich).
 
-**In der Seite:** *Bearbeiten* lädt Titel und Text genau dieser Notiz vom Server (vorher wird nichts geladen). Ein
+**In der Seite:** Öffnet eine Notiz im Editor, lädt er Titel und Text genau dieser Notiz vom Server (vorher wird nichts geladen). Ein
 Titelfeld, der Text im [formatierten Editor](docs/guide.de.md#editor) oder als Markdown und ein Kasten *Was beim Bearbeiten passiert* mit Ziel, Schutz und Grenzen. Über
 dem Text sitzt ein Schalter *Automatisch speichern* (0.5, Standard an, gemerkt für dein Konto auf allen Geräten):
 - **An:** etwa 2 s nach der letzten Eingabe (höchstens alle 5 s, nie je Taste), beim Wechsel zu einer anderen Notiz,
   bei *Zurück* und beim Verlassen der Seite schreibt der Server die Notiz (dieselben Prüfungen wie bei *Speichern*:
   nur, wenn sie seit dem Öffnen bzw. dem letzten automatischen Speichern unverändert ist, mit Zurücklesen). Die Leiste
-  zeigt *Speichert …*, *Gespeichert · vor 3 s* oder *Ungespeichert*; *Fertig* schließt den Editor. „Joplin
+  zeigt *Speichert …*, *Gespeichert · vor 3 s* oder *Ungespeichert*. „Joplin
   synchronisiert gerade“ wird still wiederholt. **Inzwischen woanders geändert:** Automatisch speichern hält an
   (*Angehalten – nicht gespeichert*), nichts wird geschrieben und keine Kopie angelegt, bis du *Meine Fassung als
   Kopie speichern* oder *Neuere Fassung laden* wählst (deine Änderungen gehen dann verloren). Eine geleerte Notiz
@@ -398,9 +398,9 @@ dem Text sitzt ein Schalter *Automatisch speichern* (0.5, Standard an, gemerkt f
   steht in einer Zeile daneben.
 Der Text steht beim Bearbeiten nur im Arbeitsspeicher der Seite (kein Entwurfsspeicher: ungespeicherter Text ist weg,
 wenn der Tab zugeht; mit Automatisch speichern versucht die Seite ihn noch zu senden, wenn der Tab verdeckt oder
-geschlossen wird). Auf geteilten Links gibt es kein *Bearbeiten*.
+geschlossen wird). Auf geteilten Links gibt es keinen Editor.
 
-**Formatierter Editor (0.5):** *Bearbeiten* öffnet die Notiz formatiert wie in einer Textverarbeitung (Umschalter
+**Formatierter Editor (0.5):** Der Editor zeigt die Notiz formatiert wie in einer Textverarbeitung (Umschalter
 *Formatiert* / *Markdown* jederzeit; bleibt für dein Konto gespeichert). Werkzeugleiste und Kürzel wie in OneNote
 (Strg+1 Aufgabe / abhaken, Strg+Alt+1–3 Überschriften, Strg+B/I/U, Strg+K Link), Kästchen abhaken, Bildgröße am
 Griff (gespeichert als Joplins HTML-Bildtag mit `width="N"`), Tabellen. *Ansicht* stellt Zeilenabstand, Schriftgröße,
@@ -411,7 +411,7 @@ Kopfdaten, Fußnoten und Referenzlinks, seltenes Markdown), ist ein *geschützte
 Rahmen und *Quelle bearbeiten*; eine Notiz, die beim Öffnen nicht Byte für Byte zurückkommt, öffnet im
 Markdown-Modus mit Hinweis. **Grenzen:** Ein geänderter Block wird im Markdown-Stil des Editors geschrieben (z. B.
 Aufzählung mit `-`, aufgefüllte Tabellenzellen); fremde Bilder in einer Notiz werden nicht geladen (nur ihre eigenen
-Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst bei *Bearbeiten*; fremder Code und Lizenzen:
+Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst, wenn eine Notiz im Editor öffnet; fremder Code und Lizenzen:
 `online/editor.js.LICENSES.txt`, Bau: `editor-build/` (reproduzierbar, feste Versionen, keine Installationsskripte).
 
 | <img src="screenshots/39-edit-de.png" alt="Bearbeiten: die Leiste mit Automatisch speichern, der Titel und der Text" width="420"><br>Bearbeiten | <img src="screenshots/40-edit-saved-de.png" alt="Gespeichert – erscheint in Joplin nach dem nächsten Sync" width="420"><br>Gespeichert |

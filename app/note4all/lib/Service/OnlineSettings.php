@@ -210,6 +210,23 @@ class OnlineSettings {
 	public const EDITOR_KEY = 'online_editor';
 	public const EDITOR_MODES = ['wysiwyg', 'markdown'];
 
+	/** B31 (0.6): the editor's ribbon: simplified (default) or classic, each also collapsed. Display only. */
+	public const RIBBON_KEY = 'online_ribbon';
+	public const RIBBON_MODES = ['simple', 'classic', 'simple-collapsed', 'classic-collapsed'];
+
+	public function ribbon(string $uid): string {
+		$v = $this->config->getUserValue($uid, self::APP, self::RIBBON_KEY, '');
+		return in_array($v, self::RIBBON_MODES, true) ? $v : 'simple';
+	}
+
+	public function setRibbon(string $uid, string $mode): void {
+		if ($mode === 'simple') {
+			$this->config->deleteUserValue($uid, self::APP, self::RIBBON_KEY);
+		} else {
+			$this->config->setUserValue($uid, self::APP, self::RIBBON_KEY, $mode);
+		}
+	}
+
 	public function editorMode(string $uid): string {
 		return $this->config->getUserValue($uid, self::APP, self::EDITOR_KEY, '') === 'markdown' ? 'markdown' : 'wysiwyg';
 	}
@@ -633,7 +650,7 @@ class OnlineSettings {
 
 	/** The settings of the online page (its data-prefs, the answer of api/prefs). */
 	public function all(string $uid): array {
-		$out = ['nav' => $this->nav($uid), 'layout' => $this->layout($uid), 'pwaHint' => $this->pwaHint($uid), 'autosave' => $this->autosave($uid),
+		$out = ['nav' => $this->nav($uid), 'ribbon' => $this->ribbon($uid), 'layout' => $this->layout($uid), 'pwaHint' => $this->pwaHint($uid), 'autosave' => $this->autosave($uid),
 			'keepMeta' => $this->keepMeta($uid), 'maps' => $this->maps($uid),
 			'editor' => $this->editorMode($uid), 'view' => $this->view($uid), 'openEdit' => $this->openEdit($uid), 'theme' => $this->theme($uid),
 			'defaultFolder' => $this->defaultFolder($uid)];

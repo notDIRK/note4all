@@ -93,9 +93,26 @@ async function mock(ctx) {
 		await page.goto(ONLINE + hash);
 		await page.locator(`#tree button.go[data-folder="${I.P}"]`).waitFor({ timeout: 30000 });
 	};
-	const openNote = async id => {
-		await page.goto(ONLINE + '#note=' + id);
-		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').includes('note/' + i), id, { timeout: 30000 });
+	// updated on purpose (B16): a note opens straight in the editor where editing is possible (before: the reading view).
+	// want 'edit' waits for a new editor (not the one of the note before), 'any' also takes this note's reading view.
+	// The same note again (same address: no navigation): its editor as it is, or back into it by "⋯ › Im Editor öffnen".
+	const openNote = async (id, want = 'edit') => {
+		if (await page.evaluate(i => location.hash === '#note=' + i, id)) {
+			if (!(await page.locator('#reader .edit #edit-title').count()) && want === 'edit') await menuItem('Im Editor öffnen');
+		} else {
+			await page.evaluate(() => document.querySelector('#reader .edit')?.setAttribute('data-was', '1')).catch(() => {});
+			await page.goto(ONLINE + '#note=' + id);
+		}
+		await page.waitForFunction(([i, w]) => location.hash === '#note=' + i && (!!document.querySelector('#reader .edit:not([data-was]) #edit-title')
+			|| (w === 'any' && (document.querySelector('#rmain > iframe')?.getAttribute('src') || '').includes('note/' + i))), [id, want], { timeout: 30000 });
+	};
+	// B16: "⋯ › Leseansicht" (from the editor) and "⋯ › Im Editor öffnen" (back from the reading view chosen by the user)
+	const menuItem = async label => {
+		await page.locator('#more-btn').click();
+		const it = page.locator('.cmenu [role=menuitem]', { hasText: label });
+		const has = await it.count() > 0;
+		if (has) await it.first().click(); else await page.keyboard.press('Escape');
+		return has;
 	};
 	const menuTexts = async () => page.locator('.cmenu button').allInnerTexts();
 	const until = async (fn, ms = 8000) => { for (let t = 0; t < ms; t += 200) { if (await fn()) return true; await sleep(200); } return false; };
@@ -144,9 +161,10 @@ async function mock(ctx) {
 		await shot('write-nw3.png');
 		await sleep(2600);
 		check('(nw3) empty: nothing created', postsTo(/^create\//).length === 0);
-		await page.locator('#edit-done').click();
+		// updated on purpose (B16): before, "Fertig" (gone); now "⋯ › Leseansicht" leaves the new note
+		await menuItem('Leseansicht');
 		await sleep(300);
-		check('(nw3) "Fertig" on an empty new note: nothing created, editor closed', postsTo(/^create\//).length === 0 && await page.locator('#edit-title').count() === 0);
+		check('(nw3) leaving an empty new note ("⋯ › Leseansicht"): nothing created, editor closed', postsTo(/^create\//).length === 0 && await page.locator('#edit-title').count() === 0);
 		// now with a title: created on the first (auto)save, then saved normally
 		await newBtn.click();
 		await page.locator('.cmenu button', { hasText: 'Neue Notiz' }).click();
@@ -161,7 +179,7 @@ async function mock(ctx) {
 		check('(nw3) later saves go to edit#save with the new id and version', sv.length >= 1 && postsTo(/^create\/note$/).length === 1 && (MOCK ? sv[0].url === 'note/' + NEW && body(sv[0]).ver === 'v1' : true), JSON.stringify(sv));
 		let newId = MOCK ? NEW : (sv[0]?.url || '').slice(5);
 		if (!MOCK) check('(nw3) the file is in the notebook with the text', await until(async () => field(disk(newId), 'parent_id') === I.P && disk(newId).startsWith('Neu aus dem Test\n\nZweiter Satz.')), disk(newId).slice(0, 80));
-		await page.locator('#edit-done').click();
+		await menuItem('Leseansicht'); // updated on purpose (B16): before, "Fertig"
 		await sleep(500);
 
 		// new notebook (dialog with place picker)
@@ -181,11 +199,17 @@ async function mock(ctx) {
 		// ---- "Mehr" menu, tags, move dialog (note A) ----
 		await openNote(I.A);
 		const more = page.locator('#more-btn');
-		check('(mn) "Mehr" and "Anhang" at the note head', await more.count() === 1 && await page.locator('#attach-btn').count() === 1);
+		// updated on purpose (B31): in the editor "Anhang" is on the ribbon's tab "Einfügen" (and in "⋯"), not at the head
+		await page.locator('#edit-wys .n4a-rb').waitFor({ timeout: 20000 }).catch(() => {}); // the ribbon comes with the editor bundle
+		check('(mn) "Mehr" at the note head, "Anhang" on the tab "Einfügen"', await more.count() === 1 && await page.locator('#reader .head #attach-btn').count() === 0
+			&& (await page.locator('#edit-wys [data-cmd="attach"]').count() === 1 || !(await page.locator('#edit-wys').isVisible())), // (Markdown mode: no ribbon)
+			await page.evaluate(() => JSON.stringify({ rb: !!document.querySelector('#edit-wys .n4a-rb'), wys: !document.getElementById('edit-wys')?.hidden, note: document.getElementById('edit-wys-note')?.textContent })));
 		await more.click();
 		const mt = (await menuTexts()).map(t => t.replace(/\s+/g, ' ').trim());
-		check('(mn) Mehr: Verschieben …, Tags bearbeiten, Anhang einfügen …, Seitenverlauf, In den Papierkorb … (no export without test features)',
-			JSON.stringify(mt) === JSON.stringify(['Verschieben …', 'Tags bearbeiten', 'Anhang einfügen …', 'Seitenverlauf', 'In den Papierkorb …']), JSON.stringify(mt));
+		// updated on purpose (B16): "Leseansicht" (from the editor) and "Drucken / als PDF" came first in the menu
+		check('(mn) Mehr: Leseansicht, Drucken / als PDF, Verschieben …, Tags bearbeiten, Anhang einfügen …, Seitenverlauf, In den Papierkorb … (no export without test features)',
+			// updated on purpose (B31): "In Joplin öffnen" and "Link kopieren" first (in the editor no longer in the row)
+			JSON.stringify(mt) === JSON.stringify(['In Joplin öffnen', 'Link kopieren', 'Leseansicht', 'Drucken / als PDF', 'Verschieben …', 'Tags bearbeiten', 'Anhang einfügen …', 'Seitenverlauf', 'In den Papierkorb …']), JSON.stringify(mt));
 		check('(mn) the trash entry is red and after a separator', await page.locator('.cmenu .sep + button.red').count() === 1);
 		await shot('write-mn.png');
 		await page.keyboard.press('Escape');
@@ -356,6 +380,8 @@ async function mock(ctx) {
 
 		// ---- C4 upload dialog (read mode: append=1) ----
 		await openNote(I.A);
+		await menuItem('Leseansicht'); // updated on purpose (B16): the note opens in the editor; the reading view on request
+		await page.locator('#rmain > iframe').waitFor({ timeout: 15000 });
 		await page.locator('#attach-btn').click();
 		const up = page.locator('#up-dlg');
 		await up.waitFor();
@@ -382,7 +408,7 @@ async function mock(ctx) {
 		await keep.count(); // (gone)
 
 		// ---- C4 paste into the editor (append=0, markdown at the cursor) ----
-		await page.locator('#edit-note').click();
+		await menuItem('Im Editor öffnen'); // updated on purpose (B16): before, "Bearbeiten"
 		await page.locator('#edit-body').waitFor();
 		await page.evaluate(() => { const t = document.getElementById('edit-body'); t.focus(); t.setSelectionRange(0, 0); });
 		const before = postsTo(/\/attach\?/).length;
@@ -396,9 +422,9 @@ async function mock(ctx) {
 		const pa = postsTo(/\/attach\?/).slice(before);
 		const val = await page.locator('#edit-body').inputValue();
 		check('(C4) a pasted screenshot is uploaded with append=0 and inserted at the cursor', pa.length === 1 && /append=0/.test(pa[0].url) && /^!\[screenshot\.png\]\(:\/[0-9a-f]{32}\)/.test(val), JSON.stringify(pa.map(p => p.url)) + ' ' + val.slice(0, 60) + ' | ' + answers.slice(-1).join('') + ' | ' + (await page.locator('#up-dlg').innerText().catch(() => 'no dialog')).slice(0, 300));
-		await page.locator('#edit-done').click().catch(() => {});
+		await menuItem('Leseansicht').catch(() => {}); // updated on purpose (B16): before, "Fertig"
 		await sleep(1500);
-		await page.locator('#leave-discard').click().catch(() => {});
+		await page.locator('#leave-discard').click({ timeout: 3000 }).catch(() => {});
 
 		// ---- W + C: attachments in the formatted editor (toolbar, paste, drop; "Bilddaten behalten"), move while editing ----
 		occ('user:setting', '--delete', USER, 'note4all', 'online_editor'); // the default: formatted
@@ -407,9 +433,7 @@ async function mock(ctx) {
 		await ready();
 		await page.locator(`#tree button.go[data-folder="${bNb}"]`).click();
 		await page.locator(`#list .row[data-note="${I.B}"]`).click();
-		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').includes('note/' + i), I.B, { timeout: 30000 });
-		await page.locator('#edit-note').click();
-		await wpm.waitFor({ timeout: 20000 });
+		await wpm.waitFor({ timeout: 20000 }); // updated on purpose (B16): before, the reading view and a click on "Bearbeiten"
 		await sleep(400);
 		/** The note's Markdown as the editor would save it (through the Markdown switch and back). */
 		const mdNow = async () => {
@@ -438,6 +462,7 @@ async function mock(ctx) {
 		await wpm.click();
 		await page.keyboard.press('Control+End');
 		let k = att().length;
+		await page.locator('#edit-wys [role=tab][data-tab="insert"]').click(); // updated on purpose (B31): on the tab "Einfügen"
 		await tbAttach.click();
 		const wup = page.locator('#up-dlg');
 		check('(W+C) it opens the attachment dialog with "Bilddaten behalten" as remembered (off)', await wup.waitFor({ timeout: 5000 }).then(() => true, () => false)
@@ -465,6 +490,7 @@ async function mock(ctx) {
 		// "Bilddaten behalten" on in the dialog: that upload and the next paste keep the data
 		await wpm.click();
 		await page.keyboard.press('Control+End');
+		await page.locator('#edit-wys [role=tab][data-tab="insert"]').click(); // updated on purpose (B31): on the tab "Einfügen"
 		await tbAttach.click();
 		await wup.waitFor();
 		await page.locator('#up-keep').click();
@@ -509,8 +535,9 @@ async function mock(ctx) {
 		await page.unroute(saveRe);
 		check('(W+C) a move of the open note waits for the save on its way', !!times.move && !!times.saveDone && times.move >= times.saveDone, JSON.stringify(times));
 		const toName = bTo === I.P ? 'Projekt' : 'Privat';
+		// updated on purpose (B22): before, the head line "Bearbeiten · im Notizbuch …" (.head .m); now the path in #note-meta
 		check('(W+C) after the move the editor is still open and names the new notebook', await wpm.isVisible()
-			&& await until(async () => (await page.locator('#reader .head .m').innerText()).includes(toName), 5000), await page.locator('#reader .head .m').innerText().catch(() => ''));
+			&& await until(async () => (await page.locator('#reader #note-meta #note-nb').innerText().catch(() => '')).includes(toName), 5000), await page.locator('#reader #note-meta').innerText().catch(() => ''));
 		check('(W+C) the move dialog gave the focus back (not into the text)', await page.evaluate(() => !document.getElementById('n4a-pm')?.contains(document.activeElement)));
 		await wpm.click();
 		await page.keyboard.press('Control+End');
@@ -524,10 +551,11 @@ async function mock(ctx) {
 			field(disk(I.B), 'parent_id') + ' ' + JSON.stringify(disk(I.B).split('\n\nid: ')[0].slice(-80)));
 		// Ctrl+Z on the editor's own buttons (not a text field) is not the "Rückgängig" of the move message
 		const kz = posts.length;
-		await page.locator('#edit-done').focus();
+		// updated on purpose (B16): before, on "Fertig" (gone); now on the editor's switch "Automatisch speichern"
+		await page.locator('#edit-auto').focus();
 		await page.keyboard.press('Control+z');
 		await sleep(600);
-		check('(W+C) Ctrl+Z on "Fertig" in the editor does not undo the move', posts.slice(kz).filter(p => /\/move$/.test(p.url)).length === 0, JSON.stringify(posts.slice(kz).map(p => p.url)));
+		check('(W+C) Ctrl+Z on a button of the editor does not undo the move', posts.slice(kz).filter(p => /\/move$/.test(p.url)).length === 0, JSON.stringify(posts.slice(kz).map(p => p.url)));
 		// the view button closes its panel also when its text is clicked
 		const vSpan = page.locator('#view-btn span').first();
 		await vSpan.scrollIntoViewIfNeeded();
@@ -569,8 +597,7 @@ async function mock(ctx) {
 			check('(W+C) changed elsewhere, then moved: the change elsewhere is not overwritten', disk(I.B).includes(otherText) && !/ z\n\nid: /.test(disk(I.B)), JSON.stringify(disk(I.B).split('\n\nid: ')[0].slice(-120)));
 			await page.locator('#edit-reload').click();
 			await sleep(800);
-			await page.locator('#edit-note').click();
-			await wpm.waitFor({ timeout: 20000 });
+			await wpm.waitFor({ timeout: 20000 }); // updated on purpose (B16): before, a click on "Bearbeiten" after the reload
 			// trash the note open in the editor (list menu) right after typing: the text is saved first, the editor closes
 			await wpm.click();
 			await page.keyboard.press('Control+End');
@@ -589,10 +616,10 @@ async function mock(ctx) {
 			await sleep(800);
 			await page.locator(`#tree button.go[data-folder="${bNb}"]`).click();
 			await page.locator(`#list .row[data-note="${I.B}"]`).click();
-			await page.locator('#edit-note').click();
-			check('(W+C) "Bearbeiten" works again afterwards', await wpm.waitFor({ timeout: 20000 }).then(() => true, () => false));
+			// updated on purpose (B16): before, "Bearbeiten" works again; now the note opens in the editor again
+			check('(W+C) the note opens in the editor again afterwards', await wpm.waitFor({ timeout: 20000 }).then(() => true, () => false));
 		}
-		await page.locator('#edit-done').click().catch(() => {});
+		await menuItem('Leseansicht').catch(() => {}); // updated on purpose (B16): before, "Fertig"
 		await sleep(800);
 		// a new note, nothing typed yet: a paste does not upload (the note does not exist yet), it says why
 		await page.locator(`#tree button.go[data-folder="${I.P}"]`).click();
@@ -605,7 +632,7 @@ async function mock(ctx) {
 		await sleep(800);
 		check('(W+C) a new note not saved yet: no upload, a hint', att().length === k && /Erst Titel oder Text eingeben/.test(await page.locator('#toast').innerText().catch(() => '')),
 			await page.locator('#toast').innerText().catch(() => ''));
-		await page.locator('#edit-done').click().catch(() => {});
+		await menuItem('Leseansicht').catch(() => {}); // updated on purpose (B16): before, "Fertig"
 		await sleep(500);
 		occ('user:setting', USER, 'note4all', 'online_editor', 'markdown');
 
@@ -620,6 +647,9 @@ async function mock(ctx) {
 		await page.locator('#maps-ok').click();
 		const mq = await mapReq;
 		check('(img) saves {maps:"google"}, the address is #note=… again', !!mq && JSON.parse(mq.postData() || '{}').maps === 'google' && await until(async () => page.url().endsWith('#note=' + I.A)));
+		// updated on purpose (B16): the note is in the editor now; #unlink= comes from the picture menu of the reading view
+		await menuItem('Leseansicht');
+		await page.locator('#rmain > iframe').waitFor({ timeout: 15000 });
 		await page.evaluate(([a, r]) => { location.hash = '#unlink=' + a + '/' + r; }, [I.A, I.R]);
 		const ul = page.locator('#unlink-dlg');
 		check('(imgrm) #unlink=: asks, says only the link goes', await ul.waitFor({ timeout: 5000 }).then(() => true, () => false) && /Joplin räumt/.test(await ul.innerText()));
@@ -634,7 +664,7 @@ async function mock(ctx) {
 		occ('user:setting', USER, 'note4all', 'online_view', JSON.stringify({ lh: 'l', fs: 'l', ff: 'sans', w: 'full' })); // for the trash view (W)
 		await openNote(I.C);
 		await page.reload(); // the view settings come with the page
-		await page.waitForFunction(i => (document.querySelector('#reader iframe')?.getAttribute('src') || '').includes('note/' + i), I.C, { timeout: 30000 });
+		await page.locator('#reader .edit #edit-title').waitFor({ timeout: 30000 }); // updated on purpose (B16): before, the reading view
 		await page.locator('#more-btn').click();
 		await page.locator('.cmenu button', { hasText: 'In den Papierkorb' }).click();
 		const dl = page.locator('#del-dlg');
@@ -644,7 +674,7 @@ async function mock(ctx) {
 		await page.locator('#del-ok').click();
 		await until(async () => postsTo(/^note\/[0-9a-f]{32}\/trash$/).length > 0);
 		check('(del1) trash request', postsTo(/^note\/[0-9a-f]{32}\/trash$/).at(-1)?.url === `note/${I.C}/trash`); // (the W+C section trashed B before)
-		check('(del1) the note is closed', await until(async () => await page.locator('#reader iframe').count() === 0));
+		check('(del1) the note is closed', await until(async () => await page.locator('#reader iframe, #reader .edit').count() === 0)); // updated on purpose (B16): the editor too
 		if (!MOCK) check('(del1) deleted_time set in the file', await until(async () => Number(field(disk(I.C), 'deleted_time')) > 0));
 		const trashNode = page.locator('#tree button.go[data-view="trash"]');
 		check('(del3) "Papierkorb" at the bottom of the tree', await trashNode.count() === 1);
@@ -655,7 +685,7 @@ async function mock(ctx) {
 		const tid = MOCK ? I.B : I.C;
 		await page.locator(`#list .row[data-trash="${tid}"] button.go`).click();
 		check('(del3) a trashed note opens read only (?trash=1) with "Wiederherstellen"', await until(async () => /\?trash=1$/.test(await page.locator('#reader iframe').getAttribute('src').catch(() => '')))
-			&& await page.locator('#untrash').count() === 1 && await page.locator('#edit-note').count() === 0);
+			&& await page.locator('#untrash').count() === 1 && await page.locator('#reader .edit').count() === 0); // updated on purpose (B16): before, no "Bearbeiten"; now no editor
 		await shot('write-del3.png');
 		check('(W) the trashed note has the account\'s view settings (line spacing, font size)', await page.waitForFunction(() => {
 			const b = document.querySelector('#reader iframe')?.contentDocument?.body;
@@ -787,7 +817,8 @@ async function mock(ctx) {
 		// ---- editing off: no write entries ----
 		occ('config:app:set', 'note4all', 'edit_enabled', '--value=no');
 		// Nextcloud caches the app config for a few seconds (APCu): load again until the page says editing is off
-		for (let t = 0; t < 30; t++) { await openNote(I.A); await page.reload(); await page.locator('#reader iframe').waitFor({ timeout: 30000 }); if (await page.evaluate(() => document.getElementById('n4o').dataset.edit) === '0') break; await sleep(1000); }
+		// updated on purpose (B16): while editing is still on (cache) the note opens in the editor
+		for (let t = 0; t < 30; t++) { await openNote(I.A, 'any'); await page.reload(); await page.locator('#reader iframe, #reader .edit #edit-title').first().waitFor({ timeout: 30000 }); if (await page.evaluate(() => document.getElementById('n4o').dataset.edit) === '0') break; await sleep(1000); }
 		check('(off) no "Neu", no "Anhang", no "＋ Tag", no "Mehr" (no test features)', await page.locator('#new-btn').count() === 0 && await page.locator('#attach-btn').count() === 0
 			&& await page.locator('#tag-add').count() === 0 && !(await page.locator('#more-btn').isVisible())); // "⋯" only on a phone then (it holds the row's buttons)
 		await page.locator(`#list .row[data-note="${I.A}"]`).click({ button: 'right' }).catch(() => {});
