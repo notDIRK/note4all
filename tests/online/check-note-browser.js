@@ -1,5 +1,5 @@
 // Browser test of the note column of 0.6: notes open straight in the editor, no "Bearbeiten" button, the reading view by
-// itself where editing is not possible (encrypted, conflict copy, editing off) and on request in "⋯" (B16, D-cab), no
+// itself where editing is not possible (encrypted, conflict copy, editing off) and on request in "⋯" (B16), no
 // keyboard on a phone; the note head variant A (B22: relative time with the full date as tooltip, the notebook path as
 // links, tags as chips); a note dragged from the list into the text becomes the link [title](:/id) where it is dropped,
 // also in the Markdown field (B35). Headless Chromium via playwright-core, run by tests/online/check-note-browser.sh

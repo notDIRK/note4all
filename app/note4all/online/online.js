@@ -778,7 +778,7 @@
 		document.querySelector(`#list .row[data-note="${n.id}"]`)?.classList.add('sel');
 		const reader = $('reader');
 		reader.textContent = '';
-		// B16 (D-cab): where editing is possible the note opens in the editor at once; the reading view stays when the
+		// B16: where editing is possible the note opens in the editor at once; the reading view stays when the
 		// user chose it ("⋯ › Leseansicht", the page history) or when the editor cannot open (the reason is shown)
 		if (how === 'user' || n.id !== selected) histBack = false;
 		if (how === 'read') readFor = n.id; else if (readFor !== n.id || how === 'user') readFor = null;
@@ -2359,7 +2359,7 @@
 		const bar = () => {
 			actions.textContent = '';
 			foot.textContent = '';
-			// B16 (D-cab): no "Fertig" and no "Abbrechen": the note stays in the editor; leaving saves (autosave) or asks
+			// B16: no "Fertig" and no "Abbrechen": the note stays in the editor; leaving saves (autosave) or asks
 			if (autosave) foot.append(el('span', { text: L.eAutoFoot1 }), el('span', { text: L.eAutoFoot2 }));
 			else {
 				const save = el('button', { type: 'button', cls: 'btn pri', id: 'edit-save' }, el('span', { text: L.eSave }));
@@ -2463,7 +2463,7 @@
 		if (ed !== cur) return;
 		const c = $('edit-title')?.value ?? cur.n.title;
 		if (r.status === 200 && r.j.ok === true) { // written, read back and checked by the server (the saver has its new version)
-			// B16 (D-cab): the note stays in the editor; the message above it
+			// B16: the note stays in the editor; the message above it
 			cur.n = { ...cur.n, title: c.replace(/[\r\n]+/g, ' '), updated: Date.now() };
 			editMessage(message('okb', 'ok', bold(L.eSavedB), ' ', L.eSavedT));
 			showList(5);
@@ -2962,7 +2962,7 @@
 			(ph || ed) && !n.enc ? { label: L.copy, icon: 'copy', run: copyLink } : null,
 			ph && !n.enc ? { label: W.view, run: () => viewPanel($('more-btn')) } : null,
 			ph || ed ? '-' : null,
-			// B16 (D-cab): the reading view on request (and back), printing from it
+			// B16: the reading view on request (and back), printing from it
 			EDIT && !n.enc && ed ? { label: L.readView, icon: 'note', run: () => toRead(n) } : null,
 			EDIT && !n.enc && !ed && readFor === n.id ? { label: L.editView, icon: 'edit', run: () => { histBack = false; readFor = null; openNote(current?.id === n.id ? current : n, null, 'user'); } } : null,
 			{ label: L.mPrint, icon: 'file', run: () => (ed ? toRead(n).then(ok => { if (ok && current) printNote(current); }) : printNote(n)) },
