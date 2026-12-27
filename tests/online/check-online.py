@@ -607,7 +607,7 @@ check('hidden note: out of search, tag counts', titles(q='aufgabe') == ['Aufgabe
 check('hidden tag: out of the tag list, listed apart, notes stay', [t['title'] for t in th['tags']] == ['wichtig'] and [t['id'] for t in th.get('hiddenTags', [])] == [xid] and 'Seite Kind' in [n['title'] for n in lst['notes']])
 check('hidden tag: no chip at notes, no search hit on its name', all(xid not in n['tags'] for n in lst['notes']) and titles(q='onerror') == [])
 st, _, body = prefs({'hidden': [], 'hiddenNotes': [], 'hiddenTags': []})
-check('prefs: everything shown again', st == 200 and json.loads(body) == {'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'keepMeta': True, 'maps': 'osm', 'editor': 'wysiwyg', 'view': {'lh': 'm', 'fs': 'm', 'ff': 'sans', 'w': 'full'}, 'openEdit': False, 'theme': 'auto', 'defaultFolder': '', 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
+check('prefs: everything shown again', st == 200 and json.loads(body) == {'nav': {'sort': 'custom', 'sizes': [], 'closed': []}, 'ribbon': 'simple', 'layout': {'w1': 333, 'w2': 900, 'c1': False, 'c2': True}, 'pwaHint': False, 'autosave': True, 'keepMeta': True, 'maps': 'osm', 'editor': 'wysiwyg', 'view': {'lh': 'm', 'fs': 'm', 'ff': 'sans', 'w': 'full'}, 'openEdit': False, 'theme': 'auto', 'defaultFolder': '', 'hidden': [], 'hiddenNotes': [], 'hiddenTags': []}, body[:200])
 # B38 (0.6): hide/unhide as changes applied on the server, so a page loaded earlier (another device) cannot undo what
 # another one hid; GET api/prefs gives the stored settings (B37: a page takes over other devices' changes)
 fd = fb.get('Marken Drei', {}).get('id', '')
