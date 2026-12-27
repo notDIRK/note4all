@@ -20,6 +20,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Groundwork for notebook icon, colour, order, favourite and pin (0.6 P1): writers for Joplin's own folder `icon` and the Notebook Multitool's `user_data` entry `m` (the pin is a key of its own, `pin` {v: 1, t}, so `m` stays version 1/2 and the Multitool 0.4 keeps such notebooks fully editable); other plugins' data stays byte-identical. Not yet wired to the online view.
 - Server endpoints for these marks (`POST /online/api/folder/{id}/marks`, `/online/api/note/{id}/marks`) and for moving or trashing several notes/notebooks at once (`POST /online/api/bulk`, item by item, stops at the first failure and reports each item); older items without a `user_data`/`icon` line get it added where Joplin writes it (0.6 P1). The online view does not use them yet.
 - Online view, navigation (0.6 P1, approved mockup): sections Notebooks · References · Tags · Hidden with draggable (and keyboard) splitters, saved sizes, collapsible, stacked on the phone; multi-select (Ctrl/Shift+click, Ctrl+A, Shift+arrows) with bulk move and trash, each with undo; drag with a badge, forbidden targets greyed, a line for “between” (custom order, the Multitool's order) vs. an area for “into”, the open notebook's note list as a target, notebooks open after 0.7 s hover, autoscroll; expand/collapse all (menu, header, numpad * / -); bigger triangles; sort A–Z / Z–A / custom; favourites (view “Favourites”) and pins (on top, sticky) for notebooks and notes; symbol picker (Joplin's notebook icon) and 9 colours (dot next to the count); an own context menu everywhere except text fields and the editor (Shift+right click = the browser's); “Shared” always listed, greyed while sharing is off; “Links to this note (n)” with the linking notes, greyed with an explanation at 0.
+- Online view, network view (server part): `GET online/api/graph` (`note=<id>&depth=1|2`, `folder=<id>`, `all=1`)
+  returns the notes, the links between them and the notebook tree for the mind map from the index, never a note body
+  and nothing the lists hide; at most 2000 notes, 10000 links, 2000 notebooks (B36).
+- Online view, network view: the button “Network view” beside a note (and “Show in network view” in “⋯”) shows its
+  links as a graph – depth 1 or 2, or the whole notebook, or all notes – coloured by notebook; pointing at a note
+  highlights its neighbours, a click opens it; zoom and pan, arrow keys, “As list”; “Mind map” shows the notebook as
+  an expandable tree (also from a notebook's menu). Read only; its script (online/graph.js) loads only when opened;
+  1300 notes are laid out in about 0.15 s (B36).
 - Online view: a new note takes its title from its first line while you type (as in OneNote), without Markdown marks;
   a title typed by hand is kept.
 - Online view: search results and the lists of several notebooks (All notes, recent, tags, links) show the full path

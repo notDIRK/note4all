@@ -19,7 +19,7 @@ tests/test-checks.sh >/dev/null
 tests/check-syntax.sh release/*.sh webapp-build/*.sh
 tests/test-release.sh >/dev/null
 tests/test-git-isolation.sh >/dev/null
-for f in tests/*.js tests/online/*.js tests/share/*.js app/note4all/bridge/bridge.js app/note4all/online/nav.js app/note4all/online/online.js app/note4all/online/editor.js editor-build/*.js; do node --check "$f"; done
+for f in tests/*.js tests/online/*.js tests/share/*.js app/note4all/bridge/bridge.js app/note4all/online/nav.js app/note4all/online/online.js app/note4all/online/editor.js app/note4all/online/graph.js editor-build/*.js; do node --check "$f"; done
 node tests/check-bridge.js >/dev/null
 python3 tests/check-l10n.py >/dev/null
 # notDIRK style (0.5): one palette, WCAG AA contrast in light and dark, cyan never text, own fonts with their licence.
@@ -42,6 +42,7 @@ php tests/online/unit-edit.php >/dev/null
 php tests/online/unit-writer.php >/dev/null
 php tests/online/unit-struct.php >/dev/null
 php tests/online/unit-export.php >/dev/null
+php tests/online/unit-graph.php >/dev/null
 php tests/online/unit-diff.php >/dev/null
 php tests/share/unit.php >/dev/null
 php tests/share/unit-image.php >/dev/null
@@ -61,6 +62,7 @@ CONTAINER=$C NC=$NC NOTES=$NOTES ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check
 CONTAINER=$C NC=$NC ENVFILE=$ENVFILE ADMINENV=$ADMINENV tests/check-delegation.sh
 CONTAINER=$C tests/online/unit-in-container.sh >/dev/null
 CONTAINER=$C NC=$NC tests/online/check-online.sh
+CONTAINER=$C NC=$NC tests/online/check-graph.sh
 CONTAINER=$C NC=$NC tests/online/check-edit.sh
 CONTAINER=$C tests/online/check-lock.sh
 CONTAINER=$C NC=$NC tests/online/check-filelock.sh
@@ -83,5 +85,7 @@ if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/diag} tests/online/check-diag-browser.sh; fi
 # The navigation of 0.6 P1 (multi-select, drag, sort, favourites, pins, menus, symbols, sections) in a browser.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/nav} tests/online/check-nav-browser.sh; fi
+# The network view (0.6 B36) in a browser: graph, mind map, keyboard, list, dark, phone, layout time.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/graph} tests/online/check-graph-browser.sh; fi
 tests/check-static.sh
 if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi

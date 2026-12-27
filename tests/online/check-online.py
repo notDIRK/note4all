@@ -159,7 +159,7 @@ lscript = re.search(r'<script>([^<]*)</script>', lp)
 check('page without login goes to the login (B39: keeping the address\'s #place)', st == 200 and re.search(r'data-login="(/index\.php)?/login\?redirect_url="', lp)
       and re.search(r'data-back="(/index\.php)?/apps/note4all/online/"', lp) and lscript is not None and "'sha256-" + base64.b64encode(hashlib.sha256(lscript.group(1).encode()).digest()).decode() + "'" in lcsp
       and "default-src 'none'" in lcsp and "'unsafe" not in lcsp and 'no-store' in h.get('Cache-Control', '') and lp.count('<script') == 1, f'{st} {lcsp} {lp[:300]}')
-for path in ('api/tree', 'api/notes?view=all'):
+for path in ('api/tree', 'api/notes?view=all', 'api/graph?all=1'):
     st, _, _ = anon.get(APP + path, headers={'X-Note4ALL': '1'})
     check(f'{path} without login: 401', st == 401, str(st))
 st, _, _ = anon.get(APP + 'note/' + M['notes'][0])
@@ -172,8 +172,8 @@ st, h, body = u1.get(APP)
 page = body.decode()
 check('page 200 with its own script and translated texts', st == 200 and '/online/app.js"' in page and 'data-l10n="' in page, str(st))
 csp = h.get('Content-Security-Policy', '')
-check('page CSP: only its script (+ the editor, loaded on Edit), no inline script, images only data: (notebook icons), the web app icons and attachments (editor), no forms, not framed',
-      "script-src " + APP + "app.js " + APP + "editor.js;" in csp and "'unsafe" not in csp
+check('page CSP: only its script (+ the editor, loaded on Edit, and the network view, loaded when opened), no inline script, images only data: (notebook icons), the web app icons and attachments (editor), no forms, not framed',
+      "script-src " + APP + "app.js " + APP + "editor.js " + APP + "graph.js;" in csp and "'unsafe" not in csp
       and "img-src data: " + APP + "icon/ " + APP + "res/;" in csp and re.search(r"style-src 'sha256-[A-Za-z0-9+/=]+' " + re.escape(APP + 'editor.css') + ";", csp) and "manifest-src " + APP + "manifest.webmanifest;" in csp and "form-action 'none'" in csp and "frame-ancestors 'none'" in csp and "default-src 'none'" in csp, csp)
 # notDIRK style (0.5): the app's own fonts, nothing from elsewhere; logo and brand in the dark header.
 FONT = NC + '/index.php/apps/note4all/font/'
@@ -685,7 +685,7 @@ def settle(want):  # Nextcloud keeps app config in APCu for a few seconds (occ r
     return False
 try:
     check('notes address config active', settle(404))
-    for p in ('', 'app.js', 'api/tree', 'note/' + M['notes'][0], 'res/' + M['images'][0]):
+    for p in ('', 'app.js', 'api/tree', 'api/graph?all=1', 'note/' + M['notes'][0], 'res/' + M['images'][0]):
         st, h, _ = S().get(APP + p, headers={'X-Note4ALL': '1'})
         check(f'online view not served on the notes address: /{p}', st == 404 and '/login' not in h.get('Location', ''), str(st))
     st, _, _ = S().req(APP + 'api/prefs', data=b'{"w1":300}', headers={'Content-Type': 'application/json', 'X-Note4ALL': '1'}, method='POST')

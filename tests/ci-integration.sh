@@ -41,6 +41,7 @@ php tests/online/unit-edit.php
 php tests/online/unit-writer.php
 php tests/online/unit-struct.php
 php tests/online/unit-export.php
+php tests/online/unit-graph.php
 php tests/online/unit-diff.php
 php tests/share/unit.php
 php tests/share/unit-image.php
@@ -49,6 +50,7 @@ python3 tests/online/check-readonly-code.py
 python3 tests/online/check-testgate.py
 python3 tests/online/check-vendor.py
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-online.sh
+CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-graph.sh
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-edit.sh
 CONTAINER=$C NC=http://127.0.0.1:$P tests/online/check-filelock.sh
 CONTAINER=$C tests/online/check-lock.sh
