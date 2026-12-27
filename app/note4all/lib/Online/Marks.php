@@ -15,7 +15,8 @@ namespace OCA\Note4All\Online;
  * - Notebook Multitool plugin (io.github.notdirk.notebook-multitool): folder prop `user_data` = JSON
  *   {"<plugin id>": {"<key>": {v: value, t: time, d?: 1}}} (@joplin/lib models/utils/userData.ts; the plugin writes with
  *   joplin.data.userDataSet). Key `m` {v, o order, f favourite, c colour name, i emoji} read like the plugin's
- *   src/meta.ts readMeta (only known colour names, isIcon); key `h` {v: 1, p: {childNote: parentNote}} = subpages
+ *   src/meta.ts readMeta (only known colour names, isIcon); key `pin` {v: 1} = pinned (Note4ALL 0.6, D-cb1);
+ *   key `h` {v: 1, p: {childNote: parentNote}} = subpages
  *   (notes below notes, src/hierarchy.ts), resolved like effectiveParents.
  * - Notes: todo due time (`todo_due`, Unix ms) and the ids linked in the body (`:/<id>`; attachments among them).
  */
@@ -32,7 +33,7 @@ class Marks {
 	/**
 	 * Marks of a notebook from its props.
 	 * @param array<string, string> $props
-	 * @return array{icon?: array, color?: string, mark?: string, order?: int|float, favorite?: bool, subpages?: array<string, string>}
+	 * @return array{icon?: array, color?: string, mark?: string, order?: int|float, favorite?: bool, pinned?: bool, subpages?: array<string, string>}
 	 */
 	public static function folder(array $props): array {
 		$out = [];
@@ -56,6 +57,9 @@ class Marks {
 				$out['favorite'] = true;
 			}
 		}
+		if (($data['pin'] ?? null) === 1) {
+			$out['pinned'] = true; // Note4ALL 0.6 (D-cb1): own key `pin` {v: 1}
+		}
 		$h = $data['h'] ?? null;
 		if (is_array($h) && is_array($h['p'] ?? null)) {
 			$sp = [];
@@ -68,6 +72,23 @@ class Marks {
 			if ($sp) {
 				$out['subpages'] = $sp;
 			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Favourite and pin of a note (0.6 P1): the Multitool's `m` field f, Note4ALL's key `pin`.
+	 * @param array<string, string> $props
+	 * @return array{favorite?: true, pinned?: true}
+	 */
+	public static function noteFlags(array $props): array {
+		$data = self::userData($props['user_data'] ?? '');
+		$out = [];
+		if (is_array($data['m'] ?? null) && ($data['m']['f'] ?? null) === true) {
+			$out['favorite'] = true;
+		}
+		if (($data['pin'] ?? null) === 1) {
+			$out['pinned'] = true;
 		}
 		return $out;
 	}
@@ -310,7 +331,7 @@ class Marks {
 			return [];
 		}
 		$out = [];
-		foreach (['m', 'h'] as $key) {
+		foreach (['m', 'h', 'pin'] as $key) {
 			$e = $ours[$key] ?? null;
 			if (is_array($e) && empty($e['d']) && array_key_exists('v', $e)) {
 				$out[$key] = $e['v'];

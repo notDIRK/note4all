@@ -151,7 +151,9 @@ Qué significan las marcas:
 - una casilla: una tarea; marcada y tachada cuando está hecha; una fecha en rojo cuando vence,
 - etiquetas de colores como `#jardin`: etiquetas,
 - 📎: la nota tiene adjuntos,
-- colores, emoji y ★ junto a las libretas: puestos en Joplin con el complemento Notebook Multitool,
+- símbolo, punto de color, ★ (favorito) y chincheta junto a libretas y notas: se ponen aquí con el botón derecho o en
+  Joplin con el complemento Notebook Multitool. El símbolo es el icono propio de libreta de Joplin; color, orden y
+  favorito se guardan en el formato del Multitool, la chincheta como entrada propia (`pin`) que las versiones antiguas del Multitool simplemente ignoran,
 - un icono de personas: compartido por enlace (consulta [Compartir por enlace](#share)).
 
 Mirar nunca cambia una nota; solo se escribe lo que haces a propósito (editar, crear, mover, etiquetar, adjuntar,

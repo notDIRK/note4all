@@ -6,9 +6,11 @@ namespace OCA\Note4All\Controller;
 
 use OCA\Note4All\Http\OnlineResponse;
 use OCA\Note4All\Online\JoplinFormat;
+use OCA\Note4All\Online\Marks;
 use OCA\Note4All\Online\NoteWriter;
 use OCA\Note4All\Online\SyncItem;
 use OCA\Note4All\Online\Upload;
+use OCA\Note4All\Online\UserData;
 use OCA\Note4All\Service\Origins;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -31,6 +33,9 @@ use OCP\IUserSession;
  * 507 {reason: quota}; 500 {error, reason}.
  */
 class WriteController extends Controller {
+	/** Most items of one bulk request (0.6 P1). */
+	private const BULK_MAX = 200;
+
 	public function __construct(
 		string $appName,
 		IRequest $request,
@@ -243,6 +248,113 @@ class WriteController extends Controller {
 			return self::bad();
 		}
 		return self::result($this->writer->untrashGroup($user->getUID(), $t), ['notes', 'folders', 'left']);
+	}
+
+	/**
+	 * 0.6 P1 (D-cad): marks of a notebook. POST /online/api/folder/{id}/marks, JSON with any of
+	 *   icon: "📚" (one emoji) | "" (remove)          -> Joplin's prop `icon` (shown by Joplin desktop/mobile)
+	 *   color: "red"|"orange"|"yellow"|"green"|"teal"|"blue"|"purple"|"pink"|"grey" (Marks::COLORS) | null (remove)
+	 *   order: number (custom order, smaller first) | null (remove)
+	 *   favourite: true|false, pin: true|false
+	 * (color/order/favourite: the Notebook Multitool's user_data entry `m`, fields c/o/f, data version 1/2 as the Multitool
+	 * writes it; pin (D-cb1): Note4ALL's own key `pin` of the same plugin id, {v: 1, t} / deleted {v: 0, t, d: 1}, so a
+	 * Multitool 0.4 keeps the notebook fully editable). At least one key. -> 200 {ok, same: true if nothing had to change}; 403 {reason: trash|encrypted|
+	 * userdata|icon|readonly|disabled}; 400 bad input; 404; 423 {busy}.
+	 */
+	#[PublicPage]
+	public function folderMarks(string $id): Response {
+		return $this->marks($id, SyncItem::FOLDER);
+	}
+
+	/** 0.6 P1: marks of a note. POST /online/api/note/{id}/marks, JSON {favourite?: bool, pin?: bool} -> as folderMarks. */
+	#[PublicPage]
+	public function noteMarks(string $id): Response {
+		return $this->marks($id, SyncItem::NOTE);
+	}
+
+	private function marks(string $id, int $type): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$p = $this->request->getParams();
+		$allowed = $type === SyncItem::FOLDER ? ['icon', 'color', 'order', 'favourite', 'pin'] : ['favourite', 'pin'];
+		$given = array_intersect_key($p, array_flip($allowed));
+		if ($given === []) {
+			return self::bad();
+		}
+		$icon = null;
+		$meta = [];
+		foreach ($given as $k => $v) {
+			switch ($k) {
+				case 'icon':
+					if (!is_string($v) || ($v !== '' && UserData::icon($v) === null)) {
+						return self::bad();
+					}
+					$icon = $v;
+					break;
+				case 'color':
+					if ($v !== null && !(is_string($v) && isset(Marks::COLORS[$v]))) {
+						return self::bad();
+					}
+					$meta['c'] = $v;
+					break;
+				case 'order':
+					if ($v !== null && !((is_int($v) || is_float($v)) && is_finite((float)$v) && abs($v) < 2 ** 53)) {
+						return self::bad();
+					}
+					$meta['o'] = $v;
+					break;
+				default: // favourite, pin
+					if (!is_bool($v)) {
+						return self::bad();
+					}
+					$meta[$k === 'pin' ? 'p' : 'f'] = $v ? true : null;
+			}
+		}
+		return self::result($this->writer->setMarks($user->getUID(), $id, $type, $icon, $meta), ['same']);
+	}
+
+	/**
+	 * 0.6 P1: several items at once. POST /online/api/bulk, JSON
+	 *   {action: "move"|"trash", items: [{type: "note"|"folder", id}, …] (1–200, no repeats), target: notebook id
+	 *   (move; "" = top level, notebooks only)}
+	 * Done one by one through the single operations; stops at the first item that fails. -> 200 {ok: true only if all
+	 * were done, done: n ≥ 1, results: [{type, id, code: ok|refused|busy|notfound|error|skipped, reason?}], stopped?: id}.
+	 * 400 bad input; the first item failed (nothing done): its status as for the single operation (403 {reason}, 404, 423).
+	 */
+	#[PublicPage]
+	public function bulk(): Response {
+		$user = $this->apiUser();
+		if ($user instanceof Response) {
+			return $user;
+		}
+		$action = $this->request->getParam('action');
+		$items = $this->request->getParam('items');
+		$target = $this->request->getParam('target', '');
+		if (!in_array($action, ['move', 'trash'], true) || !is_array($items) || !array_is_list($items) || $items === []
+			|| count($items) > self::BULK_MAX || !is_string($target)) {
+			return self::bad();
+		}
+		$list = [];
+		$seen = [];
+		$notes = false;
+		foreach ($items as $it) {
+			if (!is_array($it) || !in_array($it['type'] ?? null, ['note', 'folder'], true) || !self::id($it['id'] ?? null) || isset($seen[$it['id']])) {
+				return self::bad();
+			}
+			$seen[$it['id']] = true;
+			$notes = $notes || $it['type'] === 'note';
+			$list[] = ['type' => $it['type'], 'id' => $it['id']];
+		}
+		if ($action === 'move' && !($target === '' ? !$notes : self::id($target))) {
+			return self::bad();
+		}
+		$r = $this->writer->bulk($user->getUID(), $action, $list, $action === 'move' ? $target : '');
+		if ($r['done'] === 0) { // nothing done: the answer of the first item (e.g. 403 disabled/e2ee, 423 busy)
+			return self::result($r['results'][0], []);
+		}
+		return OnlineResponse::json(['ok' => $r['done'] === count($list)] + array_intersect_key($r, ['done' => 1, 'results' => 1, 'stopped' => 1]));
 	}
 
 	/** The answer to a NoteWriter result: 'ok' with its $keys (and $extra), else the status of the refusal or error. */

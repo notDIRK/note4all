@@ -38,7 +38,7 @@ use Psr\Log\LoggerInterface;
  * shows the progress. Only one process works on a user's index at a time (IndexStore lock).
  */
 class Index {
-	private const VERSION = 4; // 3: marks (notebook icon, plugin data, todo due, links); 4: text parts by keyed hash
+	private const VERSION = 5; // 3: marks (notebook icon, plugin data, todo due, links); 4: text parts by keyed hash; 5: note favourite/pin (0.6)
 	private const FULL_READ = 262144; // files up to this size are read whole
 	private const MAX_WHOLE = 16777216; // larger files whose props are not in the tail are not read (memory)
 	private const MAX_TRIES = 2; // steps that may die on one large file before it is skipped
@@ -480,6 +480,10 @@ class Index {
 		}
 		if ($item['type'] === SyncItem::NOTE) {
 			$r['m'] = $item['markup'];
+			$flags = Marks::noteFlags($item['props']);
+			if ($flags) {
+				$r['mk'] = $flags; // 0.6 P1: favourite, pin
+			}
 			$marks = Marks::note($item);
 			if ($marks['due']) {
 				$r['due'] = $marks['due'];

@@ -261,7 +261,44 @@ class OnlineController extends Controller {
 		. '.hpop .x{all:unset;cursor:pointer;margin-left:auto;padding:2px 6px;border-radius:4px;color:var(--fg)}.hpop .x:focus-visible,.hpop a:focus-visible{outline:2px solid var(--ring)}'
 		. '.hpop p{margin:6px 0 8px}.hpop a{color:var(--link);font-weight:600}'
 		. '.dlg .dh{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding-right:12px}.dlg .dh h2{flex:1;border:0}.pop .dh{display:flex;align-items:center;justify-content:space-between}'
-		. '@media (max-width:760px){.hlp{width:44px;height:44px}.hpop{left:8px!important;right:8px;width:auto}.hpop .x,.hpop a{min-height:44px;display:inline-flex;align-items:center}}';
+		. '@media (max-width:760px){.hlp{width:44px;height:44px}.hpop{left:8px!important;right:8px;width:auto}.hpop .x,.hpop a{min-height:44px;display:inline-flex;align-items:center}}'
+		// 0.6 P1 navigation (nav.js): sections + splitters, sort, pins, favourites, colour dot, selection, drag, pickers
+		. '#p1{display:flex;flex-direction:column}#p1 .ptitle .hbtn{font-size:15px;padding:2px 5px}#p1 .ptitle{gap:2px}#p1 .ptitle>span{margin-right:auto}'
+		. '#tree{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}'
+		. '.navsec{display:flex;flex-direction:column;min-height:0;flex:none}.navsec[data-sec="nb"]{flex:1 1 auto;min-height:72px}'
+		. '.navsec.sized:not(.closed){flex:0 0 var(--h)}.navsec:not(.sized)[data-sec="tags"]:not(.closed),.navsec:not(.sized)[data-sec="links"]:not(.closed),.navsec:not(.sized)[data-sec="hidden"]:not(.closed){max-height:30%}'
+		. '.secbody{overflow:auto;min-height:0;flex:1 1 auto;overscroll-behavior:contain}.navsec[data-sec="views"] .secbody{flex:none;overflow:visible;padding-top:4px}'
+		. '.sechead{display:flex;align-items:center;gap:2px;padding:2px 6px 2px 4px;border-top:1px solid var(--line)}'
+		. '.sechd{all:unset;cursor:pointer;flex:1;display:flex;align-items:center;gap:6px;min-height:28px;padding:0 4px;font:700 11px/1.4 var(--fh);text-transform:uppercase;letter-spacing:1px;color:var(--muted);border-radius:4px}'
+		. '.sechd .chev{width:14px;text-align:center;font-size:13px}.sechd .cnt{margin-left:6px;letter-spacing:0}.sechd:focus-visible,.sortb:focus-visible,.nsplit:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}'
+		. '.sortb{all:unset;cursor:pointer;padding:2px 6px;min-height:24px;display:inline-flex;align-items:center;font:600 12px var(--fh);color:var(--muted);border-radius:4px}.sortb:hover,.sechd:hover{background:var(--hov)}'
+		. '.nsplit{flex:none;height:7px;margin:-3px 0;position:relative;z-index:2;cursor:row-resize;touch-action:none}.nsplit::after{content:"";position:absolute;left:8px;right:8px;top:3px;height:1px;background:var(--line)}.nsplit:hover::after,.nsplit:focus-visible::after{height:3px;top:2px;background:var(--ring)}'
+		. '.trashul{flex:none;border-top:1px solid var(--line);padding:2px 0}'
+		. '#tree .tw{width:24px;min-height:24px;font-size:15px;line-height:24px;margin-left:-6px;border-radius:4px}#tree .tw:hover{background:var(--hov)}'
+		. '#tree ul.pinned{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}'
+		. '.pin{font-size:11px;flex:none}.cdot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none;margin-left:auto}.cdot+.cnt{margin-left:4px}'
+		. '.node.off{opacity:.62}.node.off .go{font-style:italic}.lempty{padding:2px 12px 6px 34px;font-size:12px}'
+		. '.node.msel,.row.msel{background:var(--sel);box-shadow:inset 3px 0 0 var(--ring)}'
+		. '#selbar{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--toast);color:var(--toastfg);font:600 13px var(--fh)}#selbar .n{margin-right:auto}'
+		. '#selbar .btn{min-height:30px;padding:2px 8px}'
+		. '#tree .node.drop{padding:3px 8px 3px var(--ind,8px);border:0;border-radius:4px;text-align:left;color:inherit}' // not the upload area's .drop: no jump while dragging
+		. '.node.forbid{opacity:.4;filter:grayscale(1);cursor:no-drop}.node.dropline{box-shadow:0 -3px 0 var(--ring)}.node.dropline[data-pos="after"]{box-shadow:0 3px 0 var(--ring)}'
+		. '#dragbadge{position:fixed;left:-1000px;top:-1000px;display:inline-flex;align-items:center;gap:6px;padding:6px 10px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;font:600 13px var(--fb);box-shadow:0 4px 14px rgba(0,0,0,.25)}'
+		. '#dragbadge .n{background:var(--mag);color:var(--on);border-radius:10px;padding:0 7px;font-size:12px}'
+		. '#p2{position:relative}#p2.dropin{outline:2px dashed var(--ring);outline-offset:-4px;background:var(--sel)}'
+		. '#listdrop{position:absolute;left:12px;right:12px;bottom:40%;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;pointer-events:none;font-size:13px}'
+		. '.landed{animation:n4land 1.2s ease-out}@keyframes n4land{0%{background:var(--sel);box-shadow:inset 0 0 0 2px var(--ring)}100%{background:transparent}}'
+		. '@media (prefers-reduced-motion:reduce){.landed{animation:none}}'
+		. '.pinwrap{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}'
+		. '.npop{position:fixed;z-index:30;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:10px;width:300px;max-width:calc(100vw - 16px)}'
+		. '.npop .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.npop .x{all:unset;cursor:pointer;padding:2px 8px;font-size:18px;border-radius:4px}'
+		. '.emotabs{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.emotabs button{all:unset;cursor:pointer;padding:2px 8px;border-radius:12px;font-size:12px;background:var(--chip)}.emotabs button[aria-selected="true"]{background:var(--fg);color:var(--bg)}'
+		. '.emogrid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}.emo{all:unset;cursor:pointer;font-size:20px;text-align:center;padding:4px 0;border-radius:6px}.emo:hover,.emo:focus-visible,.npop .x:focus-visible,.emotabs button:focus-visible{background:var(--hov);outline:2px solid var(--ring)}'
+		. '.npop .pf{display:flex;align-items:center;gap:8px;margin-top:8px}.npop .pf .hint{font-size:12px}'
+		. '.swgrid{display:grid;grid-template-columns:repeat(5,32px);gap:8px}.csw{all:unset;cursor:pointer;width:28px;height:28px;border-radius:50%;background:var(--c);border:2px solid transparent}'
+		. '.csw.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--fg)}.csw:focus-visible{outline:2px solid var(--ring);outline-offset:2px}.csw.none{background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 7px);border-color:var(--line)}'
+		. '.blist{margin:6px 0 0;padding-left:18px;font-size:13px}'
+		. '@media (max-width:760px),(pointer:coarse){#tree{overflow:auto;display:block}.navsec,.navsec.sized:not(.closed){flex:none;max-height:none!important}.secbody{overflow:visible}.nsplit{display:none}#tree ul.pinned{position:static}#tree .tw{min-height:44px;width:32px}.sechd{min-height:44px}}';
 
 	/**
 	 * Icons of "share by link" (0.3): own line icons in the Fluent style of the approved mockup (own SVGs, no
@@ -642,6 +679,75 @@ class OnlineController extends Controller {
 			'links' => $this->l->t('Links'),
 			'linkedWith' => $this->l->t('Links to “%s”', ['%s']),
 			'unlinked' => $this->l->t('Without links'),
+			// 0.6 P1: the navigation (nav.js)
+			'nvUp' => $this->l->t('Move up'),
+			'nvDown' => $this->l->t('Move down'),
+			'nvSortCustom' => $this->l->t('Custom order'),
+			'nvSortAz' => $this->l->t('Name A–Z'),
+			'nvSortZa' => $this->l->t('Name Z–A'),
+			'nvSortSub' => $this->l->t('Sort sub-notebooks'),
+			'nvSort' => $this->l->t('Sort notebooks'),
+			'nvSplit' => $this->l->t('Height of the section %s', ['%s']),
+			'nvExpandAll' => $this->l->t('Expand the whole list'),
+			'nvCollapseAll' => $this->l->t('Collapse the whole list'),
+			'nvExpandBelow' => $this->l->t('Expand all below'),
+			'nvCollapseBelow' => $this->l->t('Collapse all below'),
+			'nvIcon' => $this->l->t('Choose a symbol …'),
+			'nvIconSearch' => $this->l->t('Search, e.g. house'),
+			'nvIconNone' => $this->l->t('Remove symbol'),
+			'nvIconHint' => $this->l->t('Stored as Joplin\'s notebook icon'),
+			'nvIcFreq' => $this->l->t('Frequent'),
+			'nvIcObj' => $this->l->t('Objects'),
+			'nvIcNat' => $this->l->t('Nature'),
+			'nvIcTrav' => $this->l->t('Travel'),
+			'nvColor' => $this->l->t('Colour'),
+			'nvColorNone' => $this->l->t('No colour'),
+			'nvC_red' => $this->l->t('Red'),
+			'nvC_orange' => $this->l->t('Orange'),
+			'nvC_yellow' => $this->l->t('Yellow'),
+			'nvC_green' => $this->l->t('Green'),
+			'nvC_teal' => $this->l->t('Teal'),
+			'nvC_blue' => $this->l->t('Blue'),
+			'nvC_purple' => $this->l->t('Purple'),
+			'nvC_pink' => $this->l->t('Pink'),
+			'nvC_grey' => $this->l->t('Grey'),
+			'nvFav' => $this->l->t('Add to favourites'),
+			'nvUnfav' => $this->l->t('Remove from favourites'),
+			'nvFavorite' => $this->l->t('Favourite'),
+			'nvFavorites' => $this->l->t('Favourites'),
+			'nvPin' => $this->l->t('Pin'),
+			'nvUnpin' => $this->l->t('Unpin'),
+			'nvPinned' => $this->l->t('Pinned'),
+			'nvPinnedSec' => $this->l->t('Pinned'),
+			'nvSelection' => $this->l->t('Selection'),
+			'nvSelected' => $this->l->t('%s selected', ['%s']),
+			'nvMove' => $this->l->t('Move …'),
+			'nvSelClear' => $this->l->t('Clear the selection (Esc)'),
+			'nvMoveTitle' => $this->l->t('Move %s items', ['%s']),
+			'nvMovedN' => $this->l->t('%1$s items moved to “%2$s”', ['%1$s', '%2$s']),
+			'nvMovedPart' => $this->l->t('%1$s of %2$s items moved to “%3$s”.', ['%1$s', '%2$s', '%3$s']),
+			'nvTrashTitle' => $this->l->t('Move %s items to the trash?', ['%s']),
+			'nvTrashBody' => $this->l->t('They can be restored from the trash; notebooks go with everything in them.'),
+			'nvTrashedN' => $this->l->t('%s items moved to the trash', ['%s']),
+			'nvTrashedPart' => $this->l->t('%1$s of %2$s items moved to the trash.', ['%1$s', '%2$s']),
+			'nvRestoredN' => $this->l->t('%s items restored', ['%s']),
+			'nvDragMixed' => $this->l->t('%s items', ['%s']),
+			'nvDragFolders' => $this->l->t('%s notebooks', ['%s']),
+			'nvDragNotes' => $this->l->t('%s notes', ['%s']),
+			'nvDropBetween' => $this->l->t('Place next to “%s”', ['%s']),
+			'nvDropList' => $this->l->t('Drop here = into “%s”', ['%s']),
+			'nvDropListHint' => $this->l->t('Release to move · Esc cancels'),
+			'nvOrdered' => $this->l->t('Order changed'),
+			'nvRefresh' => $this->l->t('Refresh'),
+			'nvSecOpen' => $this->l->t('Expand section'),
+			'nvSecClose' => $this->l->t('Collapse section'),
+			'nvSelectAll' => $this->l->t('Select all'),
+			'nvLinks' => $this->l->t('References'),
+			'nvLinksTo' => $this->l->t('Links to this note (%s)', ['%s']),
+			'nvLinksNone' => $this->l->t('No note links to “%s”. To make a link: type [[ in the editor and choose a note.', ['%s']),
+			'nvShareOff' => $this->l->t('Sharing by link is switched off by your admin'),
+			'nvNoTags' => $this->l->t('No tags yet'),
+			'nvHiddenSec' => $this->l->t('Hidden'),
 			'unlinkedHint' => $this->l->t('Notes that link to no other note and that no other note links to (only notes you can see count).'),
 			'eNoVersions' => $this->l->t('Without a safety net: Nextcloud keeps no earlier versions of your files (the app Versions is off). There is no version history, and an earlier state of this note cannot be brought back here. Ask your admin to switch Versions on.'),
 			'whyGoal' => $this->l->t('Goal'),
@@ -880,6 +986,7 @@ class OnlineController extends Controller {
 			'maps' => $this->settings->maps($user->getUID()), 'ncMaps' => $this->ncMaps($user),
 			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID()),
 			'theme' => $this->settings->theme($user->getUID()), 'ncTheme' => $this->settings->ncTheme($user->getUID()),
+			'nav' => $this->settings->nav($user->getUID()),
 			'webAppHint' => $this->webAppHint($user)];
 		if ($prefs['webAppHint']) {
 			$prefs['webAppAdmin'] = $this->urlGenerator->linkToRoute('settings.AdminSettings.index', ['section' => 'note4all']) . '#n4a-webapp';
@@ -984,14 +1091,15 @@ class OnlineController extends Controller {
 		];
 	}
 
-	/** The page's script (a file of the app; the page's policy allows exactly this URL). */
+	/** The page's script (files of the app: nav.js + online.js; the page's policy allows exactly this URL). */
 	#[PublicPage]
 	#[NoCSRFRequired]
 	public function script(): Response {
 		if ($this->origins->onNotes()) {
 			return OnlineResponse::text(Http::STATUS_NOT_FOUND, 'Not found');
 		}
-		$js = (string)file_get_contents(__DIR__ . '/../../online/online.js');
+		// 0.6 P1: the navigation (nav.js) in front of the page's script, one response (the policy allows exactly this URL)
+		$js = (string)file_get_contents(__DIR__ . '/../../online/nav.js') . "\n" . (string)file_get_contents(__DIR__ . '/../../online/online.js');
 		return new OnlineResponse($js, 'text/javascript; charset=utf-8', "default-src 'none'; frame-ancestors 'none'");
 	}
 
@@ -1068,7 +1176,7 @@ class OnlineController extends Controller {
 		foreach ($idx['items'] as $id => $r) {
 			if ($r['t'] === SyncItem::FOLDER && !($r['f'] & 1)) {
 				$folders[$id] = ['id' => $id, 'parent' => $r['p'], 'title' => $r['n'], 'enc' => (bool)($r['f'] & 4)]
-					+ array_intersect_key($r['mk'] ?? [], ['icon' => 1, 'color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1]);
+					+ array_intersect_key($r['mk'] ?? [], ['icon' => 1, 'color' => 1, 'mark' => 1, 'order' => 1, 'favorite' => 1, 'pinned' => 1]);
 			}
 		}
 		$visibleNotes = [];
@@ -1157,6 +1265,9 @@ class OnlineController extends Controller {
 			'unlinked' => $unlinked,
 			// B11: the default notebook for new notes while it is still usable (else none: the page makes one)
 			'defaultFolder' => self::usable($idx['items'], $this->settings->defaultFolder($uid)) ? $this->settings->defaultFolder($uid) : '',
+			// 0.6 P1 (B14): favourite notes (visible ones) and notebooks
+			'favorites' => count(array_filter(array_keys($visibleNotes), fn ($nid) => !empty($idx['items'][$nid]['mk']['favorite'])))
+				+ count(array_filter($list, fn ($f) => !empty($f['favorite']))),
 			'encrypted' => $encrypted, 'items' => count($idx['items']), 'index' => $stats,
 			'unreadable' => count($idx['bad'] ?? []), 'noText' => count($idx['noText'] ?? [])];
 		if (!$idx['complete']) {
@@ -1184,7 +1295,7 @@ class OnlineController extends Controller {
 		$exclude = Search::ids($exc, true);
 		if (($folder !== '' && !preg_match(SyncItem::ID, $folder)) || ($note !== '' && !preg_match(SyncItem::ID, $note)) || $include === null || $exclude === null
 			|| ($link !== '' && !preg_match(SyncItem::ID, $link))
-			|| !in_array($view, ['', 'all', 'conflicts', 'orphans', 'unlinked', 'recent'], true) || !in_array($mode, ['all', 'any'], true)
+			|| !in_array($view, ['', 'all', 'conflicts', 'orphans', 'unlinked', 'recent', 'favorites'], true) || !in_array($mode, ['all', 'any'], true)
 			|| mb_strlen($q) > 200 || $offset < 0) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
@@ -1236,6 +1347,7 @@ class OnlineController extends Controller {
 					$view === 'all' => !$conflict,
 					$view === 'orphans' => !$conflict && !$this->isFolder($items, $r['p']),
 					$view === 'unlinked' => !$conflict && !isset($linked[$id]),
+					$view === 'favorites' => !$conflict && !empty($r['mk']['favorite']), // 0.6 P1 (B14)
 					// C (0.5): changed in the last 14 days ("recently edited"), at most RECENT of them
 					$view === 'recent' => !$conflict && $r['u'] >= (time() - 14 * 86400) * 1000,
 					default => !$conflict && $r['p'] === $folder,
@@ -1252,7 +1364,8 @@ class OnlineController extends Controller {
 				$hit = ['id' => $id, 'title' => $r['n'], 'updated' => $r['u'], 'folder' => $r['p'],
 					'todo' => (bool)($r['f'] & 8), 'done' => (bool)($r['f'] & 16), 'enc' => (bool)($r['f'] & 4),
 					'due' => $r['due'] ?? 0, 'conflict' => $conflict, 'attachments' => $att,
-					'tags' => array_values(array_filter($tags, fn ($t) => !isset($hiddenTags[$t])))];
+					'tags' => array_values(array_filter($tags, fn ($t) => !isset($hiddenTags[$t])))]
+					+ array_intersect_key($r['mk'] ?? [], ['favorite' => 1, 'pinned' => 1]);
 				if (isset($hiddenNotes[$id])) {
 					$hiddenHits[] = $hit; // hidden by the user: listed apart, to show them again
 				} else {
@@ -1680,7 +1793,9 @@ class OnlineController extends Controller {
 		if ($std !== null && (!is_string($std) || ($std !== '' && !$this->usableFolder($uid, $std)))) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
 		}
-		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $wa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $theme === null && $std === null)
+		$nav = array_key_exists('nav', $params) ? $params['nav'] : null; // 0.6 P1: sort, section sizes, closed sections
+		if (($layout === [] && $lists === [] && $changes === [] && $pwa === null && $wa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $theme === null && $std === null && $nav === null)
+			|| ($nav !== null && OnlineSettings::normalizeNav($nav) === null)
 			|| ($pwa !== null && !is_bool($pwa)) || ($wa !== null && $wa !== false) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
 			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
@@ -1729,6 +1844,9 @@ class OnlineController extends Controller {
 		}
 		if ($theme !== null) {
 			$this->settings->setTheme($uid, $theme);
+		}
+		if ($nav !== null) {
+			$this->settings->setNav($uid, $nav);
 		}
 		if ($std !== null) {
 			$this->settings->setDefaultFolder($uid, $std);

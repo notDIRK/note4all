@@ -19,6 +19,9 @@ algorithm of a remote Nextcloud) to the user's folder Joplin/, which is also the
    attachments (photo with and without its data, a text file) and removes a link, puts a note and a notebook into the
    trash and back; after each, A syncs: Joplin shows it right, uploads nothing, no other server file changed; a fresh
    client gets the same;
+ 6p 0.6 P1: the server sets a notebook's icon/colour/order/favourite/pin and a note's favourite/pin, moves two notes in
+   one bulk request; A receives them, uploads nothing, keeps icon and user_data byte for byte when it writes the
+   notebook itself (rename); a fresh client gets the same;
  6w the formatted editor (0.5) edits one paragraph and one checkbox of a rich note (tests/online/editor-edit.js, needs
    PW and CHROME): A and B read the note byte for byte outside the two edits;
  7 A turns on end-to-end encryption and syncs: the server refuses to open or save, nothing written.
@@ -664,6 +667,58 @@ check('6c a fresh client gets the same notes and notebooks as A', A.notes() == C
 check('6c a fresh client gets the same tags, links and resources', A.db('SELECT id, title FROM tags ORDER BY id') == C2.db('SELECT id, title FROM tags ORDER BY id')
       and A.db('SELECT note_id, tag_id FROM note_tags ORDER BY note_id, tag_id') == C2.db('SELECT note_id, tag_id FROM note_tags ORDER BY note_id, tag_id')
       and A.db('SELECT id, mime, size FROM resources ORDER BY id') == C2.db('SELECT id, mime, size FROM resources ORDER BY id'))
+# 6p. 0.6 P1 (D-cad): marks through the server (Joplin's icon, the Multitool's user_data entry m, favourite/pin of a
+# note) and a bulk move; Joplin keeps them (also through its own later change of the notebook) and shows the icon.
+step('6p', 'marks (icon, colour, pin, favourite) and a bulk move through the server; Joplin keeps them')
+MP = 'io.github.notdirk.notebook-multitool'
+A.batch(['mkbook "Marken Sync"', 'use "Marken Sync"', 'mknote "Mk eins"', 'mknote "Mk zwei"'])
+A.sync()
+MB = next(f['id'] for f in A.folders() if f['title'] == 'Marken Sync')
+MK = sorted(n['id'] for n in A.notes() if n['title'] in ('Mk eins', 'Mk zwei'))
+pause()
+before = server_sums()
+st, j = s.post(f'folder/{MB}/marks', {'icon': '🌱', 'color': 'green', 'order': 700, 'favourite': True, 'pin': True})
+st2, j2 = s.post(f'note/{MK[0]}/marks', {'favourite': True, 'pin': True})
+check('6p marks of a notebook and a note: 200', st == 200 and st2 == 200, f'{st} {j} {st2} {j2}')
+others_same(before, {MB + '.md', MK[0] + '.md'}, '6p marks')
+srv_book = disk(MB)
+rep = A.sync()
+fa = A.db('SELECT icon, user_data, title FROM folders WHERE id = ?', (MB,))[0]
+na = A.db('SELECT user_data, body FROM notes WHERE id = ?', (MK[0],))[0]
+icon = json.loads(fa['icon'] or '{}')
+WANT_M = {'v': 1, 'o': 700, 'f': True, 'c': 'green'}  # D-cb1: the pin is its own key
+check('6p A: 2 updates, nothing uploaded', rep.get('Updated local items') == 2 and not uploads(rep), str(rep))
+# Joplin shows a notebook's icon from folders.icon (Folder.unserializeIcon -> FolderIcon, type 1 = emoji)
+check('6p A: Joplin has the icon as an emoji icon', icon.get('type') == 1 and icon.get('emoji') == '🌱', fa['icon'])
+check('6p A: Joplin has the Multitool entry m', json.loads(fa['user_data'] or '{}').get(MP, {}).get('m', {}).get('v') == WANT_M, fa['user_data'])
+check('6p A: the note has favourite + pin', json.loads(na['user_data'] or '{}').get(MP, {}).get('m', {}).get('v') == {'v': 1, 'f': True}
+      and json.loads(na['user_data'] or '{}').get(MP, {}).get('pin', {}).get('v') == 1, na['user_data'])
+check('6p A: the notebook pin in its own key', json.loads(fa['user_data'] or '{}').get(MP, {}).get('pin', {}).get('v') == 1, fa['user_data'])
+rep = A.sync()
+check('6p second sync: nothing', not rep, str(rep))
+# Joplin changes the notebook itself: it writes the item back with icon and user_data as they were
+A.batch(['ren "Marken Sync" "Marken Sync neu"'])
+rep = A.sync()
+back = joplin_read(disk(MB))
+srv = joplin_read(srv_book)
+check('6p Joplin renamed the notebook: uploaded 1', rep.get('Updated remote items') == 1, str(rep))
+check('6p after Joplin wrote it: icon and user_data byte-identical', back['props'].get('icon') == srv['props'].get('icon')
+      and back['props'].get('user_data') == srv['props'].get('user_data') and back['title'] == 'Marken Sync neu',
+      f"{back['props'].get('icon')} {back['props'].get('user_data')}")
+D = Client('D')
+D.sync()
+fd = D.db('SELECT icon, user_data FROM folders WHERE id = ?', (MB,))
+check('6p a fresh client gets icon and user_data', fd and fd[0]['icon'] == fa['icon'] and fd[0]['user_data'] == fa['user_data'], str(fd))
+pause()
+before = server_sums()
+st, j = s.post('bulk', {'action': 'move', 'items': [{'type': 'note', 'id': MK[0]}, {'type': 'note', 'id': MK[1]}], 'target': BOOK})
+check('6p bulk move of 2 notes: 200, done 2', st == 200 and j.get('ok') is True and j.get('done') == 2, f'{st} {j}')
+others_same(before, {MK[0] + '.md', MK[1] + '.md'}, '6p bulk move')
+rep = A.sync()
+check('6p A: both notes in "Synctest", nothing uploaded', all((A.note(n) or {}).get('parent_id') == BOOK for n in MK) and rep.get('Updated local items') == 2 and not uploads(rep), str(rep))
+_ud = json.loads((A.note(MK[0]) or {}).get('user_data') or '{}').get(MP, {})
+check('6p A: the moved note kept its marks', _ud.get('m', {}).get('v') == {'v': 1, 'f': True} and _ud.get('pin', {}).get('v') == 1, str(_ud))
+
 # 6w. The formatted editor (0.5, W): a note in Joplin's Markdown, edited in one paragraph and one checkbox with the
 # editor's safe mode (the built bundle, tests/online/editor-edit.js); A reads the note byte for byte outside the two
 # edited spots. Needs PW and CHROME (playwright-core, Chromium).

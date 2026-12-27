@@ -849,6 +849,94 @@ class NoteWriter {
 	}
 
 	/**
+	 * 0.6 P1 (D-cad): the marks of a notebook or note. $icon (notebooks only): one emoji, '' = remove, null = leave;
+	 * Joplin's own prop `icon` (UserData::icon). $meta: fields of the Multitool's user_data entry `m` (o order, f
+	 * favourite, c colour; p pin = own key `pin`, D-cb1; null value = remove; notes: f/p only), spliced by UserData::setMeta so other entries
+	 * stay byte-identical. Written by change() (conditional, read back); nothing changes: nothing written ('same').
+	 * Refused: trash, encrypted, 'userdata' (user_data not ours to change: not JSON, a newer Multitool version).
+	 * @param array<string, mixed> $meta
+	 * @return array{code: string, reason?: string, same?: bool}
+	 */
+	public function setMarks(string $uid, string $id, int $type, ?string $icon, array $meta): array {
+		return $this->op($uid, $id, function (Folder $root) use ($id, $type, $icon, $meta): array {
+			$r = $this->change($root, $id, $type, function (array $item, string $bytes) use ($type, $icon, $meta) {
+				if ($item['deleted']) {
+					return ['code' => 'refused', 'reason' => 'trash'];
+				}
+				$set = [];
+				if ($icon !== null && $type === SyncItem::FOLDER) {
+					$v = UserData::icon($icon === '' ? null : $icon);
+					if ($v === null) {
+						return ['code' => 'refused', 'reason' => 'icon'];
+					}
+					if ($v !== ($item['props']['icon'] ?? '')) {
+						$set['icon'] = $v;
+					}
+				}
+				if ($meta !== []) {
+					$old = $item['props']['user_data'] ?? '';
+					$v = UserData::setMeta($old, $meta, self::now());
+					if ($v === null) {
+						return ['code' => 'refused', 'reason' => 'userdata'];
+					}
+					if ($v !== $old) {
+						$set['user_data'] = $v;
+					}
+				}
+				return $set === [] ? false : JoplinFormat::setProps($bytes, $type, $set, self::now());
+			});
+			return $r['code'] === 'ok' ? ['code' => 'ok', 'same' => !empty($r['same'])] + array_intersect_key($r, ['ver' => 1, 'prev' => 1]) : $r;
+		});
+	}
+
+	/**
+	 * 0.6 P1: several notes/notebooks moved ($action 'move', into $target; notebooks: '' = top level) or into the trash
+	 * ('trash'), one after the other through the single operations (moveNote/moveFolder/trashNote/trashFolder, each
+	 * with its own locks, checks and read-back). Stops at the first item that is not 'ok' (nothing after it is
+	 * touched); every item is reported: code ok|refused|busy|notfound|error (+ reason; a moved note + ver/prev), or
+	 * 'skipped' after a stop; after BULK_SECONDS the rest is 'skipped' (the first of them with reason 'time').
+	 * @param list<array{type: string, id: string}> $items
+	 * @return array{code: string, done: int, results: list<array<string, mixed>>, stopped?: string}
+	 */
+	private const BULK_SECONDS = 20;
+
+	public function bulk(string $uid, string $action, array $items, string $target): array {
+		$results = [];
+		$done = 0;
+		$stopped = null;
+		$until = microtime(true) + self::BULK_SECONDS;
+		foreach ($items as $it) {
+			$row = ['type' => $it['type'], 'id' => $it['id']];
+			if ($stopped === null && $done > 0 && microtime(true) > $until) {
+				// out of time: the answer must reach the page (PHP's time limit would lose it); the rest is not touched
+				$stopped = $it['id'];
+				$results[] = $row + ['code' => 'skipped', 'reason' => 'time'];
+				continue;
+			}
+			if ($stopped !== null) {
+				$results[] = $row + ['code' => 'skipped'];
+				continue;
+			}
+			$note = $it['type'] === 'note';
+			$r = match (true) {
+				$action === 'trash' && $note => $this->trashNote($uid, $it['id']),
+				$action === 'trash' => $this->trashFolder($uid, $it['id']),
+				$note => $this->moveNote($uid, $it['id'], $target),
+				default => $this->moveFolder($uid, $it['id'], $target),
+			};
+			$row['code'] = $r['code'] ?? 'error';
+			$row += array_intersect_key($r, ['reason' => 1, 'ver' => 1, 'prev' => 1]);
+			$results[] = $row;
+			if ($row['code'] === 'ok') {
+				$done++;
+			} else {
+				$stopped = $it['id'];
+			}
+		}
+		return ['code' => 'ok', 'done' => $done, 'results' => $results] + ($stopped !== null ? ['stopped' => $stopped] : []);
+	}
+
+	/**
 	 * C5: a note back from the trash, into its notebook, or into $folderId if that one is gone or in the trash
 	 * ('parent' if no $folderId was given then).
 	 * @return array{code: string, reason?: string, folder?: string}
