@@ -21,6 +21,7 @@ Die Bilder zeigen erfundene Beispielnotizen.
 - [Nach Tags filtern](#tag-filter)
 - [Zuletzt bearbeitet](#recent)
 - [Verweise zwischen Notizen](#backlinks)
+- [Notizen verknüpfen (Zettelkasten)](#link-notes)
 - [Ausblenden und Spalten anordnen](#hide)
 - [Ansicht: Abstand, Schrift, Breite](#view-settings)
 - [In Joplin öffnen, Link kopieren, drucken](#open-in-joplin)
@@ -48,6 +49,7 @@ Die Bilder zeigen erfundene Beispielnotizen.
 - [Aus anderen Apps an Note4ALL teilen](#share-target)
 - [Testfunktionen](#test-features)
 - [Was wo bleibt (Datenschutz)](#privacy)
+- [Diagnose für die Fehlersuche](#diagnostics)
 - [Für Admins](#admin)
 - [Probleme und Hilfe](#help)
 
@@ -231,6 +233,38 @@ Fügst du die Adresse einer Notiz der Online-Ansicht ein (*Link kopieren*), wird
 
 Es zählen nur Notizen, die du sehen darfst: keine Konfliktkopien, nichts aus dem Papierkorb und nichts, was du
 ausgeblendet hast.
+
+<a id="link-notes"></a>
+## Notizen verknüpfen (Beispiel: die Zettelkasten-Methode)
+
+Verweise machen aus einzelnen Notizen ein Netz von Gedanken. Eine bekannte Arbeitsweise dafür ist die
+**Zettelkasten**-Methode: Jede Notiz hält **einen Gedanken** in eigenen Worten fest, und du verweist von ihr auf die
+Notizen, auf denen sie aufbaut oder denen sie widerspricht. Mit der Zeit findest du dich über Verweise zurecht, nicht
+nur über Notizbücher oder Tags.
+
+**Ein kleines Beispiel mit drei Notizen:**
+
+1. *Schlaf und Gedächtnis* – „Im Schlaf sortiert das Gehirn, was tagsüber gelernt wurde.“ Verweist auf *Verteiltes
+   Wiederholen*.
+2. *Verteiltes Wiederholen* – „Wiederholen in wachsenden Abständen hält länger.“ Verweist auf *Lernplan für die
+   Prüfung*.
+3. *Lernplan für die Prüfung* – „Jedes Kapitel nach 1, 3 und 7 Tagen wiederholen, nie in der Nacht davor.“ Verweist
+   zurück auf *Schlaf und Gedächtnis*.
+
+**So entsteht ein Verweis:** Tippe beim Bearbeiten `[[` und einen Teil des Titels, wähle die Notiz und drücke Enter
+(oder Strg+K und *Oder eine Notiz verlinken*). Der Editor schreibt einen Joplin-Link `[Titel](:/id)`, der in jeder
+Joplin-App funktioniert.
+
+**Verweisen zurück folgen:** Unter einer Notiz zeigt **Verlinkt von (n)** die Notizen, die auf sie verweisen – im
+Beispiel wird *Verteiltes Wiederholen* von *Schlaf und Gedächtnis* verlinkt. In der linken Spalte zeigt
+**Verweise auf „…“** sie für die gerade offene Notiz, und `link:"Titel"` in der Suche findet sie (siehe
+[Verweise zwischen Notizen](#backlinks)).
+
+**Lose Notizen finden:** **Ohne Verweise** im Bereich *Verweise* zeigt die Notizen, die auf keine andere verweisen und
+auf die keine verweist – im Zettelkasten sind das die Zettel, die noch auf ihren Platz warten. Öffne einen, überlege,
+zu welchem Gedanken er gehört, und setze einen Verweis.
+
+Tipps: ein Gedanke pro Notiz, ein Titel, der den Gedanken nennt, und neben jedem Verweis ein Satz, *warum* er dort steht.
 
 <a id="hide"></a>
 ## Ausblenden und Spalten anordnen
@@ -839,6 +873,28 @@ das und es wird nichts exportiert – versuch es später noch einmal.
 - **Deine Notizen bleiben auf deinem Server.** Die Online-Ansicht stellt sie auf deinem Nextcloud-Server dar; nichts
   wird anderswohin geschickt.
 
+<a id="diagnostics"></a>
+## Diagnose für die Fehlersuche
+
+Verhält sich die Online-Ansicht seltsam (eine Spalte bleibt leer, das Speichern hängt), sieht die Person, die dir hilft,
+mit einem **Diagnose-Protokoll** mehr. Öffne das Menü **Darstellung** (der runde Knopf oben rechts) und wähle
+**Diagnose kopieren**. Der Text landet in der Zwischenablage und wird in einem Dialog gezeigt – du kannst ihn lesen,
+bevor du ihn weitergibst.
+
+**Was drin ist:** die App-Version; der Browser (Name, Hauptversion, System, Fenstergröße); die Sprache und ob
+Bearbeiten an ist; die letzten **500** Ereignisse dieser Seite: Anfragen (Methode, Adresse mit jeder ID ersetzt durch
+`:id`, nur die *Namen* von Parametern wie `q` oder `folder`, nie ihre Werte, Status, Dauer und ob der Server deine
+Notizen noch einliest), Skriptfehler (die Meldung ohne Teile in Anführungszeichen, Adressen und IDs, mit Datei und
+Zeile) und die *Art* eines Ansichts- oder Notizwechsels (zum Beispiel „view folder“, „note open“, „edit start“).
+
+**Was nicht drin ist:** keine Titel von Notizen, Notizbüchern oder Tags, keine Notiztexte, keine Suchbegriffe, keine
+Dateinamen, keine IDs und nicht dein Benutzername. Als letzte Sicherung entfernt die Seite vor dem Kopieren jeden
+Titel, den sie angezeigt hat, aus dem Text.
+
+**Wo es liegt:** nur im Speicher dieses Browser-Tabs. Nichts wird gespeichert oder gesendet; es ist weg, wenn du die
+Seite schließt oder neu lädst. Du entscheidest, ob du den kopierten Text weitergibst – zum Beispiel in einem Issue auf
+GitHub.
+
 <a id="admin"></a>
 ## Für Admins
 
@@ -876,6 +932,7 @@ Bevor du die App endgültig entfernst, klicke auf *Alle Links löschen*. Einzelh
 - **Die Web-App hängt bei „Loading“** – schließe den Tab und öffne Note4ALL erneut aus dem Nextcloud-Menü.
 - **Die Web-App sagt, du sollst deinen Admin fragen** – die Notizadresse ist noch nicht eingerichtet; das muss dein
   Admin einmal erledigen.
+- **In der Online-Ansicht läuft etwas schief** – kopiere die [Diagnose](#diagnostics) und füge sie deiner Frage bei.
 - **Etwas anderes** – frag deinen Nextcloud-Admin oder lege ein Issue an:
   <https://github.com/notDIRK/note4all/issues>. Bitte dort nie Passwörter oder Inhalte privater Notizen
   veröffentlichen.

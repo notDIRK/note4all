@@ -20,6 +20,7 @@ The pictures show made-up sample notes.
 - [Filtering by tags](#tag-filter)
 - [Recently edited](#recent)
 - [Links between notes](#backlinks)
+- [Linking notes (Zettelkasten)](#link-notes)
 - [Hiding things and arranging the columns](#hide)
 - [View settings: spacing, font, width](#view-settings)
 - [Open in Joplin, copy link, print](#open-in-joplin)
@@ -47,6 +48,7 @@ The pictures show made-up sample notes.
 - [Sharing into Note4ALL from other apps](#share-target)
 - [Test features](#test-features)
 - [What stays where (privacy)](#privacy)
+- [Diagnostics for finding faults](#diagnostics)
 - [For admins](#admin)
 - [Problems and help](#help)
 
@@ -221,6 +223,33 @@ link `[title](:/id)`, so the link works in every Joplin app and counts in *Linke
 in the online view (*Copy link*) also becomes such a link.
 
 Only notes you can see count: no conflict copies, nothing from the trash and nothing you have hidden.
+
+<a id="link-notes"></a>
+## Linking notes (example: the Zettelkasten method)
+
+Links turn single notes into a web of thoughts. A well-known way to work like this is the **Zettelkasten** ("slip
+box") method: each note holds **one idea** in your own words, and you link it to the notes it builds on or contradicts.
+Over time you find your way by following links, not only by notebooks or tags.
+
+**A small example with three notes:**
+
+1. *Sleep and memory* — "During sleep the brain sorts what was learned during the day." Links to *Spaced repetition*.
+2. *Spaced repetition* — "Repeating at growing intervals keeps things longer." Links to *Learning plan for the exam*.
+3. *Learning plan for the exam* — "Repeat each chapter after 1, 3 and 7 days, never the night before." Links back to
+   *Sleep and memory*.
+
+**How to make a link:** while editing, type `[[` and a part of the title, pick the note and press Enter (or Ctrl+K and
+*Or link to a note*). The editor writes a Joplin link `[title](:/id)` that works in every Joplin app.
+
+**Following links back:** below a note, **Linked from (n)** shows the notes that link to it — in the example *Spaced
+repetition* is linked from *Sleep and memory*. In the left column, **Links to "…"** lists them for the note you have
+open, and `link:"title"` in the search finds them (see [Links between notes](#backlinks)).
+
+**Finding loose notes:** **Without links** in the section *Links* lists the notes that link to no other note and that
+no note links to: in a Zettelkasten these are the slips still waiting for their place. Open one, think about which idea
+it belongs to, and add a link.
+
+Tips: one idea per note, a title that says the idea, and a sentence next to each link saying *why* it is there.
 
 <a id="hide"></a>
 ## Hiding things and arranging the columns
@@ -786,6 +815,25 @@ it is busy or short of space, the page says so and nothing is exported — try a
 - **Map links:** the coordinates of a photo go to the map service only when you click the link.
 - **Your notes stay on your server.** The online view draws them on your Nextcloud server; nothing is sent elsewhere.
 
+<a id="diagnostics"></a>
+## Diagnostics for finding faults
+
+If the online view misbehaves (a column stays empty, saving hangs), whoever helps you can see more with a
+**diagnostics log**. Open the menu **Appearance** (the round button at the top right) and choose
+**Copy diagnostics**. The text goes to the clipboard and is shown in a dialog, so you can read it before you pass it on.
+
+**What is in it:** the app version; the browser (name, main version, system, window size); the language and whether
+editing is on; the last **500** events of this page: requests (method, address with every id replaced by `:id`, only
+the *names* of parameters such as `q` or `folder`, never their values, status, duration, and whether the server was
+still reading your notes), script errors (the message with quoted parts, addresses and ids removed, file and line) and
+the *kind* of a view or note change (for example "view folder", "note open", "edit start").
+
+**What is not in it:** no titles of notes, notebooks or tags, no note texts, no search words, no file names, no ids
+and not your user name. As a last safety net the page removes every title it has shown from the text before copying.
+
+**Where it is kept:** only in the memory of this browser tab. Nothing is stored or sent; it is gone when you close or
+reload the page. You decide whether to pass the copied text on — for example in an issue on GitHub.
+
 <a id="admin"></a>
 ## For admins
 
@@ -819,5 +867,6 @@ Before removing the app for good, press *Delete all links*. Details: [README](..
   space.
 - **The web app hangs at "Loading"** — close the tab and open Note4ALL again from the Nextcloud menu.
 - **The web app says to ask your admin** — the notes address is not set up yet; your admin has to do that once.
+- **Something goes wrong in the online view** — copy the [diagnostics](#diagnostics) and add them to your question.
 - **Something else** — ask your Nextcloud admin, or open an issue: <https://github.com/notDIRK/note4all/issues>.
   Please never post passwords or the content of private notes there.

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Online view: "Appearance › Copy diagnostics" copies a log of the page's last 500 events for finding faults
+  (requests without ids or values, status, duration, script errors, kinds of view changes, version, browser) and
+  shows it first; no titles, texts, search words, file names or ids, kept only in the page's memory (B27).
+- Guide: "Linking notes" with the Zettelkasten method as an example (three notes, `[[`, backlinks, "Without links");
+  the help (i) of the section Links opens it (B34).
 - Online view: "Quick note" in the page head (also on a phone) and Alt+N make a note in the default notebook at once,
   the cursor in its text. The default notebook is a setting of the account (view settings, or the notebook menu),
   checked by the server and marked "Default" in the tree; without one, the notebook "Quick notes" is made (B11).

@@ -29,6 +29,7 @@ Las imágenes muestran notas de ejemplo inventadas. Las capturas de pantalla est
 - [Filtrar por etiquetas](#tag-filter)
 - [Editadas recientemente](#recent)
 - [Enlaces entre notas](#backlinks)
+- [Enlazar notas (Zettelkasten)](#link-notes)
 - [Ocultar elementos y ordenar las columnas](#hide)
 - [Vista: interlineado, letra, ancho](#view-settings)
 - [Abrir en Joplin, copiar enlace, imprimir](#open-in-joplin)
@@ -56,6 +57,7 @@ Las imágenes muestran notas de ejemplo inventadas. Las capturas de pantalla est
 - [Compartir con Note4ALL desde otras aplicaciones](#share-target)
 - [Funciones de prueba](#test-features)
 - [Qué se guarda y dónde (privacidad)](#privacy)
+- [Diagnóstico para buscar errores](#diagnostics)
 - [Para administradores](#admin)
 - [Problemas y ayuda](#help)
 
@@ -237,6 +239,36 @@ Joplin `[título](:/id)`, que funciona en todas las apps de Joplin y cuenta en *
 una nota de la vista en línea (*Copiar enlace*), también se convierte en un enlace así.
 
 Solo cuentan las notas que puedes ver: ni copias de conflicto, ni nada de la papelera, ni nada que hayas ocultado.
+
+<a id="link-notes"></a>
+## Enlazar notas (ejemplo: el método Zettelkasten)
+
+Los enlaces convierten notas sueltas en una red de ideas. Una forma conocida de trabajar así es el método
+**Zettelkasten** («caja de fichas»): cada nota recoge **una idea** con tus propias palabras, y la enlazas con las notas
+en las que se apoya o a las que contradice. Con el tiempo te orientas siguiendo enlaces, no solo por libretas o
+etiquetas.
+
+**Un pequeño ejemplo con tres notas:**
+
+1. *Sueño y memoria*: «Durante el sueño el cerebro ordena lo aprendido en el día». Enlaza a *Repaso espaciado*.
+2. *Repaso espaciado*: «Repasar a intervalos crecientes hace que se recuerde más tiempo». Enlaza a *Plan de estudio
+   para el examen*.
+3. *Plan de estudio para el examen*: «Repasar cada capítulo a los 1, 3 y 7 días, nunca la noche anterior». Enlaza de
+   vuelta a *Sueño y memoria*.
+
+**Cómo se crea un enlace:** mientras editas, escribe `[[` y parte del título, elige la nota y pulsa Intro (o Ctrl+K y
+*O enlazar una nota*). El editor escribe un enlace de Joplin `[título](:/id)` que funciona en todas las apps de Joplin.
+
+**Seguir los enlaces hacia atrás:** bajo una nota, **Enlazada desde (n)** muestra las notas que enlazan a ella; en el
+ejemplo, *Repaso espaciado* está enlazada desde *Sueño y memoria*. En la columna izquierda, **Enlaces a “…”** las
+muestra para la nota abierta, y `link:"título"` en la búsqueda las encuentra (consulta
+[Enlaces entre notas](#backlinks)).
+
+**Encontrar notas sueltas:** **Sin enlaces**, en la sección *Enlaces*, muestra las notas que no enlazan a ninguna otra
+y a las que ninguna enlaza: en un Zettelkasten son las fichas que aún esperan su sitio. Abre una, piensa a qué idea
+pertenece y añade un enlace.
+
+Consejos: una idea por nota, un título que diga la idea y, junto a cada enlace, una frase que diga *por qué* está ahí.
 
 <a id="hide"></a>
 ## Ocultar elementos y ordenar las columnas
@@ -834,6 +866,28 @@ no se exporta nada: inténtalo más tarde.
 - **Tus notas se quedan en tu servidor.** La vista en línea las presenta en tu servidor Nextcloud; no se envía nada a
   otro sitio.
 
+<a id="diagnostics"></a>
+## Diagnóstico para buscar errores
+
+Si la vista en línea se comporta de forma rara (una columna se queda vacía, el guardado se atasca), quien te ayuda
+puede ver más con un **registro de diagnóstico**. Abre el menú **Apariencia** (el botón redondo de arriba a la derecha)
+y elige **Copiar diagnóstico**. El texto va al portapapeles y se muestra en un diálogo, para que puedas leerlo antes de
+compartirlo.
+
+**Qué contiene:** la versión de la app; el navegador (nombre, versión principal, sistema, tamaño de la ventana); el
+idioma y si la edición está activada; los últimos **500** eventos de esta página: peticiones (método, dirección con cada
+ID sustituido por `:id`, solo los *nombres* de parámetros como `q` o `folder`, nunca sus valores, estado, duración y si
+el servidor aún estaba leyendo tus notas), errores de script (el mensaje sin partes entre comillas, direcciones ni IDs,
+con archivo y línea) y el *tipo* de un cambio de vista o de nota (por ejemplo «view folder», «note open», «edit
+start»).
+
+**Qué no contiene:** ni títulos de notas, libretas o etiquetas, ni textos de notas, ni términos de búsqueda, ni nombres
+de archivo, ni IDs, ni tu nombre de usuario. Como última protección, la página quita del texto, antes de copiarlo, cada
+título que ha mostrado.
+
+**Dónde se guarda:** solo en la memoria de esta pestaña del navegador. No se guarda ni se envía nada; desaparece al
+cerrar o recargar la página. Tú decides si compartes el texto copiado, por ejemplo en una incidencia en GitHub.
+
 <a id="admin"></a>
 ## Para administradores
 
@@ -873,6 +927,7 @@ Antes de quitar la aplicación definitivamente, pulsa *Eliminar todos los enlace
 - **La aplicación web se queda en "Loading"**: cierra la pestaña y abre Note4ALL de nuevo desde el menú de Nextcloud.
 - **La aplicación web dice que preguntes a tu administrador**: la dirección de notas aún no está configurada; tu
   administrador tiene que hacerlo una vez.
+- **Algo falla en la vista en línea**: copia el [diagnóstico](#diagnostics) y añádelo a tu pregunta.
 - **Otra cosa**: pregunta a tu administrador de Nextcloud o abre una incidencia en
   <https://github.com/notDIRK/note4all/issues>. Por favor, nunca publiques allí contraseñas ni el contenido de notas
   privadas.
