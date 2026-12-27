@@ -87,8 +87,9 @@ const KEYS = ['online_editor', 'online_view', 'online_open_edit', 'online_pwa_hi
 		await page.locator('#n4a-pm').waitFor({ timeout: 15000 }).catch(() => {});
 		check('(B16) the editor has the focus on the computer', await page.evaluate(() => !!document.activeElement?.closest('#reader .edit')));
 		check('(B16) with autosave on: no "Fertig" button', await page.locator('#edit-done').count() === 0);
-		check('(B16) in the editor: open in Joplin, copy link, history and "⋯" are there', await page.locator('#open-joplin').count() === 1
-			&& await page.locator('#copy-link').count() === 1 && await page.locator('#history-btn').count() === 1 && await page.locator('#more-btn').count() === 1);
+		// updated on purpose (B31): open in Joplin and copy link on the ribbon's tab "Notiz" (and in "⋯"), history and "⋯" in the row
+		check('(B16) in the editor: open in Joplin, copy link, history and "⋯" are there', await page.locator('#edit-wys [data-cmd="joplin"]').count() === 1
+			&& await page.locator('#edit-wys [data-cmd="copylink"]').count() === 1 && await page.locator('#history-btn').count() === 1 && await page.locator('#more-btn').count() === 1);
 		// ---- B22: note head A ----
 		const metaE = page.locator('#reader #note-meta');
 		check('(B22) editor: the note head line is there', await metaE.count() === 1);

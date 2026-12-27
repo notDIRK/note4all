@@ -348,7 +348,8 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(M4) the message never covers the editor: gone when the note opens in the editor', await pp.locator('#pwa-hint').count() === 0);
 		const row = await pp.$$eval('#reader .btns > *', es => es.filter(e => e.getClientRects().length).map(e => e.id || e.querySelector('[id]')?.id || e.className));
 		// updated on purpose (B16): before, only "Bearbeiten" and "⋯"; "Bearbeiten" is gone
-		check('(M4) phone: only "⋯" in the note row (above the editor)', row.length <= 2 && row.some(x => /more-btn|hlp/.test(x)) && !row.some(x => /edit-note/.test(x))
+		// updated on purpose (B31, mockup scene 17): besides "⋯" the quick access (undo, redo) and the save state, nothing else
+		check('(M4) phone: only "⋯" in the note row (above the editor)', row.filter(x => !/^(edit-quick|edit-dirty|sp)$/.test(x)).length <= 2 && row.some(x => /more-btn|hlp/.test(x)) && !row.some(x => /edit-note/.test(x))
 			&& !(await pp.locator('#open-joplin').isVisible()) && !(await pp.locator('#history-btn').isVisible()), JSON.stringify(row));
 		await pp.locator('#more-btn').click();
 		const mt = (await pp.locator('.cmenu button').allInnerTexts()).join(' | ');

@@ -696,7 +696,6 @@
         "Too many changes to show them formatted: “Whole version” shows the earlier version, “Markdown” the changed lines.": "Demasiados cambios para mostrarlos con formato: «Versión completa» muestra la versión anterior, «Markdown» las líneas cambiadas.",
         "Type part of its title": "Escribe parte de su título",
         "Undo a move or trash (while its message is shown)": "Deshacer un traslado o la papelera (mientras se ve su mensaje)",
-        "With editing allowed, the switch “Open notes straight in the editor” starts every note you open in the editor.": "Si se permite editar, con el interruptor «Abrir las notas directamente en el editor» cada nota que abres empieza en el editor.",
         "⋯ %s unchanged parts": "⋯ %s partes sin cambios",
         "⋯ 1 unchanged part": "⋯ 1 parte sin cambios",
         "Reading view": "Vista de lectura",
@@ -705,7 +704,24 @@
         "The note gets this title and text again. Notebook, tags and attachments stay as they are now.": "La nota vuelve a tener este título y este texto. La libreta, las etiquetas y los adjuntos se quedan como están ahora.",
         "As a new note": "Como nota nueva",
         "A copy “%s” in the same notebook.": "Una copia “%s” en la misma libreta.",
-        "The current version stays in the page history and can be restored at any time. If the note was changed elsewhere in the meantime, Note4ALL creates a copy instead and overwrites nothing.": "La versión actual se queda en el historial de la página y se puede recuperar en cualquier momento. Si la nota se cambió en otro sitio mientras tanto, Note4ALL crea una copia en su lugar y no sobrescribe nada."
+        "The current version stays in the page history and can be restored at any time. If the note was changed elsewhere in the meantime, Note4ALL creates a copy instead and overwrites nothing.": "La versión actual se queda en el historial de la página y se puede recuperar en cualquier momento. Si la nota se cambió en otro sitio mientras tanto, Note4ALL crea una copia en su lugar y no sobrescribe nada.",
+        "Ribbon": "Cinta de opciones",
+        "Start": "Inicio",
+        "Insert": "Insertar",
+        "Table": "Tabla",
+        "Picture": "Imagen",
+        "Paragraph": "Párrafo",
+        "Lists": "Listas",
+        "Clear formatting": "Borrar formato",
+        "Link to a note": "Enlazar una nota",
+        "Code block": "Bloque de código",
+        "Ribbon layout": "Tipo de cinta",
+        "Simplified": "Simplificada",
+        "Classic": "Clásica",
+        "Collapse the ribbon": "Contraer la cinta",
+        "Show the ribbon": "Fijar la cinta",
+        "Quick access": "Acceso rápido",
+        "Key tips of the ribbon": "Atajos de la cinta"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

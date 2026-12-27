@@ -1636,10 +1636,12 @@
 			wys.linkAt(e.clientX, e.clientY, d.id, d.title);
 		}, true);
 		let mode = 'md', wys = null, gone = false;
+		const quick = el('span', { cls: 'qslot', id: 'edit-quick' }); // B31: the ribbon's quick access, in the note's row
 		const show = m => {
 			mode = m;
 			host.hidden = m !== 'wys'; body.hidden = m === 'wys';
 			bWys.setAttribute('aria-pressed', String(m === 'wys')); bMd.setAttribute('aria-pressed', String(m === 'md'));
+			quick.hidden = m !== 'wys'; // undo/redo of the formatted editor (the Markdown field: the browser's own Ctrl+Z)
 		};
 		const say = t => { note.textContent = t || ''; };
 		/** Into the formatted editor with the current text; false: stays Markdown (with the reason). */
@@ -1651,7 +1653,12 @@
 			try {
 				const N = await loadEditor();
 				if (gone) return false;
-				if (!wys) wys = await N.mount(host, { body: text, L: W, resUrl, onChange, findNotes, noteTitle, ...(hooks ? { onAttach: hooks.attach, onFiles: hooks.files } : {}) });
+				if (!wys) {
+					const r = ribbonPref();
+					wys = await N.mount(host, { body: text, L: W, resUrl, onChange, findNotes, noteTitle, ...(hooks ? { onAttach: hooks.attach, onFiles: hooks.files } : {}),
+						tabs: hooks?.tabs?.({ markdown: () => bMd.click() }), layout: r.layout, collapsed: r.collapsed, onLayout: saveRibbon });
+					if (wys.quick) quick.append(wys.quick);
+				}
 				const info = wys.info ?? wys.open(text);
 				wys.info = null;
 				if (info.markdownOnly) say(info.why === 'toolarge' ? W.tooLarge : W.mdOnly);
@@ -1667,6 +1674,7 @@
 		const ready = prefs.editor === 'markdown' ? Promise.resolve(false) : toWys().then(ok => { if (ok && hooks?.focus !== false && document.activeElement === document.body) wys.focus(); return ok; });
 		return {
 			titleEl: title,
+			quick,
 			parts: [el('label', { cls: 'lbl', for: 'edit-title', text: L.eTitle }), title,
 				el('div', { cls: 'modes' }, modes, helpPair(viewButton(), 'view')), note, host, body],
 			getContent: () => { follow(); return { title: title.value, body: text() }; },
@@ -1713,6 +1721,38 @@
 	 * changes cannot undo each other, also when a request is slow (parallel requests can arrive in any order). */
 	let viewSaving = Promise.resolve();
 	function saveView() { viewSaving = viewSaving.then(() => save({ view: vset })).catch(() => {}); }
+	/** B31: the ribbon's layout for the account: 'simple' (default) | 'classic', each also collapsed ('…-collapsed'). */
+	function ribbonPref() {
+		const v = String(prefs.ribbon || 'simple');
+		return { layout: v.startsWith('classic') ? 'classic' : 'simple', collapsed: v.endsWith('-collapsed') };
+	}
+	let ribbonSaving = Promise.resolve();
+	function saveRibbon(layout, collapsed) {
+		prefs.ribbon = layout + (collapsed ? '-collapsed' : '');
+		ribbonSaving = ribbonSaving.then(() => save({ ribbon: prefs.ribbon })).catch(() => {}); // one after the other: the last choice stays
+	}
+	/** B31: the items of the ribbon's tabs "Ansicht" and "Notiz" (the note's actions; the same as in "⋯"). */
+	function ribbonTabs(g, x) {
+		const n = g(), N = () => g() || n; // the note as it is now (renamed or moved while editing)
+		const sh = shareItem('note', n.id, n.title || L.untitled, { note: true, enc: n.enc });
+		return {
+			view: [
+				{ cmd: 'read', icon: 'read', label: L.readView, run: () => toRead(N()) },
+				{ cmd: 'markdown', icon: 'markdown', label: W.modeMd, title: W.modeMdT, run: () => x.markdown() },
+				{ cmd: 'viewset', icon: 'viewset', label: W.view, title: W.viewT, run: b => viewPanel(b) },
+			],
+			note: [
+				{ cmd: 'history', icon: 'history', label: L.history, run: () => { if (!$('hist')) openHistory(N()); } },
+				{ cmd: 'share', icon: 'share', label: sh.disabled ? L.mShare : sh.label, title: sh.label, disabled: !!sh.disabled, run: () => sh.run?.() },
+				{ cmd: 'move', icon: 'move', label: L.mvMenu, run: () => moveDialog('note', n.id, N().title || L.untitled, N().folder, { back: $('more-btn') }) },
+				{ cmd: 'tags', icon: 'tags', label: L.tgEdit, run: () => tagPopover(N()) },
+				{ cmd: 'joplin', icon: 'joplin', label: L.open, title: L.openTitle, run: () => { location.href = joplinUrl(n.id); } },
+				{ cmd: 'copylink', icon: 'copylink', label: L.copy, run: copyLink },
+				{ cmd: 'print', icon: 'print', label: L.mPrint, run: () => toRead(N()).then(ok => { if (ok && current) printNote(current); }) },
+				{ cmd: 'trash', icon: 'trash', label: L.trMenu, run: () => trashNoteDialog(N()) },
+			],
+		};
+	}
 	function viewButton() {
 		const b = el('button', { type: 'button', cls: 'btn', id: 'view-btn', 'aria-expanded': 'false', 'aria-haspopup': 'dialog', title: W.viewT }, el('span', { text: 'Aa', 'aria-hidden': 'true' }), el('span', { text: ' ' + W.view }));
 		b.addEventListener('click', () => viewPanel(b));
@@ -1887,7 +1927,8 @@
 		headText();
 		// B16: on a phone (no fine pointer) the editor gets no focus by itself, so that no keyboard pops up
 		const focusIt = user && FINE;
-		const editor = noteEditor(j, () => cur.saver?.changed(), { attach: () => editorUpload(cur, null), files: fs => editorUpload(cur, fs), focus: focusIt });
+		const editor = noteEditor(j, () => cur.saver?.changed(), { attach: () => editorUpload(cur, null), files: fs => editorUpload(cur, fs), focus: focusIt,
+			tabs: x => ribbonTabs(() => cur.n, x) });
 		cur.dispose = editor.dispose;
 		cur.editor = editor;
 		const keys = e => { // Ctrl+S anywhere in the editor (fields, switch, buttons)
@@ -1965,10 +2006,15 @@
 		const parts = [...editor.parts];
 		parts.splice(parts.indexOf(editor.titleEl) + 1, 0, headEl); // B22: title, then its head line
 		reader.append(
-			el('div', { cls: 'head' }, el('div', { cls: 'btns' }, ...noteButtons(n, false))),
+			// B31 (mockup): quick access (undo, redo) and the save state left; page history and "⋯" right (the other
+			// actions of the note: the ribbon's tab "Notiz" and "⋯")
+			el('div', { cls: 'head' }, el('div', { cls: 'btns erow' }, editor.quick, el('span', { cls: 'est' }, status, agoEl), el('span', { cls: 'sp' }),
+				n.enc ? null : wide(el('button', { type: 'button', cls: 'btn ib', id: 'history-btn', title: L.history, 'aria-label': L.history, 'aria-expanded': 'false', 'aria-controls': 'hist',
+					on: () => ($('hist') ? closeHistory(cur.n) : openHistory(cur.n)) }, icon('hist'))),
+				...headButtons(n, true))),
 			el('div', { id: 'edit-slot' }),
 			editBox = el('div', { cls: 'edit' },
-				el('div', { cls: 'bar' }, sw, helpButton('auto'), el('span', { cls: 'st' }, status, agoEl), live, el('span', { cls: 'sp' }), actions),
+				el('div', { cls: 'bar' }, sw, helpButton('auto'), live, el('span', { cls: 'sp' }), actions),
 				...parts,
 				foot,
 				root.dataset.versions === '0' ? el('div', { cls: 'warn', id: 'edit-noversions', role: 'note', text: L.eNoVersions }) : null,
@@ -2558,15 +2604,16 @@
 	// ---- The note's head: "Anhang" and "Mehr" (mockup mn) ----
 	const NARROW = () => matchMedia('(max-width: 760px)').matches; // the phone layout of the page's CSS
 	const wide = x => { x?.classList.add('wide'); return x; };
-	function headButtons(n) {
+	function headButtons(n, inEditor = false) {
 		const out = [];
-		if (EDIT && !n.enc) {
+		if (EDIT && !n.enc && !inEditor) { // in the editor: the ribbon's tab "Einfügen" and "⋯"
 			const a = el('button', { type: 'button', cls: 'btn wide', id: 'attach-btn' }, icon('clip'), el('span', { text: L.upBtn }));
 			a.addEventListener('click', () => uploadDialog(n));
 			out.push(a);
 		}
 		// "⋯": with editing (or the test features) always, else only on a phone (it holds the buttons left out there)
-		const m = el('button', { type: 'button', cls: 'btn', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'), el('span', { text: L.wMore }));
+		const m = inEditor ? el('button', { type: 'button', cls: 'btn ib', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: L.wMore, 'aria-label': L.wMore }, icon('more'))
+			: el('button', { type: 'button', cls: 'btn', id: 'more-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more'), el('span', { text: L.wMore }));
 		m.addEventListener('click', () => moreMenu(n, m));
 		m.addEventListener('keydown', e => { if (e.key === 'ArrowDown') { e.preventDefault(); moreMenu(n, m); } });
 		const pair = helpPair(m, 'menu');
@@ -2578,10 +2625,10 @@
 		const title = n.enc ? L.encrypted : (n.title || L.untitled);
 		const ph = NARROW();
 		menu({}, [
-			ph ? { label: L.open, icon: 'link', run: () => { location.href = joplinUrl(n.id); } } : null,
-			ph && !n.enc ? { label: L.copy, icon: 'copy', run: copyLink } : null,
+			ph || ed ? { label: L.open, icon: 'link', run: () => { location.href = joplinUrl(n.id); } } : null, // B31: in the editor not in the row
+			(ph || ed) && !n.enc ? { label: L.copy, icon: 'copy', run: copyLink } : null,
 			ph && !n.enc ? { label: W.view, run: () => viewPanel($('more-btn')) } : null,
-			ph ? '-' : null,
+			ph || ed ? '-' : null,
 			// B16 (D-cab): the reading view on request (and back), printing from it
 			EDIT && !n.enc && ed ? { label: L.readView, icon: 'note', run: () => toRead(n) } : null,
 			EDIT && !n.enc && !ed && readFor === n.id ? { label: L.editView, icon: 'edit', run: () => { histBack = false; readFor = null; openNote(current?.id === n.id ? current : n, null, 'user'); } } : null,
@@ -3154,7 +3201,7 @@
 				[L.kDel || 'Delete', K.trash], ['Shift+F10', K.menu], ['Ctrl+Z', K.undo]]],
 			[K.gEdit, [['Ctrl+S', K.save], ['Enter', K.titleNext], ['Ctrl+K', K.link], ['[[', K.noteLink], ['[\u00a0] ␣', K.check], ['Ctrl+B', W.bold], ['Ctrl+I', W.italic],
 				['Ctrl+U', W.underline], ['Ctrl+Alt+1 … 3', K.heads], ['Ctrl+1', W.checklist], ['Ctrl+.', W.bullet], ['Ctrl+/', W.numbered], ['Ctrl+Alt+H', W.mark],
-				['Ctrl+Alt+X', W.strike], ['Ctrl+E', W.code], ['Tab', W.indent], ['Shift+Tab', W.outdent]]],
+				['Ctrl+Alt+X', W.strike], ['Ctrl+E', W.code], ['Tab', W.indent], ['Shift+Tab', W.outdent], ['Alt', W.keyTips], ['Ctrl+F1', W.rbCollapse]]],
 		];
 		const body = groups.map(([t, rows]) => el('section', { cls: 'keys' }, el('h3', { text: t }),
 			el('dl', {}, ...rows.flatMap(([k, d]) => [el('dt', {}, ...kk(k).split(' ').map((x, i) => [i ? ' ' : '', el('kbd', { text: x })]).flat()), el('dd', { text: d || '' })]))));

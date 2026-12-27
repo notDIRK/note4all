@@ -1,22 +1,54 @@
 /* Note4ALL online view: the formatted editor (loaded with editor.js when a note is edited). Uses the page's colour
    variables (lib/Online/Theme.php, notDIRK style: cyan only as an area or a border, links and focus in --link/--ring); view settings of the account (line spacing, font size, font, width) come as classes on .n4a-view. */
 .n4a-wys{display:flex;flex-direction:column;flex:1;min-height:0;border:1px solid var(--field,#8a919c);border-radius:6px;background:var(--bg,#fff)}
-.n4a-tb{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line,#e3e5e8);background:var(--bg2,#f7f8f9);border-radius:6px 6px 0 0;position:sticky;top:0;z-index:2}
-.n4a-tb2{border-radius:0;background:var(--bg,#fff)}
-.n4a-tb[hidden],.n4a-g[hidden],.n4a-b[hidden]{display:none}
-.n4a-tb2.idle>*{visibility:hidden}
-.n4a-g{display:inline-flex;gap:2px;padding-right:6px;border-right:1px solid var(--line,#e3e5e8)}
-.n4a-g:last-child{border-right:0}
-.n4a-b{min-width:34px;height:34px;padding:0 6px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--fg,#1d1f23);font:600 14px/1 var(--fh,system-ui,sans-serif);cursor:pointer}
+/* B28/B31 (0.6): the ribbon. Icons 24 px on the 24 px grid (sharp, 1:1), in currentColor; buttons at least 34 px (phone 44). */
+.n4a-rb{position:sticky;top:0;z-index:2;background:var(--bg2,#f7f8f9);border-bottom:1px solid var(--line,#e3e5e8);border-radius:6px 6px 0 0}
+.n4a-rbtabs{display:flex;align-items:center;gap:2px;min-height:40px;padding:0 6px}
+.n4a-tabs{display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.n4a-tab{position:relative;height:34px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:var(--muted,#5b616b);font:600 13px var(--fh,system-ui,sans-serif);cursor:pointer;white-space:nowrap}
+.n4a-tab:hover{background:var(--hov,#eceef0);color:var(--fg,#1d1f23)}
+.n4a-tab[aria-selected="true"]{color:var(--fg,#1d1f23)}
+.n4a-tab[aria-selected="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:1px;height:3px;border-radius:2px;background:var(--selbar,#1a1a1a)}
+.n4a-tab.ctx{background:var(--sel,#d6fdff);color:var(--fg,#1d1f23)}
+.n4a-tab[hidden],.n4a-panel[hidden],.n4a-b[hidden]{display:none}
+.n4a-tab:focus-visible,.n4a-coll:focus-visible,.n4a-rbmode button:focus-visible{outline:2px solid var(--ring,#1a1a1a);outline-offset:1px}
+.n4a-sp{flex:1}
+.n4a-rbmode{display:inline-flex;flex:none;border:1px solid var(--line,#e3e5e8);border-radius:8px;padding:2px;background:var(--bg,#fff)}
+.n4a-rbmode button{height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--muted,#5b616b);font:500 12.5px var(--fh,system-ui,sans-serif);cursor:pointer;white-space:nowrap}
+.n4a-rbmode button[aria-pressed="true"]{background:var(--bg2,#f7f8f9);color:var(--fg,#1d1f23);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.n4a-coll{flex:none;width:36px;height:36px;border:0;border-radius:6px;background:transparent;color:var(--fg,#1d1f23);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.n4a-coll:hover{background:var(--hov,#eceef0)}
+.n4a-coll[aria-expanded="false"] svg{transform:rotate(180deg)}
+.n4a-rb.collapsed:not(.peek) .n4a-panel{display:none}
+.n4a-tb{display:flex;flex-wrap:nowrap;gap:2px;align-items:center;padding:2px 6px 6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.n4a-g{flex:none}
+.n4a-rb[data-layout="simple"] .n4a-tb{height:42px;box-sizing:border-box} /* the same height on every tab: the text never jumps */
+.n4a-g{display:flex;flex-direction:column;padding:0 6px;border-right:1px solid var(--line,#e3e5e8)}
+.n4a-g:first-child{padding-left:0}.n4a-g:last-child{border-right:0}
+.n4a-gb{display:flex;flex-wrap:nowrap;gap:2px;align-items:center}
+.n4a-gl{display:none}
+.n4a-b{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 4px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--fg,#1d1f23);font:500 13px/1 var(--fh,system-ui,sans-serif);cursor:pointer;white-space:nowrap}
+.n4a-b svg,.n4a-selw svg{width:24px;height:24px;flex:none;display:block}
+.n4a-bl{display:none}
+.n4a-b.n4a-lb .n4a-bl{display:inline}
 .n4a-b.txt{font-weight:500;font-size:13px}
 .n4a-b:hover{background:var(--hov,#eceef0)}
 .n4a-b:focus-visible,.n4a-sel:focus-visible,.n4a-prot-b:focus-visible{outline:2px solid var(--ring,#1a1a1a);outline-offset:1px}
 .n4a-b[aria-pressed="true"]{background:var(--sel,#d6fdff);border-color:var(--selbar,#1a1a1a)}
-.n4a-b[data-cmd="italic"]{font-style:italic;font-weight:500}
-.n4a-b[data-cmd="ins"]{text-decoration:underline}
-.n4a-b[data-cmd="strike"]{text-decoration:line-through}
-.n4a-b[data-cmd="mark"]{background:linear-gradient(transparent 55%,#ffe066 55%)}
-.n4a-b[data-cmd="mark"][aria-pressed="true"]{background:#ffe066;color:#1d1f23}
+.n4a-selw{position:relative;display:inline-flex;align-items:center;gap:6px}
+.n4a-qa{display:inline-flex;gap:2px;align-items:center}
+.n4a-qa[hidden]{display:none}
+.n4a-tip{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:3;font:700 10.5px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fg,#1d1f23);color:var(--bg,#fff);padding:1px 5px;border-radius:4px;pointer-events:none}
+@media (min-width:761px){ /* classic (B31): named groups, several rows; on a phone always one row */
+	.n4a-rb[data-layout="classic"] .n4a-tb{align-items:stretch;padding:4px 6px 0}
+	.n4a-rb[data-layout="classic"] .n4a-gl{display:block;margin-top:auto;padding:3px 0 4px;text-align:center;font:500 11px var(--fh,system-ui,sans-serif);color:var(--muted,#5b616b)}
+	.n4a-rb[data-layout="classic"] .n4a-tb{min-height:96px;box-sizing:border-box} /* the same height on every tab */
+	.n4a-rb[data-layout="classic"] .n4a-panel[data-tab="start"] .n4a-gb{display:grid;grid-template-rows:repeat(2,34px);grid-template-columns:repeat(4,34px);grid-auto-flow:row;gap:2px}
+	.n4a-rb[data-layout="classic"] .n4a-panel[data-tab="start"] .n4a-g:nth-child(2) .n4a-gb{grid-template-columns:repeat(2,34px)}
+	.n4a-rb[data-layout="classic"] .n4a-panel[data-tab="start"] .n4a-g:nth-child(3) .n4a-gb{grid-template-columns:repeat(3,34px)} /* lists above, outdent + indent below */
+	.n4a-rb[data-layout="classic"] .n4a-panel:not([data-tab="start"]) .n4a-b{flex-direction:column;height:62px;min-width:64px;gap:4px;padding:4px 8px}
+	.n4a-rb[data-layout="classic"] .n4a-panel:not([data-tab="start"]) .n4a-bl{display:block;font-size:12px}
+}
 .n4a-b.pri{background:var(--acc,#00f2ff);color:var(--on,#1a1a1a)}
 .n4a-sel{height:34px;border:1px solid var(--line,#e3e5e8);border-radius:5px;background:var(--bg,#fff);color:var(--fg,#1d1f23);font:13px system-ui,sans-serif}
 .n4a-ed{flex:1;min-height:12em;overflow:auto;padding:10px 14px;cursor:text}
@@ -88,8 +120,10 @@
 @media (max-width:760px){
 	/* one row that scrolls sideways (0.5): the text keeps the screen; it stays at the top while scrolling the text */
 	.n4a-tb{gap:2px;padding:4px;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-	.n4a-tb2.idle{display:none} /* no reserved row on a phone */
-	.n4a-g{flex:none}
+	.n4a-rb[data-layout] .n4a-tb{height:auto}
+	.n4a-g{flex:none}.n4a-gb{flex-wrap:nowrap}
+	.n4a-rbmode{display:none}
+	.n4a-tab{height:44px}.n4a-coll{width:44px;height:44px}
 	.n4a-res li{min-height:44px;align-items:center}
 	.n4a-b{min-width:44px;height:44px;flex:none}
 	.n4a-sel{height:44px}
@@ -117,3 +151,10 @@
 @media (max-width:760px){.viewdlg{left:8px;right:8px;max-width:none;grid-template-columns:1fr 1fr}.viewdlg label{min-height:44px}}
 /* B35 (0.6): where a note dragged from the list is linked in the text */
 .n4a-dropmark{position:fixed;width:2px;margin-left:-1px;background:var(--acc,#0082c9);box-shadow:0 0 0 1px var(--bg,#fff);pointer-events:none;z-index:60;border-radius:1px}
+/* B31: the note's row above the editor (mockup): quick access and save state left, page history and "⋯" as icons right */
+#reader .head .btns.erow{display:flex;align-items:center;flex-wrap:nowrap;gap:4px}
+.erow .qslot{display:inline-flex}.erow .qslot[hidden]{display:none}
+.erow .est{flex:none;display:inline-flex;align-items:center;gap:4px;min-width:0;font-size:13px;color:var(--muted,#5b616b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.erow .sp{flex:1}
+.erow .btn.ib{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0}
+@media (max-width:760px){.erow .btn.ib{min-width:44px;height:44px}.erow .est{flex:0 1 auto}}

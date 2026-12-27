@@ -829,7 +829,7 @@ class OnlineController extends Controller {
 		$prefs = ['layout' => $this->settings->layout($user->getUID()), 'pwaHint' => $this->settings->pwaHint($user->getUID()),
 			'autosave' => $this->settings->autosave($user->getUID()), 'keepMeta' => $this->settings->keepMeta($user->getUID()),
 			'maps' => $this->settings->maps($user->getUID()), 'ncMaps' => $this->ncMaps($user),
-			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID())];
+			'editor' => $this->settings->editorMode($user->getUID()), 'view' => $this->settings->view($user->getUID()), 'openEdit' => $this->settings->openEdit($user->getUID()), 'ribbon' => $this->settings->ribbon($user->getUID())];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$prefs[$key] = $this->settings->hidden($user->getUID(), $kind);
 		}
@@ -1594,10 +1594,12 @@ class OnlineController extends Controller {
 		$editor = array_key_exists('editor', $params) ? $params['editor'] : null; // 0.5: 'wysiwyg' | 'markdown'
 		$view = array_key_exists('view', $params) ? $params['view'] : null;       // 0.5: view settings (display only)
 		$openEdit = array_key_exists('openEdit', $params) ? $params['openEdit'] : null; // 0.5: notes open in the editor
-		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null)
+		$ribbon = array_key_exists('ribbon', $params) ? $params['ribbon'] : null;       // 0.6 B31: the editor's ribbon
+		if (($layout === [] && $lists === [] && $pwa === null && $auto === null && $keep === null && $maps === null && $editor === null && $view === null && $openEdit === null && $ribbon === null)
 			|| ($pwa !== null && !is_bool($pwa)) || ($auto !== null && !is_bool($auto)) || ($keep !== null && !is_bool($keep)) || ($openEdit !== null && !is_bool($openEdit))
 			|| ($maps !== null && !in_array($maps, OnlineSettings::MAPS, true))
 			|| ($editor !== null && !in_array($editor, OnlineSettings::EDITOR_MODES, true))
+			|| ($ribbon !== null && !in_array($ribbon, OnlineSettings::RIBBON_MODES, true))
 			|| ($view !== null && OnlineSettings::normalizeView($view) === null)
 			|| ($layout !== [] && OnlineSettings::normalizeLayout($layout) === null)) {
 			return OnlineResponse::text(Http::STATUS_BAD_REQUEST, 'Bad request');
@@ -1634,9 +1636,12 @@ class OnlineController extends Controller {
 		if ($openEdit !== null) {
 			$this->settings->setOpenEdit($uid, $openEdit);
 		}
+		if ($ribbon !== null) {
+			$this->settings->setRibbon($uid, $ribbon);
+		}
 		$out = ['layout' => $this->settings->layout($uid), 'pwaHint' => $this->settings->pwaHint($uid), 'autosave' => $this->settings->autosave($uid),
 			'keepMeta' => $this->settings->keepMeta($uid), 'maps' => $this->settings->maps($uid),
-			'editor' => $this->settings->editorMode($uid), 'view' => $this->settings->view($uid), 'openEdit' => $this->settings->openEdit($uid)];
+			'editor' => $this->settings->editorMode($uid), 'view' => $this->settings->view($uid), 'openEdit' => $this->settings->openEdit($uid), 'ribbon' => $this->settings->ribbon($uid)];
 		foreach (OnlineSettings::HIDDEN_PARAMS as $key => $kind) {
 			$out[$key] = $this->settings->hidden($uid, $kind);
 		}

@@ -696,7 +696,6 @@
         "Too many changes to show them formatted: “Whole version” shows the earlier version, “Markdown” the changed lines.": "Zu viele Änderungen für die formatierte Ansicht: „Ganze Fassung“ zeigt die frühere Fassung, „Markdown“ die geänderten Zeilen.",
         "Type part of its title": "Teil des Titels eingeben",
         "Undo a move or trash (while its message is shown)": "Verschieben oder Papierkorb rückgängig (solange die Meldung steht)",
-        "With editing allowed, the switch “Open notes straight in the editor” starts every note you open in the editor.": "Ist Bearbeiten erlaubt, startet mit dem Schalter „Notizen direkt im Editor öffnen“ jede Notiz, die du öffnest, im Editor.",
         "⋯ %s unchanged parts": "⋯ %s unveränderte Abschnitte",
         "⋯ 1 unchanged part": "⋯ 1 unveränderter Abschnitt",
         "Reading view": "Leseansicht",
@@ -705,7 +704,24 @@
         "The note gets this title and text again. Notebook, tags and attachments stay as they are now.": "Die Notiz bekommt wieder diesen Titel und Text. Notizbuch, Tags und Anhänge bleiben, wie sie jetzt sind.",
         "As a new note": "Als neue Notiz",
         "A copy “%s” in the same notebook.": "Kopie „%s“ im selben Notizbuch.",
-        "The current version stays in the page history and can be restored at any time. If the note was changed elsewhere in the meantime, Note4ALL creates a copy instead and overwrites nothing.": "Der jetzige Stand bleibt im Seitenverlauf und lässt sich jederzeit wieder zurückholen. Wurde die Notiz inzwischen woanders geändert, legt Note4ALL stattdessen eine Kopie an und überschreibt nichts."
+        "The current version stays in the page history and can be restored at any time. If the note was changed elsewhere in the meantime, Note4ALL creates a copy instead and overwrites nothing.": "Der jetzige Stand bleibt im Seitenverlauf und lässt sich jederzeit wieder zurückholen. Wurde die Notiz inzwischen woanders geändert, legt Note4ALL stattdessen eine Kopie an und überschreibt nichts.",
+        "Ribbon": "Menüband",
+        "Start": "Start",
+        "Insert": "Einfügen",
+        "Table": "Tabelle",
+        "Picture": "Bild",
+        "Paragraph": "Absatz",
+        "Lists": "Listen",
+        "Clear formatting": "Formatierung löschen",
+        "Link to a note": "Notiz verlinken",
+        "Code block": "Codeblock",
+        "Ribbon layout": "Art des Menübands",
+        "Simplified": "Vereinfacht",
+        "Classic": "Klassisch",
+        "Collapse the ribbon": "Menüband einklappen",
+        "Show the ribbon": "Menüband anheften",
+        "Quick access": "Schnellzugriff",
+        "Key tips of the ribbon": "Tastentipps des Menübands"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

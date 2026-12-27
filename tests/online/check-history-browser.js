@@ -100,7 +100,8 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 	// ---- B1: page history ----
 	await openNote(I.H);
 	const hb = page.locator('#history-btn');
-	check('(vh1) "Seitenverlauf" button on the note', (await hb.innerText()).trim() === 'Seitenverlauf' && await hb.getAttribute('aria-expanded') === 'false');
+	// updated on purpose (B31): in the editor's row an icon button named "Seitenverlauf" (before: its text)
+	check('(vh1) "Seitenverlauf" button on the note', ((await hb.innerText()).trim() || await hb.getAttribute('aria-label')) === 'Seitenverlauf' && await hb.getAttribute('aria-expanded') === 'false');
 	await hb.click();
 	await page.locator('#hist .ver').first().waitFor({ timeout: 15000 });
 	const vers = await page.$$eval('#hist .ver', bs => bs.map(b => ({ rev: b.dataset.rev, t: b.innerText, sel: b.getAttribute('aria-pressed') })));

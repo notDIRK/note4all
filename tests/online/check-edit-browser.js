@@ -67,7 +67,7 @@ async function login(ctx, u) {
 	const editorUp = (p = page) => p.locator('#reader .edit #edit-title').waitFor({ timeout: 15000 }).then(() => true, () => false);
 	const readUp = (p = page) => p.locator('#rmain > iframe').waitFor({ timeout: 15000 }).then(() => true, () => false);
 	// B16: "⋯ › Leseansicht" (from the editor) and "⋯ › Im Editor öffnen" (back from the reading view chosen by the user)
-	const menuItem = async (label, p = page) => {
+	const menuItem = async (label, p = page, only = false) => { // only: is it there (the menu closed again, nothing run)
 		if (!(await p.locator('#more-btn').isVisible())) return false; // (with editing off "⋯" is only on a phone)
 		await p.locator('#more-btn').click();
 		const it = p.locator('.cmenu [role=menuitem]', { hasText: label });
@@ -94,10 +94,12 @@ async function login(ctx, u) {
 	// updated on purpose (B16): before, a "Bearbeiten" button stood on the note and nothing was loaded before its click
 	check('(a) an editable note opens straight in the editor, no "Bearbeiten" button', await page.locator('#edit-body').isVisible() && await page.locator('#edit-note').count() === 0);
 	// updated on purpose (B16): before, "Bearbeiten" left of "In Joplin öffnen"
-	check('(a) "In Joplin öffnen" in the row above the editor', await page.evaluate(() => {
-		const o = document.getElementById('open-joplin'), e = document.querySelector('#reader .edit');
-		return !!e && !!o && !!o.closest('#reader .head .btns') && (o.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-	}));
+	// updated on purpose (B31, mockup): "In Joplin öffnen" in "⋯" and on the ribbon's tab "Notiz", the row above the editor holds icons only
+	await page.locator('#edit-wys .n4a-rb').waitFor({ timeout: 20000 }).catch(() => {}); // the ribbon comes with the editor bundle
+	check('(a) "In Joplin öffnen" in "⋯" and on the tab "Notiz", not in the row above the editor', await page.locator('#reader .head #open-joplin').count() === 0
+		&& (await page.locator('#edit-wys [data-cmd="joplin"]').count() === 1 || !(await page.locator('#edit-wys').isVisible())) // (Markdown mode: no ribbon)
+		&& await menuItem('In Joplin öffnen', page, true), await page.evaluate(() => JSON.stringify({ rb: !!document.querySelector('#edit-wys .n4a-rb'), wys: !document.getElementById('edit-wys')?.hidden,
+			menu: document.getElementById('more-btn')?.outerHTML.slice(0, 120) })));
 	await page.screenshot({ path: path.join(OUT, 'edit-a-view-desktop.png') });
 
 	// ---- (b) Edit mode ----
@@ -389,9 +391,9 @@ async function login(ctx, u) {
 	await page.waitForFunction(() => /Gespeichert/.test(document.getElementById('edit-dirty')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
 	check('(A1) after the pause: one save, without a copy (copy: false), "Gespeichert"', sentFor(M.uiauto).length === 1 && sentFor(M.uiauto)[0].copy === false
 		&& /Gespeichert/.test(await status()), JSON.stringify(sentFor(M.uiauto).map(x => x.copy)));
-	// updated on purpose (B16): before, "left of Fertig" (gone); now within the editor bar
+	// updated on purpose (B16): before, "left of Fertig" (gone); B31: in the note's row (quick access), not the editor bar
 	check('(A1) status on one line, within the bar (critic: crushed on desktop)', await page.evaluate(() => {
-		const st = document.querySelector('.edit .st').getBoundingClientRect(), b = document.querySelector('.edit .bar').getBoundingClientRect();
+		const st = document.querySelector('#reader .head .erow .est').getBoundingClientRect(), b = document.querySelector('#reader .head .erow').getBoundingClientRect();
 		return st.height < 30 && st.right <= b.right && st.left >= b.left;
 	}));
 	check('(A1) screen readers: a quiet live region apart from the visible status', await page.locator('#edit-live[role=status]').count() === 1

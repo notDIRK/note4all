@@ -135,9 +135,129 @@ async function login(ctx) {
 	});
 	check('screen reader: text field role=textbox, multi-line, labelled', a11y.role === 'textbox' && a11y.multi === 'true' && a11y.label === 'Notiztext', JSON.stringify(a11y));
 	check('screen reader: toolbar labelled, every button labelled, toggles with aria-pressed, one tab stop', a11y.tb === 'Formatierung' && a11y.unlabelled === 0
-		&& a11y.buttons >= 20 && ['h1', 'bold', 'italic', 'mark', 'ul', 'task'].every(c => a11y.pressed.includes(c)) && a11y.tabStops === 1, JSON.stringify(a11y));
+		&& a11y.buttons >= 15 && ['h1', 'bold', 'italic', 'mark', 'ul', 'task'].every(c => a11y.pressed.includes(c)) && a11y.tabStops === 1, JSON.stringify(a11y));
 	check('screen reader: checkboxes named by their task, protected parts are labelled groups, mode switch a labelled group',
 		JSON.stringify(a11y.boxes) === '["Angebot schreiben","Rechnung prüfen","Termin"]' && a11y.prot && a11y.mode === 'group/Editor', JSON.stringify(a11y));
+
+	// ---- R: B28 icon set and B31 ribbon (mockup scenes 1, 8-11, 17, 18) ----
+	const rb = page.locator('#edit-wys .n4a-rb');
+	const rset = () => { try { return occ('user:setting', U.user, 'note4all', 'online_ribbon').trim(); } catch { return ''; } }; // none: the default
+	const tabNames = async () => page.$$eval('#edit-wys .n4a-rb [role=tab]:not([hidden])', ts => ts.map(t => t.textContent.replace(/\s+/g, ' ').trim().replace(/ [A-Z0-9]$/, '')));
+	const selTab = () => page.evaluate(() => document.querySelector('#edit-wys .n4a-rb [role=tab][aria-selected=true]')?.dataset.tab || '');
+	const icons = await page.evaluate(() => {
+		const bs = [...document.querySelectorAll('#edit-wys .n4a-rb button.n4a-b, .n4a-qa button')].filter(b => b.offsetParent);
+		const bad = [];
+		for (const b of bs) {
+			const s = b.querySelector('svg'), r = b.getBoundingClientRect(), sr = s?.getBoundingClientRect();
+			const own = [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
+			if (!s || s.getAttribute('viewBox') !== '0 0 24 24' || Math.round(sr.width) !== 24 || Math.round(sr.height) !== 24) bad.push(b.dataset.cmd + ':svg');
+			else if (s.getAttribute('stroke') !== 'currentColor' || s.getAttribute('stroke-width') !== '2' || s.getAttribute('fill') !== 'none') bad.push(b.dataset.cmd + ':stroke');
+			if (own) bad.push(b.dataset.cmd + ':glyph ' + own);
+			if (!b.title || !b.getAttribute('aria-label')) bad.push(b.dataset.cmd + ':label');
+			if (r.width < 32 || r.height < 32) bad.push(b.dataset.cmd + ':size ' + Math.round(r.width) + 'x' + Math.round(r.height));
+		}
+		const t = c => document.querySelector(`#edit-wys [data-cmd="${c}"], .n4a-qa [data-cmd="${c}"]`);
+		const d = c => [...(t(c)?.querySelectorAll('svg path') || [])].map(p => p.getAttribute('d')).join(' ');
+		return { n: bs.length, bad, bold: t('bold')?.title, indent: t('indent')?.title, outdent: t('outdent')?.title, undo: t('undo')?.title,
+			io: d('indent') !== '' && d('indent') !== d('outdent'), aria: t('bold')?.getAttribute('aria-label') };
+	});
+	check('B28: every ribbon button an SVG icon (24 px, viewBox 24, stroke 2, currentColor), no glyph, title + aria-label, at least 32 px', icons.n >= 15 && icons.bad.length === 0, JSON.stringify(icons));
+	check('B28: titles name the shortcut (Fett (Strg+B), Einzug vergrößern (Tab), Einzug verkleinern (Shift+Tab), Rückgängig (Strg+Z)); indent and outdent different icons',
+		icons.bold === 'Fett (Strg+B)' && icons.indent === 'Einzug vergrößern (Tab)' && icons.outdent === 'Einzug verkleinern (Shift+Tab)' && icons.undo === 'Rückgängig (Strg+Z)' && icons.io && icons.aria === 'Fett (Strg+B)', JSON.stringify(icons));
+	check('B31: ribbon with tabs Start · Einfügen · Ansicht · Notiz, Start selected, a labelled tablist', JSON.stringify(await tabNames()) === '["Start","Einfügen","Ansicht","Notiz"]'
+		&& await selTab() === 'start' && await page.locator('#edit-wys .n4a-rb [role=tablist]').getAttribute('aria-label') === 'Menüband', JSON.stringify(await tabNames()));
+	check('B31: simplified ribbon is the default (one row)', await rb.getAttribute('data-layout') === 'simple'
+		&& await page.evaluate(() => { const p = document.querySelector('#edit-wys .n4a-rb [role=tabpanel]:not([hidden]) .n4a-tb'); return p && p.getBoundingClientRect().height <= 46; }));
+	const qa = await page.evaluate(() => { const q = document.querySelector('#reader .head .n4a-qa'), s = document.getElementById('edit-dirty');
+		return { cmds: q ? [...q.querySelectorAll('button')].map(b => b.dataset.cmd) : [], state: !!s?.closest('#reader .head') }; });
+	check('B31: quick access in the note row: undo, redo and the save state', JSON.stringify(qa.cmds) === '["undo","redo"]' && qa.state, JSON.stringify(qa));
+	const inPanel = (tab, cmds) => page.evaluate(([tab, cmds]) => { const p = document.querySelector(`#edit-wys .n4a-rb [role=tabpanel][data-tab="${tab}"]`);
+		return !!p && !p.hidden && cmds.every(c => { const b = p.querySelector(`[data-cmd="${c}"]`); return b && b.offsetParent; }); }, [tab, cmds]);
+	await page.locator('#edit-wys .n4a-rb [role=tab][data-tab="insert"]').click();
+	check('B31: tab Einfügen: link, note link, attachment, table, rule, code block; the text keeps the focus', await selTab() === 'insert'
+		&& await inPanel('insert', ['link', 'notelink', 'attach', 'table', 'hr', 'codeblock']) && await page.evaluate(() => document.activeElement?.id) === 'n4a-pm');
+	await page.locator('#edit-wys .n4a-rb [role=tab][data-tab="view"]').click();
+	check('B31: tab Ansicht: reading view, Markdown, view settings', await inPanel('view', ['read', 'markdown', 'viewset']));
+	await page.locator('#edit-wys .n4a-rb [role=tab][data-tab="note"]').click();
+	check('B31: tab Notiz: history, share, move, tags, open in Joplin, copy link, print, trash', await inPanel('note', ['history', 'share', 'move', 'tags', 'joplin', 'copylink', 'print', 'trash']));
+	// the note's action buttons: in the ribbon and in "⋯", the row above the editor holds only icons (mockup)
+	const row = await page.evaluate(() => ({ joplin: !!document.querySelector('#reader .head #open-joplin'), copy: !!document.querySelector('#reader .head #copy-link'),
+		attach: !!document.querySelector('#reader .head #attach-btn'), more: !!document.querySelector('#reader .head #more-btn'), hist: !!document.querySelector('#reader .head #history-btn') }));
+	check('B31: the row above the editor: history and "⋯", no buttons "In Joplin öffnen" / "Link kopieren" / "Anhang"', row.more && row.hist && !row.joplin && !row.copy && !row.attach, JSON.stringify(row));
+	await page.locator('#more-btn').click();
+	const mi = await page.$$eval('.cmenu [role=menuitem]', is => is.map(i => i.textContent.trim()));
+	await page.keyboard.press('Escape');
+	check('B31: "⋯" holds "In Joplin öffnen" and "Link kopieren"', mi.some(t => t.includes('In Joplin öffnen')) && mi.some(t => t.includes('Link kopieren')), JSON.stringify(mi));
+	await page.locator('#edit-wys .n4a-rb [role=tab][data-tab="start"]').click();
+	// keyboard: arrows move between the tabs
+	await page.locator('#edit-wys .n4a-rb [role=tab][data-tab="start"]').focus();
+	await page.keyboard.press('ArrowRight');
+	check('B31: ArrowRight on a tab selects the next one', await selTab() === 'insert' && await page.evaluate(() => document.activeElement?.dataset.tab) === 'insert');
+	await page.keyboard.press('ArrowLeft');
+	// classic: several rows with named groups, kept for the account
+	await page.locator('#edit-wys .n4a-rb [data-layout-set="classic"]').click();
+	await page.waitForTimeout(800);
+	const groups = await page.$$eval('#edit-wys .n4a-rb [role=tabpanel][data-tab="start"] .n4a-gl', ls => ls.filter(l => l.offsetParent).map(l => l.textContent));
+	const classicH = await page.evaluate(() => Math.round(document.querySelector('#edit-wys .n4a-rb [role=tabpanel][data-tab="start"]').getBoundingClientRect().height));
+	check('B31: classic ribbon: named groups Schriftart · Absatz · Listen, several rows', await rb.getAttribute('data-layout') === 'classic'
+		&& JSON.stringify(groups) === '["Schriftart","Absatz","Listen"]' && classicH >= 70, JSON.stringify(groups) + ' ' + classicH);
+	check('B31: the ribbon layout is kept for the account', rset() === 'classic');
+	await page.screenshot({ path: path.join(OUT, 'wys-r-classic.png') });
+	// collapse: the tabs stay, the commands hide; Ctrl+F1 pins it again
+	const coll = page.locator('#edit-wys .n4a-rb button.n4a-coll');
+	await coll.click();
+	const collapsed = await page.evaluate(() => [...document.querySelectorAll('#edit-wys .n4a-rb [role=tabpanel]')].every(p => !p.offsetParent));
+	check('B31: collapse button hides the commands, the tabs stay, aria-expanded false', collapsed && await coll.getAttribute('aria-expanded') === 'false' && (await tabNames()).length === 4);
+	await page.waitForTimeout(800);
+	check('B31: collapsed kept for the account', rset() === 'classic-collapsed');
+	await pm.click({ position: { x: 5, y: 5 } });
+	await page.keyboard.press('Control+F1');
+	check('B31: Ctrl+F1 shows the commands again', await coll.getAttribute('aria-expanded') === 'true' && await page.locator('#edit-wys .n4a-rb [role=tabpanel][data-tab="start"]').isVisible());
+	await page.waitForTimeout(800);
+	check('B31: pinned again kept for the account', rset() === 'classic');
+	await page.reload();
+	await pm.waitFor({ timeout: 30000 });
+	check('B31: after reloading: classic again', await page.locator('#edit-wys .n4a-rb').getAttribute('data-layout') === 'classic');
+	await page.locator('#edit-wys .n4a-rb [data-layout-set="simple"]').click();
+	await page.waitForTimeout(800);
+	check('B31: back to simplified (the setting removed again)', await page.locator('#edit-wys .n4a-rb').getAttribute('data-layout') === 'simple'
+		&& rset() === '');
+	// key tips: Alt pressed and released alone shows them; a letter opens its tab; Escape hides them
+	await pm.click({ position: { x: 5, y: 5 } });
+	await page.keyboard.press('Alt');
+	const tips = await page.$$eval('#edit-wys .n4a-rb.kt .n4a-tip', ts => ts.filter(t => t.offsetParent).map(t => t.textContent));
+	check('B31: Alt shows key tips (tabs S E A N, numbers for the commands)', ['S', 'E', 'A', 'N', '1', '2'].every(k => tips.includes(k)), JSON.stringify(tips));
+	await page.screenshot({ path: path.join(OUT, 'wys-r-keytips.png') });
+	await page.keyboard.press('e');
+	check('B31: key tip E opens Einfügen, tips stay for its commands', await selTab() === 'insert' && await page.locator('#edit-wys .n4a-rb.kt').count() === 1);
+	await page.keyboard.press('Escape');
+	check('B31: Escape hides the key tips, the text keeps the focus, nothing typed', await page.locator('#edit-wys .n4a-rb.kt').count() === 0
+		&& await page.evaluate(() => document.activeElement?.id) === 'n4a-pm' && !(await pm.innerText()).includes('\ne\n'));
+	await page.locator('#edit-wys .n4a-rb [role=tab][data-tab="start"]').click();
+	await page.keyboard.press('Alt'); await page.keyboard.press('1');
+	check('B31: key tip 1 runs the first command (Fett: on for the next text) and hides the tips', await page.locator('#edit-wys .n4a-rb.kt').count() === 0
+		&& await page.locator('#edit-wys [data-cmd="bold"]').getAttribute('aria-pressed') === 'true');
+	await page.keyboard.press('Control+b');
+	// AltGr (Windows: Ctrl + AltRight; also Ctrl + left Alt) never shows key tips; Alt with another key neither
+	const noTips = async () => await page.locator('#edit-wys .n4a-rb.kt').count() === 0;
+	await page.evaluate(() => { const pm = document.getElementById('n4a-pm'); const ev = (t, o) => pm.dispatchEvent(new KeyboardEvent(t, { bubbles: true, cancelable: true, ...o }));
+		ev('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true }); ev('keydown', { key: 'AltGraph', code: 'AltRight', ctrlKey: true, altKey: true });
+		ev('keyup', { key: 'AltGraph', code: 'AltRight', ctrlKey: true }); ev('keyup', { key: 'Control', code: 'ControlLeft' });
+		ev('keydown', { key: 'Control', code: 'ControlLeft', ctrlKey: true }); ev('keydown', { key: 'Alt', code: 'AltLeft', ctrlKey: true, altKey: true });
+		ev('keyup', { key: 'Alt', code: 'AltLeft', ctrlKey: true }); ev('keyup', { key: 'Control', code: 'ControlLeft' }); });
+	const t1 = await noTips();
+	await page.keyboard.down('Alt'); await page.keyboard.press('Shift'); await page.keyboard.up('Alt');
+	check('B31: AltGr and Ctrl+left Alt show no key tips, Alt with another key neither', t1 && await noTips());
+	await page.waitForTimeout(2500);
+	check('R: the ribbon checks wrote nothing', posts(M.wys).length === 0 && bodyOf(disk(M.wys)) === RICH, String(posts(M.wys).length));
+	// dark: the icons follow the text colour (currentColor)
+	await page.emulateMedia({ colorScheme: 'dark' });
+	const dark = await page.evaluate(() => { const b = document.querySelector('#edit-wys [data-cmd="bold"]'), s = b.querySelector('svg');
+		return { b: getComputedStyle(b).color, s: getComputedStyle(s).color, bg: getComputedStyle(document.querySelector('#edit-wys .n4a-rb')).backgroundColor }; });
+	await page.screenshot({ path: path.join(OUT, 'wys-r-dark.png') });
+	await page.emulateMedia({ colorScheme: 'light' });
+	const lum = c => { const m = c.match(/\d+/g).map(Number); return (m[0] * 299 + m[1] * 587 + m[2] * 114) / 1000; };
+	check('B28: dark: icons in the text colour, light on dark', dark.b === dark.s && lum(dark.s) > 150, JSON.stringify(dark));
 
 	// ---- B: a checkbox click changes exactly that one character ----
 	await page.locator('#n4a-pm input.milkdown-task-checkbox').first().click();
@@ -147,7 +267,12 @@ async function login(ctx) {
 	let base = body;
 
 	// ---- C: toolbar ----
-	const tb = async cmd => { await page.locator(`.n4a-tb button[data-cmd="${cmd}"]`).click(); };
+	// updated on purpose (B31): the commands are on the ribbon's tabs (undo/redo in the quick access): the tab first
+	const tb = async cmd => {
+		const b = page.locator(`#edit-wys .n4a-rb [data-cmd="${cmd}"], .n4a-qa [data-cmd="${cmd}"]`).first();
+		if (!(await b.isVisible())) { const t = await b.evaluate(x => x.closest('[role=tabpanel]')?.dataset.tab); if (t) await page.locator(`#edit-wys .n4a-rb [role=tab][data-tab="${t}"]`).click(); }
+		await b.click();
+	};
 	const line = async (text, cmd, select = true) => {
 		await page.keyboard.press('Enter');
 		await page.keyboard.type(text);
@@ -198,13 +323,14 @@ async function login(ctx) {
 	await page.keyboard.press('Tab'); // next cell (column 2): that column is deleted
 	await page.locator('.n4a-tb2 button[data-cmd="col-"]').click();
 	const cells = await page.evaluate(() => { const t = [...document.querySelectorAll('#n4a-pm table')].pop(); return [t.rows.length, t.rows[0].cells.length]; });
-	const ctxTop = await page.evaluate(() => document.querySelector('.n4a-tb2').offsetHeight);
+	// updated on purpose (B31): the table commands are a contextual tab; the ribbon keeps its height, the text its place
+	const ctxTop = await page.evaluate(() => document.querySelector('#edit-wys .n4a-rb').offsetHeight);
 	await page.locator('#n4a-pm table').last().locator('tr').last().locator('td,th').last().click(); // the last cell
 	await page.keyboard.press('Tab'); await page.keyboard.type('Neu'); // Tab there: a new row, the cursor in its first cell
 	const tabRow = await page.evaluate(() => { const t = [...document.querySelectorAll('#n4a-pm table')].pop(); return [t.rows.length, t.rows[t.rows.length - 1].textContent]; });
 	await page.keyboard.press('Control+End'); // leave the table: the text below does not move (the table toolbar keeps its place)
 	await page.waitForTimeout(200);
-	const ctxTop2 = await page.evaluate(() => document.querySelector('.n4a-tb2').offsetHeight);
+	const ctxTop2 = await page.evaluate(() => document.querySelector('#edit-wys .n4a-rb').offsetHeight);
 	await page.screenshot({ path: path.join(OUT, 'wys-2-toolbar-table.png') });
 	body = await saved(M.wys, base);
 	if (!body.includes('| Z1')) console.log('DEBUG table', JSON.stringify(body.slice(-400)));
@@ -219,7 +345,7 @@ async function login(ctx) {
 	check('link dialog: Tab and Shift+Tab stay inside the dialog', trapped && trapped2);
 	check('table: own toolbar inside a table; row and column added, column deleted (4 rows, 4 columns)', ctxShown && cells[0] === 4 && cells[1] === 4, JSON.stringify(cells));
 	check('table: Tab in the last cell adds a row (as in OneNote)', tabRow[0] === 5 && tabRow[1] === 'Neu', JSON.stringify(tabRow));
-	check('table: leaving the table does not move the text (the table toolbar keeps its place)', ctxTop > 20 && ctxTop === ctxTop2, `${ctxTop} ${ctxTop2}`);
+	check('table: leaving the table does not move the text (the table toolbar keeps its place)', ctxTop > 60 && ctxTop === ctxTop2, `${ctxTop} ${ctxTop2}`);
 	await leave();
 
 	// ---- D: shortcuts, AltGr, keyboard only ----
@@ -228,12 +354,14 @@ async function login(ctx) {
 	// keyboard only: from the title with Tab to the toolbar (one stop), arrows inside, Escape back to the text
 	await page.locator('#edit-title').focus();
 	let reached = '';
-	for (let i = 0; i < 8 && !reached; i++) { await page.keyboard.press('Tab'); reached = await page.evaluate(() => document.activeElement.closest('.n4a-tb') ? document.activeElement.dataset.cmd : ''); }
+	for (let i = 0; i < 12 && !reached; i++) { await page.keyboard.press('Tab'); // updated on purpose (B31): 8 -> 12 (tabs, layout switch, collapse before it)
+		 reached = await page.evaluate(() => document.activeElement.closest('.n4a-tb') ? document.activeElement.dataset.cmd : ''); }
 	await page.keyboard.press('ArrowRight');
 	const next = await page.evaluate(() => document.activeElement.dataset.cmd);
 	await page.keyboard.press('Escape');
 	const back = await page.evaluate(() => document.activeElement.id);
-	check('keyboard only: Tab reaches the toolbar at its first button, ArrowRight moves, Escape goes back to the text', reached === 'h1' && next === 'h2' && back === 'n4a-pm', `${reached} ${next} ${back}`);
+	// updated on purpose (B31): the first command is "Fett" (mockup order), the tabs are one stop before it
+	check('keyboard only: Tab reaches the toolbar at its first button, ArrowRight moves, Escape goes back to the text', reached === 'bold' && next === 'italic' && back === 'n4a-pm', `${reached} ${next} ${back}`);
 	await toEnd();
 	const kbdBase = bodyOf(disk(M.wyskbd));
 	await page.keyboard.press('Enter'); await page.keyboard.type('Zwischen'); await page.keyboard.press('Control+Alt+2');
@@ -297,7 +425,7 @@ async function login(ctx) {
 	// the second image (HTML, width 80): size menu 100 %
 	const before = body;
 	await page.locator('#n4a-pm .n4a-imgw img').nth(1).click();
-	await page.locator('.n4a-tb2 select').selectOption('100');
+	await page.locator('.n4a-tb3 select').selectOption('100'); // updated on purpose (B31): the image size on the contextual tab "Bild"
 	body = await saved(M.wysimg, before);
 	const m2 = new RegExp(`<img src=":/${RID}" width="(\\d+)"/>`).exec(body);
 	check('image size menu (keyboard reachable): width set, only that image changed', !!m2 && Number(m2[1]) > 300 && body.replace(m2[0], `<img src=":/${RID}" width="80"/>`) === before, JSON.stringify(body.slice(150, 400)));

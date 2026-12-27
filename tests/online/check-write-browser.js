@@ -199,12 +199,17 @@ async function mock(ctx) {
 		// ---- "Mehr" menu, tags, move dialog (note A) ----
 		await openNote(I.A);
 		const more = page.locator('#more-btn');
-		check('(mn) "Mehr" and "Anhang" at the note head', await more.count() === 1 && await page.locator('#attach-btn').count() === 1);
+		// updated on purpose (B31): in the editor "Anhang" is on the ribbon's tab "Einfügen" (and in "⋯"), not at the head
+		await page.locator('#edit-wys .n4a-rb').waitFor({ timeout: 20000 }).catch(() => {}); // the ribbon comes with the editor bundle
+		check('(mn) "Mehr" at the note head, "Anhang" on the tab "Einfügen"', await more.count() === 1 && await page.locator('#reader .head #attach-btn').count() === 0
+			&& (await page.locator('#edit-wys [data-cmd="attach"]').count() === 1 || !(await page.locator('#edit-wys').isVisible())), // (Markdown mode: no ribbon)
+			await page.evaluate(() => JSON.stringify({ rb: !!document.querySelector('#edit-wys .n4a-rb'), wys: !document.getElementById('edit-wys')?.hidden, note: document.getElementById('edit-wys-note')?.textContent })));
 		await more.click();
 		const mt = (await menuTexts()).map(t => t.replace(/\s+/g, ' ').trim());
 		// updated on purpose (B16): "Leseansicht" (from the editor) and "Drucken / als PDF" came first in the menu
 		check('(mn) Mehr: Leseansicht, Drucken / als PDF, Verschieben …, Tags bearbeiten, Anhang einfügen …, Seitenverlauf, In den Papierkorb … (no export without test features)',
-			JSON.stringify(mt) === JSON.stringify(['Leseansicht', 'Drucken / als PDF', 'Verschieben …', 'Tags bearbeiten', 'Anhang einfügen …', 'Seitenverlauf', 'In den Papierkorb …']), JSON.stringify(mt));
+			// updated on purpose (B31): "In Joplin öffnen" and "Link kopieren" first (in the editor no longer in the row)
+			JSON.stringify(mt) === JSON.stringify(['In Joplin öffnen', 'Link kopieren', 'Leseansicht', 'Drucken / als PDF', 'Verschieben …', 'Tags bearbeiten', 'Anhang einfügen …', 'Seitenverlauf', 'In den Papierkorb …']), JSON.stringify(mt));
 		check('(mn) the trash entry is red and after a separator', await page.locator('.cmenu .sep + button.red').count() === 1);
 		await shot('write-mn.png');
 		await page.keyboard.press('Escape');
@@ -457,6 +462,7 @@ async function mock(ctx) {
 		await wpm.click();
 		await page.keyboard.press('Control+End');
 		let k = att().length;
+		await page.locator('#edit-wys [role=tab][data-tab="insert"]').click(); // updated on purpose (B31): on the tab "Einfügen"
 		await tbAttach.click();
 		const wup = page.locator('#up-dlg');
 		check('(W+C) it opens the attachment dialog with "Bilddaten behalten" as remembered (off)', await wup.waitFor({ timeout: 5000 }).then(() => true, () => false)
@@ -484,6 +490,7 @@ async function mock(ctx) {
 		// "Bilddaten behalten" on in the dialog: that upload and the next paste keep the data
 		await wpm.click();
 		await page.keyboard.press('Control+End');
+		await page.locator('#edit-wys [role=tab][data-tab="insert"]').click(); // updated on purpose (B31): on the tab "Einfügen"
 		await tbAttach.click();
 		await wup.waitFor();
 		await page.locator('#up-keep').click();
