@@ -1,6 +1,8 @@
 /* Note4ALL online view: the formatted editor (loaded with editor.js when a note is edited). Uses the page's colour
    variables (lib/Online/Theme.php, notDIRK style: cyan only as an area or a border, links and focus in --link/--ring); view settings of the account (line spacing, font size, font, width) come as classes on .n4a-view. */
-.n4a-wys{display:flex;flex-direction:column;flex:1;min-height:0;border:1px solid var(--field,#8a919c);border-radius:6px;background:var(--bg,#fff)}
+/* min-height auto (not 0): the frame is never lower than the ribbon plus the text area's own minimum, so on a phone
+   (ribbon two rows, contextual tab) the text area never reaches out of the frame over the hints below */
+.n4a-wys{display:flex;flex-direction:column;flex:1;min-height:auto;border:1px solid var(--field,#8a919c);border-radius:6px;background:var(--bg,#fff)}
 /* B28/B31 (0.6): the ribbon. Icons 24 px on the 24 px grid (sharp, 1:1), in currentColor; buttons at least 34 px (phone 44). */
 .n4a-rb{position:sticky;top:0;z-index:2;background:var(--bg2,#f7f8f9);border-bottom:1px solid var(--line,#e3e5e8);border-radius:6px 6px 0 0}
 .n4a-rbtabs{display:flex;align-items:center;gap:2px;min-height:40px;padding:0 6px}

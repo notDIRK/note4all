@@ -574,6 +574,18 @@ async function login(ctx) {
 	await pp.screenshot({ path: path.join(OUT, 'wys-8-phone.png') });
 	await pp.locator('#n4a-pm table td').first().tap(); await pp.waitForTimeout(300);
 	await pp.screenshot({ path: path.join(OUT, 'wys-9-phone-table.png') });
+	// 0.6 (B31 critic): with the cursor in a table (contextual tab "Tabelle") the text stays inside the editor's frame:
+	// nothing of it below or beside the frame, over the hints that follow
+	const tf = await pp.evaluate(() => {
+		const R = e => { const r = e?.getBoundingClientRect(); return r ? { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) } : null; };
+		const fr = document.querySelector('.n4a-wys'), pm = document.getElementById('n4a-pm'), tb = pm?.querySelector('table');
+		const after = fr?.nextElementSibling && !fr.nextElementSibling.hidden ? fr.nextElementSibling : null;
+		const out = [...document.querySelectorAll('.n4a-wys *')].filter(e => { const r = e.getBoundingClientRect(), f = fr.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.n4a-tabs,.n4a-tb,.n4a-res') && (r.bottom > f.bottom + 1 || r.right > f.right + 1 || r.left < f.left - 1) && !(e.closest('[style*="overflow"]')); })
+			.slice(0, 4).map(e => e.tagName + '.' + [...e.classList].join('.') + JSON.stringify(R(e)));
+		return { frame: R(fr), pm: R(pm), table: R(tb), after: after ? after.className + JSON.stringify(R(after)) : null, out, vw: innerWidth };
+	});
+	check('phone: a table with the cursor in it stays inside the editor frame (nothing below or beside it)', !!tf.frame && !!tf.table && tf.out.length === 0
+		&& tf.pm.b <= tf.frame.b + 1 && tf.table.r <= tf.frame.r + 1, JSON.stringify(tf));
 	check('phone: no CSP violation', perr.length === 0, perr.slice(0, 2).join(' | '));
 	await pc.close();
 
