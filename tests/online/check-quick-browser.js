@@ -151,6 +151,8 @@ const foldersNamed = title => {
 		await page.evaluate(id => window.Note4ALL.setDefaultFolder(id), I.Q);
 		// the view settings (Aa) of a note
 		await page.goto(ONLINE + '#note=' + I.C);
+		// the note opens in the editor (B16): its "Aa" only once the editor is drawn (before, column 3 was redrawn under the panel)
+		await page.locator('#edit-title').waitFor({ timeout: 15000 }).catch(() => {});
 		await page.locator('#view-btn').first().waitFor({ timeout: 15000 });
 		await page.locator('#view-btn').first().click();
 		const sel = page.locator('#view-dlg select#view-default');

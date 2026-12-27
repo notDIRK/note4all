@@ -194,6 +194,11 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await page.keyboard.press('Alt+ArrowDown');
 		check('(B8) Alt+↓ moves a notebook one place down (keyboard)', await until(async () => (await topOrder()).join() === [I.ZE, I.AR, I.AC, I.LE, I.PV].join()), (await topOrder()).join());
 		check('(B8) ... and it keeps the focus', await until(async () => await page.evaluate(id => document.activeElement?.dataset?.folder === id, I.LE)));
+		// the step is written and the tree drawn again before the next key (a key pressed while the tree is redrawn
+		// lands on the old, removed entry: seen as a sporadic failure here, the order unchanged)
+		await until(async () => ud(I.LE)[MP]?.m?.v?.o > ud(I.AC)[MP]?.m?.v?.o);
+		await sleep(800);
+		await goOf(I.LE).focus();
 		await page.keyboard.press('Alt+ArrowUp');
 		check('(B8) Alt+↑ back', await until(async () => (await topOrder()).join() === [I.ZE, I.AR, I.LE, I.AC, I.PV].join()), (await topOrder()).join());
 		await goOf(I.AR).focus();

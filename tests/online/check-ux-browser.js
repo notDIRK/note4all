@@ -94,6 +94,8 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		check('(M6) the overview also from the button in the head', await kd.waitFor({ timeout: 5000 }).then(() => true, () => false));
 		await page.keyboard.press('Escape');
 		await page.goto(ONLINE + '#note=' + I.K);
+		// the note opens in the editor (B16): its help box only once the editor is drawn (before, column 3 was redrawn under the click)
+		await page.locator('#edit-title').waitFor({ timeout: 15000 }).catch(() => {});
 		await page.locator('#reader .hlp').first().click().catch(() => {});
 		const hk = page.locator('#help-keys');
 		check('(M6) and from every help box', await hk.waitFor({ timeout: 5000 }).then(() => true, () => false));
