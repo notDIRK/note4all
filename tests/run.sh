@@ -79,5 +79,7 @@ if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/robust} tests/online/check-robust-browser.sh; fi
 # Quick note and the default notebook (B11 0.6): the head's button, Alt+N, the server's check of the setting.
 if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/quick} tests/online/check-quick-browser.sh; fi
+# The diagnostics log (B27 0.6): no titles, texts, search words or ids in the copied text; at most 500 events.
+if [[ -n ${PW:-} && -n ${CHROME:-} ]]; then CONTAINER=$C NC=$NC SHOTS=${SHOTS:+$SHOTS/diag} tests/online/check-diag-browser.sh; fi
 tests/check-static.sh
 if [[ -n ${JOPLIN_SYNC:-} ]]; then JOPLIN=${JOPLIN:?JOPLIN missing (JOPLIN_SYNC=1)} tests/online/check-joplin-sync.sh; fi
