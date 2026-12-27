@@ -299,7 +299,7 @@ the web app).
   files and Nextcloud's file cache are identical before and after).
 - **[Links between notes](docs/guide.en.md#backlinks) (0.5):** below a note, *Linked from (n)* lists the notes that link to it (title and
   notebook; only notes you can see: no conflict copies, nothing from the trash or hidden by you). The first column has
-  a section *Links*: *Links to "…"* (the notes linking to the open note) and *Without links* (notes with no link to
+  a section *References*: *Links to this note (n)* (the notes linking to the open note) and *Without links* (notes with no link to
   or from another note). In the search box `link:"Kickoff Nordlicht"` (or `link:word`, or `link:<note id>`) finds the
   notes linking to such a note; it combines with words and `#tag`. The links of large notes (over 256 KB) are read
   from the whole file; an index built by 0.4 picks them up when the sync folder next changes.
@@ -419,7 +419,7 @@ On shared links there is no editor.
 
 | <img src="screenshots/39-edit-en.png" alt="Editing: the editor bar with Save automatically, the title and the text" width="420"><br>Editing | <img src="screenshots/40-edit-saved-en.png" alt="Saved – shows up in Joplin after the next sync" width="420"><br>Saved |
 |---|---|
-| <img src="screenshots/41-edit-conflict-en.png" alt="The note was changed elsewhere: your version saved as a copy, the newer version shown" width="420"><br>Changed elsewhere: a copy, nothing overwritten | <img src="screenshots/42-edit-phone-en.png" alt="Editing on the phone, Save above the keyboard" width="420"><br>On the phone |
+| <img src="screenshots/41-edit-conflict-en.png" alt="The note was changed elsewhere: your version saved as a copy, the newer version shown" width="420"><br>Changed elsewhere: a copy, nothing overwritten | <img src="screenshots/42-edit-phone-en.png" alt="Editing on the phone, saved by itself" width="420"><br>On the phone |
 
 **Formatted editor (0.5):** the editor shows the note formatted, as in a word processor (switch *Formatted* / *Markdown*
 at any time; kept for your account). Toolbar and shortcuts as in OneNote (Ctrl+1 checklist / tick, Ctrl+Alt+1–3
@@ -477,8 +477,8 @@ licences: `online/editor.js.LICENSES.txt`, build: `editor-build/` (reproducible,
 
 The online view has a web app manifest (`online/manifest.webmanifest`: name *Note4ALL Online*, opens the online view
 in its own window, icons from the app logo in 192 and 512 px, also maskable, and an apple-touch-icon). On a phone the
-page shows a small hint *Add to home screen* once; *Don't show again* is kept as your Nextcloud user setting, not in
-the browser.
+page shows a small hint *Add to home screen* once (closed with ✕ or by itself after 20 s); that it was shown is kept as
+your Nextcloud user setting, not in the browser.
 
 - **No service worker, nothing offline:** without a network the phone shows its normal error page. Nothing of your
   notes is stored on the phone, also not by the home screen icon.

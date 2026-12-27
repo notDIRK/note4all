@@ -176,7 +176,7 @@ Manche Knöpfe gibt es nur, wenn dein Admin das Bearbeiten in der Online-Ansicht
 <img src="../screenshots/64-help-de.png" alt="Ein geöffnetes Hilfe-Fenster neben seinem Knopf (i), mit einem kurzen Text und dem Link Mehr in der Anleitung" width="720">
 
 Neben den wichtigsten Funktionen steht ein kleines rundes **(i)**: neben *Automatisch speichern*,
-*Seitenverlauf*, *Ansicht*, *Mehr*, am Eintrag *Verweise auf „…“* (bei geöffneter Notiz) und in den Dialogen zum Verschieben, Umbenennen, für Tags,
+*Seitenverlauf*, *Ansicht*, *Mehr*, am Eintrag *Verweise auf diese Notiz* (bei geöffneter Notiz) und in den Dialogen zum Verschieben, Umbenennen, für Tags,
 Anhänge, den Kartendienst, den Papierkorb und das Teilen.
 
 - Klicke darauf: Ein kleines Fenster erklärt in zwei, drei Sätzen, was die Funktion tut.
@@ -232,10 +232,10 @@ Joplin-Apps (nach deren Sync).
 In Joplin kannst du eine Notiz mit einer anderen verlinken. Die Online-Ansicht zeigt diese Verweise in beide
 Richtungen:
 
-- **Verlinkt von (n)** unter einer Notiz zeigt die Notizen, die auf sie verweisen, mit ihrem Notizbuch. Ein Klick
+- **Verlinkt von (n)** unter einer Notiz in der Leseansicht (**Mehr → Leseansicht**) zeigt die Notizen, die auf sie verweisen, mit ihrem Notizbuch. Ein Klick
   öffnet sie.
 - Der Bereich **Verweise** in der linken Spalte hat:
-  - **Verweise auf „…“**: die Notizen, die auf die gerade offene Notiz verweisen,
+  - **Verweise auf diese Notiz (n)**: die Notizen, die auf die gerade offene Notiz verweisen,
   - **Ohne Verweise**: Notizen, die auf keine andere Notiz verweisen und auf die keine andere verweist.
 - In der Suche findet `link:"Titel"` die Notizen, die auf eine Notiz mit diesem Titel verweisen.
 
@@ -271,7 +271,7 @@ Joplin-App funktioniert.
 
 **Verweisen zurück folgen:** Unter einer Notiz zeigt **Verlinkt von (n)** die Notizen, die auf sie verweisen – im
 Beispiel wird *Verteiltes Wiederholen* von *Schlaf und Gedächtnis* verlinkt. In der linken Spalte zeigt
-**Verweise auf „…“** sie für die gerade offene Notiz, und `link:"Titel"` in der Suche findet sie (siehe
+**Verweise auf diese Notiz (n)** sie für die gerade offene Notiz, und `link:"Titel"` in der Suche findet sie (siehe
 [Verweise zwischen Notizen](#backlinks)).
 
 **Lose Notizen finden:** **Ohne Verweise** im Bereich *Verweise* zeigt die Notizen, die auf keine andere verweisen und
@@ -743,9 +743,9 @@ Link ebenfalls sichtbar.
 
 Es gibt mehrere Wege, einer Notiz Bilder und Dateien hinzuzufügen:
 
-- **Anhang** über der Notiz (oder **Mehr → Anhang einfügen …**): Zieh Dateien in das Feld (*Dateien hierher ziehen*)
+- **Mehr → Anhang einfügen …** (in der Leseansicht auch **Anhang** über der Notiz): Zieh Dateien in das Feld (*Dateien hierher ziehen*)
   oder klicke auf **Dateien wählen** – auch mehrere auf einmal. Die Dateien kommen ans Ende der Notiz.
-- **Im Editor:** **Datei anhängen** in der Werkzeugleiste, einen Screenshot mit Strg+V **einfügen** oder eine Datei
+- **Im Editor:** **Datei anhängen** auf dem Reiter **Einfügen** des Menübands, einen Screenshot mit Strg+V **einfügen** oder eine Datei
   per **Ziehen und Ablegen** in den Text bringen. Die Datei kommt an die Stelle des Cursors.
 - **Auf dem Handy:** **Foto aufnehmen** (die Kamera), **Aus Fotos** (deine Fotomediathek) oder **Datei wählen (auch
   mehrere)**.
@@ -773,7 +773,7 @@ räumt Joplin später auf; bis dahin kannst du den Schritt im [Seitenverlauf](#h
 <a id="trash"></a>
 ## Der Papierkorb
 
-<img src="../screenshots/60-trash-de.png" alt="Der Papierkorb mit Notizen, einem Notizbuch und einer Zeile für Einträge, die zusammen in den Papierkorb gegangen sind" width="720">
+<img src="../screenshots/60-trash-de.png" alt="Der Papierkorb mit einer Notiz und einer Zeile für Notizen, die zusammen in den Papierkorb gegangen sind" width="720">
 
 **In den Papierkorb …** (unter **Mehr** oder im Menü einer Notiz oder eines Notizbuchs) legt eine Notiz – oder ein
 Notizbuch mit allem darin – in **Joplins Papierkorb**. Nichts wird endgültig gelöscht. Nach dem nächsten Sync liegt
@@ -949,9 +949,9 @@ dem Handy drückst du das Element lange: Das klappt in Chrome auf Android; Safar
 möglicherweise nicht (noch nicht getestet). Der Knopf **⋯** neben dem Pfad und der Knopf **Mehr** über einer Notiz
 funktionieren überall.
 
-<img src="../screenshots/65-editor-phone-de.png" alt="Der formatierte Editor auf dem Handy, mit der Werkzeugleiste in einer Zeile" width="720">
+<img src="../screenshots/65-editor-phone-de.png" alt="Der formatierte Editor auf dem Handy, mit dem Menüband in einer Zeile" width="720">
 
-Bearbeiten geht auch auf dem Handy: Die Werkzeugleiste ist eine Zeile, die du seitlich schiebst, und die Knöpfe
+Bearbeiten geht auch auf dem Handy: Das Menüband ist eine Zeile, die du seitlich schiebst, und die Knöpfe
 bleiben oben, über der Tastatur. **Foto aufnehmen** und **Aus Fotos** fügen Bilder direkt vom Handy ein (siehe
 [Bilder und Dateien hinzufügen](#attachments-upload)). Verschieben durch Ziehen geht auf dem Handy nicht; nimm
 **Verschieben …**.
@@ -962,7 +962,7 @@ bleiben oben, über der Tastatur. **Foto aufnehmen** und **Aus Fotos** fügen Bi
 <img src="../screenshots/43-home-screen-de.png" alt="Tipp: Zum Startbildschirm hinzufügen, mit den Schritten für Android und iPhone" width="720">
 
 Du kannst die Online-Ansicht auf den Startbildschirm deines Handys legen und wie eine App öffnen. Auf dem Handy
-erscheint ein Tipp, bis du *Nicht mehr zeigen* drückst. Tippe auf **So geht's**, um die Schritte zu sehen:
+erscheint einmal unten ein Tipp (er geht nach 20 Sekunden von selbst oder mit ✕). Tippe auf **So geht's**, um die Schritte zu sehen:
 
 - **Android (Chrome):** Menü ⋮ → *Zum Startbildschirm hinzufügen* oder *App installieren*.
 - **iPhone (Safari):** Teilen □↑ → *Zum Home-Bildschirm*.

@@ -171,7 +171,7 @@ Some buttons are there only if your admin allows editing in the online view (see
 <img src="../screenshots/64-help-en.png" alt="An open help box next to its (i) button, with a short text and the link More in the guide" width="720">
 
 Next to the main functions there is a small round **(i)**: next to *Save automatically*, *Page history*,
-*View*, *More*, the entry *Links to "…"* (while a note is open), and in the dialogs for moving, renaming, tags, attachments, the map service, the
+*View*, *More*, the entry *Links to this note* (while a note is open), and in the dialogs for moving, renaming, tags, attachments, the map service, the
 trash and sharing.
 
 - Click it: a small box shows what the function does, in two or three sentences.
@@ -219,13 +219,13 @@ notes with this tag*, *Only this tag*, *Hide tag*.
 <a id="backlinks"></a>
 ## Links between notes
 
-<img src="../screenshots/55-backlinks-en.png" alt="Below a note the list Linked from with the notes that link to it; on the left the section Links" width="720">
+<img src="../screenshots/55-backlinks-en.png" alt="Below a note the list Linked from with the notes that link to it; on the left the section References" width="720">
 
 In Joplin you can link one note to another. The online view shows these links in both directions:
 
-- **Linked from (n)** below a note lists the notes that link to it, with their notebook. Click one to open it.
-- The section **Links** in the left column has:
-  - **Links to "…"**: the notes that link to the note you have open,
+- **Linked from (n)** below a note in the reading view (**More → Reading view**) lists the notes that link to it, with their notebook. Click one to open it.
+- The section **References** in the left column has:
+  - **Links to this note (n)**: the notes that link to the note you have open,
   - **Without links**: notes that link to no other note and that no other note links to.
 - In the search, `link:"title"` finds the notes that link to a note with that title.
 
@@ -255,10 +255,10 @@ Over time you find your way by following links, not only by notebooks or tags.
 *Or link to a note*). The editor writes a Joplin link `[title](:/id)` that works in every Joplin app.
 
 **Following links back:** below a note, **Linked from (n)** shows the notes that link to it — in the example *Spaced
-repetition* is linked from *Sleep and memory*. In the left column, **Links to "…"** lists them for the note you have
+repetition* is linked from *Sleep and memory*. In the left column, **Links to this note (n)** lists them for the note you have
 open, and `link:"title"` in the search finds them (see [Links between notes](#backlinks)).
 
-**Finding loose notes:** **Without links** in the section *Links* lists the notes that link to no other note and that
+**Finding loose notes:** **Without links** in the section *References* lists the notes that link to no other note and that
 no note links to: in a Zettelkasten these are the slips still waiting for their place. Open one, think about which idea
 it belongs to, and add a link.
 
@@ -689,9 +689,9 @@ link as well.
 
 There are several ways to add pictures and files to a note:
 
-- **Attachment** above the note (or **More → Insert attachment …**): drag files into the box (*Drag files here*) or
+- **More → Insert attachment …** (in the reading view also **Attachment** above the note): drag files into the box (*Drag files here*) or
   click **Choose files** — also several at once. The files are added at the end of the note.
-- **In the editor:** **Attach file** in the toolbar, **paste** a screenshot with Ctrl+V, or **drag and drop** a file
+- **In the editor:** **Attach file** on the tab **Insert** of the ribbon, **paste** a screenshot with Ctrl+V, or **drag and drop** a file
   into the text. The file goes in at the cursor.
 - **On the phone:** **Take photo** (the camera), **From photos** (your photo library) or **Choose files (several at
   once)**.
@@ -717,7 +717,7 @@ cleaned up by Joplin later; until then you can undo the step in the [page histor
 <a id="trash"></a>
 ## The trash
 
-<img src="../screenshots/60-trash-en.png" alt="The trash with notes, a notebook and a row of items that went into the trash together" width="720">
+<img src="../screenshots/60-trash-en.png" alt="The trash with a note and a row of notes that went into the trash together" width="720">
 
 **Move to trash …** (in **More**, or in the menu of a note or notebook) puts a note — or a notebook with everything in
 it — into **Joplin's trash**. Nothing is deleted for good. After the next sync it is in the trash of your Joplin apps
@@ -885,9 +885,9 @@ The menu of an item (share, hide, filter, move) opens with a right-click on the 
 the item: this works in Chrome on Android; Safari on the iPhone may not open the menu (not tested yet). The **⋯** next
 to the path and the button **More** above a note work everywhere.
 
-<img src="../screenshots/65-editor-phone-en.png" alt="The formatted editor on the phone, with the toolbar in one row" width="720">
+<img src="../screenshots/65-editor-phone-en.png" alt="The formatted editor on the phone, with the ribbon in one row" width="720">
 
-Editing works on the phone as well: the toolbar is one row that you scroll sideways, and the buttons stay at the
+Editing works on the phone as well: the ribbon is one row that you scroll sideways, and the buttons stay at the
 top, above the keyboard. **Take photo** and **From photos** add pictures straight from the phone (see
 [Adding pictures and files](#attachments-upload)). Moving by dragging does not work on a phone; use **Move …**.
 
@@ -896,8 +896,8 @@ top, above the keyboard. **Take photo** and **From photos** add pictures straigh
 
 <img src="../screenshots/43-home-screen-en.png" alt="Tip: add to home screen, with the steps for Android and iPhone" width="720">
 
-You can put the online view on your phone's home screen and open it like an app. On the phone, a tip appears until
-you press *Don't show again*. Tap **How to** to see the steps:
+You can put the online view on your phone's home screen and open it like an app. On the phone, a tip appears once at
+the bottom (it goes by itself after 20 seconds, or with ✕). Tap **How to** to see the steps:
 
 - **Android (Chrome):** menu ⋮ → *Add to home screen* or *Install app*.
 - **iPhone (Safari):** Share □↑ → *Add to Home Screen*.

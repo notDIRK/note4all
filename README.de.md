@@ -312,7 +312,7 @@ Nextcloud synchronisiert (Desktop, Mobil, die Web-App).
   Dateien und Nextclouds Datei-Cache sind vorher und nachher gleich).
 - **[Verweise zwischen Notizen](docs/guide.de.md#backlinks) (0.5):** Unter einer Notiz zeigt *Verlinkt von (n)* die Notizen, die auf sie verweisen
   (Titel und Notizbuch; nur Notizen, die du sehen darfst: keine Konfliktkopien, nichts aus dem Papierkorb oder von dir
-  Ausgeblendetes). Die erste Spalte hat einen Abschnitt *Verweise*: *Verweise auf „…“* (die Notizen, die auf die
+  Ausgeblendetes). Die erste Spalte hat einen Abschnitt *Verweise*: *Verweise auf diese Notiz (n)* (die Notizen, die auf die
   offene Notiz verweisen) und *Ohne Verweise* (Notizen ohne Verweis zu oder von einer anderen Notiz). Im Suchfeld
   findet `link:"Kickoff Nordlicht"` (oder `link:wort`, oder `link:<Notiz-ID>`) die Notizen, die auf eine solche Notiz
   verweisen; das lässt sich mit Wörtern und `#tag` kombinieren. Bei großen Notizen (über 256 KB) werden die Verweise
@@ -461,7 +461,7 @@ Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst, wenn eine No
 
 | <img src="screenshots/39-edit-de.png" alt="Bearbeiten: die Leiste mit Automatisch speichern, der Titel und der Text" width="420"><br>Bearbeiten | <img src="screenshots/40-edit-saved-de.png" alt="Gespeichert – erscheint in Joplin nach dem nächsten Sync" width="420"><br>Gespeichert |
 |---|---|
-| <img src="screenshots/41-edit-conflict-de.png" alt="Die Notiz wurde woanders geändert: deine Fassung als Kopie gespeichert, die neuere Fassung angezeigt" width="420"><br>Woanders geändert: eine Kopie, nichts überschrieben | <img src="screenshots/42-edit-phone-de.png" alt="Bearbeiten auf dem Handy, Speichern über der Tastatur" width="420"><br>Auf dem Handy |
+| <img src="screenshots/41-edit-conflict-de.png" alt="Die Notiz wurde woanders geändert: deine Fassung als Kopie gespeichert, die neuere Fassung angezeigt" width="420"><br>Woanders geändert: eine Kopie, nichts überschrieben | <img src="screenshots/42-edit-phone-de.png" alt="Bearbeiten auf dem Handy, von selbst gespeichert" width="420"><br>Auf dem Handy |
 
 **Schützt vor:**
 - *Überschreiben fremder Änderungen:* Direkt vor dem Schreiben vergleicht der Server die Datei mit der geöffneten
@@ -512,8 +512,9 @@ Anhänge). Der Editor (etwa 640 KB, 210 KB komprimiert) lädt erst, wenn eine No
 
 Die Online-Ansicht hat ein Web-App-Manifest (`online/manifest.webmanifest`: Name *Note4ALL Online*, öffnet die
 Online-Ansicht in einem eigenen Fenster, Symbole aus dem App-Logo in 192 und 512 px, auch maskierbar, dazu ein
-apple-touch-icon). Auf dem Handy zeigt die Seite einmal einen kleinen Hinweis *Zum Startbildschirm hinzufügen*;
-*Nicht mehr zeigen* wird als deine Nextcloud-Benutzereinstellung gespeichert, nicht im Browser.
+apple-touch-icon). Auf dem Handy zeigt die Seite einmal einen kleinen Hinweis *Zum Startbildschirm hinzufügen*
+(zu mit ✕ oder nach 20 s von selbst); dass er gezeigt wurde, wird als deine Nextcloud-Benutzereinstellung gespeichert,
+nicht im Browser.
 
 - **Kein Service Worker, nichts offline:** Ohne Netz zeigt das Handy seine normale Fehlerseite. Von deinen Notizen
   wird nichts auf dem Handy gespeichert, auch nicht durch das Symbol auf dem Startbildschirm.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation: the screenshots 31–65, 68 and 69 (EN/DE) show the 0.6 interface (ribbon, notes opening in the
+  editor, the sections of the first column); the guide names the section *References* and *Links to this note*, the
+  ribbon on the phone and *Attach file* on the tab *Insert*.
+
 ## [0.6.0] - 2026-12-27
 
 **Highlights:**

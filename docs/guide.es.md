@@ -185,7 +185,7 @@ Algunos botones solo aparecen si tu administrador permite editar en la vista en 
 <img src="../screenshots/64-help-en.png" alt="Un cuadro de ayuda abierto junto a su botón (i), con un texto breve y el enlace a la guía" width="720">
 
 Junto a las funciones principales hay un pequeño **(i)** redondo: junto a *Guardar automáticamente*,
-*Historial de la página*, *Vista*, *Más*, en la entrada *Enlaces a “…”* (con una nota abierta) y en los diálogos para mover, cambiar el nombre,
+*Historial de la página*, *Vista*, *Más*, en la entrada *Enlaces a esta nota* (con una nota abierta) y en los diálogos para mover, cambiar el nombre,
 etiquetas, adjuntos, el servicio de mapas, la papelera y compartir.
 
 - Haz clic en él: un pequeño cuadro explica en dos o tres frases qué hace la función.
@@ -237,13 +237,13 @@ y tus aplicaciones de Joplin (tras su sincronización).
 <a id="backlinks"></a>
 ## Enlaces entre notas
 
-<img src="../screenshots/55-backlinks-en.png" alt="Bajo una nota la lista Enlazada desde con las notas que enlazan a ella; a la izquierda la sección Enlaces" width="720">
+<img src="../screenshots/55-backlinks-en.png" alt="Bajo una nota la lista Enlazada desde con las notas que enlazan a ella; a la izquierda la sección Referencias" width="720">
 
 En Joplin puedes enlazar una nota con otra. La vista en línea muestra estos enlaces en ambos sentidos:
 
-- **Enlazada desde (n)**, bajo una nota, muestra las notas que enlazan a ella, con su libreta. Un clic la abre.
-- La sección **Enlaces** de la columna izquierda tiene:
-  - **Enlaces a “…”**: las notas que enlazan a la nota que tienes abierta,
+- **Enlazada desde (n)**, bajo una nota en la vista de lectura (**Más → Vista de lectura**), muestra las notas que enlazan a ella, con su libreta. Un clic la abre.
+- La sección **Referencias** de la columna izquierda tiene:
+  - **Enlaces a esta nota (n)**: las notas que enlazan a la nota que tienes abierta,
   - **Sin enlaces**: notas que no enlazan a ninguna otra y a las que ninguna otra enlaza.
 - En la búsqueda, `link:"título"` encuentra las notas que enlazan a una nota con ese título.
 
@@ -275,11 +275,11 @@ etiquetas.
 *O enlazar una nota*). El editor escribe un enlace de Joplin `[título](:/id)` que funciona en todas las apps de Joplin.
 
 **Seguir los enlaces hacia atrás:** bajo una nota, **Enlazada desde (n)** muestra las notas que enlazan a ella; en el
-ejemplo, *Repaso espaciado* está enlazada desde *Sueño y memoria*. En la columna izquierda, **Enlaces a “…”** las
+ejemplo, *Repaso espaciado* está enlazada desde *Sueño y memoria*. En la columna izquierda, **Enlaces a esta nota (n)** las
 muestra para la nota abierta, y `link:"título"` en la búsqueda las encuentra (consulta
 [Enlaces entre notas](#backlinks)).
 
-**Encontrar notas sueltas:** **Sin enlaces**, en la sección *Enlaces*, muestra las notas que no enlazan a ninguna otra
+**Encontrar notas sueltas:** **Sin enlaces**, en la sección *Referencias*, muestra las notas que no enlazan a ninguna otra
 y a las que ninguna enlaza: en un Zettelkasten son las fichas que aún esperan su sitio. Abre una, piensa a qué idea
 pertenece y añade un enlace.
 
@@ -733,9 +733,9 @@ será visible a través de ese enlace.
 
 Hay varias formas de añadir imágenes y archivos a una nota:
 
-- **Adjunto** encima de la nota (o **Más → Insertar adjunto …**): arrastra archivos al cuadro (*Arrastra archivos
+- **Más → Insertar adjunto …** (en la vista de lectura también **Adjunto** encima de la nota): arrastra archivos al cuadro (*Arrastra archivos
   aquí*) o haz clic en **Elegir archivos**, también varios a la vez. Los archivos se añaden al final de la nota.
-- **En el editor:** **Adjuntar archivo** en la barra de herramientas, **pega** una captura de pantalla con Ctrl+V o
+- **En el editor:** **Adjuntar archivo** en la pestaña **Insertar** de la cinta, **pega** una captura de pantalla con Ctrl+V o
   **arrastra y suelta** un archivo en el texto. El archivo entra en la posición del cursor.
 - **En el móvil:** **Hacer foto** (la cámara), **Desde fotos** (tu galería) o **Elegir archivos (varios a la vez)**.
 
@@ -764,7 +764,7 @@ Joplin más adelante; hasta entonces puedes deshacer el paso en el [historial de
 <a id="trash"></a>
 ## La papelera
 
-<img src="../screenshots/60-trash-en.png" alt="La papelera con notas, una libreta y una fila de elementos que fueron juntos a la papelera" width="720">
+<img src="../screenshots/60-trash-en.png" alt="La papelera con una nota y una fila de notas que fueron juntas a la papelera" width="720">
 
 **Mover a la papelera …** (en **Más**, o en el menú de una nota o de una libreta) pone una nota —o una libreta con
 todo lo que contiene— en la **papelera de Joplin**. No se borra nada definitivamente. Tras la próxima sincronización
@@ -938,9 +938,9 @@ El menú de un elemento (compartir, ocultar, filtrar, mover) se abre en el orden
 mantén pulsado el elemento: funciona en Chrome en Android; Safari en el iPhone puede que no abra el menú (aún no
 probado). El botón **⋯** junto a la ruta y el botón **Más** encima de una nota funcionan en todas partes.
 
-<img src="../screenshots/65-editor-phone-en.png" alt="El editor con formato en el móvil, con la barra de herramientas en una fila" width="720">
+<img src="../screenshots/65-editor-phone-en.png" alt="El editor con formato en el móvil, con la cinta en una fila" width="720">
 
-La edición también funciona en el móvil: la barra de herramientas es una fila que se desplaza hacia los lados, y los
+La edición también funciona en el móvil: la cinta es una fila que se desplaza hacia los lados, y los
 botones se quedan arriba, encima del teclado. **Hacer foto** y **Desde fotos** añaden imágenes directamente desde el
 móvil (consulta [Añadir imágenes y archivos](#attachments-upload)). En el móvil no se puede mover arrastrando; usa
 **Mover …**.
@@ -951,7 +951,7 @@ móvil (consulta [Añadir imágenes y archivos](#attachments-upload)). En el mó
 <img src="../screenshots/43-home-screen-en.png" alt="Consejo: añádelo a la pantalla de inicio, con los pasos para Android y iPhone" width="720">
 
 Puedes poner la vista en línea en la pantalla de inicio de tu móvil y abrirla como una aplicación. En el móvil aparece
-un consejo hasta que pulses *No volver a mostrar*. Toca **Cómo hacerlo** para ver los pasos:
+una vez un consejo abajo (se va solo a los 20 segundos o con ✕). Toca **Cómo hacerlo** para ver los pasos:
 
 - **Android (Chrome):** menú ⋮ → *Añadir a pantalla de inicio* o *Instalar aplicación*.
 - **iPhone (Safari):** Compartir □↑ → *Añadir a pantalla de inicio*.
