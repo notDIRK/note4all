@@ -453,7 +453,11 @@ locks = f'{DATA}/{U[0]}/files/Joplin/locks'
 
 
 def scan_locks():
-    occ('files:scan', '--path', f'/{U[0]}/files/Joplin/locks')
+    # A run killed during a scan leaves Nextcloud's exclusive lock "scanner::<path>" (database locking, 1 h); its key
+    # does not depend on the user, so every later scan of locks/ is refused and the lock files stay unknown to Nextcloud.
+    out = occ('files:scan', '--path', f'/{U[0]}/files/Joplin/locks')
+    check('setup: locks/ scanned', 'already scanning' not in out,
+          'stale Nextcloud scanner lock (oc_file_locks, from an interrupted run; expires 1 h after it was taken)')
 
 
 for name in ('2_1_abc123.json', '1_2_def456.json'):
