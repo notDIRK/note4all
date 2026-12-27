@@ -275,7 +275,18 @@
 		syncing = on;
 		syncMarks();
 		// also while a note is edited (0.6: notes open in the editor): the list is column 2, the editor stays as it is
-		if (was && !on && listToken && !sharedOpen && !(ed && !ID.test(ed.n.id || ''))) showList(); // a new note not saved yet keeps its row
+		if (!(was && !on && listToken && !sharedOpen && !(ed && !ID.test(ed.n.id || '')))) return; // a new note not saved yet keeps its row
+		// the marked row (e.g. "Im Notizbuch zeigen") and the focus in the list stay where they were
+		const box = $('list');
+		const hl = box?.querySelector('.row.sel[data-note]')?.dataset.note || null;
+		const foc = document.activeElement?.closest?.('#list .row[data-note]')?.dataset.note || null;
+		const v0 = view;
+		showList().then(() => {
+			if (view !== v0) return; // the user went on meanwhile
+			const row = id => (id ? box.querySelector(`.row[data-note="${id}"]:not(.ghost)`) : null);
+			if (hl && hl !== selected && row(hl)) { box.querySelectorAll('.row.sel').forEach(b => b.classList.remove('sel')); row(hl).classList.add('sel'); }
+			if (foc && (!document.activeElement || document.activeElement === document.body)) row(foc)?.querySelector('button.go')?.focus({ preventScroll: true });
+		}).catch(fail);
 	}
 	async function loadTree() {
 		const t = await api('tree', {}, { col: 'tree' });

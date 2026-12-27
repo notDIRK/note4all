@@ -576,12 +576,19 @@ globalThis.N4NAV = x => {
 		return want;
 	}
 	// B8 by keyboard: a notebook one place up or down among its siblings (custom order; Alt+↑/↓ or the menu)
-	function step(f, dir) {
-		const list = x.kids.get(f.parent || '') || [];
-		const i = list.findIndex(y => y.id === f.id), j = i + dir;
-		if (i < 0 || j < 0 || j >= list.length) return;
-		if (nav.sort !== 'custom') { nav.sort = 'custom'; saveNav(); }
-		reorder([{ kind: 'folder', id: f.id, title: titleOf(f), from: f.parent || '' }], list[j].id, dir < 0 ? 'before' : 'after').then(() => x.focusLater(`#tree button.go[data-folder="${f.id}"]`));
+	// one step after the other: a key pressed again before the last step is written works on the new order
+	let steps = Promise.resolve();
+	function step(f0, dir) {
+		steps = steps.then(async () => {
+			const f = x.F.get(f0.id);
+			if (!f) return;
+			const list = x.kids.get(f.parent || '') || [];
+			const i = list.findIndex(y => y.id === f.id), j = i + dir;
+			if (i < 0 || j < 0 || j >= list.length) return;
+			if (nav.sort !== 'custom') { nav.sort = 'custom'; saveNav(); }
+			await reorder([{ kind: 'folder', id: f.id, title: titleOf(f), from: f.parent || '' }], list[j].id, dir < 0 ? 'before' : 'after');
+			x.focusLater(`#tree button.go[data-folder="${f.id}"]`);
+		}).catch(x.fail);
 	}
 
 	// ---- B19: an own context menu everywhere (not in text fields or the editor; Shift+right click = the browser's) ----

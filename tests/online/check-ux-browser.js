@@ -107,7 +107,7 @@ const until = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 200) { if
 		await page.keyboard.press('ArrowUp');
 		check('(M6) ↑: back', await page.evaluate(p => document.activeElement?.dataset.folder === p, I.P));
 		await page.keyboard.press('ArrowRight');
-		check('(M6) →: opens the notebook with sub-notebooks', await page.locator(`#tree button.go[data-folder="${I.S}"]`).isVisible().catch(() => false));
+		check('(M6) →: opens the notebook with sub-notebooks', await until(() => page.locator(`#tree button.go[data-folder="${I.S}"]`).isVisible().catch(() => false), 5000));
 		await goFolder(I.P);
 		await page.locator('#list .row[data-note] button.go').first().focus();
 		await page.keyboard.press('ArrowDown');
