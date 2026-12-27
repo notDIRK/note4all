@@ -141,6 +141,8 @@ class OnlineController extends Controller {
 		. '.dlg .bd{padding:14px 18px;display:grid;gap:12px}.dlg .ft{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}'
 		. '.dlg .lbl{font:600 12px var(--fh);color:var(--muted);display:block;margin-bottom:3px}.dlg .sp{flex:1}'
 		. '.dlg input[type=text],.dlg input[type=password],.dlg input[type=number]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--field);border-radius:6px;padding:5px 8px}'
+		// B27: the diagnostics text (read only, monospace, scrolls)
+		. '.dlg textarea.diagt{display:block;box-sizing:border-box;width:100%;min-height:12em;font:12px/1.4 ui-monospace,monospace;color:inherit;background:var(--bg);border:1px solid var(--field);border-radius:6px;padding:6px 8px;resize:vertical;white-space:pre;overflow:auto}'
 		. '.link{display:flex;gap:6px}.link input{flex:1;min-width:0;font-family:var(--fm);font-size:12px}'
 		. '.warn{background:var(--note);border:1px solid var(--mag);border-left-width:4px;color:var(--fg);border-radius:6px;padding:8px 10px;font-size:12px}'
 		. '.info{background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;color:var(--muted)}'
@@ -837,6 +839,13 @@ class OnlineController extends Controller {
 			'thLight' => $this->l->t('Light'),
 			'thDark' => $this->l->t('Dark'),
 			'thMenu' => $this->l->t('Appearance'),
+			// 0.6 B27: the diagnostics log
+			'diagCopy' => $this->l->t('Copy diagnostics'),
+			'diagTitle' => $this->l->t('Diagnostics'),
+			'diagAgain' => $this->l->t('Copy again'),
+			'diagCopied' => $this->l->t('Copied to the clipboard: %s events.', ['%s']),
+			'diagSelect' => $this->l->t('The browser did not allow copying. Select the text below and copy it (Ctrl+C).'),
+			'diagWhat' => $this->l->t('Only for finding faults, for example for whoever helps you. It contains the app version, the browser, the last 500 events of this page: requests (kind, status, duration; ids replaced, no values), script errors (cleaned) and the kind of view changes. It contains no titles, note texts, search words, file names, ids and not your user name. It is kept only in the memory of this page and is gone when you close or reload it; Note4ALL sends it nowhere.'),
 			// 0.6 B11: quick note and the default notebook for new notes
 			'quick' => $this->l->t('Quick note'),
 			'quickT' => $this->l->t('Quick note in the default notebook (%s)', ['%s']),
@@ -893,6 +902,7 @@ class OnlineController extends Controller {
 			. '<style>' . $css . '</style></head><body>' . self::ICONS . '<div id="n4o" data-level="1" data-locale="' . $e(str_replace('_', '-', $this->l->getLocaleCode())) . '" data-base="' . $e($this->origins->app('online/')) . '"'
 			. ' data-token="' . $e((string)\OCP\Util::callRegister()) . '"'
 			. ' data-edit="' . ($this->settings->editEnabled() ? '1' : '0') . '"'
+			. ' data-version="' . $e($this->appManager->getAppVersion('note4all')) . '"' // B27: in the diagnostics only
 			. ' data-test="' . ($this->settings->testFeatures($user->getUID()) ? '1' : '0') . '"'
 			. ' data-versions="' . ($this->appManager->isEnabledForUser('files_versions', $user) ? '1' : '0') . '"'
 			. ' data-prefs="' . $e((string)json_encode($prefs)) . '"'
@@ -959,7 +969,7 @@ class OnlineController extends Controller {
 			'edit' => $h($this->l->t('Edit note'), $this->l->t('Changes the title and text of this note in the browser. “Formatted” shows the note as in Joplin, “Markdown” its source text. Parts the editor cannot keep unchanged stay exactly as written. Your Joplin apps get the change with the next sync.'), 'editor'),
 			'auto' => $h($this->l->t('Save automatically'), $this->l->t('On: saves a few seconds after you stop typing, when you open another note and when you leave. Off: nothing is saved until you press “Save”. If the note was changed elsewhere in the meantime, nothing is overwritten.'), 'autosave'),
 			'hist' => $h($this->l->t('Page history'), $this->l->t('Earlier versions of this note, kept by Nextcloud. Compare one with now or show it whole, and restore it – as the current version or as a note of its own. The current version stays in the history.'), 'history'),
-			'linked' => $h($this->l->t('Links'), $this->l->t('Lists the notes that link to this note or that it links to. Only notes you can see. The search finds them as well: link:"title".'), 'backlinks'),
+			'linked' => $h($this->l->t('Links'), $this->l->t('Lists the notes that link to this note or that it links to. Only notes you can see. The search finds them as well: link:"title".') . ' ' . $this->l->t('The guide shows how to link notes, with the Zettelkasten method as an example.'), 'link-notes'),
 			'move' => $h($this->l->t('Move to another notebook'), $this->l->t('Moves a note or notebook to another notebook – here, from the menu “…” or by dragging it onto a notebook. Right after, the message offers to undo it.'), 'move'),
 			'trash' => $h($this->l->t('Trash'), $this->l->t('Nothing is deleted for good: restore it here or in Joplin. Only Joplin deletes for good, when you empty the trash there or after the period set in Joplin (default 90 days).'), 'trash'),
 			'tags' => $h($this->l->t('Tags'), $this->l->t('Add or remove tags of this note; a name that does not exist yet becomes a new tag. Careful: a shared link to a tag also shows notes you give that tag later.'), 'tags-edit'),
@@ -969,6 +979,7 @@ class OnlineController extends Controller {
 			'menu' => $h($this->l->t('More'), $this->l->t('Move, tags, attachments, page history and trash of this note.') . ($test ? ' ' . $this->l->t('“Export” (test feature): the note as a ZIP download in Markdown; nothing changes in your notes.') : ''), 'more-menu'),
 			'rename' => $h($this->l->t('Rename notebook'), $this->l->t('Gives the notebook a new name; its notes and sub-notebooks stay as they are. Right after, the message offers to undo it. Your Joplin apps show the new name after their next sync.'), 'rename'),
 			'view' => $h($this->l->t('View'), $this->l->t('Line spacing, font size, font and width for reading and editing. Only the display changes, never the note. A setting of your account, the same on every device.') . ' ' . $this->l->t('With editing allowed, the switch “Open notes straight in the editor” starts every note you open in the editor.'), 'view-settings'),
+			'diag' => $h($this->l->t('Diagnostics'), $this->l->t('A record of the last 500 events of this page, for finding faults: requests without ids or values, script errors, the kind of view changes, version and browser. No titles, texts, search words or names. Only in the memory of this page; you decide whether to pass it on.'), 'diagnostics'),
 			'keys' => $h($this->l->t('Keyboard shortcuts'), $this->l->t('Press ? to see all shortcuts, / or Ctrl+E to search, Ctrl+Alt+N for a new note. They work when no text field has the focus.'), 'shortcuts'),
 		];
 	}

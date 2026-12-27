@@ -27,6 +27,50 @@
 		for (const c of kids) if (c !== null && c !== undefined && c !== false) e.append(c);
 		return e;
 	};
+	// ---- Diagnostics log (B27 0.6): the last 500 events of this page, only in its memory (gone when the page is
+	// closed or reloaded), copied by the user ("Appearance › Copy diagnostics"). What goes in: requests (method, the
+	// path with every id replaced, the names of query parameters without their values, status, duration, the server's
+	// building/updating/missing), script errors (message cleaned, file:line), the kind of a view or note change,
+	// the app version and the browser. Never: titles, texts, search words, file names, ids, the user name. ----
+	const DIAG_MAX = 500;
+	const diagLog = [];
+	const diagT0 = performance.now();
+	const DIAG_WORDS = new Set(['api', 'tree', 'notes', 'note', 'res', 'versions', 'source', 'restore', 'create', 'folder', 'move', 'rename', 'tags',
+		'attach', 'unlink', 'trash', 'untrash', 'test', 'ping', 'export', 'shares', 'preview', 'renew', 'copy', 'revoke', 'prefs', 'icon',
+		'app.js', 'editor.js', 'editor.css']);
+	/** A request's or script's address as "api/note/:id?name": below the online view only, ids and unknown parts replaced, no values. */
+	const diagPath = url => {
+		let u;
+		try { u = new URL(String(url || ''), location.href); } catch { return ':x'; }
+		const b = new URL(base, location.href);
+		if (u.origin !== b.origin || !u.pathname.startsWith(b.pathname)) return u.protocol === 'blob:' || u.protocol === 'data:' ? ':' + u.protocol.slice(0, -1) : ':other';
+		const segs = u.pathname.slice(b.pathname.length).split('/').filter(Boolean)
+			.map(x => (/^[0-9a-f]{32}$/i.test(x) ? ':id' : /^\d+$/.test(x) ? ':n' : DIAG_WORDS.has(x) ? x : ':x'));
+		const keys = [...new Set(u.searchParams.keys())].filter(k => /^[a-z_]{1,20}$/i.test(k)).sort();
+		return (segs.join('/') || '.') + (keys.length ? '?' + keys.join('&') : '');
+	};
+	/** A script error's message without what could be a user's text: addresses, ids, quoted parts, long numbers; short. */
+	const diagClean = m => String(m ?? '').replace(/\s+/g, ' ')
+		.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, x => diagPath(x))
+		.replace(/[0-9a-f]{32}/gi, ':id')
+		.replace(/“[^”]*”?|„[^“”]*[“”]?|"[^"]*"?|«[^»]*»?|‘[^’]*’?|‚[^‘’]*[‘’]?|`[^`]*`?|'[^']*'?/g, '"…"')
+		.replace(/\d{5,}/g, '#').slice(0, 160);
+	// Titles of the notes this page has shown (as its lists hold them): only for removing them from the copied text.
+	const diagNames = new Set();
+	const diagName = t => { if (typeof t !== 'string' || t.length < 3) return; diagNames.delete(t); diagNames.add(t); if (diagNames.size > 5000) diagNames.delete(diagNames.values().next().value); };
+	const diag = (k, s) => {
+		const e = { t: performance.now() - diagT0, k, s };
+		diagLog.push(e);
+		if (diagLog.length > DIAG_MAX) diagLog.splice(0, diagLog.length - DIAG_MAX);
+		return e;
+	};
+	const diagProg = x => (x && typeof x === 'object' && Number.isFinite(x.done) && Number.isFinite(x.total) ? ' ' + x.done + '/' + x.total : '');
+	window.addEventListener('error', e => { diag('error', (e.error?.name ? e.error.name + ': ' : '') + diagClean(e.message) + ' @ ' + diagPath(e.filename) + ':' + (e.lineno || 0) + ':' + (e.colno || 0)); });
+	window.addEventListener('unhandledrejection', e => {
+		const r = e.reason;
+		if (r?.name === 'Superseded') return;
+		diag('error', 'unhandled ' + (r?.name || typeof r) + ': ' + diagClean(r?.message ?? '') + (r?.stack ? ' @ ' + diagClean(/(?:@|at )\S*?([\w.-]+\.js):(\d+)/.exec(r.stack)?.slice(1).join(':') || '') : ''));
+	});
 	// Every request of the page has a time limit (B25 "frozen columns"): an answer that does not come (a server busy
 	// reading a sync, a lost connection) is said in its column with "Wiederholen" instead of leaving the column as it
 	// was. o.ms: another limit (longer only for a download); o.col: the column of the request: a newer request of the
@@ -46,10 +90,18 @@
 		const why = e => (c.signal.aborted && c.signal.reason instanceof Error ? c.signal.reason : e);
 		const t = setTimeout(() => c.abort(new Error(L.timeout)), ms); // runs on while the body is read
 		const done = () => { clearTimeout(t); if (cols.get(col) === c) cols.delete(col); };
+		const t1 = performance.now(), what = String(opt.method || 'GET').toUpperCase() + ' ' + diagPath(url);
+		const failed = e => { const x = why(e); diag('api', what + ' ' + (superseded(x) ? 'superseded' : x?.message === L.timeout ? 'timeout' : x?.name === 'AbortError' ? 'aborted' : 'network error') + ' ' + Math.round(performance.now() - t1) + 'ms'); return x; };
 		return netFetch(url, { ...opt, signal: c.signal }).then(r => {
-			for (const k of ['json', 'text', 'blob', 'arrayBuffer']) { const f = r[k].bind(r); r[k] = () => f().catch(e => { throw why(e); }).finally(done); }
+			const d = diag('api', what + ' ' + r.status + ' ' + Math.round(performance.now() - t1) + 'ms');
+			for (const k of ['json', 'text', 'blob', 'arrayBuffer']) { const f = r[k].bind(r); r[k] = () => f().catch(e => { throw failed(e); }).finally(done); }
+			const j = r.json;
+			r.json = () => j().then(v => { // the server's state of the index, as flags (never the data)
+				if (v && typeof v === 'object') d.s += (v.building ? ' building' + diagProg(v.building) : '') + (v.updating ? ' updating' + diagProg(v.updating) : '') + (v.missing ? ' missing' : '');
+				return v;
+			});
 			return r;
-		}, e => { done(); throw why(e); });
+		}, e => { done(); throw failed(e); });
 	};
 	const api = async (path, params = {}, o = {}) => {
 		const u = new URL(base + 'api/' + path);
@@ -513,6 +565,9 @@
 
 	function showList(retries = 0) {
 		crumb(); filterBar();
+		// B27: the kind of the view only (never its notebook, tag, note or search word)
+		diag('view', (query ? 'search' : view.kind === 'view' && /^[a-z]{1,12}$/.test(view.view) ? view.view : /^[a-z]{1,12}$/.test(view.kind) ? view.kind : 'other')
+			+ (filter.inc.length || filter.exc.length ? ' tag-filter' : '') + (retries ? ' retry' : ''));
 		const trash = view.kind === 'view' && view.view === 'trash' && !query && !filter.inc.length && !filter.exc.length;
 		return (trash ? trashList() : list(0, retries)).catch(listFail);
 	}
@@ -611,6 +666,7 @@
 
 	function noteRow(n, depth, showFolder) {
 		const title = n.enc ? '🔒 ' + L.encrypted : (n.title || L.untitled);
+		diagName(n.title);
 		const overdue = n.todo && !n.done && n.due;
 		const f = F.get(n.folder);
 		const meta = el('div', { cls: 'm' }, date(n.updated),
@@ -663,6 +719,7 @@
 			return;
 		}
 		leaveShared();
+		diag('note', 'open' + (/^[a-z]{1,12}$/.test(how) ? ' (' + how + ')' : '') + (n.enc ? ' encrypted' : '') + (n.id === selected ? ' again' : ''));
 		selected = n.id;
 		current = n;
 		document.querySelectorAll('#list .row.sel').forEach(b => b.classList.remove('sel'));
@@ -1997,6 +2054,7 @@
 	async function startEdit(n) {
 		const b = $('edit-note');
 		if (!b || b.disabled || ed) return;
+		diag('edit', 'start');
 		b.disabled = true;
 		let r = null, j = {};
 		try {
@@ -2775,13 +2833,15 @@
 	function sendFile(noteId, file, keep, append, onProgress) {
 		return new Promise(done => {
 			const x = new XMLHttpRequest(); // fetch has no upload progress
-			x.open('POST', base + 'api/note/' + noteId + '/attach?' + new URLSearchParams({ name: file.name || 'file', keep: keep ? '1' : '0', append: append ? '1' : '0' }));
+			const url = base + 'api/note/' + noteId + '/attach?' + new URLSearchParams({ name: file.name || 'file', keep: keep ? '1' : '0', append: append ? '1' : '0' });
+			const t1 = performance.now(), log = st => diag('api', 'POST ' + diagPath(url) + ' ' + st + ' ' + Math.round(performance.now() - t1) + 'ms');
+			x.open('POST', url);
 			x.setRequestHeader('X-Note4ALL', '1');
 			x.setRequestHeader('requesttoken', token);
 			x.setRequestHeader('Content-Type', 'application/octet-stream');
 			x.upload.onprogress = e => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
-			x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* not JSON */ } done({ status: x.status, j: j && typeof j === 'object' ? j : {} }); };
-			x.onerror = x.onabort = () => done({ status: 0, j: {} });
+			x.onload = () => { log(x.status); let j = {}; try { j = JSON.parse(x.responseText); } catch { /* not JSON */ } done({ status: x.status, j: j && typeof j === 'object' ? j : {} }); };
+			x.onerror = x.onabort = e => { log(e?.type === 'abort' ? 'aborted' : 'network error'); done({ status: 0, j: {} }); };
 			x.send(file);
 		});
 	}
@@ -3414,6 +3474,43 @@
 			$('tree').querySelector(`button.go[data-folder="${id}"]`)?.focus();
 		});
 	}
+	// ---- Diagnostics (B27 0.6): the log above as text, on the clipboard and in a dialog that shows it ----
+	const diagBrowser = () => {
+		const ua = navigator.userAgent;
+		const b = /Edg\/(\d+)/.exec(ua) ? 'Edge ' + RegExp.$1 : /Firefox\/(\d+)/.exec(ua) ? 'Firefox ' + RegExp.$1 : /(?:Chrome|CriOS)\/(\d+)/.exec(ua) ? 'Chrome ' + RegExp.$1
+			: /Version\/(\d+)[\d.]* .*Safari/.exec(ua) ? 'Safari ' + RegExp.$1 : 'other';
+		const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux|X11/.test(ua) ? 'Linux' : 'other';
+		return b + ', ' + os + (/Mobi/.test(ua) ? ', mobile' : '') + ', ' + innerWidth + '×' + innerHeight;
+	};
+	function diagText() {
+		// Last safety net: names the page knows (notebooks, tags, the notes listed and open, the search) never leave it,
+		// even if a script error's message repeated one unquoted.
+		const known = new Set([...F.values()].map(f => f.title).concat([...tagsById.values()].map(g => g.title), [...diagNames], current?.title, ed?.title, query,
+			$('q')?.value, $('edit-title')?.value));
+		const names = [...known].map(x => String(x || '').trim()).filter(x => x.length >= 3).sort((a, b) => b.length - a.length);
+		const scrub = x => names.reduce((a, nm) => a.split(nm).join('[…]'), x);
+		const head = ['Note4ALL ' + (root.dataset.version || '?') + ' – diagnostics', 'browser: ' + diagBrowser(), 'language: ' + (lang || '?') + ', editing: ' + (EDIT ? 'on' : 'off'),
+			'copied: ' + new Date().toISOString().slice(0, 19) + 'Z, page open ' + Math.round((performance.now() - diagT0) / 1000) + ' s', 'events: ' + diagLog.length + ' (at most ' + DIAG_MAX + ')', '--'];
+		return head.concat(diagLog.map(e => '+' + (e.t / 1000).toFixed(3) + 's ' + e.k + ' ' + scrub(e.s))).join('\n');
+	}
+	async function diagDialog(back) {
+		const text = diagText();
+		let copied = false;
+		try { await navigator.clipboard.writeText(text); copied = true; } catch { /* no clipboard (not allowed, not a secure page): select it in the dialog */ }
+		const area = el('textarea', { id: 'diag-text', cls: 'diagt', readonly: 'readonly', rows: '12', spellcheck: 'false', 'aria-label': L.diagCopy });
+		area.value = text;
+		const again = el('button', { type: 'button', cls: 'btn', id: 'diag-copy', text: L.diagAgain });
+		const close = el('button', { type: 'button', cls: 'btn pri', text: W.close || 'OK' });
+		const d = modal({ id: 'diag-dlg', title: L.diagTitle, back, help: 'diag', focus: copied ? close : area,
+			body: [el('p', { role: 'status', text: copied ? fmt(L.diagCopied, String(diagLog.length)) : L.diagSelect }), el('p', { cls: 'hint', text: L.diagWhat }), area],
+			foot: [again, close] });
+		if (!copied) area.select();
+		again.addEventListener('click', async () => {
+			try { await navigator.clipboard.writeText(area.value); toast(fmt(L.diagCopied, String(diagLog.length))); } catch { area.focus(); area.select(); toast(L.diagSelect); }
+		});
+		close.addEventListener('click', () => d.close());
+	}
+
 	// ---- Light or dark (B24 0.6, mockup scene 18): Automatic / Light / Dark, a setting of the account. The server
 	// sets data-theme in the HTML of the page and of every note document (no flicker); a change applies at once to the
 	// page (dialogs, editor, page history) and to the note frames open now. ----
@@ -3437,6 +3534,8 @@
 			{ label: prefs.ncTheme ? L.thAutoNc : L.thAuto, icon: cur() === 'auto' ? 'ok' : 'auto', checked: cur() === 'auto', run: () => setTheme('auto') },
 			{ label: L.thLight, icon: cur() === 'light' ? 'ok' : 'sun', checked: cur() === 'light', run: () => setTheme('light') },
 			{ label: L.thDark, icon: cur() === 'dark' ? 'ok' : 'moon', checked: cur() === 'dark', run: () => setTheme('dark') },
+			'-',
+			{ label: L.diagCopy, icon: 'copy', run: () => diagDialog(b) },
 		], b);
 		let wasOpen = false; // a click on the button while its menu is open closes it (the pointerdown closed it already)
 		b.addEventListener('pointerdown', () => { wasOpen = menuBtn === b; });
