@@ -13,7 +13,8 @@ file API (IRootFolder -> user folder -> Node), never past it.
   root folder, view or storage, and only the app data of this app (`get('note4all')`), no other OCP\\Files class
   (besides the exceptions NotFound/NotPermitted/GenericFile).
 - All online view routes are GET, except the one POST that stores the page's settings (online#savePrefs): that
-  method touches nothing but the user's settings (no index, no file).
+  method touches nothing but the user's settings (no file); its one read is the check of the default notebook for
+  new notes (0.6 B11, usableFolder: only load() of the index, as every GET, and the id/notebook test).
 - Editing (0.4): NoteWriter is the ONLY class that writes users' files. It may call exactly one putContent (the
   note) and one newFile (the conflict copy), one shared lock/unlock of the note file (Nextcloud's file lock from the
   read to the write, stage B), and its own lock (`$this->locks->acquireLock/releaseLock`, key prefix
@@ -127,8 +128,16 @@ if not m:
     fail.append('savePrefs missing')
 else:
     calls = set(re.findall(r'\$this->(\w+)', m.group(1)))
-    if not calls <= {'apiUser', 'request', 'settings'} or 'setFolder' in m.group(1) or re.search(r'->(index|jobs)\b', m.group(1)):
+    if not calls <= {'apiUser', 'request', 'settings', 'usableFolder'} or 'setFolder' in m.group(1) or re.search(r'->(index|jobs)\b', m.group(1)):
         fail.append(f'savePrefs does more than storing the settings: {sorted(calls)}')
+    # 0.6 B11: the default notebook for new notes is checked before it is stored (usableFolder: an id of 32 hex digits
+    # that is a notebook in the index, not trashed, not encrypted). That is a read of the index through load(), as every
+    # GET of the online view (it may bring the index in the app data up to date, never a user's file); nothing else.
+    u = re.search(r'function usableFolder\(string \$uid, string \$id\): bool \{(.*?)\n\t\}', ctl, re.S)
+    if 'usableFolder' in calls and (not u or set(re.findall(r'\$this->(\w+)', u.group(1))) != {'load'}
+                                     or not re.search(r"preg_match\('/\^\[0-9a-f\]\{32\}\\z/', \$id\)", u.group(1))
+                                     or not re.search(r'self::usable\(\$idx\[\'items\'\], \$id\)', u.group(1))):
+        fail.append('savePrefs: usableFolder() does more than checking the notebook id in the index')
 # --- Editing (0.4): the one writer, its controller, its routes ---
 wf = os.path.join(A, 'lib/Online/NoteWriter.php')
 if not os.path.isfile(wf):

@@ -79,16 +79,25 @@ ro 'TestController locks a file' lib/Controller/TestController.php 's/\$this->lo
 ro 'TestController writes through the lock provider' lib/Controller/TestController.php 's/\$idx = \$this->index->load(\$uid);/$this->index->putContent(""); $idx = $this->index->load($uid);/'
 # The web app icons (PWA) are read from img/pwa/ only: another path is a file read the check must catch.
 ro 'icon read from another path' lib/Controller/OnlineController.php "s|__DIR__ . '/../../img/pwa/' . \$name|__DIR__ . '/../../img/' . \$name|"
+# 0.6 B11: savePrefs may check the default notebook (usableFolder), but that check only reads the index.
+ro 'usableFolder writes' lib/Controller/OnlineController.php '/function usableFolder/,/^\t}$/ s/\$idx = \$this->load(\$uid);/$this->settings->setLayout($uid, []); $idx = $this->load($uid);/'
+ro 'usableFolder without the id rule' lib/Controller/OnlineController.php '/function usableFolder/,/^\t}$/ s/if (!preg_match(.*/if (false) {/'
 # CI (tests/ci-integration.sh) runs every unit, static and container check that run.sh runs: a check only in run.sh
 # would never guard a push (critic 0.5 merge: unit-struct, unit-export, check-write were left out).
 ci_missing() { # $1 = run.sh, $2 = ci-integration.sh
-	grep -oE '(php tests/[a-z/-]+\.php|python3 tests/online/[a-z-]+\.py|tests/(online|share)/[a-z-]+\.sh)' "$1" | sort -u | while read -r c; do
+	# Opt-in checks of run.sh are left out: those behind `if [[ -n ${PW:-} && -n ${CHROME:-} ]]` (a browser; CI has no
+	# pinned Chromium) and behind JOPLIN_SYNC (a real Joplin client in its own container). They are recognised by that
+	# guard on their line in run.sh, not by name, so a new browser check needs no entry here (0.6: quick, robust).
+	grep -vE '^[[:space:]]*#|^if \[\[ -n \$\{(PW|JOPLIN_SYNC):-\}' "$1" \
+		| grep -oE '(php tests/[a-z/-]+\.php|python3 tests/online/[a-z-]+\.py|tests/(online|share)/[a-z-]+\.sh)' | sort -u | while read -r c; do
 		grep -qF -- "$c" "$2" || echo "$c"
-	done | grep -vxE 'tests/online/(check-joplin-sync|check-style-browser|check-ux-browser)\.sh' # opt-in in run.sh too: a real Joplin client (own
-	# container), or a browser (PW and CHROME; CI has no pinned Chromium)
+	done
 }
 m=$(ci_missing "$here/run.sh" "$here/ci-integration.sh")
 if [[ -z $m ]]; then ok "ci-integration.sh runs every check of run.sh"; else bad "ci-integration.sh runs every check of run.sh, missing: $(tr '\n' ' ' <<<"$m")"; fi
 sed '/unit-writer.php/d' "$here/ci-integration.sh" > "$tmp/ci-less.sh"
 if ci_missing "$here/run.sh" "$tmp/ci-less.sh" | grep -qx "php tests/online/unit-writer.php"; then ok "ci coverage check catches a left-out check"; else bad "ci coverage check catches a left-out check"; fi
+sed 's/^if \[\[ -n \${PW:-} && -n \${CHROME:-} \]\]; then \(CONTAINER=\$C NC=\$NC SHOTS=\${SHOTS:+\$SHOTS\/quick} tests\/online\/check-quick-browser.sh\); fi$/\1/' "$here/run.sh" > "$tmp/run-unguarded.sh"
+if ! cmp -s "$here/run.sh" "$tmp/run-unguarded.sh" && ci_missing "$tmp/run-unguarded.sh" "$here/ci-integration.sh" | grep -qx "tests/online/check-quick-browser.sh"; then
+	ok "ci coverage check: a browser check without its guard must be in CI"; else bad "ci coverage check: a browser check without its guard must be in CI"; fi
 exit $fails
