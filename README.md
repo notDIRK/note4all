@@ -5,7 +5,7 @@
 **English** · [Deutsch](README.de.md)
 
 **Your Joplin notes in the browser, served by your own Nextcloud — the same notes as on your phone and desktop. Read,
-search, edit and share them online, without a copy in the browser.**
+search, edit, link and share them online, without a copy in the browser.**
 
 <p align="center"><img src="screenshots/00-store-hero-en.png" alt="Note4ALL: your Joplin notes, served by your own Nextcloud" width="860"></p>
 
@@ -13,6 +13,11 @@ search, edit and share them online, without a copy in the browser.**
 
 - **Works with Joplin:** the same notes in Joplin desktop, Android and iOS and in your browser — no export, no second
   note system.
+- **See how your notes connect:** a [network view](docs/guide.en.md#network-view) of the links between your notes
+  and a [mind map](docs/guide.en.md#mind-map) of each notebook — made for [Zettelkasten-style linking](docs/guide.en.md#link-notes):
+  link with `[[`, follow links back with *Linked from*, find loose notes with *Without links*.
+- **Write like in Office:** notes open straight in a formatted editor with a ribbon (simplified or classic); only the
+  parts you change are written.
 - **Nothing to set up for users:** they open it from the Nextcloud menu; sync is pre-configured.
 - **Online view without a copy in the browser:** read, search and edit your notes straight from the server — good for
   shared devices and very large collections.
@@ -36,8 +41,16 @@ search, edit and share them online, without a copy in the browser.**
   to-dos, tags, attachments (pictures inline), the colours and order of the Notebook Multitool plugin. Search in title,
   text and tags, a tag filter across all notebooks, *Open in Joplin*, print. Rendered on the server, nothing kept in the
   browser; phone layout. See [Online view](#online-view).
+- **Network view and mind map** (since 0.6) — the links around a note (one or two steps), in a notebook or across
+  all notes as a graph coloured by notebook, or a notebook as an expandable mind map; read only, keyboard and list
+  view included. See [Network view](#network-view-and-mind-map-06).
+- **Organise like a file manager** (since 0.6) — select several notes and notebooks, drag and drop (also between
+  notebooks for your own order), sort A–Z / Z–A, favourites and pins, notebook symbols (Joplin's own icon) and
+  colours (the Notebook Multitool's format), a [quick note](docs/guide.en.md#quick-note) with Alt+N, light or dark
+  chosen in the page head. See [Navigation](docs/guide.en.md#navigation).
 - **Edit in the online view** (since 0.4) — title and text of a note, since 0.5 in a
-  [formatted editor](docs/guide.en.md#editor) (or Markdown) that writes back every untouched part byte for byte, and
+  [formatted editor](docs/guide.en.md#editor) (or Markdown), since 0.6 with a [ribbon](docs/guide.en.md#ribbon) and opened
+  straight in the editor, that writes back every untouched part byte for byte, and
   [saved automatically](docs/guide.en.md#autosave) (a switch). The server checks right before writing that the note is
   unchanged, writes only that one file and reads it back; a note changed meanwhile is never overwritten. Admins can
   switch editing off. See [Editing](#editing-in-the-online-view), also for what it does not protect against.
@@ -64,7 +77,10 @@ search, edit and share them online, without a copy in the browser.**
 
 | | |
 |---|---|
-| <img src="screenshots/30-online-view-en.png" alt="The online view: notebooks, notes and a note with a picture and a table" width="420"><br>Notebooks, notes, the note | <img src="screenshots/32-online-search-en.png" alt="Search across all notebooks" width="420"><br>Search |
+| <img src="screenshots/70-network-view-en.png" alt="The network view: notes as dots, links as arrows, coloured by notebook" width="420"><br>Network view | <img src="screenshots/71-mind-map-en.png" alt="A notebook as a mind map" width="420"><br>Mind map |
+| <img src="screenshots/30-online-view-en.png" alt="The online view: notebooks, notes and a note in the editor" width="420"><br>Notebooks, notes, the note in the editor | <img src="screenshots/72-navigation-en.png" alt="Sections, symbols, colours, favourites, a pin and three notes selected" width="420"><br>Symbols, colours, favourites, selecting several |
+| <img src="screenshots/73-ribbon-classic-en.png" alt="The classic ribbon with the tab Table" width="420"><br>The ribbon (classic, with the tab Table) | <img src="screenshots/66-online-dark-en.png" alt="The online view in dark mode" width="420"><br>Light or dark |
+| <img src="screenshots/32-online-search-en.png" alt="Search across all notebooks" width="420"><br>Search | <img src="screenshots/74-quick-note-en.png" alt="A quick note just written" width="420"><br>Quick note (Alt+N) |
 | <img src="screenshots/39-edit-en.png" alt="Editing a note in the formatted editor" width="420"><br>Editing, with what it protects against | <img src="screenshots/41-edit-conflict-en.png" alt="Changed elsewhere: your version saved as a copy, nothing overwritten" width="420"><br>Changed elsewhere: your text becomes a copy |
 | <img src="screenshots/35-share-dialog-en.png" alt="Share dialog: expiry, password, display name" width="420"><br>Share by link | <img src="screenshots/38-shared-page-en.png" alt="The shared page the recipient sees, read only" width="420"><br>What the recipient sees |
 | <img src="screenshots/33-online-mobile-en.png" alt="On the phone: notebooks, list, note" width="420"><br>On the phone | <img src="screenshots/43-home-screen-en.png" alt="Tip: add to home screen, with the steps for Android and iPhone" width="420"><br>On the home screen |
@@ -313,6 +329,23 @@ with Redis, as Nextcloud recommends, makes it much faster. `occ config:app:set n
 server with Xdebug in develop mode (`xdebug.max_nesting_level`), a deeply nested note is shown as plain text with the
 notice instead of formatted; without Xdebug this does not happen.
 
+### Network view and mind map (0.6)
+
+<img src="screenshots/70-network-view-en.png" alt="The network view: notes as dots, links as arrows, coloured by notebook; the neighbours of the note pointed at highlighted" width="720">
+
+*⋯ → Show in network view* (or the button *Network view* in the reading view) shows the links of a note as a graph:
+the notes linked with it one or two link steps away, all notes of its notebook, or all notes. Colours are the
+notebooks, the size of a dot the number of links, an arrow points from the linking note to the linked one. Point at a
+note to highlight its neighbours, click to open it; zoom, pan, fit, arrow keys and Enter, and *As list* for screen
+readers. *Mind map* (also *Show as mind map* in a notebook's menu) shows a notebook as a tree of sub-notebooks and
+notes that opens and closes. It is a good companion for the Zettelkasten method ([Linking notes](docs/guide.en.md#link-notes)):
+it shows where your notes cluster and which ones are still alone.
+
+Read only: the server (`online/api/graph`) sends titles, notebooks and links from its index, never a note's text, and
+leaves out what the lists hide (hidden items, conflict copies, the trash) and encrypted notes. At most 2000 notes and
+10 000 links at once (the most recently changed; the status line says so); its script loads only when you open it.
+Details: [user guide](docs/guide.en.md#network-view).
+
 ### Organise in the online view (0.5)
 
 All of these need editing switched on by the admin, work only in your own sync folder, are refused for a sync target
@@ -336,6 +369,14 @@ a new file never replaces one). Your Joplin apps take each change at their next 
   only Joplin empties its trash.
 - **[Map links](docs/guide.en.md#map-links):** below photos with a place; OpenStreetMap by default, Google Maps, Apple Maps or
   Nextcloud Maps; the coordinates go there only on a click.
+- **[Select several, drag, sort](docs/guide.en.md#navigation) (0.6):** Ctrl/Shift+click, Ctrl+A, Shift+arrow keys; move
+  or trash the selection at once (with *Undo*); drag *into* a notebook or *between* two (your own order, the
+  Multitool's `o`), A–Z / Z–A; sections Notebooks · References · Tags · Hidden with splitters.
+- **[Favourites, pins, symbols, colours](docs/guide.en.md#marks) (0.6):** the symbol is Joplin's own notebook `icon`
+  (Joplin desktop shows it); colour, order and favourite go into the Notebook Multitool's `user_data` entry, the pin into
+  an extra entry `pin` of the same plugin id; other plugins' data stays byte for byte.
+- **[Quick note](docs/guide.en.md#quick-note) (0.6):** Alt+N or *Quick note* in the page head, into the default notebook
+  (*Aa View*), else a notebook *Quick notes*.
 - **[Recently edited](docs/guide.en.md#recent)**, **[view settings](docs/guide.en.md#view-settings)** (line spacing, font size, font,
   width; display only) and **[keyboard shortcuts](docs/guide.en.md#shortcuts)**.
 - **[Share into Note4ALL](docs/guide.en.md#share-target):** with the online view on an Android home screen, *Share →

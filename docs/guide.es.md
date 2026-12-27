@@ -10,7 +10,7 @@
 > los nombres de los botones tal como aparecen en español en la pantalla. Los textos de la propia aplicación web de
 > Joplin pueden seguir en inglés.
 
-Esta guía explica paso a paso cada función de Note4ALL 0.5.0. Cada sección tiene un enlace fijo (por ejemplo
+Esta guía explica paso a paso cada función de Note4ALL 0.6.0. Cada sección tiene un enlace fijo (por ejemplo
 `guide.es.md#editor`), para que los botones de ayuda (i) de la aplicación lleven directamente a ella. Los
 administradores encuentran los detalles técnicos en el [README](../README.md) (en inglés); lo que viene después está
 en la [hoja de ruta](../ROADMAP.md) (en inglés).
@@ -30,15 +30,21 @@ Las imágenes muestran notas de ejemplo inventadas. Las capturas de pantalla est
 - [Editadas recientemente](#recent)
 - [Enlaces entre notas](#backlinks)
 - [Enlazar notas (Zettelkasten)](#link-notes)
+- [La vista de red y el mapa mental](#network-view)
 - [Ocultar elementos y ordenar las columnas](#hide)
+- [Secciones, selección múltiple, arrastrar, ordenar](#navigation)
+- [Favoritos, chinchetas, símbolos y colores](#marks)
+- [Claro y oscuro](#appearance)
 - [Vista: interlineado, letra, ancho](#view-settings)
 - [Abrir en Joplin, copiar enlace, imprimir](#open-in-joplin)
 - [Imágenes, adjuntos y notas grandes](#attachments)
 - [Enlaces de mapa bajo las fotos](#map-links)
 - [El menú «Más»](#more-menu)
 - [Crear notas y libretas](#create)
+- [Nota rápida](#quick-note)
 - [Editar una nota](#edit)
 - [El editor con formato](#editor)
+- [La cinta de opciones](#ribbon)
 - [Guardar automáticamente](#autosave)
 - [Qué significan los mensajes al guardar](#edit-messages)
 - [Historial de la página: versiones anteriores](#history)
@@ -138,8 +144,10 @@ Límites que conviene conocer:
 
 **Note4ALL Online** muestra tus notas en tres columnas, como un explorador de archivos:
 
-1. **Libretas** (izquierda): *Todas las notas*, *Editadas recientemente*, tus libretas con sus sublibretas, la
-   sección *Enlaces*, tus etiquetas y la *Papelera*. Con la pequeña flecha abres o cierras una libreta.
+1. **Libretas** (izquierda): *Todas las notas*, *Editadas recientemente*, *Favoritos*, *Compartido*, luego las
+   secciones **Libretas**, **Referencias** (enlaces entre notas), **Etiquetas** y **Ocultas**, y abajo del todo la
+   *Papelera*. Con la pequeña flecha abres o cierras una libreta. Consulta
+   [Secciones, selección múltiple, arrastrar, ordenar](#navigation).
 2. **Contenido** (centro): las sublibretas y notas de la libreta elegida. La ruta de arriba (por ejemplo
    *Trabajo › Proyectos › Proyecto Aurora*) te lleva de vuelta hacia arriba; el botón **⋯** a su lado abre el menú de
    esa libreta (*Acciones de la libreta*). **+ Nuevo** crea notas y libretas (consulta [Crear](#create)).
@@ -163,7 +171,8 @@ Mirar nunca cambia una nota; solo se escribe lo que haces a propósito (editar, 
 mover a la papelera). La primera vez, el servidor lee todas tus notas una vez; con una colección grande verás un aviso
 de progreso durante unos minutos.
 
-**Claro y oscuro:** la vista en línea sigue el modo claro u oscuro de tu dispositivo o navegador.
+**Claro y oscuro:** el botón ◐ (*Apariencia*) de la cabecera de la página elige Automática, Clara u Oscura
+(consulta [Claro y oscuro](#appearance)).
 
 <img src="../screenshots/66-online-dark-en.png" alt="La vista en línea en modo oscuro" width="720">
 
@@ -276,6 +285,37 @@ pertenece y añade un enlace.
 
 Consejos: una idea por nota, un título que diga la idea y, junto a cada enlace, una frase que diga *por qué* está ahí.
 
+<a id="network-view"></a>
+## La vista de red y el mapa mental
+
+<img src="../screenshots/70-network-view-en.png" alt="La vista de red: notas como puntos, enlaces como flechas, coloreadas por libreta; los vecinos de la nota señalada aparecen resaltados" width="720">
+
+La **vista de red** muestra cómo están enlazadas tus notas. Abre una nota y elige **⋯ → Mostrar en la vista de red**
+(en la vista de lectura también el botón **Vista de red** encima de la nota). Se abre en la columna derecha:
+
+- **Alcance:** **Esta nota** (la nota y las notas enlazadas con ella), **Libreta «…»** (todas las notas de su libreta)
+  o **Todas** (todas tus notas). Con *Esta nota*, **Profundidad** 1 o 2 indica a cuántos pasos de enlace se muestran
+  las notas.
+- Cada punto es una nota; su color es la libreta (la leyenda está abajo) y su tamaño, el número de sus enlaces. Una
+  flecha va de la nota que contiene el enlace a la nota a la que enlaza.
+- **Señala una nota** para resaltar sus vecinas; **haz clic** en ella para abrirla. Amplía o reduce con **+** / **−** o
+  con la rueda del ratón, arrastra el fondo para moverte, **⤢** encaja todo en la vista y **✕** cierra la vista de red.
+- Con el teclado: las teclas de flecha pasan de una nota a otra, Intro abre una. **Como lista** muestra las mismas
+  notas como lista, por ejemplo para lectores de pantalla.
+
+<a id="mind-map"></a>
+<img src="../screenshots/71-mind-map-en.png" alt="El mapa mental: una libreta en el centro, sus sublibretas como cajas y sus notas como puntos" width="720">
+
+El **mapa mental** muestra una libreta como árbol: la libreta en el centro, sus sublibretas como cajas y sus notas
+como puntos. Haz clic en una libreta para abrirla o cerrarla, y en una nota para abrirla (teclado: teclas de flecha;
+derecha e izquierda abren y cierran, Intro abre una nota). Se abre con **Mapa mental** arriba en la vista de red, o
+con **Mostrar como mapa mental** en el menú de una libreta (clic derecho).
+
+Conviene saber: la vista de red solo muestra, nunca cambia una nota. Deja fuera lo que las listas ocultan (notas y
+libretas ocultas, copias de conflicto, la papelera) y las notas cifradas. Se muestran como máximo 2000 notas a la vez
+(las cambiadas más recientemente); la línea de estado lo indica cuando hay más. Junto con el
+[método Zettelkasten](#link-notes) muestra dónde se agrupan tus ideas y qué notas siguen solas.
+
 <a id="hide"></a>
 ## Ocultar elementos y ordenar las columnas
 
@@ -287,6 +327,66 @@ Puedes ordenar la vista en línea. Esto cambia **solo esta vista**: tus notas en
 - **Plegar una columna:** el botón « arriba en la columna.
 
 Estas preferencias se guardan en tu cuenta de Nextcloud, así que las encuentras de nuevo en cualquier dispositivo.
+
+<a id="navigation"></a>
+## Secciones, selección múltiple, arrastrar, ordenar
+
+<img src="../screenshots/72-navigation-en.png" alt="La columna izquierda con secciones, símbolos, puntos de color, favoritos y una chincheta; tres notas seleccionadas en la lista" width="720">
+
+**Secciones:** la columna izquierda tiene las secciones **Libretas**, **Referencias**, **Etiquetas** y **Ocultas**.
+Haz clic en el título de una sección para plegarla; arrastra la línea entre dos secciones (o usa allí las teclas de
+flecha) para cambiar su altura. Los tamaños y las secciones plegadas se guardan en tu cuenta. En el móvil, las
+secciones están una debajo de otra.
+
+**Abrir y cerrar muchas a la vez:** **Desplegar toda la lista** / **Plegar toda la lista** (los botones de arriba, o
+el menú de una libreta), **Desplegar todo lo de debajo** / **Plegar todo lo de debajo** para una libreta (* y − del
+teclado numérico).
+
+**Seleccionar varias:** Ctrl+clic añade una nota o una libreta a la selección, Mayús+clic selecciona un rango, Ctrl+A
+selecciona todo en una columna, Mayús+teclas de flecha la amplían. Una barra muestra *n seleccionados* con
+**Mover …** y **Mover a la papelera**; ambas cosas se pueden deshacer justo después. Escape borra la selección.
+
+**Arrastrar** (en un ordenador con ratón): arrastra notas o libretas, una o varias, sobre una libreta (*dentro*) o
+entre dos libretas (una línea: *colocar al lado*, en tu propio orden). La lista de notas de la libreta abierta también
+es un destino. Los destinos no permitidos aparecen en gris; una libreta sobre la que mantienes el ratón se abre al
+cabo de un momento, la lista se desplaza cuando te acercas a su borde, y Escape cancela. Arrastra una nota al texto de
+la nota que estás editando para insertar un enlace a ella.
+
+**Ordenar libretas:** **Orden propio** (tu propio orden: arrastrar, o *Subir* / *Bajar* con Alt+↑ / Alt+↓),
+**Nombre A–Z** o **Nombre Z–A**, en el título de la sección *Libretas*, o *Ordenar sublibretas* en el menú de una
+libreta. Tu propio orden es el mismo que en el complemento Notebook Multitool para Joplin.
+
+**Menús:** un clic derecho abre el menú propio de Note4ALL en libretas, notas y etiquetas (Mayús+clic derecho abre el
+menú del navegador; en los campos de texto y en el editor siempre obtienes el menú del navegador).
+
+<a id="marks"></a>
+## Favoritos, chinchetas, símbolos y colores
+
+<img src="../screenshots/75-symbol-picker-en.png" alt="El diálogo Elegir un símbolo con un cuadro de búsqueda, grupos y el aviso Se guarda como icono de libreta de Joplin" width="720">
+
+Haz clic derecho en una libreta o una nota:
+
+- **Añadir a favoritos:** se marca con ★ y aparece en **Favoritos**, arriba en la columna izquierda.
+- **Fijar:** se queda arriba en su lista (marcada con una chincheta), también cuando la lista está ordenada.
+- **Elegir un símbolo …** (libretas): elige un emoji o búscalo (por ejemplo *casa*). Se guarda como el icono de
+  libreta propio de Joplin, así que Joplin de escritorio también lo muestra. **Quitar el símbolo** lo elimina.
+- **Color** (libretas): uno de nueve colores, que se muestra como un punto junto al número de notas.
+
+Los colores, tu propio orden y los favoritos se guardan en el formato del complemento
+[Notebook Multitool](https://github.com/notDIRK/joplin-plugin-notebook-multitool), así que Joplin con el complemento
+muestra lo mismo; la chincheta es una entrada adicional que las versiones antiguas del complemento simplemente
+ignoran. Los datos de otros complementos se quedan exactamente como estaban. Tus aplicaciones de Joplin reciben el
+cambio en su próxima sincronización. Para poner marcas hace falta tener la edición activada.
+
+<a id="appearance"></a>
+## Claro y oscuro
+
+<img src="../screenshots/66-online-dark-en.png" alt="La vista en línea en modo oscuro" width="720">
+
+El botón ◐ (**Apariencia**) de la cabecera de la página elige **Automática (como el sistema)**, **Clara** u
+**Oscura**. *Automática* sigue el tema que elegiste en Nextcloud y, si no, el ajuste de tu dispositivo. La elección se
+guarda en tu cuenta y vale para las notas, el editor, el historial de la página y los diálogos. El mismo menú tiene
+**Copiar diagnóstico** (consulta [Diagnóstico](#diagnostics)).
 
 <a id="view-settings"></a>
 ## Vista: interlineado, letra, ancho
@@ -390,6 +490,17 @@ Haz clic en **+ Nuevo**, arriba en la columna central:
 Una nota nueva necesita una libreta: si todavía no tienes ninguna, crea una primero. Las notas y libretas nuevas
 aparecen en tus aplicaciones de Joplin tras su próxima sincronización.
 
+<a id="quick-note"></a>
+## Nota rápida
+
+<img src="../screenshots/74-quick-note-en.png" alt="Una nota rápida recién escrita, en la libreta Notas rápidas, marcada como nueva en la lista" width="720">
+
+**Nota rápida** en la cabecera de la página (en el móvil, su icono ⚡), o **Alt+N** en cualquier lugar de la página,
+crea al instante una nota nueva y pone el cursor en su texto. La primera línea se convierte en el título mientras
+escribes. La nota va a tu **libreta predeterminada**: elígela en **Aa Vista → Cuaderno predeterminado para notas
+nuevas**; en la columna izquierda aparece marcada como *Predeterminado*. Sin libreta predeterminada, Note4ALL crea la
+primera vez una libreta **Notas rápidas** y la usa a partir de entonces.
+
 <a id="edit"></a>
 ## Editar una nota
 
@@ -426,7 +537,7 @@ extremo de Joplin, o tu administrador desactivó la edición. Edita esas notas e
 <a id="editor"></a>
 ## El editor con formato
 
-<img src="../screenshots/50-editor-en.png" alt="El editor con formato con su barra de herramientas encima del texto" width="720">
+<img src="../screenshots/50-editor-en.png" alt="El editor con formato con la cinta de opciones encima del texto" width="720">
 
 El editor muestra la nota con formato: los títulos, el texto en negrita, las listas, las casillas, las tablas y las
 imágenes se ven como al leer la nota. La nota sigue siendo una nota normal de Joplin en Markdown.
@@ -435,15 +546,11 @@ imágenes se ven como al leer la nota. La nota sigue siendo una nota normal de J
 texto simple con sus marcas de formato (`# título`, `**negrita**`), para usuarios avanzados. Tu elección se guarda en
 tu cuenta.
 
-**La barra de herramientas** (en el móvil, una fila que se desplaza hacia los lados):
-
-- **Título 1**, **Título 2**, **Título 3**; **Negrita**, **Cursiva**, **Subrayado**, **Tachado**, **Resaltado**,
-- **Lista con viñetas**, **Lista numerada**, **Lista de tareas**, **Reducir sangría**, **Aumentar sangría**,
-- **Cita**, **Código**, **Insertar tabla**, **Enlace**, **Línea horizontal**, **Adjuntar archivo**,
-- **Deshacer**, **Rehacer**.
-
-En una tabla aparece una segunda fila: **Añadir fila**, **Añadir columna**, **Eliminar fila**, **Eliminar columna**,
-**Eliminar tabla**. Una imagen se hace más pequeña o más grande con su asa (*Arrastra para cambiar el tamaño*) o con
+**La cinta de opciones**, encima del texto, contiene los botones de formato (consulta
+[La cinta de opciones](#ribbon)): títulos 1–3, negrita, cursiva, subrayado, tachado, resaltado, listas y listas de
+tareas, sangría, cita, código, tabla, enlace, línea horizontal, adjuntar archivo, deshacer y rehacer. En una tabla
+aparece la pestaña **Tabla** (**Añadir fila**, **Añadir columna**, **Eliminar fila**, **Eliminar columna**,
+**Eliminar tabla**). Una imagen se hace más pequeña o más grande con su asa (*Arrastra para cambiar el tamaño*) o con
 **Tamaño de imagen**. Un clic en una casilla la marca o la desmarca. Los enlaces pueden llevar a direcciones web
 (`https://…`), correo (`mailto:…`) y otras notas. Al pasar el ratón por un botón ves su atajo de teclado (consulta
 [Atajos de teclado](#shortcuts)).
@@ -466,6 +573,26 @@ cambiado nada.* Lo mismo ocurre con las notas muy grandes y si el editor no se p
 Límites: un párrafo o una lista que cambies se escribe en el estilo Markdown propio del editor (por ejemplo `-` para
 las viñetas). Las imágenes de otros sitios web tampoco se cargan en el editor; el texto pegado conserva solo su texto
 y los enlaces seguros.
+
+<a id="ribbon"></a>
+## La cinta de opciones
+
+<img src="../screenshots/73-ribbon-classic-en.png" alt="La cinta clásica con grupos con nombre y la pestaña Tabla mientras el cursor está en una tabla" width="720">
+
+Los botones del editor están en una **cinta de opciones**, como en los programas de Office, con un único juego de
+iconos claros (en modo claro y oscuro):
+
+- **Pestañas:** **Inicio** (fuente, párrafo, listas), **Insertar** (enlace, enlace a una nota, adjunto, tabla, línea,
+  bloque de código), **Vista** (ajustes de vista) y **Nota** (las acciones de la nota, también en **⋯**). Mientras el
+  cursor está en una tabla aparece la pestaña **Tabla**; mientras hay una imagen seleccionada, la pestaña **Imagen**.
+- **Simplificada** (la predeterminada) muestra una fila de botones; **Clásica** muestra botones más grandes en grupos
+  con nombre (Fuente, Párrafo, Listas). Cambia a la derecha de las pestañas; tu elección se guarda en tu cuenta.
+- **Contrae** la cinta con la flecha de la derecha o con **Ctrl+F1**; otra vez la recupera.
+- **Deshacer**, **Rehacer** y el estado de guardado (*Guardando …*, *Guardado*) están en la fila de la nota, encima.
+- **Atajos de la cinta:** pulsa y suelta **Alt** solo: aparecen letras en las pestañas y los botones; escribe una para
+  usarla. AltGr y Ctrl+Alt nunca las muestran, así que caracteres como @ € { se escriben como siempre.
+- Señala un botón para ver su nombre y su atajo. En el móvil, la cinta es una fila que se desplaza hacia los lados,
+  con botones más grandes.
 
 <a id="autosave"></a>
 ## Guardar automáticamente
@@ -557,9 +684,10 @@ derecho, o el **⋯** junto a la ruta).
 1. Busca el destino en la lista, o escribe parte de su nombre en **Buscar libreta**.
 2. Elígelo y haz clic en **Mover a “…”**. Una libreta también puede ir al **Nivel superior (en ninguna otra libreta)**.
 
-**Arrastrando** (en un ordenador con ratón): arrastra una nota o una libreta sobre una libreta de la columna
-izquierda. Suelta una libreta sobre el título *Libretas* para llevarla al nivel superior. En el móvil no se puede
-arrastrar; usa el menú.
+**Arrastrando** (en un ordenador con ratón): arrastra una nota o una libreta (o varias seleccionadas) sobre una libreta
+de la columna izquierda o a la lista de notas de la libreta abierta. Suelta una libreta sobre el título *Libretas*
+para llevarla al nivel superior, o entre dos libretas para colocarla ahí. En el móvil no se puede arrastrar; usa el
+menú. Más en [Secciones, selección múltiple, arrastrar, ordenar](#navigation).
 
 Solo cambia la libreta; el texto, las etiquetas, los adjuntos y los enlaces se quedan. Una libreta se mueve con todo
 lo que contiene. Una libreta no puede ir dentro de sí misma ni de una de sus sublibretas.
@@ -683,6 +811,8 @@ En un Mac, usa ⌘ en lugar de Ctrl (y ⌥ en lugar de Alt).
 | Ctrl+/ (teclado alemán: Ctrl+Mayús+7) | lista numerada |
 | Tab, Mayús+Tab | aumentar o reducir la sangría de un elemento de lista; Tab en la última celda de una tabla añade una fila |
 | Ctrl+Z, Ctrl+Y (Mac: ⌘Z, ⌘⇧Z) | deshacer, rehacer |
+| Alt (pulsada y soltada sola) | atajos de la cinta |
+| Ctrl+F1 | contraer o mostrar la cinta |
 
 En la barra de herramientas, las teclas de flecha pasan de un botón a otro y Escape vuelve al texto. En *Editar código
 fuente*, Escape o Ctrl+Intro terminan. Los caracteres que se escriben con AltGr (como ² ³ { @ €) siempre se escriben,
@@ -700,7 +830,11 @@ nunca se toman como atajo.
 | Intro en un campo de nombre | confirmar (crear, cambiar nombre) |
 | ? | ver todos los atajos (también el botón ⌨ junto a la búsqueda y el enlace de cada ventana de ayuda) |
 | / o Ctrl+E | ir a la búsqueda |
+| Alt+N | [nota rápida](#quick-note) en la libreta predeterminada |
 | Ctrl+Alt+N | nota nueva (en la libreta mostrada) |
+| Ctrl+clic, Mayús+clic, Ctrl+A, Mayús+teclas de flecha | seleccionar varias notas o libretas; Escape borra la selección |
+| Alt+↑, Alt+↓ | subir o bajar una libreta (orden propio) |
+| * y − del teclado numérico | desplegar o plegar todo lo que hay debajo de una libreta |
 | Flecha arriba, abajo (Inicio, Fin) | libreta o nota anterior o siguiente de su columna; derecha, izquierda: abrir o cerrar una libreta |
 | F2 o doble clic en una libreta | cambiarle el nombre |
 | Supr en una nota de la lista | moverla a la papelera (pregunta antes; Intro confirma, el mensaje ofrece deshacerlo) |

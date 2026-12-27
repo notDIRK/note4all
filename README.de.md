@@ -5,7 +5,7 @@
 [English](README.md) · **Deutsch**
 
 **Deine Joplin-Notizen im Browser, bereitgestellt von deiner eigenen Nextcloud – dieselben Notizen wie auf Handy und
-Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
+Desktop. Online lesen, suchen, bearbeiten, verknüpfen und teilen, ohne Kopie im Browser.**
 
 <p align="center"><img src="screenshots/00-store-hero-de.png" alt="Note4ALL: Deine Joplin-Notizen – von deiner eigenen Nextcloud" width="860"></p>
 
@@ -13,6 +13,12 @@ Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
 
 - **Funktioniert mit Joplin:** dieselben Notizen in Joplin für Desktop, Android und iOS und im Browser – kein Export,
   kein zweites Notizsystem.
+- **Sehen, wie deine Notizen zusammenhängen:** eine [Netzansicht](docs/guide.de.md#network-view) der Verweise zwischen
+  deinen Notizen und eine [Mindmap](docs/guide.de.md#mind-map) jedes Notizbuchs – gemacht fürs
+  [Verknüpfen nach der Zettelkasten-Methode](docs/guide.de.md#link-notes): mit `[[` verlinken, mit *Verlinkt von*
+  zurückverfolgen, lose Notizen mit *Ohne Verweise* finden.
+- **Schreiben wie in Office:** Notizen öffnen direkt im formatierten Editor mit Menüband (vereinfacht oder klassisch);
+  geschrieben werden nur die Teile, die du änderst.
 - **Nichts einzurichten:** Benutzer öffnen Note4ALL aus dem Nextcloud-Menü; die Synchronisation ist vorkonfiguriert.
 - **Online-Ansicht ohne Kopie im Browser:** Notizen direkt vom Server lesen, suchen und bearbeiten – gut für gemeinsam
   genutzte Geräte und sehr große Sammlungen.
@@ -38,8 +44,16 @@ Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
   Unter-Notizbücher, Notizen, Aufgaben, Tags, Anhänge (Bilder direkt in der Notiz), Farben und Reihenfolge des Plugins
   Notebook Multitool. Suche in Titel, Text und Tags, ein Tag-Filter über alle Notizbücher, *In Joplin öffnen*, Drucken.
   Auf dem Server dargestellt, nichts bleibt im Browser; Ansicht fürs Handy. Siehe [Online-Ansicht](#online-ansicht).
+- **Netzansicht und Mindmap** (seit 0.6) – die Verweise rund um eine Notiz (ein oder zwei Schritte), in einem
+  Notizbuch oder über alle Notizen als Netz, gefärbt nach Notizbuch, oder ein Notizbuch als aufklappbare Mindmap; nur
+  lesend, mit Tastatur und Listenansicht. Siehe [Netzansicht](#netzansicht-und-mindmap-06).
+- **Ordnen wie im Dateimanager** (seit 0.6) – mehrere Notizen und Notizbücher auswählen, ziehen und ablegen (auch
+  zwischen Notizbücher für die eigene Reihenfolge), sortieren A–Z / Z–A, Favoriten und Anheften, Symbole für Notizbücher
+  (Joplins eigenes Symbol) und Farben (im Format des Notebook Multitool), eine [Schnellnotiz](docs/guide.de.md#quick-note)
+  mit Alt+N, hell oder dunkel im Seitenkopf wählbar. Siehe [Navigation](docs/guide.de.md#navigation).
 - **Bearbeiten in der Online-Ansicht** (seit 0.4) – Titel und Text einer Notiz, seit 0.5 in einem
-  [formatierten Editor](docs/guide.de.md#editor) (oder als Markdown), der jeden unberührten Teil Byte für Byte
+  [formatierten Editor](docs/guide.de.md#editor) (oder als Markdown), seit 0.6 mit [Menüband](docs/guide.de.md#ribbon) und
+  direkt im Editor geöffnet, der jeden unberührten Teil Byte für Byte
   zurückschreibt, und [automatisch gespeichert](docs/guide.de.md#autosave) (mit Schalter). Der Server prüft direkt vor dem
   Schreiben, ob die Notiz unverändert ist, schreibt nur diese eine Datei und liest sie zurück; eine inzwischen
   geänderte Notiz wird nie überschrieben. Admins können das Bearbeiten abschalten. Siehe
@@ -67,7 +81,10 @@ Desktop. Online lesen, suchen, bearbeiten und teilen, ohne Kopie im Browser.**
 
 | | |
 |---|---|
-| <img src="screenshots/30-online-view-de.png" alt="Die Online-Ansicht: Notizbücher, Notizen und eine Notiz mit Bild und Tabelle" width="420"><br>Notizbücher, Notizen, die Notiz | <img src="screenshots/32-online-search-de.png" alt="Suche über alle Notizbücher" width="420"><br>Suche |
+| <img src="screenshots/70-network-view-de.png" alt="Die Netzansicht: Notizen als Punkte, Verweise als Pfeile, gefärbt nach Notizbuch" width="420"><br>Netzansicht | <img src="screenshots/71-mind-map-de.png" alt="Ein Notizbuch als Mindmap" width="420"><br>Mindmap |
+| <img src="screenshots/30-online-view-de.png" alt="Die Online-Ansicht: Notizbücher, Notizen und eine Notiz im Editor" width="420"><br>Notizbücher, Notizen, die Notiz im Editor | <img src="screenshots/72-navigation-de.png" alt="Bereiche, Symbole, Farben, Favoriten, eine angeheftete Notiz und drei ausgewählte Notizen" width="420"><br>Symbole, Farben, Favoriten, Mehrfachauswahl |
+| <img src="screenshots/73-ribbon-classic-de.png" alt="Das klassische Menüband mit dem Register Tabelle" width="420"><br>Das Menüband (klassisch, mit Register Tabelle) | <img src="screenshots/66-online-dark-de.png" alt="Die Online-Ansicht im dunklen Modus" width="420"><br>Hell oder dunkel |
+| <img src="screenshots/32-online-search-de.png" alt="Suche über alle Notizbücher" width="420"><br>Suche | <img src="screenshots/74-quick-note-de.png" alt="Eine eben geschriebene Schnellnotiz" width="420"><br>Schnellnotiz (Alt+N) |
 | <img src="screenshots/39-edit-de.png" alt="Eine Notiz im formatierten Editor bearbeiten" width="420"><br>Bearbeiten, mit dem, wovor es schützt | <img src="screenshots/41-edit-conflict-de.png" alt="Woanders geändert: deine Fassung als Kopie gespeichert, nichts überschrieben" width="420"><br>Woanders geändert: dein Text wird eine Kopie |
 | <img src="screenshots/35-share-dialog-de.png" alt="Teilen-Dialog: Ablauf, Passwort, Anzeigename" width="420"><br>Teilen per Link | <img src="screenshots/38-shared-page-de.png" alt="Die geteilte Seite, wie der Empfänger sie sieht, nur lesen" width="420"><br>Was der Empfänger sieht |
 | <img src="screenshots/33-online-mobile-de.png" alt="Auf dem Handy: Notizbücher, Liste, Notiz" width="420"><br>Auf dem Handy | <img src="screenshots/43-home-screen-de.png" alt="Tipp: Zum Startbildschirm hinzufügen, mit den Schritten für Android und iPhone" width="420"><br>Auf dem Startbildschirm |
@@ -330,6 +347,24 @@ Datenbank (ohne Redis) dauert der erste Index einer großen Sammlung einige Minu
 (`xdebug.max_nesting_level`) wird eine tief verschachtelte Notiz mit dem Hinweis als reiner Text gezeigt statt
 formatiert; ohne Xdebug kommt das nicht vor.
 
+### Netzansicht und Mindmap (0.6)
+
+<img src="screenshots/70-network-view-de.png" alt="Die Netzansicht: Notizen als Punkte, Verweise als Pfeile, gefärbt nach Notizbuch; die Nachbarn der Notiz unter dem Mauszeiger hervorgehoben" width="720">
+
+*⋯ → In der Netzansicht zeigen* (oder der Knopf *Netzansicht* in der Leseansicht) zeigt die Verweise einer Notiz als
+Netz: die mit ihr verlinkten Notizen ein oder zwei Verweisschritte weit, alle Notizen ihres Notizbuchs oder alle
+Notizen. Die Farben sind die Notizbücher, die Größe eines Punkts die Zahl seiner Verweise, ein Pfeil zeigt von der
+verlinkenden zur verlinkten Notiz. Auf eine Notiz zeigen hebt ihre Nachbarn hervor, ein Klick öffnet sie; zoomen,
+verschieben, einpassen, Pfeiltasten und Enter, dazu *Als Liste* für Screenreader. *Mindmap* (auch *Als Mindmap zeigen*
+im Menü eines Notizbuchs) zeigt ein Notizbuch als Baum aus Unter-Notizbüchern und Notizen, der sich auf- und zuklappen
+lässt. Ein guter Begleiter für die Zettelkasten-Methode ([Notizen verknüpfen](docs/guide.de.md#link-notes)): Du siehst,
+wo sich deine Notizen ballen und welche noch allein stehen.
+
+Nur lesend: Der Server (`online/api/graph`) schickt Titel, Notizbücher und Verweise aus seinem Index, nie den Text
+einer Notiz, und lässt weg, was die Listen ausblenden (Ausgeblendetes, Konfliktkopien, Papierkorb), sowie
+verschlüsselte Notizen. Höchstens 2000 Notizen und 10 000 Verweise auf einmal (die zuletzt geänderten; die Statuszeile
+sagt es dann); ihr Skript lädt erst, wenn du sie öffnest. Einzelheiten: [Anleitung](docs/guide.de.md#network-view).
+
 ### Ordnen in der Online-Ansicht (0.5)
 
 All das braucht das vom Admin eingeschaltete Bearbeiten, wirkt nur im eigenen Sync-Ordner, wird für ein Sync-Ziel mit
@@ -354,6 +389,16 @@ beim nächsten Sync. Schritt für Schritt: die [Anleitung](docs/guide.de.md).
   Nichts wird endgültig gelöscht: Nur Joplin leert seinen Papierkorb.
 - **[Kartenlinks](docs/guide.de.md#map-links):** unter Fotos mit Ort; standardmäßig OpenStreetMap, sonst Google Maps, Apple
   Karten oder Nextcloud Maps; die Koordinaten gehen erst beim Klick dorthin.
+- **[Mehrfachauswahl, Ziehen, Sortieren](docs/guide.de.md#navigation) (0.6):** Strg/Umschalt+Klick, Strg+A,
+  Umschalt+Pfeiltasten; die Auswahl auf einmal verschieben oder in den Papierkorb legen (mit *Rückgängig*); *in* ein
+  Notizbuch ziehen oder *zwischen* zwei (eigene Reihenfolge, das `o` des Multitool), A–Z / Z–A; Bereiche Notizbücher ·
+  Verweise · Tags · Ausgeblendet mit Trennlinien.
+- **[Favoriten, Anheften, Symbole, Farben](docs/guide.de.md#marks) (0.6):** Das Symbol ist Joplins eigenes
+  Notizbuch-`icon` (Joplin Desktop zeigt es); Farbe, Reihenfolge und Favorit kommen in den `user_data`-Eintrag des
+  Notebook Multitool, das Anheften in einen eigenen Eintrag `pin` derselben Plugin-ID; Daten anderer Plugins bleiben
+  Byte für Byte gleich.
+- **[Schnellnotiz](docs/guide.de.md#quick-note) (0.6):** Alt+N oder *Schnellnotiz* im Seitenkopf, ins
+  Standard-Notizbuch (*Aa Ansicht*), sonst in ein Notizbuch *Schnellnotizen*.
 - **[Zuletzt bearbeitet](docs/guide.de.md#recent)**, **[Ansicht](docs/guide.de.md#view-settings)** (Zeilenabstand, Schriftgröße,
   Schriftart, Breite; nur die Anzeige) und **[Tastenkürzel](docs/guide.de.md#shortcuts)**.
 - **[An Note4ALL teilen](docs/guide.de.md#share-target):** Liegt die Online-Ansicht auf einem Android-Startbildschirm, öffnet

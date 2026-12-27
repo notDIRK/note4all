@@ -7,96 +7,126 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Highlights of 0.6.0:**
+
+- **Network view and mind map:** see how your notes link to each other – around one note (one or two link steps), a
+  notebook or all notes, coloured by notebook – or a notebook as an expandable mind map. Good for the Zettelkasten
+  method; the user guide has an example.
+- **A ribbon like in Office:** the editor has tabs (Start, Insert, View, Note) with one set of sharp icons, a
+  simplified one-row ribbon or the classic one with named groups, and the tabs Table and Picture when you need them.
+- **Notes open straight in the editor:** no *Edit* button any more; reading only where editing is not possible, or on
+  request.
+- **Organise faster:** select several notes and notebooks, drag and drop them (also into the text of a note, as a
+  link), your own order or A–Z / Z–A, favourites and pins.
+- **Icons and colours for notebooks:** the icon is Joplin's own notebook icon (Joplin desktop shows it too); colours,
+  order and favourites use the format of the Notebook Multitool plugin, so Joplin with that plugin shows them too.
+- **Quick note** with Alt+N or the button in the page head, into a default notebook you choose.
+- **Light or dark** chosen in the page head, kept for your account.
+- **More robust:** no more frozen lists or notes during a big Joplin sync; every request has a time limit and a
+  *Try again*. *Copy diagnostics* helps to find faults.
+- **Hidden notebooks stay hidden on every device** (Fixes #1), and a reload comes back to the same place.
+
+### Upgrade notes
+
+- After updating, reload every open Note4ALL tab once (pages opened before the update still use the old way to save
+  hidden notebooks).
+- The Nextcloud menu has one entry, *Note4ALL* (the online view). The optional Joplin web app is off unless the admin
+  switches it on (see Changed).
+
 ### Added
 
-- Online view: "Appearance › Copy diagnostics" copies a log of the page's last 500 events for finding faults
-  (requests without ids or values, status, duration, script errors, kinds of view changes, version, browser) and
-  shows it first; no titles, texts, search words, file names or ids, kept only in the page's memory (B27).
-- Guide: "Linking notes" with the Zettelkasten method as an example (three notes, `[[`, backlinks, "Without links");
-  the help (i) of the section Links opens it (B34).
-- Online view: "Quick note" in the page head (also on a phone) and Alt+N make a note in the default notebook at once,
-  the cursor in its text. The default notebook is a setting of the account (view settings, or the notebook menu),
-  checked by the server and marked "Default" in the tree; without one, the notebook "Quick notes" is made (B11).
-- Groundwork for notebook icon, colour, order, favourite and pin (0.6 P1): writers for Joplin's own folder `icon` and the Notebook Multitool's `user_data` entry `m` (the pin is a key of its own, `pin` {v: 1, t}, so `m` stays version 1/2 and the Multitool 0.4 keeps such notebooks fully editable); other plugins' data stays byte-identical. Not yet wired to the online view.
-- Server endpoints for these marks (`POST /online/api/folder/{id}/marks`, `/online/api/note/{id}/marks`) and for moving or trashing several notes/notebooks at once (`POST /online/api/bulk`, item by item, stops at the first failure and reports each item); older items without a `user_data`/`icon` line get it added where Joplin writes it (0.6 P1). The online view does not use them yet.
-- Online view, navigation (0.6 P1, approved mockup): sections Notebooks · References · Tags · Hidden with draggable (and keyboard) splitters, saved sizes, collapsible, stacked on the phone; multi-select (Ctrl/Shift+click, Ctrl+A, Shift+arrows) with bulk move and trash, each with undo; drag with a badge, forbidden targets greyed, a line for “between” (custom order, the Multitool's order) vs. an area for “into”, the open notebook's note list as a target, notebooks open after 0.7 s hover, autoscroll; expand/collapse all (menu, header, numpad * / -); bigger triangles; sort A–Z / Z–A / custom; favourites (view “Favourites”) and pins (on top, sticky) for notebooks and notes; symbol picker (Joplin's notebook icon) and 9 colours (dot next to the count); an own context menu everywhere except text fields and the editor (Shift+right click = the browser's); “Shared” always listed, greyed while sharing is off; “Links to this note (n)” with the linking notes, greyed with an explanation at 0.
-- Online view, network view (server part): `GET online/api/graph` (`note=<id>&depth=1|2`, `folder=<id>`, `all=1`)
-  returns the notes, the links between them and the notebook tree for the mind map from the index, never a note body
-  and nothing the lists hide; at most 2000 notes, 10000 links, 2000 notebooks (B36).
-- Online view, network view: the button “Network view” beside a note (and “Show in network view” in “⋯”) shows its
-  links as a graph – depth 1 or 2, or the whole notebook, or all notes – coloured by notebook; pointing at a note
-  highlights its neighbours, a click opens it; zoom and pan, arrow keys, “As list”; “Mind map” shows the notebook as
-  an expandable tree (also from a notebook's menu). Read only; its script (online/graph.js) loads only when opened;
-  1300 notes are laid out in about 0.15 s (B36).
-- Online view: notes open straight in the editor; the button "Edit" is gone. The reading view comes by itself where
-  editing is not possible (encrypted, conflict copy, editing off, with the reason) and on request in "⋯ › Reading view"
-  (also for printing); on a phone the editor opens without the keyboard. No "Done"/"Cancel" any more: leaving saves
-  (autosave) or asks (B16).
-- Online view: restoring a version asks "Into this note" (default; written as the newest version by the conditional
-  write, the current one stays in the history; changed elsewhere meanwhile: a copy) or "As a new note" (B17).
-- Online view: a modern note head under the title: time relative ("2 days ago", the full date as tooltip), the notebook
-  path as links, tags as chips (B22).
-- Editor: a ribbon instead of the old toolbar (B31): tabs Start · Insert · View · Note, the simplified one-row ribbon
-  by default, the classic one with named groups (Font, Paragraph, Lists) switchable and kept for the account; the
-  contextual tabs Table and Picture while the cursor is in a table or a picture is selected; collapsible (Ctrl+F1);
-  quick access (undo, redo, save state) in the note's row; key tips with Alt (pressed and released alone; AltGr and
-  Ctrl+Alt never show them). The note's actions are on the tab Note and in "⋯".
-- Editor: one sharp SVG icon set (24 px grid, 2 px lines, light and dark), buttons at least 34 px (44 px on a phone),
-  clear icons for indent and outdent, every button with its name and shortcut (B28).
-- Online view: drag a note from the list into the text of the note being edited: its link [title](:/id) goes where it
-  is dropped, also in the Markdown field (B35).
-- Online view: a new note takes its title from its first line while you type (as in OneNote), without Markdown marks;
-  a title typed by hand is kept.
-- Online view: search results and the lists of several notebooks (All notes, recent, tags, links) show the full path
-  of each note's notebook ("Notebook › Sub-notebook › …"), cut at the front when long, the whole path as a tooltip;
-  a click on a part opens that notebook.
-- Online view: a way back to Nextcloud first in the page head ("Nextcloud" with the app grid; only the grid on a
-  phone), also in the installed web app; it opens Nextcloud's start page (B23).
-- Online view: light or dark chosen in the page head (Automatic / Light / Dark), kept for the account. "Automatic"
-  follows the theme chosen in Nextcloud, else the system. The server sets it in the page and the note documents, so
-  nothing flickers; it applies to the note, the editor, the page history and the dialogs (B24).
+- Network view: the button *Network view* next to a note (and *Show in network view* in *⋯*) shows its links as a
+  graph – depth 1 or 2 link steps, the whole notebook or all notes – coloured by notebook; pointing at a note
+  highlights its neighbours, a click opens it; zoom and pan, arrow keys and Enter, *As list*. *Mind map* shows a
+  notebook as an expandable tree (also *Show as mind map* in a notebook's menu). Read only; it never sends a note's
+  text to the page, only titles, notebooks and links, and leaves out what the lists hide. At most 2000 notes and
+  10 000 links at once (the most recently changed); 1300 notes are laid out in about 0.15 s.
+- Navigation: the first column has the sections Notebooks · References · Tags · Hidden, with splitters you can drag
+  (or move with the keyboard), sizes kept, sections collapsible, stacked on a phone. *Expand / collapse all* (menu,
+  section head, numpad * and -), bigger triangles.
+- Select several notes or notebooks (Ctrl/Shift+click, Ctrl+A, Shift+arrow keys) and move them or put them into the
+  trash at once, each with *Undo*.
+- Drag and drop like in a file manager: a badge with the number of items, targets that are not allowed greyed out, a
+  line for "place next to" (your own order) and an area for "into"; the note list of the open notebook is a target
+  too; notebooks open after a short hover, the list scrolls by itself, Esc cancels.
+- Sort notebooks A–Z, Z–A or in your own order (the order of the Notebook Multitool plugin); *Move up / down* with
+  Alt+arrow keys.
+- Favourites (view *Favourites*) and pins (pinned items stay on top) for notebooks and notes.
+- Notebook icons (a symbol picker with search, stored as Joplin's own notebook icon) and nine colours (a dot next to
+  the count, stored in the Notebook Multitool's format). Data of other plugins stays byte for byte as it was.
+- An own context menu everywhere except text fields and the editor (Shift+right click opens the browser's menu).
+- *Shared* is always listed (greyed while sharing is off); *Links to this note (n)* lists the notes linking to the open
+  note and explains itself when there are none.
+- Ribbon in the editor instead of the old toolbar: tabs Start · Insert · View · Note, the simplified one-row ribbon by
+  default, the classic one with named groups (Font, Paragraph, Lists) switchable and kept for the account; the
+  tabs Table and Picture while the cursor is in a table or a picture is selected; collapsible (Ctrl+F1); undo, redo
+  and the save state in the note's row; key tips with Alt (pressed and released alone; AltGr and Ctrl+Alt never show
+  them). The note's actions are on the tab Note and in *⋯*.
+- One set of sharp SVG icons (light and dark), buttons at least 34 px (44 px on a phone), clear icons for indent and
+  outdent, every button with its name and shortcut.
+- Notes open straight in the editor; the button *Edit* is gone. The reading view comes by itself where editing is not
+  possible (encrypted, conflict copy, editing off – with the reason) and on request in *⋯ › Reading view* (also for
+  printing); on a phone the editor opens without the keyboard. No *Done* / *Cancel* any more: leaving saves
+  (autosave) or asks.
+- Quick note: *Quick note* in the page head (also on a phone) and Alt+N make a note in the default notebook at once,
+  the cursor in its text. The default notebook is a setting of the account (*Aa View* › *Default notebook for new
+  notes*), marked *Default* in the tree; without one, the notebook *Quick notes* is made.
+- Light or dark in the page head (*Automatic* / *Light* / *Dark*), kept for the account. *Automatic* follows the theme
+  chosen in Nextcloud, else the system. Nothing flickers; it applies to the note, the editor, the page history and the
+  dialogs.
+- Drag a note from the list into the text of the note being edited: its link goes where it is dropped (also in
+  Markdown).
+- A new note takes its title from its first line while you type (as in OneNote), without Markdown marks; a title typed
+  by hand is kept.
+- Restoring a version asks *Into this note* (default; the current one stays in the page history; changed elsewhere
+  meanwhile: a copy) or *As a new note*.
+- A modern note head under the title: the time relative ("2 days ago", the full date as tooltip), the notebook path as
+  links, tags as chips.
+- Search results and lists across notebooks (All notes, recently edited, tags, links) show the full path of each
+  note's notebook; a click on a part opens that notebook.
+- A way back to Nextcloud first in the page head (also in the online view installed on the home screen).
+- *Appearance › Copy diagnostics* copies a log of the page's last 500 events for finding faults (requests without ids
+  or values, status, duration, script errors, version, browser) and shows it first; no titles, texts, search words,
+  file names or ids, kept only in the page's memory.
+- User guide: "Linking notes" with the Zettelkasten method as an example; the help (i) of the section *Links* opens it.
+- A refresh button above the notebooks; on touch screens pulling down at the top of a column does the same (the
+  iPhone did not refresh the page by pulling down).
 
 ### Changed
 
-- One entry in the Nextcloud menu: "Note4ALL" opens the online view. The Joplin web app is off unless the admin
+- One entry in the Nextcloud menu: *Note4ALL* opens the online view. The Joplin web app is off unless the admin
   switches it on (Administration settings › Note4ALL › Offer the Joplin web app; then it has a second entry), also
   after an update; admins of an updated installation see once in the online view how to switch it on. Notes and the
-  sync folder are unchanged; changes a browser's web app has not synced yet stay there until it is on again (B18).
-- Online view: dates, times and numbers follow the Nextcloud locale (Settings › Personal info › Locale), not only the
-  language: English with the locale Germany shows "18:42" instead of "6:42 PM".
+  sync folder are unchanged; changes a browser's web app has not synced yet stay there until it is on again.
+- Dates, times and numbers follow the Nextcloud locale (Settings › Personal info › Locale), not only the language:
+  English with the locale Germany shows "18:42" instead of "6:42 PM".
 
 ### Fixed
 
-- Online view: a note moved and moved back (or otherwise rewritten with the same size) within one second was still
-  listed in its old place until it changed again: Nextcloud keeps the file's etag then, so the index now reads a file
-  written that recently once more at the next listing (B30, seen as "undo" of a bulk move on NC 34/35).
-- Online view: back in the tab, the page also takes over the notebook sort, collapsed sections, light/dark and the
-  ribbon layout another device saved (B37); the ribbon applies to the next editor.
-- Online view: a new note could leave its editor on its own and show the note opened before, when the notebooks
-  were drawn again meanwhile (after a save or a tag change, on a slow server); the address now no longer names the
-  previous note while a new one is written.
-- Online view: the browser tab shows the Note4ALL icon again.
-- Online view: the notes list and the note could stay frozen while the notebooks still reacted (B25, for example
-  during a big Joplin sync). Every request of the page now has a time limit; a list or note that does not come says so
-  in its own column with "Try again", a newer click aborts the older request of that column, the columns say "Will be
-  updated after the sync …" while the server reads changes, the tree is asked again by one timer only, and a click
-  while a save hangs or fails is no longer lost (the page asks; the text in the editor is kept).
-- Editor on Windows: Ctrl + left Alt + 2 / 3 typed "²" / "³" instead of making a heading (Windows reports both these
-  keys and the AltGr key as AltGr); the Alt key held now tells them apart, AltGr still types its characters.
-- Online view: a line break made with Shift+Enter in the editor (a backslash at the end of the line) showed a
-  visible "\" before the break; it is now a plain line break, as in Joplin. Code blocks are unchanged.
-- Online view: "Show in notebook" on a note (for example in the search results) opened the notebook but did not select
-  the note; the note is now selected, scrolled into view and focused.
-- Online view: notebooks, notes and tags hidden on one device could show up again: a page opened earlier on another
+- Notebooks, notes and tags hidden on one device could show up again (Fixes #1): a page opened earlier on another
   device (or in another tab) sent its own, older list when something was hidden or shown there, and so undid the
   other device's change or removed the whole list. The page now sends only what changed and the server applies it to
-  the stored list; an open page takes over other devices' changes when it is shown again, and "All notes" says how
-  many notebooks are hidden. View settings (line spacing, font size …) are kept the same way, one by one.
-- Online view: a reload went to another place (for example a note left before) and the login page lost where the page
-  was. The address now says where the page is (notebook, view, note; on the phone also the column) and a reload and
-  the way through the login come back there.
-- Online view: on the iPhone, pulling down did not refresh the page. A refresh button above the notebooks reads
-  notebooks, list and settings again, and on touch screens pulling down at the top of a column does the same.
+  the stored list; an open page takes over other devices' changes when it is shown again, and *All notes* says how
+  many notebooks are hidden. View settings (line spacing, font size …), the notebook sort, collapsed sections,
+  light/dark and the ribbon layout are kept the same way.
+- A reload went to another place (for example a note left before) and the login page lost where the page was. The
+  address now says where the page is (notebook, view, note; on a phone also the column); a reload and the way through
+  the login come back there.
+- The notes list and the note could stay frozen while the notebooks still reacted (for example during a big Joplin
+  sync). Every request of the page now has a time limit; a list or note that does not come says so in its own column
+  with *Try again*, a newer click aborts the older request of that column, the columns say "Will be updated after the
+  sync …" while the server reads changes, and a click while a save hangs or fails is no longer lost (the page asks;
+  the text in the editor is kept).
+- A note moved and moved back (or otherwise rewritten with the same size) within one second was still listed in its
+  old place until it changed again (seen as *Undo* of a move of several notes).
+- A new note could leave its editor on its own and show the note opened before, when the notebooks were drawn again
+  meanwhile (after a save or a tag change, on a slow server).
+- Editor on Windows: Ctrl + left Alt + 2 / 3 typed "²" / "³" instead of making a heading (Windows reports both these
+  keys and AltGr alike); the Alt key held now tells them apart, AltGr still types its characters.
+- A line break made with Shift+Enter in the editor showed a visible "\" before the break; it is now a plain line
+  break, as in Joplin. Code blocks are unchanged.
+- *Show in notebook* on a note (for example in the search results) opened the notebook but did not select the note.
+- The browser tab shows the Note4ALL icon again.
 
 ## [0.5.0] - 2026-12-26
 

@@ -15,6 +15,13 @@ wünschst – so finden wir leichter die passende Lösung.
 
 Die Einzelheiten jeder Version stehen im [Changelog](CHANGELOG.md) (Englisch).
 
+- **0.6.0** – **Netzansicht und Mindmap:** die Verweise zwischen deinen Notizen als Netz sehen (rund um eine Notiz,
+  in einem Notizbuch, über alle Notizen) und ein Notizbuch als Mindmap – gemacht für die Zettelkasten-Methode. **Ein
+  Menüband wie in Office** mit klaren Symbolen; Notizen öffnen direkt im Editor. **Ordnen wie im Dateimanager:**
+  mehrere auswählen, ziehen und ablegen, eigene Reihenfolge oder A–Z, Favoriten und Anheften, Symbole und Farben für
+  Notizbücher (passend zu Joplin und dem Notebook Multitool). **Schnellnotiz** (Alt+N), hell oder dunkel im Seitenkopf,
+  Diagnose, keine hängenden Listen mehr bei einem großen Sync, ausgeblendete Notizbücher bleiben auf jedem Gerät
+  ausgeblendet. Ein Eintrag im Nextcloud-Menü; die Joplin-Web-App ist optional.
 - **0.5.0** – **Formatierter Editor:** eine Notiz wie in einer Textverarbeitung bearbeiten (Werkzeugleiste,
   Tastenkürzel, Kästchen, Tabellen, Bilder); was du nicht anfasst, bleibt Byte für Byte erhalten, was der Editor nicht
   sicher darstellen kann, bleibt geschützt; Markdown ist einen Klick entfernt. **Automatisch speichern**, mit
@@ -46,7 +53,7 @@ Die Einzelheiten jeder Version stehen im [Changelog](CHANGELOG.md) (Englisch).
 
 ## In Arbeit
 
-Angepeilt für das nächste Release, **0.6** (ohne Zusage). Was nicht sicher fertig wird, kommt in ein späteres Release.
+Angepeilt für ein kommendes Release (ohne Zusage). Was nicht sicher fertig wird, kommt in ein späteres Release.
 
 - **Dinge hereinholen:** Import aus anderen Notiz-Apps, damit du ohne Abtippen zu Joplin und Note4ALL wechseln kannst.
 - **Dokumentenscanner mit Texterkennung (OCR):** Papier mit der Handykamera einscannen; der Text wird durchsuchbar.

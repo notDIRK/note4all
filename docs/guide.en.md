@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](guide.de.md) · [Español](guide.es.md)
 
-This guide explains every feature of Note4ALL 0.5.0 step by step. Each section has a fixed link (for example
+This guide explains every feature of Note4ALL 0.6.0 step by step. Each section has a fixed link (for example
 `guide.en.md#editor`), so the help buttons (i) in the app can point straight to it. Admins find the technical details
 in the [README](../README.md); what comes next is in the [roadmap](../ROADMAP.md).
 
@@ -21,15 +21,21 @@ The pictures show made-up sample notes.
 - [Recently edited](#recent)
 - [Links between notes](#backlinks)
 - [Linking notes (Zettelkasten)](#link-notes)
+- [The network view and the mind map](#network-view)
 - [Hiding things and arranging the columns](#hide)
+- [Sections, selecting several, dragging, sorting](#navigation)
+- [Favourites, pins, symbols and colours](#marks)
+- [Light and dark](#appearance)
 - [View settings: spacing, font, width](#view-settings)
 - [Open in Joplin, copy link, print](#open-in-joplin)
 - [Pictures, attachments and large notes](#attachments)
 - [Map links below photos](#map-links)
 - [The menu "More"](#more-menu)
 - [Creating notes and notebooks](#create)
+- [Quick note](#quick-note)
 - [Editing a note](#edit)
 - [The formatted editor](#editor)
+- [The ribbon](#ribbon)
 - [Saving automatically](#autosave)
 - [What the messages mean when you save](#edit-messages)
 - [Page history: earlier versions](#history)
@@ -127,8 +133,9 @@ Limits to know:
 
 **Note4ALL Online** shows your notes in three columns, like a file explorer:
 
-1. **Notebooks** (left): *All notes*, *Recently edited*, your notebooks with their sub-notebooks, the *Links*
-   section, your tags and the *Trash*. Click the small arrow to open or close a notebook.
+1. **Notebooks** (left): *All notes*, *Recently edited*, *Favourites*, *Shared*, then the sections **Notebooks**,
+   **References** (links between notes), **Tags** and **Hidden**, and the *Trash* at the bottom. Click the small arrow
+   to open or close a notebook. See [Sections, selecting several, dragging, sorting](#navigation).
 2. **Content** (middle): the sub-notebooks and notes of the chosen notebook. The path at the top (for example
    *Work › Projects › Project Aurora*) takes you back up; the button **⋯** next to it opens the menu of that notebook
    (*Notebook actions*). **+ New** creates notes and notebooks (see [Creating](#create)).
@@ -151,7 +158,8 @@ Looking around never changes a note; only what you do on purpose (edit, create, 
 The first time, the server reads all your notes once; with a large collection you see a progress note for a few
 minutes.
 
-**Light and dark:** the online view follows the light or dark mode of your device or browser.
+**Light and dark:** the button ◐ (*Appearance*) in the page head chooses Automatic, Light or Dark (see
+[Light and dark](#appearance)).
 
 <img src="../screenshots/66-online-dark-en.png" alt="The online view in dark mode" width="720">
 
@@ -256,6 +264,36 @@ it belongs to, and add a link.
 
 Tips: one idea per note, a title that says the idea, and a sentence next to each link saying *why* it is there.
 
+<a id="network-view"></a>
+## The network view and the mind map
+
+<img src="../screenshots/70-network-view-en.png" alt="The network view: notes as dots, links as arrows, coloured by notebook; the neighbours of the note pointed at are highlighted" width="720">
+
+The **network view** shows how your notes are linked. Open a note and choose **⋯ → Show in network view** (in the reading view also the
+button **Network view** above the note). It opens in the right column:
+
+- **Scope:** **This note** (the note and the notes linked with it), **Notebook "…"** (all notes of its notebook) or
+  **All** (all your notes). With *This note*, **Depth** 1 or 2 says how many link steps away notes are shown.
+- Each dot is a note, its colour is the notebook (the legend is at the bottom), its size the number of its links. An
+  arrow points from the note that contains the link to the note it links to.
+- **Point at a note** to highlight its neighbours; **click** it to open the note. Zoom with **+** / **−** or the mouse
+  wheel, drag the background to move, **⤢** fits everything into the view, **✕** closes the network view.
+- With the keyboard: the arrow keys move from note to note, Enter opens one. **As list** shows the same notes as a
+  list, for example for screen readers.
+
+<a id="mind-map"></a>
+<img src="../screenshots/71-mind-map-en.png" alt="The mind map: a notebook in the middle, its sub-notebooks as boxes and its notes as dots" width="720">
+
+The **mind map** shows a notebook as a tree: the notebook in the middle, its sub-notebooks as boxes, its notes as
+dots. Click a notebook to open or close it, click a note to open it (keyboard: arrow keys, right and left open and
+close, Enter opens a note). Open it with **Mind map** at the top of the network view, or with **Show as mind map** in
+the menu of a notebook (right click).
+
+Good to know: the network view only shows, it never changes a note. It leaves out what the lists hide (hidden notes
+and notebooks, conflict copies, the trash) and encrypted notes. At most 2000 notes are shown at once (the most recently
+changed); the status line says so when there are more. Together with the [Zettelkasten method](#link-notes) it shows
+where your thoughts cluster and which notes are still alone.
+
 <a id="hide"></a>
 ## Hiding things and arranging the columns
 
@@ -267,6 +305,63 @@ You can make the online view tidier. This changes **only this view** — your no
 - **Fold a column away:** the « button at the top of a column.
 
 These choices are kept in your Nextcloud account, so you find them again on every device.
+
+<a id="navigation"></a>
+## Sections, selecting several, dragging, sorting
+
+<img src="../screenshots/72-navigation-en.png" alt="The left column with sections, symbols, colour dots, favourites and a pin; three notes selected in the list" width="720">
+
+**Sections:** the left column has the sections **Notebooks**, **References**, **Tags** and **Hidden**. Click a
+section's heading to fold it; drag the line between two sections (or use the arrow keys on it) to change their
+height. Sizes and folded sections are kept in your account. On a phone the sections are below each other.
+
+**Open and close many at once:** **Expand the whole list** / **Collapse the whole list** (the buttons at the top, or
+the menu of a notebook), **Expand all below** / **Collapse all below** for one notebook (numpad * and −).
+
+**Selecting several:** Ctrl+click adds a note or notebook to the selection, Shift+click selects a range, Ctrl+A
+selects all of a column, Shift+arrow keys extend it. A bar shows *n selected* with **Move …** and **Move to the
+trash**; both can be undone right after. Escape clears the selection.
+
+**Dragging** (on a computer with a mouse): drag notes or notebooks — one or several — onto a notebook (*into*), or
+between two notebooks (a line: *place next to*, in your own order). The note list of the open notebook is a target
+too. Targets that are not allowed are greyed out; a notebook you hold the mouse over opens after a moment, the list
+scrolls when you come near its edge, and Escape cancels. Drag a note into the text of the note you are editing to
+insert a link to it.
+
+**Sorting notebooks:** **Custom order** (your own order: drag, or *Move up* / *Move down* with Alt+↑ / Alt+↓), **Name
+A–Z** or **Name Z–A** — in the heading of the section *Notebooks*, or *Sort sub-notebooks* in a notebook's menu. Your
+own order is the same as in the Notebook Multitool plugin for Joplin.
+
+**Menus:** a right click opens Note4ALL's own menu on notebooks, notes and tags (Shift+right click opens the
+browser's menu; in text fields and in the editor you always get the browser's menu).
+
+<a id="marks"></a>
+## Favourites, pins, symbols and colours
+
+<img src="../screenshots/75-symbol-picker-en.png" alt="The dialog Choose a symbol with a search box, groups and the hint Stored as Joplin's notebook icon" width="720">
+
+Right-click a notebook or a note:
+
+- **Add to favourites:** it is marked ★ and listed under **Favourites** at the top of the left column.
+- **Pin:** it stays at the top of its list (marked with a pin), also when the list is sorted.
+- **Choose a symbol …** (notebooks): pick an emoji, or search for one (for example *house*). It is stored as Joplin's
+  own notebook icon, so Joplin desktop shows it too. **Remove symbol** takes it away.
+- **Colour** (notebooks): one of nine colours, shown as a dot next to the number of notes.
+
+Colours, your own order and favourites are stored in the format of the
+[Notebook Multitool](https://github.com/notDIRK/joplin-plugin-notebook-multitool) plugin, so Joplin with the plugin
+shows the same; the pin is an extra entry that older versions of the plugin simply ignore. Data of other plugins stays
+exactly as it was. Your Joplin apps get the change at their next sync. Setting marks needs editing switched on.
+
+<a id="appearance"></a>
+## Light and dark
+
+<img src="../screenshots/66-online-dark-en.png" alt="The online view in dark mode" width="720">
+
+The button ◐ (**Appearance**) in the page head chooses **Automatic (as the system)**, **Light** or **Dark**.
+*Automatic* follows the theme you chose in Nextcloud, otherwise the setting of your device. The choice is kept for your
+account and applies to the notes, the editor, the page history and the dialogs. The same menu has **Copy diagnostics**
+(see [Diagnostics](#diagnostics)).
 
 <a id="view-settings"></a>
 ## View settings: spacing, font, width
@@ -367,6 +462,16 @@ Click **+ New** at the top of the middle column:
 A new note needs a notebook: if you have none yet, create one first. New notes and notebooks appear in your Joplin
 apps after their next sync.
 
+<a id="quick-note"></a>
+## Quick note
+
+<img src="../screenshots/74-quick-note-en.png" alt="A quick note just written, in the notebook Quick notes, marked new in the list" width="720">
+
+**Quick note** in the page head (on a phone its ⚡ icon), or **Alt+N** anywhere on the page, makes a new note at once
+and puts the cursor into its text. The first line becomes the title while you type. It goes into your **default
+notebook**: choose it under **Aa View → Default notebook for new notes**; it is marked *Default* in the left column.
+Without a default notebook, Note4ALL makes a notebook **Quick notes** the first time and uses it from then on.
+
 <a id="edit"></a>
 ## Editing a note
 
@@ -403,7 +508,7 @@ such notes in Joplin.
 <a id="editor"></a>
 ## The formatted editor
 
-<img src="../screenshots/50-editor-en.png" alt="The formatted editor with its toolbar above the text" width="720">
+<img src="../screenshots/50-editor-en.png" alt="The formatted editor with the ribbon above the text" width="720">
 
 The editor shows the note formatted: headings, bold text, lists, checkboxes, tables and pictures look as they do
 when you read the note. The note stays a normal Joplin note in Markdown.
@@ -411,15 +516,10 @@ when you read the note. The note stays a normal Joplin note in Markdown.
 **The switch Formatted / Markdown** above the text changes the editor at any time. *Markdown* shows the plain text with
 its formatting marks (`# heading`, `**bold**`), for advanced users. Your choice is kept for your account.
 
-**The toolbar** (on a phone one row that you can scroll sideways):
-
-- **Heading 1**, **Heading 2**, **Heading 3**; **Bold**, **Italic**, **Underline**, **Strikethrough**, **Highlight**,
-- **Bulleted list**, **Numbered list**, **Checklist**, **Decrease indent**, **Increase indent**,
-- **Quote**, **Code**, **Insert table**, **Link**, **Horizontal line**, **Attach file**,
-- **Undo**, **Redo**.
-
-In a table a second row appears: **Add row**, **Add column**, **Delete row**, **Delete column**, **Delete table**.
-A picture can be made smaller or larger with its handle (*Drag to resize*) or with **Image size**. A click on a
+**The ribbon** above the text holds the formatting buttons (see [The ribbon](#ribbon)): headings 1–3, bold, italic,
+underline, strikethrough, highlight, lists and checklists, indent, quote, code, table, link, horizontal line, attach
+file, undo and redo. In a table the tab **Table** appears (**Add row**, **Add column**, **Delete row**, **Delete
+column**, **Delete table**). A picture can be made smaller or larger with its handle (*Drag to resize*) or with **Image size**. A click on a
 checkbox ticks or unticks it. Links can lead to web addresses (`https://…`), e-mail (`mailto:…`) and other notes.
 Hover over a button to see its keyboard shortcut (see [Keyboard shortcuts](#shortcuts)).
 
@@ -439,6 +539,25 @@ was changed.* The same happens for very large notes and if the editor could not 
 
 Limits: a paragraph or list you change is written in the editor's own Markdown style (for example `-` for bullets).
 Pictures from other websites are not loaded in the editor either; pasted text keeps its text and safe links only.
+
+<a id="ribbon"></a>
+## The ribbon
+
+<img src="../screenshots/73-ribbon-classic-en.png" alt="The classic ribbon with named groups and the tab Table while the cursor is in a table" width="720">
+
+The editor's buttons sit in a **ribbon**, as in Office programs, with one set of clear icons (light and dark):
+
+- **Tabs:** **Start** (font, paragraph, lists), **Insert** (link, link to a note, attachment, table, line, code block), **View** (view settings)
+  and **Note** (the note's actions, also in **⋯**). While the cursor is in a table, the tab **Table** appears; while a
+  picture is selected, the tab **Picture**.
+- **Simplified** (the default) shows one row of buttons; **Classic** shows bigger buttons in named groups (Font,
+  Paragraph, Lists). Switch at the right of the tabs; your choice is kept for your account.
+- **Collapse** the ribbon with the arrow at the right, or **Ctrl+F1**; again brings it back.
+- **Undo**, **Redo** and the save state (*Saving …*, *Saved*) are in the note's row above.
+- **Key tips:** press and release **Alt** alone: letters appear on the tabs and buttons; type one to use it. AltGr and
+  Ctrl+Alt never show them, so characters such as @ € { are typed as always.
+- Point at a button to see its name and shortcut. On a phone the ribbon is one row you can scroll sideways, with
+  bigger buttons.
 
 <a id="autosave"></a>
 ## Saving automatically
@@ -524,8 +643,10 @@ history. If the app
 1. Find the target in the list, or type part of its name in **Search notebook**.
 2. Choose it and click **Move to "…"**. A notebook can also go to the **Top level (in no other notebook)**.
 
-**By dragging** (on a computer with a mouse): drag a note or a notebook onto a notebook in the left column. Drop a
-notebook on the heading *Notebooks* to put it at the top level. Dragging does not work on a phone; use the menu there.
+**By dragging** (on a computer with a mouse): drag a note or a notebook — or several selected ones — onto a notebook
+in the left column or into the note list of the open notebook. Drop a notebook on the heading *Notebooks* to put it at
+the top level, or between two notebooks to place it there. Dragging does not work on a phone; use the menu there. More
+in [Sections, selecting several, dragging, sorting](#navigation).
 
 Only the notebook changes; text, tags, attachments and links stay. A notebook moves with everything in it. A notebook
 cannot go into itself or one of its sub-notebooks.
@@ -642,6 +763,8 @@ On a Mac, use ⌘ instead of Ctrl (and ⌥ instead of Alt).
 | Ctrl+/ (German keyboard: Ctrl+Shift+7) | numbered list |
 | Tab, Shift+Tab | indent, outdent a list item; Tab in the last cell of a table adds a row |
 | Ctrl+Z, Ctrl+Y (Mac: ⌘Z, ⌘⇧Z) | undo, redo |
+| Alt (pressed and released alone) | key tips on the ribbon |
+| Ctrl+F1 | collapse or show the ribbon |
 
 In the toolbar, the arrow keys move between the buttons and Escape goes back to the text. In *Edit source*, Escape or
 Ctrl+Enter finishes. Characters typed with AltGr (such as ² ³ { @ €) are always typed, never taken as a shortcut.
@@ -658,7 +781,11 @@ Ctrl+Enter finishes. Characters typed with AltGr (such as ² ³ { @ €) are alw
 | Enter in a name field | confirm (create, rename) |
 | ? | show all shortcuts (also the ⌨ button next to the search and the link in every help box) |
 | / or Ctrl+E | go to the search |
+| Alt+N | [quick note](#quick-note) in the default notebook |
 | Ctrl+Alt+N | new note (in the notebook shown) |
+| Ctrl+click, Shift+click, Ctrl+A, Shift+arrow keys | select several notes or notebooks; Escape clears the selection |
+| Alt+↑, Alt+↓ | move a notebook up or down (custom order) |
+| Numpad * and − | expand or collapse all below a notebook |
 | Arrow up, down (Home, End) | previous or next notebook or note in its column; right, left: open or close a notebook |
 | F2 or double click on a notebook | rename it |
 | Delete on a note in the list | move it to the trash (asks first; Enter confirms, the message offers to undo it) |

@@ -15,6 +15,13 @@ like — that helps us find the right solution.
 
 Details of every version are in the [changelog](CHANGELOG.md).
 
+- **0.6.0** — **Network view and mind map:** see the links between your notes as a graph (around a note, in a
+  notebook, across all notes) and a notebook as a mind map — made for the Zettelkasten method. **A ribbon like in
+  Office** with sharp icons; notes open straight in the editor. **Organise like a file manager:** select several, drag
+  and drop, your own order or A–Z, favourites and pins, notebook symbols and colours (compatible with Joplin and the
+  Notebook Multitool). **Quick note** (Alt+N), light or dark in the page head, diagnostics, no more frozen lists
+  during a big sync, hidden notebooks stay hidden on every device. One entry in the Nextcloud menu; the Joplin web app
+  is optional.
 - **0.5.0** — **Formatted editor:** edit a note as in a word processor (toolbar, shortcuts, checkboxes, tables,
   pictures); parts you do not touch stay byte for byte, parts the editor cannot show safely stay protected; Markdown
   stays one click away. **Saving automatically**, with a switch, and paused (never overwriting) when a note was
@@ -43,7 +50,7 @@ Details of every version are in the [changelog](CHANGELOG.md).
 
 ## In progress
 
-Aimed at the next release, **0.6** (not a promise). What is not safely finished moves to a later release.
+Aimed at a coming release (not a promise). What is not safely finished moves to a later release.
 
 - **Bring things in:** import from other note apps, so that you can move to Joplin and Note4ALL without retyping.
 - **Document scanner with text recognition (OCR):** scan paper with the phone camera; the text becomes searchable.

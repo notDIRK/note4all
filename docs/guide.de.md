@@ -2,7 +2,7 @@
 
 [English](guide.en.md) · **Deutsch** · [Español](guide.es.md)
 
-Diese Anleitung erklärt jede Funktion von Note4ALL 0.5.0 Schritt für Schritt. Jeder Abschnitt hat einen festen Link
+Diese Anleitung erklärt jede Funktion von Note4ALL 0.6.0 Schritt für Schritt. Jeder Abschnitt hat einen festen Link
 (zum Beispiel `guide.de.md#editor`), damit die Hilfe-Knöpfe (i) in der App direkt dorthin führen. Admins finden die
 technischen Einzelheiten in der [README](../README.de.md); was als Nächstes kommt, steht in der
 [Roadmap](../ROADMAP.de.md).
@@ -22,15 +22,21 @@ Die Bilder zeigen erfundene Beispielnotizen.
 - [Zuletzt bearbeitet](#recent)
 - [Verweise zwischen Notizen](#backlinks)
 - [Notizen verknüpfen (Zettelkasten)](#link-notes)
+- [Netzansicht und Mindmap](#network-view)
 - [Ausblenden und Spalten anordnen](#hide)
+- [Bereiche, Mehrfachauswahl, Ziehen, Sortieren](#navigation)
+- [Favoriten, Pins, Symbole und Farben](#marks)
+- [Hell und dunkel](#appearance)
 - [Ansicht: Abstand, Schrift, Breite](#view-settings)
 - [In Joplin öffnen, Link kopieren, drucken](#open-in-joplin)
 - [Bilder, Anhänge und große Notizen](#attachments)
 - [Kartenlinks unter Fotos](#map-links)
 - [Das Menü „Mehr“](#more-menu)
 - [Notizen und Notizbücher anlegen](#create)
+- [Schnellnotiz](#quick-note)
 - [Eine Notiz bearbeiten](#edit)
 - [Der formatierte Editor](#editor)
+- [Das Menüband](#ribbon)
 - [Automatisch speichern](#autosave)
 - [Was die Meldungen beim Speichern bedeuten](#edit-messages)
 - [Seitenverlauf: frühere Fassungen](#history)
@@ -130,9 +136,10 @@ Grenzen, die du kennen solltest:
 
 **Note4ALL Online** zeigt deine Notizen in drei Spalten, wie ein Datei-Explorer:
 
-1. **Notizbücher** (links): *Alle Notizen*, *Zuletzt bearbeitet*, deine Notizbücher mit ihren Unter-Notizbüchern,
-   der Bereich *Verweise*, deine Tags und der *Papierkorb*. Mit dem kleinen Pfeil klappst du ein Notizbuch auf oder
-   zu.
+1. **Notizbücher** (links): *Alle Notizen*, *Zuletzt bearbeitet*, *Favoriten*, *Geteilt*, dann die Bereiche
+   **Notizbücher**, **Verweise** (Verweise zwischen Notizen), **Tags** und **Ausgeblendet** und ganz unten der
+   *Papierkorb*. Mit dem kleinen Pfeil klappst du ein Notizbuch auf oder zu. Siehe
+   [Bereiche, Mehrfachauswahl, Ziehen, Sortieren](#navigation).
 2. **Inhalt** (Mitte): die Unter-Notizbücher und Notizen des gewählten Notizbuchs. Der Pfad oben (zum Beispiel
    *Arbeit › Projekte › Projekt Nordlicht*) führt dich wieder nach oben; der Knopf **⋯** daneben öffnet das Menü
    dieses Notizbuchs (*Notizbuch-Aktionen*). **+ Neu** legt Notizen und Notizbücher an (siehe [Anlegen](#create)).
@@ -156,7 +163,8 @@ Durch Ansehen ändert sich nie eine Notiz; geschrieben wird nur, was du bewusst 
 verschieben, Tags, Anhänge, Papierkorb). Beim ersten Mal liest der Server alle Notizen einmal; bei einer großen
 Sammlung siehst du ein paar Minuten lang einen Fortschritt.
 
-**Hell und dunkel:** Die Online-Ansicht folgt dem hellen oder dunklen Modus deines Geräts oder Browsers.
+**Hell und dunkel:** Der Knopf ◐ (*Darstellung*) im Seitenkopf wählt Automatisch, Hell oder Dunkel (siehe
+[Hell und dunkel](#appearance)).
 
 <img src="../screenshots/66-online-dark-de.png" alt="Die Online-Ansicht im dunklen Modus" width="720">
 
@@ -272,6 +280,38 @@ zu welchem Gedanken er gehört, und setze einen Verweis.
 
 Tipps: ein Gedanke pro Notiz, ein Titel, der den Gedanken nennt, und neben jedem Verweis ein Satz, *warum* er dort steht.
 
+<a id="network-view"></a>
+## Netzansicht und Mindmap
+
+<img src="../screenshots/70-network-view-de.png" alt="Die Netzansicht: Notizen als Punkte, Verweise als Pfeile, eingefärbt nach Notizbuch; die Nachbarn der Notiz unter der Maus sind hervorgehoben" width="720">
+
+Die **Netzansicht** zeigt, wie deine Notizen verknüpft sind. Öffne eine Notiz und wähle **⋯ → In der Netzansicht
+zeigen** (in der Leseansicht auch der Knopf **Netzansicht** über der Notiz). Sie öffnet sich in der rechten Spalte:
+
+- **Umfang:** **Diese Notiz** (die Notiz und die mit ihr verknüpften Notizen), **Notizbuch „…“** (alle Notizen ihres
+  Notizbuchs) oder **Alle** (alle deine Notizen). Bei *Diese Notiz* legt **Tiefe** 1 oder 2 fest, wie viele
+  Verweis-Schritte entfernt Notizen gezeigt werden.
+- Jeder Punkt ist eine Notiz, seine Farbe das Notizbuch (die Legende steht unten), seine Größe die Zahl seiner
+  Verweise. Ein Pfeil zeigt von der Notiz, die den Verweis enthält, zu der Notiz, auf die er verweist.
+- **Zeig mit der Maus auf eine Notiz**, um ihre Nachbarn hervorzuheben; ein **Klick** öffnet die Notiz. Zoomen mit
+  **+** / **−** oder dem Mausrad, Ziehen am Hintergrund verschiebt, **⤢** zeigt alles, **✕** schließt die
+  Netzansicht.
+- Mit der Tastatur: Die Pfeiltasten wechseln von Notiz zu Notiz, Enter öffnet eine. **Als Liste** zeigt dieselben
+  Notizen als Liste, zum Beispiel für Screenreader.
+
+<a id="mind-map"></a>
+<img src="../screenshots/71-mind-map-de.png" alt="Die Mindmap: ein Notizbuch in der Mitte, seine Unter-Notizbücher als Kästen und seine Notizen als Punkte" width="720">
+
+Die **Mindmap** zeigt ein Notizbuch als Baum: das Notizbuch in der Mitte, seine Unter-Notizbücher als Kästen, seine
+Notizen als Punkte. Ein Klick auf ein Notizbuch klappt es auf oder zu, ein Klick auf eine Notiz öffnet sie (Tastatur:
+Pfeiltasten, rechts und links klappen auf und zu, Enter öffnet eine Notiz). Du öffnest sie mit **Mindmap** oben in
+der Netzansicht oder mit **Als Mindmap zeigen** im Menü eines Notizbuchs (Rechtsklick).
+
+Gut zu wissen: Die Netzansicht zeigt nur, sie ändert nie eine Notiz. Sie lässt weg, was die Listen ausblenden
+(ausgeblendete Notizen und Notizbücher, Konfliktkopien, den Papierkorb), und verschlüsselte Notizen. Höchstens 2000
+Notizen werden auf einmal gezeigt (die zuletzt geänderten); sind es mehr, sagt es die Statuszeile. Zusammen mit der
+[Zettelkasten-Methode](#link-notes) zeigt sie, wo sich deine Gedanken ballen und welche Notizen noch allein stehen.
+
 <a id="hide"></a>
 ## Ausblenden und Spalten anordnen
 
@@ -284,6 +324,69 @@ sind.
 - **Spalte einklappen:** der Knopf « oben in der Spalte.
 
 Diese Einstellungen werden in deinem Nextcloud-Konto gespeichert, du findest sie also auf jedem Gerät wieder.
+
+<a id="navigation"></a>
+## Bereiche, Mehrfachauswahl, Ziehen, Sortieren
+
+<img src="../screenshots/72-navigation-de.png" alt="Die linke Spalte mit Bereichen, Symbolen, Farbpunkten, Favoriten und einem Pin; drei Notizen in der Liste ausgewählt" width="720">
+
+**Bereiche:** Die linke Spalte hat die Bereiche **Notizbücher**, **Verweise**, **Tags** und **Ausgeblendet**. Ein
+Klick auf die Überschrift eines Bereichs klappt ihn zu; ziehe die Linie zwischen zwei Bereichen (oder nimm dort die
+Pfeiltasten), um ihre Höhe zu ändern. Größen und zugeklappte Bereiche werden in deinem Konto gespeichert. Auf dem
+Handy stehen die Bereiche untereinander.
+
+**Viele auf einmal auf- und zuklappen:** **Gesamte Liste aufklappen** / **Gesamte Liste zuklappen** (die Knöpfe oben
+oder das Menü eines Notizbuchs), **Alles darunter aufklappen** / **Alles darunter zuklappen** für ein Notizbuch
+(Ziffernblock * und −).
+
+**Mehrere auswählen:** Strg+Klick nimmt eine Notiz oder ein Notizbuch zur Auswahl dazu, Umschalt+Klick wählt einen
+zusammenhängenden Abschnitt, Strg+A wählt alles in einer Spalte, Umschalt+Pfeiltasten erweitern die Auswahl. Eine Leiste zeigt *n
+ausgewählt* mit **Verschieben …** und **In den Papierkorb**; beides kannst du direkt danach rückgängig machen. Escape
+hebt die Auswahl auf.
+
+**Ziehen** (am Computer mit Maus): Zieh Notizen oder Notizbücher – eines oder mehrere – auf ein Notizbuch (*hinein*)
+oder zwischen zwei Notizbücher (eine Linie: *daneben einordnen*, in deiner eigenen Reihenfolge). Auch die
+Notizliste des offenen Notizbuchs ist ein Ziel. Ziele, die nicht erlaubt sind, sind ausgegraut; ein Notizbuch, über
+dem du die Maus hältst, klappt nach einem Moment auf, die Liste rollt, wenn du an ihren Rand kommst, und Escape
+bricht ab. Zieh eine Notiz in den Text der Notiz, die du gerade bearbeitest, um einen Verweis auf sie einzufügen.
+
+**Notizbücher sortieren:** **Eigene Reihenfolge** (deine Reihenfolge: ziehen oder *Nach oben* / *Nach unten* mit
+Alt+↑ / Alt+↓), **Name A–Z** oder **Name Z–A** – in der Überschrift des Bereichs *Notizbücher* oder mit
+*Unterordner sortieren* im Menü eines Notizbuchs. Deine eigene Reihenfolge ist dieselbe wie im Plugin Notebook
+Multitool für Joplin.
+
+**Menüs:** Ein Rechtsklick öffnet das eigene Menü von Note4ALL auf Notizbüchern, Notizen und Tags (Umschalt+Rechtsklick
+öffnet das Menü des Browsers; in Textfeldern und im Editor bekommst du immer das Menü des Browsers).
+
+<a id="marks"></a>
+## Favoriten, Pins, Symbole und Farben
+
+<img src="../screenshots/75-symbol-picker-de.png" alt="Der Dialog Symbol wählen mit Suchfeld, Gruppen und dem Hinweis Wird als Joplin-Symbol gespeichert" width="720">
+
+Klicke mit der rechten Maustaste auf ein Notizbuch oder eine Notiz:
+
+- **Als Favorit:** Es wird mit ★ markiert und oben in der linken Spalte unter **Favoriten** aufgeführt.
+- **Anheften:** Es bleibt oben in seiner Liste (mit einem Pin markiert), auch wenn die Liste sortiert ist.
+- **Symbol wählen …** (Notizbücher): Such dir ein Emoji aus oder such danach (zum Beispiel *Haus*). Es wird als
+  Joplins eigenes Notizbuch-Symbol gespeichert, Joplin auf dem Computer zeigt es also auch. **Symbol entfernen**
+  nimmt es wieder weg.
+- **Farbe** (Notizbücher): eine von neun Farben, als Punkt neben der Zahl der Notizen.
+
+Farben, deine eigene Reihenfolge und Favoriten werden im Format des Plugins
+[Notebook Multitool](https://github.com/notDIRK/joplin-plugin-notebook-multitool) gespeichert, Joplin mit dem Plugin
+zeigt also dasselbe; der Pin ist ein zusätzlicher Eintrag, den ältere Versionen des Plugins einfach übergehen. Daten
+anderer Plugins bleiben genau so, wie sie waren. Deine Joplin-Apps bekommen die Änderung beim nächsten Sync. Zum
+Setzen der Markierungen muss das Bearbeiten eingeschaltet sein.
+
+<a id="appearance"></a>
+## Hell und dunkel
+
+<img src="../screenshots/66-online-dark-de.png" alt="Die Online-Ansicht im dunklen Modus" width="720">
+
+Der Knopf ◐ (**Darstellung**) im Seitenkopf wählt **Automatisch (wie das System)**, **Hell** oder **Dunkel**.
+*Automatisch* folgt dem Design, das du in Nextcloud gewählt hast, sonst der Einstellung deines Geräts. Die Wahl wird
+für dein Konto gespeichert und gilt für die Notizen, den Editor, den Seitenverlauf und die Dialoge. Im selben Menü
+steht **Diagnose kopieren** (siehe [Diagnose](#diagnostics)).
 
 <a id="view-settings"></a>
 ## Ansicht: Abstand, Schrift, Breite
@@ -388,6 +491,17 @@ Klicke oben in der mittleren Spalte auf **+ Neu**:
 Eine neue Notiz braucht ein Notizbuch: Hast du noch keines, lege zuerst eines an. Neue Notizen und Notizbücher
 erscheinen in deinen Joplin-Apps nach deren nächstem Sync.
 
+<a id="quick-note"></a>
+## Schnellnotiz
+
+<img src="../screenshots/74-quick-note-de.png" alt="Eine gerade geschriebene Schnellnotiz im Notizbuch Schnellnotizen, in der Liste als neu markiert" width="720">
+
+**Schnellnotiz** im Seitenkopf (auf dem Handy das Symbol ⚡) oder **Alt+N** irgendwo auf der Seite legt sofort eine
+neue Notiz an und setzt den Cursor in ihren Text. Die erste Zeile wird beim Tippen zum Titel. Die Notiz kommt in dein
+**Standard-Notizbuch**: Du wählst es unter **Aa Ansicht → Standard-Notizbuch für neue Notizen**; in der linken Spalte
+ist es mit *Standard* markiert. Ohne Standard-Notizbuch legt Note4ALL beim ersten Mal ein Notizbuch **Schnellnotizen**
+an und nimmt es von da an.
+
 <a id="edit"></a>
 ## Eine Notiz bearbeiten
 
@@ -426,7 +540,7 @@ Joplin.
 <a id="editor"></a>
 ## Der formatierte Editor
 
-<img src="../screenshots/50-editor-de.png" alt="Der formatierte Editor mit seiner Werkzeugleiste über dem Text" width="720">
+<img src="../screenshots/50-editor-de.png" alt="Der formatierte Editor mit dem Menüband über dem Text" width="720">
 
 Der Editor zeigt die Notiz formatiert: Überschriften, fetter Text, Listen, Kästchen, Tabellen und Bilder sehen
 aus wie beim Lesen. Die Notiz bleibt eine normale Joplin-Notiz in Markdown.
@@ -435,16 +549,10 @@ aus wie beim Lesen. Die Notiz bleibt eine normale Joplin-Notiz in Markdown.
 mit seinen Formatierungszeichen (`# Überschrift`, `**fett**`), für Fortgeschrittene. Deine Wahl wird für dein Konto
 gespeichert.
 
-**Die Werkzeugleiste** (auf dem Handy eine Zeile, die du seitlich schiebst):
-
-- **Überschrift 1**, **Überschrift 2**, **Überschrift 3**; **Fett**, **Kursiv**, **Unterstrichen**,
-  **Durchgestrichen**, **Hervorheben**,
-- **Aufzählung**, **Nummerierte Liste**, **Checkliste**, **Einzug verkleinern**, **Einzug vergrößern**,
-- **Zitat**, **Code**, **Tabelle einfügen**, **Link**, **Trennlinie**, **Datei anhängen**,
-- **Rückgängig**, **Wiederholen**.
-
-In einer Tabelle erscheint eine zweite Zeile: **Zeile einfügen**, **Spalte einfügen**, **Zeile löschen**, **Spalte
-löschen**, **Tabelle löschen**. Ein Bild machst du mit seinem Griff (*Ziehen ändert die Größe*) oder mit
+**Das Menüband** über dem Text enthält die Knöpfe zum Formatieren (siehe [Das Menüband](#ribbon)): Überschriften
+1–3, fett, kursiv, unterstrichen, durchgestrichen, hervorheben, Listen und Checklisten, Einzug, Zitat, Code, Tabelle,
+Link, Trennlinie, Datei anhängen, rückgängig und wiederholen. In einer Tabelle erscheint der Reiter **Tabelle**
+(**Zeile einfügen**, **Spalte einfügen**, **Zeile löschen**, **Spalte löschen**, **Tabelle löschen**). Ein Bild machst du mit seinem Griff (*Ziehen ändert die Größe*) oder mit
 **Bildgröße** kleiner oder größer. Ein Klick auf ein Kästchen hakt es ab oder wieder aus. Links können zu
 Webadressen (`https://…`), E-Mail (`mailto:…`) und anderen Notizen führen. Fährst du mit der Maus über einen Knopf,
 siehst du sein Tastenkürzel (siehe [Tastenkürzel](#shortcuts)).
@@ -469,6 +577,28 @@ geladen werden konnte.
 Grenzen: Ein Absatz oder eine Liste, die du änderst, wird im eigenen Markdown-Stil des Editors geschrieben (zum
 Beispiel `-` für Aufzählungen). Bilder von anderen Webseiten lädt auch der Editor nicht; eingefügter Text behält nur
 seinen Text und sichere Links.
+
+<a id="ribbon"></a>
+## Das Menüband
+
+<img src="../screenshots/73-ribbon-classic-de.png" alt="Das klassische Menüband mit benannten Gruppen und dem Reiter Tabelle, während der Cursor in einer Tabelle steht" width="720">
+
+Die Knöpfe des Editors stehen in einem **Menüband** wie in Office-Programmen, mit einem Satz klarer Symbole (hell und
+dunkel):
+
+- **Reiter:** **Start** (Schriftart, Absatz, Listen), **Einfügen** (Link, Notiz verlinken, Anhang, Tabelle, Linie,
+  Codeblock), **Ansicht** (Ansicht einstellen) und **Notiz** (die Aktionen der Notiz, auch unter **⋯**). Steht der
+  Cursor in einer Tabelle, erscheint der Reiter **Tabelle**; ist ein Bild ausgewählt, der Reiter **Bild**.
+- **Vereinfacht** (die Voreinstellung) zeigt eine Zeile Knöpfe; **Klassisch** zeigt größere Knöpfe in benannten
+  Gruppen (Schriftart, Absatz, Listen). Umschalten kannst du rechts neben den Reitern; deine Wahl wird für dein Konto
+  gespeichert.
+- **Einklappen** kannst du das Menüband mit dem Pfeil rechts oder mit **Strg+F1**; noch einmal holt es zurück.
+- **Rückgängig**, **Wiederholen** und der Speicherstand (*Speichert …*, *Gespeichert*) stehen in der Zeile der Notiz
+  darüber.
+- **Tastentipps:** Drück **Alt** allein und lass es los: Auf den Reitern und Knöpfen erscheinen Buchstaben; tippe
+  einen, um ihn zu nutzen. AltGr und Strg+Alt zeigen sie nie, Zeichen wie @ € { tippst du also wie immer.
+- Zeigst du mit der Maus auf einen Knopf, siehst du seinen Namen und sein Tastenkürzel. Auf dem Handy ist das
+  Menüband eine Zeile, die du seitlich schiebst, mit größeren Knöpfen.
 
 <a id="autosave"></a>
 ## Automatisch speichern
@@ -562,9 +692,11 @@ Notizbuchs (Rechtsklick oder der Knopf **⋯** neben dem Pfad).
 2. Wähle es aus und klicke auf **Nach „…“ verschieben**. Ein Notizbuch kann auch auf die **Oberste Ebene (in keinem
    anderen Notizbuch)**.
 
-**Durch Ziehen** (am Computer mit Maus): Zieh eine Notiz oder ein Notizbuch auf ein Notizbuch in der linken Spalte.
-Lege ein Notizbuch auf der Überschrift *Notizbücher* ab, um es auf die oberste Ebene zu bringen. Auf dem Handy geht
-Ziehen nicht; nimm dort das Menü.
+**Durch Ziehen** (am Computer mit Maus): Zieh eine Notiz oder ein Notizbuch – oder mehrere ausgewählte – auf ein
+Notizbuch in der linken Spalte oder in die Notizliste des offenen Notizbuchs. Lege ein Notizbuch auf der Überschrift
+*Notizbücher* ab, um es auf die oberste Ebene zu bringen, oder zwischen zwei Notizbüchern, um es dort einzuordnen. Auf
+dem Handy geht Ziehen nicht; nimm dort das Menü. Mehr unter
+[Bereiche, Mehrfachauswahl, Ziehen, Sortieren](#navigation).
 
 Nur das Notizbuch ändert sich; Text, Tags, Anhänge und Verweise bleiben. Ein Notizbuch zieht mit allem um, was darin
 ist. Ein Notizbuch kann nicht in sich selbst oder eines seiner Unter-Notizbücher.
@@ -691,6 +823,8 @@ Auf dem Mac nimmst du ⌘ statt Strg (und ⌥ statt Alt).
 | Strg+/ (deutsche Tastatur: Strg+Umschalt+7) | nummerierte Liste |
 | Tab, Umschalt+Tab | Listenpunkt einrücken, ausrücken; Tab in der letzten Zelle einer Tabelle fügt eine Zeile an |
 | Strg+Z, Strg+Y (Mac: ⌘Z, ⌘⇧Z) | rückgängig, wiederholen |
+| Alt (allein gedrückt und losgelassen) | Tastentipps im Menüband |
+| Strg+F1 | Menüband einklappen oder zeigen |
 
 In der Werkzeugleiste wechseln die Pfeiltasten zwischen den Knöpfen, Escape führt zurück in den Text. In *Quelle
 bearbeiten* beendet Escape oder Strg+Enter die Eingabe. Zeichen, die du mit AltGr tippst (etwa ² ³ { @ €), werden
@@ -708,7 +842,11 @@ immer getippt, nie als Tastenkürzel verstanden.
 | Enter in einem Namensfeld | bestätigen (anlegen, umbenennen) |
 | ? | alle Tastenkürzel zeigen (auch der Knopf ⌨ neben der Suche und der Link in jedem Hilfe-Fenster) |
 | / oder Strg+E | zur Suche |
+| Alt+N | [Schnellnotiz](#quick-note) ins Standard-Notizbuch |
 | Strg+Alt+N | neue Notiz (im gezeigten Notizbuch) |
+| Strg+Klick, Umschalt+Klick, Strg+A, Umschalt+Pfeiltasten | mehrere Notizen oder Notizbücher auswählen; Escape hebt die Auswahl auf |
+| Alt+↑, Alt+↓ | Notizbuch nach oben oder unten schieben (eigene Reihenfolge) |
+| Ziffernblock * und − | alles unter einem Notizbuch auf- oder zuklappen |
 | Pfeil hoch, runter (Pos1, Ende) | voriges oder nächstes Notizbuch bzw. Notiz in der Spalte; rechts, links: Notizbuch auf- oder zuklappen |
 | F2 oder Doppelklick auf ein Notizbuch | umbenennen |
 | Entf auf einer Notiz in der Liste | in den Papierkorb (fragt vorher; Enter bestätigt, die Meldung bietet Rückgängig an) |
