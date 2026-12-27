@@ -13,7 +13,7 @@ jobs:
   integration:
     name: HTTP checks on Nextcloud ${{ matrix.nextcloud }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45 # the HTTP checks take 23-29 min on the GitHub runners (0.6.0); 30 cut NC 34 off
     strategy:
       fail-fast: false
       matrix:
