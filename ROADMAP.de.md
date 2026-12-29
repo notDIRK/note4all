@@ -53,14 +53,33 @@ Die Einzelheiten jeder Version stehen im [Changelog](CHANGELOG.md) (Englisch).
 
 ## In Arbeit
 
-Angepeilt für ein kommendes Release (ohne Zusage). Was nicht sicher fertig wird, kommt in ein späteres Release.
+**Als Nächstes: 0.7.0 – ein großes Release.** Angepeilt für das kommende Release (ohne Zusage); was nicht sicher
+fertig wird, kommt in ein späteres Release. Bekannte Fehler, die 0.7.0 behebt, stehen im Meilenstein
+[0.7.0](https://github.com/notDIRK/note4all/milestone/1).
+
+- **Aufgaben wie in einer Top-To-do-App:** Joplin-To-dos im Browser bearbeiten, Ansichten *Heute*, *Demnächst*,
+  *Überfällig* und *Erledigt*, Prioritäten, Schnelleingabe mit Datum in normaler Sprache („morgen 9 Uhr“),
+  Erinnerung bei Fälligkeit. Alles bleibt ein normales Joplin-To-do, also erinnert dich auch Joplin am Handy.
+- **Vorgänge mit kurzen Nummern:** eine Notiz, Aufgabe oder einen Vorgang mit einer kurzen Nummer wie `DW-7K3F`
+  versehen (eigenes Kürzel, keine leicht verwechselbaren Zeichen), Vorgänge verknüpfen (gehört zu, siehe auch),
+  Status, Verlauf und Suche nach Nummer, Status, Person oder Fälligkeit. Zusammenführen und Trennen folgen später.
+- **Verleihbuch:** festhalten, was du wem wann geliehen und wann zurückbekommen hast (oder was du dir geliehen hast),
+  mit Fotos von der Handykamera, einer Liste des Verliehenen und Überfälligen und einer Erinnerung.
+- **Mindmaps in einer Notiz:** eine Mindmap mit Maus und Tastatur zeichnen wie in einem Mindmap-Programm (Enter, Tab,
+  Ziehen zum Umordnen, Auf- und Zuklappen), Pfeile zwischen Themen, Links auf Notizen und Vorgänge; so gespeichert,
+  dass auch Joplin sie zeigt; Import und Export für FreeMind, XMind und OPML.
+- **BPMN-2.0-Prozessdiagramme:** Prozesse nach dem OMG-Standard modellieren (Pools, Lanes, Aufgaben, Ereignisse,
+  Gateways, Flüsse) in einem eigenen, eingebauten Modellierer; gespeichert als Standard-BPMN-2.0-XML, das andere
+  Modellierer öffnen können, mit einem Bild in der Notiz für Joplin.
+- **Dokumentenscanner mit Texterkennung (OCR):** Papier mit der Handykamera einscannen; der Text wird durchsuchbar.
+- **Netzansicht mit einem Klick:** ein Knopf in der Kopfzeile.
+- **Korrekturen:** siehe Meilenstein oben.
+
+Später, nach 0.7.0:
 
 - **Dinge hereinholen:** Import aus anderen Notiz-Apps, damit du ohne Abtippen zu Joplin und Note4ALL wechseln kannst.
-- **Dokumentenscanner mit Texterkennung (OCR):** Papier mit der Handykamera einscannen; der Text wird durchsuchbar.
 - **E-Rechnungen lesbar:** E-Rechnungen (XRechnung, ZUGFeRD) lesbar anzeigen statt als Rohdaten.
 - **Sprachnotizen:** eine Sprachnotiz aufnehmen, mit Abschrift.
-- **Kleine Nacharbeiten:** die Tastenkürzel des Editors auf Windows-Tastaturen mit AltGr prüfen (damit Zeichen wie
-  @ { € nie als Tastenkürzel gelten) und kleinere Korrekturen aus euren Rückmeldungen.
 
 ## Test
 
@@ -76,8 +95,6 @@ erlauben, und du schaltest sie in deinen persönlichen Einstellungen ein (siehe
 
 In dieser Reihenfolge, ohne Termine und ohne Zusage:
 
-- **0.7 – Aufgaben und Erinnerungen:** Fälligkeiten, an die du erinnert wirst, und eine Übersicht der offenen
-  Aufgaben.
 - **0.8 – Offline:** in der Online-Ansicht ohne Verbindung weiterarbeiten, mit derselben Sorgfalt für deine Daten
   wie heute.
 

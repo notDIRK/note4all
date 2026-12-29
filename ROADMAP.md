@@ -50,14 +50,33 @@ Details of every version are in the [changelog](CHANGELOG.md).
 
 ## In progress
 
-Aimed at a coming release (not a promise). What is not safely finished moves to a later release.
+**Next: 0.7.0 — one big release.** Aimed at the coming release (not a promise); what is not safely finished moves to
+a later release. Known bugs that 0.7.0 fixes are listed under the milestone
+[0.7.0](https://github.com/notDIRK/note4all/milestone/1).
+
+- **Tasks like in a top to-do app:** edit Joplin to-dos in the browser, views *Today*, *Upcoming*, *Overdue* and
+  *Done*, priorities, quick add with dates in plain language ("tomorrow 9 am", also in German), reminders when a task
+  is due. Everything stays a normal Joplin to-do, so Joplin on your phone reminds you too.
+- **Cases with short numbers:** give a note, task or case a short number such as `DW-7K3F` (your own prefix, no
+  characters that are easy to mix up), link cases (part of, see also), status, history, and search by number,
+  status, person or due date. Merging and splitting cases follow later.
+- **Lending book:** remember what you lent to whom and when you got it back (or what you borrowed), with photos from
+  the phone camera, a list of what is out and what is overdue, and a reminder.
+- **Mind maps inside a note:** draw a mind map with the mouse and keyboard like in a desktop mind-map program
+  (Enter, Tab, drag to rearrange, collapse), arrows between topics, links to notes and cases; stored so that Joplin
+  shows it too; import and export for FreeMind, XMind and OPML.
+- **BPMN 2.0 process diagrams:** model processes following the OMG standard (pools, lanes, tasks, events, gateways,
+  flows) in an own, built-in modeler; the diagram is saved as standard BPMN 2.0 XML that other modelers can open,
+  with a picture in the note for Joplin.
+- **Document scanner with text recognition (OCR):** scan paper with the phone camera; the text becomes searchable.
+- **Network view one click away:** a button in the page head.
+- **Fixes:** see the milestone above.
+
+Later, after 0.7.0:
 
 - **Bring things in:** import from other note apps, so that you can move to Joplin and Note4ALL without retyping.
-- **Document scanner with text recognition (OCR):** scan paper with the phone camera; the text becomes searchable.
 - **E-invoices readable:** e-invoices (XRechnung, ZUGFeRD) shown in readable form instead of raw data.
 - **Audio notes:** record a voice note, with a transcription.
-- **Small follow-ups:** check the editor's keyboard shortcuts on Windows keyboards with AltGr (so that characters such
-  as @ { € are never taken as a shortcut), and smaller fixes from your feedback.
 
 ## Test
 
@@ -72,7 +91,6 @@ and you switch them on in your personal settings (see the [user guide](docs/guid
 
 In this order, without dates and without a promise:
 
-- **0.7 — Tasks and reminders:** due dates you get reminded of, and a view of your open to-dos.
 - **0.8 — Offline:** keep working in the online view without a connection, with the same care for your data as
   today.
 
