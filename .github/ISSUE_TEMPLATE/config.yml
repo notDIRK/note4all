@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/notDIRK/note4all/discussions
+    about: Ask a question or discuss an idea with others.
+  - name: Roadmap
+    url: https://github.com/notDIRK/note4all/blob/main/ROADMAP.md
+    about: What is available, in progress and planned.

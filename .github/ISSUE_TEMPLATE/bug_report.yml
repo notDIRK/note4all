@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in Note4ALL does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! Please leave out personal data and the content of private notes.
+  - type: input
+    id: version
+    attributes:
+      label: Note4ALL version
+      description: Shown at the bottom of the Note4ALL menu, or in the Nextcloud apps list.
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: input
+    id: nextcloud
+    attributes:
+      label: Nextcloud version and hosting
+      placeholder: "34.0.6, self-hosted / hosted by …"
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: "Firefox 133 on Windows / Safari on iPhone"
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Steps to reproduce, as exact as possible.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (optional)
+      description: Note4ALL menu → Copy diagnostics. It contains no note content.
+      render: text
